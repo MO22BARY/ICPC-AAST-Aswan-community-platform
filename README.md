@@ -7,50 +7,64 @@
 
 ## ✅ Completed So Far
 - **Prisma schema** (`prisma/schema.prisma`): `User`, `Squad`, `PlatformHandle`, `Submission`, `Sheet`, `Task`, plus a `TaskProgress` join model and NextAuth's `Account`/`Session`/`VerificationToken` models. Enums: `Role`, `Visibility`, `Platform`, `SubmissionVerdict`.
-- **Local PostgreSQL 17** installed and running in the sandbox (`icpc_aast` database) — used to validate the schema before real deployment. Connection string lives in `.env` (git-ignored).
+- **Database**: migration `20260901165000_init` applied to both the local dev DB and the **production Neon PostgreSQL instance**. `prisma/seed.ts` seeds demo Admin/Mentor/2×Trainee accounts, a sample squad, a GLOBAL roadmap sheet, and a SQUAD sheet — safe to re-run (upsert-based).
 - **Auth**: NextAuth.js credentials provider (`src/lib/auth.ts`), JWT session strategy, `src/middleware.ts` for role-based route guarding (`/admin`, `/mentor`, `/trainee` prefixes), `/api/auth/register` route, and `/login` + `/register` pages.
 - **WorkspaceContext** (`src/context/WorkspaceContext.tsx`): reducer-based, slice-isolated state — `task` slice (Global ⇄ Squad toggle, sheet loading, task completion) and a dormant `editor` slice reserved for the future internal C++ evaluator, exposed via `useTaskMode()` and `useCodeEditor()` hooks.
-- **UI primitives** (shadcn-style, hand-written): Button, Card, Badge, Tabs, Progress, Avatar, Input, Label — all in `src/components/ui/`.
-- **Dashboard components**: `DashboardShell` (role-aware sidebar nav + sign-out), `SquadCard`, `TaskList` (animated, Framer Motion), `RatingChart` (recharts), `ConsistencyHeatmap` (GitHub-style).
+- **UI primitives** (shadcn-style, hand-written): Button, Card, Badge, Tabs, Progress, Avatar, Input, Label, Select, Dialog — all in `src/components/ui/`.
+- **Dashboard components**: `DashboardShell` (role-aware sidebar nav + sign-out), `SquadCard`, `TaskList` (animated, Framer Motion), `RatingChart` (recharts), `ConsistencyHeatmap` (GitHub-style), `UsersTable` (inline role/squad editing), `CreateSquadForm`, `CreateSheetForm` (shared between Admin/GLOBAL and Mentor/SQUAD sheet creation).
 - **Workspace components**: `TaskModeToggle` (animated Global/Squad switch), `FutureCodeEditor` (inert placeholder wired to the reserved editor slice), `WorkspaceTasksView` (shared view powering both `/trainee/roadmap` and `/trainee/squad-tasks`).
-- **API routes**: `/api/squads` (GET/POST, role-scoped), `/api/sheets` (GET/POST, dual global+squad payload), `/api/tasks/[taskId]/progress` (PATCH, completion toggle), `/api/handles` (GET/POST, Codeforces handle linking with live verification), `/api/cron/fetch-solves` (secured Vercel Cron job).
+- **API routes**: `/api/squads` (GET/POST, role-scoped), `/api/sheets` (GET/POST, dual global+squad payload), `/api/tasks/[taskId]/progress` (PATCH, completion toggle), `/api/handles` (GET/POST, Codeforces handle linking with live verification), `/api/users` + `/api/users/[userId]` (Admin-only list/role-assign/squad-assign), `/api/cron/fetch-solves` (secured Vercel Cron job).
 - **Codeforces client** (`src/lib/codeforces.ts`): isolated fetch wrapper (`fetchUserStatus`, `fetchUserInfo`, `verifyHandleExists`, URL/ID builders) reused by both the cron job and the handle-linking API.
-- **Pages built and wired to real Prisma queries**: landing page, login, register, Trainee dashboard (rating + consistency), Trainee roadmap/squad-tasks (Dual-Task UI), Mentor dashboard (squad + trainee list), Mentor squad detail page, Mentor squad-tasks list page.
-- **CI/CD**: `.github/workflows/deploy.yml` (lint → type-check → Prisma migrate deploy → Vercel build/deploy), `vercel.json` (cron schedule).
-- **Config**: `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
-- **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`; remaining 7 "high" advisories only clear on a Next 15/16 major upgrade (breaking change, out of scope for the requested 14.x stack) — see Known Issues below.
+- **Pages built and wired to real Prisma queries**:
+  - Public: landing page, login, register.
+  - Trainee: dashboard (rating + consistency), roadmap/squad-tasks (Dual-Task UI).
+  - Mentor: dashboard (squad + trainee list), squad detail page, squad-tasks list + create-sheet modal.
+  - **Admin**: overview (community stats), users (role + squad management table), squads (list + create-squad modal), roadmap (GLOBAL sheets list + create-sheet modal).
+- **CI/CD**: `.github/workflows/deploy.yml` exists on disk (lint → type-check → Prisma migrate deploy → Vercel build/deploy) but is currently **untracked in git** — see Known Issues.
+- **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
+- **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`.
+- **Deployed**: ✅ Live on Vercel, connected to a production Neon PostgreSQL database, with `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `CRON_SECRET` configured as Vercel environment variables.
 
 ## ⏳ Not Yet Implemented (Recommended Next Steps)
-1. **Admin pages**: `/admin` (org-wide overview), `/admin/users` (role management/mentor assignment), `/admin/squads` (create/manage squads — API already exists), `/admin/roadmap` (create/manage GLOBAL sheets — API already exists).
-2. **Mentor "New Sheet" form**: `/mentor/tasks/new` (the page directory exists; the form UI calling `POST /api/sheets` with `visibility=SQUAD` still needs to be written).
-3. **`prisma/seed.ts`**: seed script for demo Admin/Mentor/Trainee users + a sample squad and sheet (referenced in `package.json` as `db:seed` but not yet written).
-4. **Run the actual migration**: `npx prisma migrate dev --name init` was NOT yet executed against the local `icpc_aast` DB — schema is written and validated by eye, but not migration-tested. **Do this first before running the app.**
-5. **`npm run build` smoke test**: not yet run — do this after the migration to catch any TypeScript/route errors before deploying.
-6. **GitHub push**: repo is git-initialized locally but **not yet connected to GitHub** — `setup_github_environment` returned "no session found". Connect GitHub via the platform's **#github** tab, then I can push immediately.
-7. **Vercel project link**: `vercel.json` cron config is ready, but no Vercel project has been linked/deployed yet. This requires either your own Vercel account (CLI `vercel link` + env var setup) or connecting the GitHub repo to Vercel's dashboard for auto-deploy on push.
-8. **Squad assignment UI**: no UI yet for an Admin to assign a Trainee to a Squad or a Mentor to a Squad (schema/relations support it; needs an admin form + API route, e.g. `PATCH /api/users/[id]`).
+1. **Run `npm run db:seed` against production** — seeds a real Admin login (`admin@icpc-aast.com` / `Password123!`). **Change this password immediately after first login.** Not yet run against Neon from this session — do this next so you have an Admin account to sign in with.
+2. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
+3. **Codeforces handle linking UI**: `POST /api/handles` works, but there's no settings page yet for a Trainee to self-link their handle — currently only doable via direct API call or the seed script.
+4. **Password change / profile settings page** — no UI yet for a user to change their own password after seeding/registration.
+5. **Rotate the Neon database password** if the connection string was ever shared in plaintext outside a secure channel (standard hygiene after any credential exposure).
 
 ## URLs
-- **Local dev**: not started in this session — run `npm run build && npm run dev` after completing the migration step above.
-- **Production**: not deployed yet (pending GitHub connection + Vercel project link).
-- **GitHub**: not connected yet.
+- **Production**: deployed on Vercel (see your Vercel project dashboard for the exact `*.vercel.app` domain or custom domain).
+- **GitHub**: https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform
+- **Database**: Neon PostgreSQL (production), local Postgres 17 for dev/testing.
 
 ## Data Architecture
-- **Storage**: PostgreSQL via Prisma ORM. Local dev DB running in-sandbox (`icpc_aast`); production should use a managed provider (Neon/Supabase/Vercel Postgres).
+- **Storage**: PostgreSQL via Prisma ORM. Production: Neon (serverless Postgres). Local dev: Postgres 17 in-sandbox (`icpc_aast` database).
 - **Core models**: see `prisma/schema.prisma` — `User` (role-based), `Squad` (mentor-led, trainee-membered), `Sheet`/`Task` (Global-by-level or Squad-scoped), `Submission` (Codeforces-synced, deduped via `@@unique([userId, platform, problemId])`), `PlatformHandle` (per-user per-platform, rating cache), `TaskProgress` (per-user per-task completion).
 
-## User Guide (once deployed/running)
-1. Register at `/register` → lands as `TRAINEE` by default.
-2. Trainee links their Codeforces handle via `POST /api/handles` (UI for this still needs a small settings page — not yet built).
+## User Guide
+1. Register at `/register` → lands as `TRAINEE` by default. Or sign in with a seeded demo account (see below).
+2. Trainee links their Codeforces handle via `POST /api/handles` (no dedicated settings page yet — see Next Steps).
 3. Trainee views `/trainee` for stats, `/trainee/roadmap` for the Global sheet, `/trainee/squad-tasks` for squad-specific tasks — toggled live via the animated switch, no page reload.
-4. Mentor (promoted manually via DB/seed for now — no promotion UI yet) sees `/mentor` for their squad's trainees and `/mentor/tasks` for sheets they've authored.
-5. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC) automatically once deployed, syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
+4. Mentor sees `/mentor` for their squad's trainees, `/mentor/squad/[id]` for per-trainee consistency heatmaps, and `/mentor/tasks` to create custom SQUAD sheets via a modal form.
+5. Admin sees `/admin` for org-wide stats, `/admin/users` to promote/demote roles and assign trainees to squads, `/admin/squads` to create squads and assign mentors, `/admin/roadmap` to create GLOBAL sheets by training level.
+6. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC), syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
+
+### Demo accounts (after running `npm run db:seed`)
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@icpc-aast.com` | `Password123!` |
+| Mentor | `mentor@icpc-aast.com` | `Password123!` |
+| Trainee | `trainee1@icpc-aast.com` | `Password123!` |
+| Trainee | `trainee2@icpc-aast.com` | `Password123!` |
+
+**⚠️ Change these passwords before any real users register, or delete/reset these accounts once real Admin/Mentor accounts are set up.**
 
 ## Deployment
-- **Platform target**: Vercel (per user's explicit stack requirement — outside this sandbox's native Cloudflare Pages tooling).
-- **Status**: ❌ Not deployed. Code is complete enough to attempt a build; migration + build smoke test + GitHub connection are the immediate blockers.
+- **Platform**: Vercel.
+- **Status**: ✅ Live — deployed, connected to production Neon database, migrations applied.
 - **Tech Stack**: Next.js 14.2.35 + TypeScript + Tailwind + shadcn/ui + Framer Motion + Prisma 5 + NextAuth.js 4.
 - **Last Updated**: 2026-09-01
 
 ## Known Issues
 - `npm audit` reports 7 remaining "high" severity advisories, all rooted in `next@14.2.35`'s transitive deps (`postcss`, `glob`, `minimatch`, `@typescript-eslint/*`) — these only resolve on a Next.js 15/16 major upgrade, which is a breaking change outside the explicitly requested "Next.js 14" stack. Flagging for awareness; revisit if/when the project allows a major-version bump.
+- `.github/workflows/deploy.yml` is present on disk but not committed to git (GitHub App permissions) — see Next Steps item #2.

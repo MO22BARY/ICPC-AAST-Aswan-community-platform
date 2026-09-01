@@ -1,21 +1,22 @@
 // src/app/(dashboard)/mentor/tasks/page.tsx
-import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus } from "lucide-react";
+import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
 
 export default async function MentorTasksPage() {
   const session = await getServerSession(authOptions);
 
-  const sheets = await prisma.sheet.findMany({
-    where: { visibility: "SQUAD", squad: { mentorId: session!.user.id } },
-    include: { tasks: true },
-    orderBy: { createdAt: "desc" },
-  });
+  const [sheets, mySquads] = await Promise.all([
+    prisma.sheet.findMany({
+      where: { visibility: "SQUAD", squad: { mentorId: session!.user.id } },
+      include: { tasks: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.squad.findMany({ where: { mentorId: session!.user.id }, select: { id: true, name: true } }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -24,11 +25,15 @@ export default async function MentorTasksPage() {
           <h1 className="text-2xl font-bold">Squad Tasks</h1>
           <p className="text-muted-foreground">Custom sheets you've created to target your squad's weaknesses.</p>
         </div>
-        <Button asChild>
-          <Link href="/mentor/tasks/new">
-            <Plus className="mr-2 h-4 w-4" /> New Sheet
-          </Link>
-        </Button>
+        {mySquads.length > 0 ? (
+          <CreateSheetForm
+            visibility="SQUAD"
+            squadId={mySquads.length === 1 ? mySquads[0].id : undefined}
+            squadOptions={mySquads.length > 1 ? mySquads : undefined}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">You need a squad assigned before creating sheets.</p>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
