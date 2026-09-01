@@ -1,0 +1,41 @@
+// src/middleware.ts
+// Route-level RBAC guard. Runs on the Edge before any (dashboard) page renders.
+// Keeps role checks OUT of individual pages — single source of truth.
+
+import { withAuth } from "next-auth/middleware";
+import { NextResponse } from "next/server";
+
+const ROLE_PREFIXES: Record<string, string[]> = {
+  "/admin": ["ADMIN"],
+  "/mentor": ["ADMIN", "MENTOR"],
+  "/trainee": ["ADMIN", "MENTOR", "TRAINEE"], // any authenticated role can view trainee-facing pages
+};
+
+export default withAuth(
+  function middleware(req) {
+    const { pathname } = req.nextUrl;
+    const token = req.nextauth.token;
+
+    const matchedPrefix = Object.keys(ROLE_PREFIXES).find((prefix) => pathname.startsWith(prefix));
+
+    if (matchedPrefix && token) {
+      const allowedRoles = ROLE_PREFIXES[matchedPrefix];
+      if (!allowedRoles.includes(token.role as string)) {
+        // Authenticated but wrong role -> bounce to their own dashboard instead of a blank 403
+        const fallback = token.role === "ADMIN" ? "/admin" : token.role === "MENTOR" ? "/mentor" : "/trainee";
+        return NextResponse.redirect(new URL(fallback, req.url));
+      }
+    }
+
+    return NextResponse.next();
+  },
+  {
+    pages: {
+      signIn: "/login",
+    },
+  }
+);
+
+export const config = {
+  matcher: ["/admin/:path*", "/mentor/:path*", "/trainee/:path*"],
+};

@@ -1,0 +1,79 @@
+// src/lib/codeforces.ts
+// Thin, isolated client around the public Codeforces API.
+// Kept dependency-free (native fetch) so it works identically in
+// Route Handlers, Server Components, and the Vercel Cron function.
+
+const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
+
+export interface CFProblem {
+  contestId?: number;
+  index: string;
+  name: string;
+  rating?: number;
+  tags: string[];
+}
+
+export interface CFSubmission {
+  id: number;
+  contestId?: number;
+  creationTimeSeconds: number;
+  problem: CFProblem;
+  verdict?: string;
+}
+
+export interface CFUserInfo {
+  handle: string;
+  rating?: number;
+  maxRating?: number;
+  rank?: string;
+}
+
+export class CodeforcesApiError extends Error {
+  constructor(message: string, public readonly handle?: string) {
+    super(message);
+    this.name = "CodeforcesApiError";
+  }
+}
+
+/** Fetch up to `count` most recent submissions for a single handle. */
+export async function fetchUserStatus(handle: string, count = 500): Promise<CFSubmission[]> {
+  const res = await fetch(`${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new CodeforcesApiError(`HTTP ${res.status} on user.status`, handle);
+  const json = await res.json();
+  if (json.status !== "OK") throw new CodeforcesApiError(json.comment ?? "Unknown CF error", handle);
+  return json.result as CFSubmission[];
+}
+
+/** Batch-fetch rating info for multiple handles in a single request (CF supports ';'-separated handles). */
+export async function fetchUserInfo(handles: string[]): Promise<CFUserInfo[]> {
+  if (handles.length === 0) return [];
+  const res = await fetch(`${CF_BASE}/user.info?handles=${handles.map(encodeURIComponent).join(";")}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new CodeforcesApiError(`HTTP ${res.status} on user.info`);
+  const json = await res.json();
+  if (json.status !== "OK") throw new CodeforcesApiError(json.comment ?? "Unknown CF error");
+  return json.result as CFUserInfo[];
+}
+
+/** Verify a handle actually exists before letting a trainee link it (used by /api/handles). */
+export async function verifyHandleExists(handle: string): Promise<boolean> {
+  try {
+    const infos = await fetchUserInfo([handle]);
+    return infos.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** Build the canonical CF problemset URL for a given problem. */
+export function buildProblemUrl(contestId: number | undefined, index: string): string {
+  return `https://codeforces.com/problemset/problem/${contestId}/${index}`;
+}
+
+/** Deterministic composite id used to dedupe submissions in our DB (matches Prisma's problemId field). */
+export function buildProblemId(contestId: number | undefined, index: string): string {
+  return `${contestId ?? "NA"}${index}`;
+}

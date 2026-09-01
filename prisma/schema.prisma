@@ -1,0 +1,246 @@
+// prisma/schema.prisma
+// ICPC AAST Aswan — Competitive Programming Community Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum Role {
+  ADMIN
+  MENTOR
+  TRAINEE
+}
+
+enum Visibility {
+  GLOBAL // Standard roadmap set by Admins for a training Level
+  SQUAD  // Custom sheet created by a Mentor for their own Squad only
+}
+
+enum Platform {
+  CODEFORCES
+  VJUDGE
+  INTERNAL // Reserved for the future internal problem generator/evaluator
+}
+
+enum SubmissionVerdict {
+  AC
+  WA
+  TLE
+  RE
+  CE
+  OTHER
+}
+
+// ==========================================
+// AUTH (NextAuth.js credentials-compatible)
+// ==========================================
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ==========================================
+// CORE MODELS
+// ==========================================
+
+model User {
+  id           String  @id @default(cuid())
+  name         String
+  email        String  @unique
+  passwordHash String
+  image        String?
+  role         Role    @default(TRAINEE)
+
+  // Trainee -> belongs to ONE squad
+  squadId String?
+  squad   Squad?  @relation("SquadMembers", fields: [squadId], references: [id])
+
+  // Mentor -> can lead one or more squads
+  ledSquads Squad[] @relation("SquadMentor")
+
+  // Every user (mainly trainees) can register multiple competitive platform handles
+  platformHandles PlatformHandle[]
+
+  // All raw submissions pulled by the cron worker, denormalized to the user for fast querying
+  submissions Submission[]
+
+  // Sheets/Tasks authored by this user (Admin -> Global, Mentor -> Squad)
+  createdSheets Sheet[] @relation("SheetAuthor")
+
+  // Per-task manual/derived completion tracking (progress monitoring for mentors)
+  taskProgress TaskProgress[]
+
+  accounts Account[]
+  sessions Session[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([squadId])
+  @@index([role])
+}
+
+model Squad {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+
+  // A squad has exactly one mentor overseeing it
+  mentorId String
+  mentor   User   @relation("SquadMentor", fields: [mentorId], references: [id])
+
+  // Trainees assigned to this squad
+  members User[] @relation("SquadMembers")
+
+  // Custom weakness-targeted sheets, visible ONLY to this squad
+  sheets Sheet[] @relation("SquadSheets")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mentorId])
+}
+
+model PlatformHandle {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  platform Platform
+  handle   String
+
+  // Cached stats, refreshed by the Vercel Cron worker
+  currentRating Int?
+  maxRating     Int?
+  lastSyncedAt  DateTime?
+
+  submissions Submission[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, platform])
+  @@unique([platform, handle])
+}
+
+model Submission {
+  id String @id @default(cuid())
+
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platformHandleId String
+  platformHandle   PlatformHandle @relation(fields: [platformHandleId], references: [id], onDelete: Cascade)
+
+  platform      Platform
+  problemId     String // e.g. "1500A" for Codeforces (contestId + index)
+  problemName   String
+  problemUrl    String?
+  problemRating Int?
+  tags          String[] @default([])
+
+  verdict  SubmissionVerdict
+  solvedAt DateTime
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, platform, problemId])
+  @@index([userId, solvedAt])
+  @@index([problemId])
+}
+
+model Sheet {
+  id          String     @id @default(cuid())
+  title       String
+  description String?
+  visibility  Visibility
+
+  // --- GLOBAL branch: tied to a training Level, set by an Admin ---
+  level Int?
+
+  // --- SQUAD branch: tied to a specific Squad, set by a Mentor ---
+  squadId String?
+  squad   Squad?  @relation("SquadSheets", fields: [squadId], references: [id], onDelete: Cascade)
+
+  createdById String
+  createdBy   User   @relation("SheetAuthor", fields: [createdById], references: [id])
+
+  tasks Task[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([visibility, level])
+  @@index([squadId])
+}
+
+model Task {
+  id      String @id @default(cuid())
+  sheetId String
+  sheet   Sheet  @relation(fields: [sheetId], references: [id], onDelete: Cascade)
+
+  title      String
+  problemUrl String
+  platform   Platform
+  rating     Int?
+  order      Int      @default(0)
+
+  progress TaskProgress[]
+
+  createdAt DateTime @default(now())
+
+  @@index([sheetId])
+}
+
+/// Join model: tracks each trainee's completion status per Task.
+model TaskProgress {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taskId String
+  task   Task   @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  isCompleted Boolean   @default(false)
+  completedAt DateTime?
+
+  @@unique([userId, taskId])
+  @@index([userId])
+}
