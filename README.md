@@ -44,7 +44,7 @@
 2. Trainee links their Codeforces handle via `POST /api/handles` (UI for this still needs a small settings page — not yet built).
 3. Trainee views `/trainee` for stats, `/trainee/roadmap` for the Global sheet, `/trainee/squad-tasks` for squad-specific tasks — toggled live via the animated switch, no page reload.
 4. Mentor (promoted manually via DB/seed for now — no promotion UI yet) sees `/mentor` for their squad's trainees and `/mentor/tasks` for sheets they've authored.
-5. Vercel Cron hits `/api/cron/fetch-solves` every 6 hours automatically once deployed, syncing every linked Codeforces handle's AC submissions and rating.
+5. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC) automatically once deployed, syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
 
 ## Deployment
 - **Platform target**: Vercel (per user's explicit stack requirement — outside this sandbox's native Cloudflare Pages tooling).

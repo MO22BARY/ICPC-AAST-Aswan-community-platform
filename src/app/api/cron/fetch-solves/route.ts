@@ -3,7 +3,11 @@
 // submissions for every linked handle into the Prisma database.
 //
 // Schedule is declared in vercel.json:
-//   { "crons": [{ "path": "/api/cron/fetch-solves", "schedule": "0 */6 * * *" }] }
+//   { "crons": [{ "path": "/api/cron/fetch-solves", "schedule": "0 3 * * *" }] }
+//
+// NOTE: Vercel Hobby plan allows only ONE cron invocation per day, so this
+// runs once daily (03:00 UTC). If upgraded to Vercel Pro, this can be changed
+// to run more frequently (e.g. "0 */6 * * *" for every 6 hours) in vercel.json.
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
