@@ -36,7 +36,7 @@ export class CodeforcesApiError extends Error {
 }
 
 /** Fetch up to `count` most recent submissions for a single handle. */
-export async function fetchUserStatus(handle: string, count = 500): Promise<CFSubmission[]> {
+export async function fetchUserStatus(handle: string, count = 1000): Promise<CFSubmission[]> {
   const res = await fetch(`${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`, {
     cache: "no-store",
   });
@@ -75,7 +75,7 @@ export function buildProblemUrl(contestId: number | undefined, index: string): s
 
 /** Deterministic composite id used to dedupe submissions in our DB (matches Prisma's problemId field). */
 export function buildProblemId(contestId: number | undefined, index: string): string {
-  return `${contestId ?? "NA"}${index}`;
+  return `${contestId ?? "NA"}${index.trim().toUpperCase()}`;
 }
 
 /**

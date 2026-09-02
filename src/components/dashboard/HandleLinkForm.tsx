@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { cfRatingToRank } from "@/lib/utils";
-import { Link2, Unlink, CheckCircle2 } from "lucide-react";
+import { cfRatingToRank, cn } from "@/lib/utils";
+import { Link2, Unlink, CheckCircle2, RefreshCw } from "lucide-react";
 
 interface LinkedHandle {
   handle: string;
@@ -85,6 +85,33 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
     router.refresh();
   }
 
+  const [syncing, setSyncing] = useState(false);
+
+  async function handleSync() {
+    setError(null);
+    setSuccess(null);
+    setSyncing(true);
+
+    const res = await fetch("/api/handles/sync", {
+      method: "POST",
+    });
+    const data = await res.json().catch(() => ({}));
+    setSyncing(false);
+
+    if (!res.ok) {
+      setError(data.error ?? "Failed to sync Codeforces data.");
+      return;
+    }
+
+    const count = data.newSubmissions ?? 0;
+    setSuccess(
+      count > 0
+        ? `Synced ${count} new solved problem${count === 1 ? "" : "s"} from Codeforces!`
+        : "All Codeforces solved problems are already up to date!"
+    );
+    router.refresh();
+  }
+
   if (handle) {
     const rank = cfRatingToRank(handle.currentRating);
     return (
@@ -104,14 +131,18 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          Solved problems were synced immediately when you linked this handle, and refresh automatically
-          once daily via the Codeforces cron job afterwards. Unlinking removes your cached submission
-          history for this handle — you can re-link the same or a different handle anytime.
+          Solved problems sync automatically daily, or you can sync your latest solves right now using the button below.
         </p>
-        <Button variant="destructive" onClick={handleUnlink} disabled={unlinking}>
-          <Unlink className="mr-2 h-4 w-4" />
-          {unlinking ? "Unlinking..." : "Unlink handle"}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleSync} disabled={syncing || unlinking}>
+            <RefreshCw className={cn("mr-2 h-4 w-4", syncing && "animate-spin")} />
+            {syncing ? "Syncing..." : "Sync solves now"}
+          </Button>
+          <Button variant="destructive" onClick={handleUnlink} disabled={unlinking || syncing}>
+            <Unlink className="mr-2 h-4 w-4" />
+            {unlinking ? "Unlinking..." : "Unlink handle"}
+          </Button>
+        </div>
         <AnimatePresence>
           {(error || success) && (
             <motion.p

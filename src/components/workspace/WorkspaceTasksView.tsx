@@ -1,11 +1,14 @@
 // src/components/workspace/WorkspaceTasksView.tsx
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useWorkspace, TaskSource } from "@/context/WorkspaceContext";
 import { TaskModeToggle } from "@/components/workspace/TaskModeToggle";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { FutureCodeEditor } from "@/components/workspace/FutureCodeEditor";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Shared view for both /trainee/roadmap and /trainee/squad-tasks.
@@ -15,6 +18,8 @@ import { FutureCodeEditor } from "@/components/workspace/FutureCodeEditor";
  */
 export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource }) {
   const { state, dispatch, activeSheets, fetchSheets, setTaskCompleted } = useWorkspace();
+  const [syncing, setSyncing] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     if (state.task.mode !== initialMode) {
@@ -23,6 +28,31 @@ export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource })
     fetchSheets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  async function handleSync() {
+    setSyncing(true);
+    setSyncFeedback(null);
+    try {
+      const res = await fetch("/api/handles/sync", { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSyncFeedback(data.error ?? "Failed to sync.");
+      } else {
+        await fetchSheets();
+        const count = data.newSubmissions ?? 0;
+        setSyncFeedback(
+          count > 0
+            ? `Synced ${count} new solve${count === 1 ? "" : "s"} from Codeforces!`
+            : "All solves are up to date."
+        );
+      }
+    } catch {
+      setSyncFeedback("Network error while syncing.");
+    } finally {
+      setSyncing(false);
+      setTimeout(() => setSyncFeedback(null), 4500);
+    }
+  }
 
   async function handleToggle(taskId: string, sheetId: string) {
     // TaskList already refuses to fire onToggle for autoTracked (Codeforces) tasks,
@@ -56,10 +86,29 @@ export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource })
           <h1 className="text-2xl font-bold">Tasks</h1>
           <p className="text-muted-foreground">Switch between the global roadmap and your squad&apos;s custom sheets.</p>
         </div>
-        <div className="shrink-0">
-          <TaskModeToggle />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSync}
+            disabled={syncing}
+            className="flex items-center gap-1.5"
+            title="Sync your latest Codeforces solved problems immediately"
+          >
+            <RefreshCw className={cn("h-4 w-4", syncing && "animate-spin")} />
+            {syncing ? "Syncing..." : "Sync Solves"}
+          </Button>
+          <div className="shrink-0">
+            <TaskModeToggle />
+          </div>
         </div>
       </div>
+
+      {syncFeedback && (
+        <div className="rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-sm font-medium text-foreground">
+          {syncFeedback}
+        </div>
+      )}
 
       {state.task.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading sheets...</p>
