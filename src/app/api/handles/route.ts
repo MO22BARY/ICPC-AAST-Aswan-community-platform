@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
+import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
 // GET /api/handles -> list the current user's linked platform handles
 export async function GET() {
@@ -64,7 +65,20 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ platformHandle }, { status: 201 });
+    // Immediately backfill this user's solved-problem history so the dashboard
+    // (Rating Chart / Total Solved / Consistency Heatmap) isn't empty until the
+    // next daily cron run (up to 24h later on the Hobby plan). Best-effort: if
+    // Codeforces is slow/rate-limited, the link itself must still succeed —
+    // the daily cron will catch up on the next run regardless.
+    let syncedNewSubmissions = 0;
+    try {
+      const result = await syncHandleSubmissions(platformHandle);
+      syncedNewSubmissions = result.newSubmissions;
+    } catch (syncErr) {
+      console.error("[LINK_HANDLE_SYNC_ERROR]", syncErr);
+    }
+
+    return NextResponse.json({ platformHandle, syncedNewSubmissions }, { status: 201 });
   } catch (err) {
     // @@unique([platform, handle]) — this CF handle is already linked to a different account.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {

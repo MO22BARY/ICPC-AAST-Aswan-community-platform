@@ -53,7 +53,12 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
       lastSyncedAt: data.platformHandle.lastSyncedAt,
     });
     setInput("");
-    setSuccess(`Linked "${data.platformHandle.handle}" successfully!`);
+    const solvedCount = data.syncedNewSubmissions ?? 0;
+    setSuccess(
+      `Linked "${data.platformHandle.handle}" successfully! Synced ${solvedCount} solved problem${
+        solvedCount === 1 ? "" : "s"
+      } — your dashboard is updating now.`
+    );
     router.refresh();
   }
 
@@ -99,8 +104,9 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          Synced automatically once daily by the Codeforces cron job. Unlinking removes your cached
-          submission history for this handle — you can re-link the same or a different handle anytime.
+          Solved problems were synced immediately when you linked this handle, and refresh automatically
+          once daily via the Codeforces cron job afterwards. Unlinking removes your cached submission
+          history for this handle — you can re-link the same or a different handle anytime.
         </p>
         <Button variant="destructive" onClick={handleUnlink} disabled={unlinking}>
           <Unlink className="mr-2 h-4 w-4" />

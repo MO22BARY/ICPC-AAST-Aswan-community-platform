@@ -11,31 +11,18 @@
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
+//
+// The actual per-handle fetch+upsert logic lives in `src/lib/syncSubmissions.ts`
+// so it can be shared with the immediate on-link sync in `/api/handles` (POST).
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { fetchUserStatus, fetchUserInfo, buildProblemId, buildProblemUrl } from "@/lib/codeforces";
-import { Platform, SubmissionVerdict } from "@prisma/client";
+import { fetchUserInfo } from "@/lib/codeforces";
+import { syncHandleSubmissions } from "@/lib/syncSubmissions";
+import { Platform } from "@prisma/client";
 
 export const dynamic = "force-dynamic"; // never statically cache a cron endpoint
 export const maxDuration = 60; // Vercel function budget for the whole batch
-
-function mapVerdict(cfVerdict?: string): SubmissionVerdict {
-  switch (cfVerdict) {
-    case "OK":
-      return SubmissionVerdict.AC;
-    case "WRONG_ANSWER":
-      return SubmissionVerdict.WA;
-    case "TIME_LIMIT_EXCEEDED":
-      return SubmissionVerdict.TLE;
-    case "RUNTIME_ERROR":
-      return SubmissionVerdict.RE;
-    case "COMPILATION_ERROR":
-      return SubmissionVerdict.CE;
-    default:
-      return SubmissionVerdict.OTHER;
-  }
-}
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -84,38 +71,8 @@ export async function GET(request: NextRequest) {
     // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects CF's rate limit)
     for (const handleRecord of cfHandles) {
       try {
-        const submissions = await fetchUserStatus(handleRecord.handle);
-        const acSubmissions = submissions.filter((s) => s.verdict === "OK");
-
-        for (const sub of acSubmissions) {
-          const contestId = sub.problem.contestId ?? sub.contestId;
-          const problemId = buildProblemId(contestId, sub.problem.index);
-
-          await prisma.submission.upsert({
-            where: {
-              userId_platform_problemId: {
-                userId: handleRecord.userId,
-                platform: Platform.CODEFORCES,
-                problemId,
-              },
-            },
-            update: {}, // immutable once recorded — first AC timestamp wins
-            create: {
-              userId: handleRecord.userId,
-              platformHandleId: handleRecord.id,
-              platform: Platform.CODEFORCES,
-              problemId,
-              problemName: sub.problem.name,
-              problemUrl: buildProblemUrl(contestId, sub.problem.index),
-              problemRating: sub.problem.rating ?? null,
-              tags: sub.problem.tags ?? [],
-              verdict: mapVerdict(sub.verdict),
-              solvedAt: new Date(sub.creationTimeSeconds * 1000),
-            },
-          });
-          summary.newSubmissions++;
-        }
-
+        const { newSubmissions } = await syncHandleSubmissions(handleRecord);
+        summary.newSubmissions += newSubmissions;
         summary.handlesProcessed++;
         await sleep(1500); // stay comfortably under CF's rate limit before the next handle
       } catch (err) {
