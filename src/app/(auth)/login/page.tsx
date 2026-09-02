@@ -9,13 +9,17 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trophy } from "lucide-react";
+import { AswanNavbar } from "@/components/theme/AswanNavbar";
+import { AswanFooter } from "@/components/theme/AswanFooter";
+import { FeluccaEmblem } from "@/components/theme/FeluccaEmblem";
+import { AnkhDivider } from "@/components/theme/AnkhIcon";
+import { User, Lock, Eye, EyeOff } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -43,57 +47,145 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-muted p-4">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="w-full max-w-sm"
-      >
-        <Card>
-          <CardHeader className="items-center text-center">
-            <Trophy className="mb-2 h-8 w-8 text-primary" />
-            <CardTitle>Welcome back</CardTitle>
-            <CardDescription>Sign in to your ICPC AAST Aswan account</CardDescription>
-          </CardHeader>
-          <CardContent>
+    <div className="min-h-screen flex flex-col bg-[#fbf8f2] text-[#3b2413]">
+      <AswanNavbar />
+
+      <main className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:py-12">
+        {/* Header Title */}
+        <div className="text-center mb-4 max-w-md w-full">
+          <h1 className="font-serif text-2xl sm:text-3xl font-extrabold tracking-widest uppercase text-[#382313]">
+            ICPC AAST Aswan
+          </h1>
+          <p className="text-xs font-bold tracking-[0.3em] uppercase text-[#86592f] mt-0.5">
+            Community
+          </p>
+          <AnkhDivider />
+        </div>
+
+        {/* Emblem with Temple Pillars */}
+        <div className="relative mb-2">
+          <FeluccaEmblem className="w-36 h-36 sm:w-44 sm:h-44" showPillars={true} />
+        </div>
+
+        {/* Framed Parchment Login Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="w-full max-w-md"
+        >
+          <div className="bg-[#fffefb] border-2 border-[#caa572] rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+            <div className="text-center">
+              <h2 className="font-serif text-lg sm:text-xl font-bold tracking-wider text-[#382313] uppercase">
+                Login To Your Account
+              </h2>
+            </div>
+
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Username or Email */}
               <div className="space-y-1.5">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                />
+                <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-[#6d4829]">
+                  Username or Email
+                </Label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
+                  <Input
+                    id="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Enter your email"
+                    className="pl-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
+                  />
+                </div>
               </div>
+
+              {/* Password */}
               <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                />
+                <Label htmlFor="password" className="text-xs font-bold uppercase tracking-wider text-[#6d4829]">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="pl-10 pr-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-3 text-[#8a5b2e] hover:text-[#184e60]"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
-              {error && <p className="text-sm text-destructive">{error}</p>}
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Signing in..." : "Sign in"}
+
+              <div className="flex justify-end">
+                <Link
+                  href="/login"
+                  onClick={() => alert("Please contact your Squad Mentor or Community Admin to reset your password.")}
+                  className="text-xs font-semibold text-[#86592f] hover:text-[#184e60] uppercase tracking-wider"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
+
+              {error && (
+                <p className="text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded p-2 text-center">
+                  {error}
+                </p>
+              )}
+
+              <Button
+                type="submit"
+                className="w-full bg-[#184e60] hover:bg-[#123e4d] text-white font-bold uppercase tracking-widest text-sm py-6 rounded-md shadow transition-all"
+                disabled={loading}
+              >
+                {loading ? "Logging in..." : "Login"}
               </Button>
             </form>
-            <p className="mt-4 text-center text-sm text-muted-foreground">
-              Don&apos;t have an account?{" "}
-              <Link href="/register" className="font-medium text-primary underline-offset-4 hover:underline">
-                Register
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
-      </motion.div>
-    </main>
+
+            <div className="text-center pt-2">
+              <p className="text-xs font-semibold text-[#6d4829]">
+                New user?{" "}
+                <Link
+                  href="/register"
+                  className="font-bold text-[#184e60] hover:underline uppercase tracking-wider ml-1"
+                >
+                  Register
+                </Link>
+              </p>
+            </div>
+
+            {/* Social / Platform Integration Badges */}
+            <div className="pt-4 border-t border-[#ebdcc7] text-center space-y-3">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#946c47]">
+                Community Tracking With
+              </p>
+              <div className="flex items-center justify-center gap-6 text-[#5b3b1e]">
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span className="font-bold text-[#1f8acb]">CF</span> Codeforces
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span className="font-bold text-[#333]">GH</span> GitHub
+                </div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold">
+                  <span className="font-bold text-[#b44122]">AC</span> AtCoder
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </main>
+
+      <AswanFooter />
+    </div>
   );
 }

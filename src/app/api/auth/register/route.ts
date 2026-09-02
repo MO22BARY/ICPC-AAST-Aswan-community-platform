@@ -8,6 +8,7 @@ const registerSchema = z.object({
   name: z.string().min(2).max(80),
   email: z.string().email(),
   password: z.string().min(8).max(100),
+  cfHandle: z.string().min(3).max(40).optional().or(z.literal("")),
 });
 
 export async function POST(request: NextRequest) {
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const { name, email, password } = parsed.data;
+    const { name, email, password, cfHandle } = parsed.data;
     const normalizedEmail = email.toLowerCase();
 
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
@@ -31,7 +32,22 @@ export async function POST(request: NextRequest) {
 
     // New signups always land as TRAINEE; promotion to MENTOR/ADMIN is an explicit admin action.
     const user = await prisma.user.create({
-      data: { name, email: normalizedEmail, passwordHash, role: "TRAINEE" },
+      data: {
+        name,
+        email: normalizedEmail,
+        passwordHash,
+        role: "TRAINEE",
+        ...(cfHandle && cfHandle.trim()
+          ? {
+              platformHandles: {
+                create: {
+                  platform: "CODEFORCES",
+                  handle: cfHandle.trim(),
+                },
+              },
+            }
+          : {}),
+      },
       select: { id: true, name: true, email: true, role: true },
     });
 
