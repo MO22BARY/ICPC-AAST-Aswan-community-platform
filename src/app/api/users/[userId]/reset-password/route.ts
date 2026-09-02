@@ -1,0 +1,46 @@
+// src/app/api/users/[userId]/reset-password/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { Role } from "@prisma/client";
+
+// Generates a readable-but-random temporary password, e.g. "swift-falcon-4821"
+function generateTempPassword(): string {
+  const words = [
+    "swift", "brave", "quiet", "sharp", "bold", "calm", "quick", "keen",
+    "falcon", "tiger", "otter", "eagle", "wolf", "lynx", "hawk", "raven",
+  ];
+  const w1 = words[crypto.randomInt(0, words.length)];
+  const w2 = words[crypto.randomInt(0, words.length)];
+  const num = crypto.randomInt(1000, 9999);
+  return `${w1}-${w2}-${num}`;
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: { userId: string } }
+) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  }
+
+  const targetUser = await prisma.user.findUnique({ where: { id: params.userId } });
+  if (!targetUser) {
+    return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+
+  const tempPassword = generateTempPassword();
+  const passwordHash = await bcrypt.hash(tempPassword, 12);
+
+  await prisma.user.update({
+    where: { id: targetUser.id },
+    data: { passwordHash },
+  });
+
+  // Return the plaintext temp password ONCE — it is never stored or logged.
+  return NextResponse.json({ success: true, tempPassword });
+}
