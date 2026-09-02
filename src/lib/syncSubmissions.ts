@@ -38,7 +38,7 @@ export async function syncHandleSubmissions(handleRecord: {
   handle: string;
 }): Promise<{ newSubmissions: number }> {
   const submissions = await fetchUserStatus(handleRecord.handle);
-  const acSubmissions = submissions.filter((s) => s.verdict === "OK");
+  const acSubmissions = submissions.filter((s) => s.verdict === "OK" && s.problem?.index);
 
   // Know in advance which problemIds are already recorded, so we can report
   // an accurate "newly synced" count (Prisma's upsert doesn't tell us
@@ -49,21 +49,29 @@ export async function syncHandleSubmissions(handleRecord: {
   });
   const existingIds = new Set(existing.map((s) => s.problemId));
 
-  let newSubmissions = 0;
-  for (const sub of acSubmissions) {
+  // Sort ascending by time so the earliest AC timestamp is preserved for each problem
+  const sortedAc = [...acSubmissions].sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
+
+  const toCreate: Array<{
+    userId: string;
+    platformHandleId: string;
+    platform: Platform;
+    problemId: string;
+    problemName: string;
+    problemUrl: string;
+    problemRating: number | null;
+    tags: string[];
+    verdict: SubmissionVerdict;
+    solvedAt: Date;
+  }> = [];
+
+  for (const sub of sortedAc) {
     const contestId = sub.problem.contestId ?? sub.contestId;
     const problemId = buildProblemId(contestId, sub.problem.index);
 
-    await prisma.submission.upsert({
-      where: {
-        userId_platform_problemId: {
-          userId: handleRecord.userId,
-          platform: Platform.CODEFORCES,
-          problemId,
-        },
-      },
-      update: {}, // immutable once recorded — first AC timestamp wins
-      create: {
+    if (!existingIds.has(problemId)) {
+      existingIds.add(problemId);
+      toCreate.push({
         userId: handleRecord.userId,
         platformHandleId: handleRecord.id,
         platform: Platform.CODEFORCES,
@@ -74,14 +82,21 @@ export async function syncHandleSubmissions(handleRecord: {
         tags: sub.problem.tags ?? [],
         verdict: mapVerdict(sub.verdict),
         solvedAt: new Date(sub.creationTimeSeconds * 1000),
-      },
-    });
-
-    if (!existingIds.has(problemId)) {
-      newSubmissions++;
-      existingIds.add(problemId); // guard against duplicate problemIds within the same CF response
+      });
     }
   }
 
-  return { newSubmissions };
+  if (toCreate.length > 0) {
+    await prisma.submission.createMany({
+      data: toCreate,
+      skipDuplicates: true,
+    });
+  }
+
+  await prisma.platformHandle.update({
+    where: { id: handleRecord.id },
+    data: { lastSyncedAt: new Date() },
+  });
+
+  return { newSubmissions: toCreate.length };
 }

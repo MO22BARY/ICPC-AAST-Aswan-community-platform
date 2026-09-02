@@ -44,6 +44,8 @@ export async function GET(request: NextRequest) {
     const cfHandles = await prisma.platformHandle.findMany({
       where: { platform: Platform.CODEFORCES },
       select: { id: true, handle: true, userId: true },
+      orderBy: [{ lastSyncedAt: "asc" }],
+      take: 30,
     });
 
     // 2. Bulk-refresh ratings first (single batched call)

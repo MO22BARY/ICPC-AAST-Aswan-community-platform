@@ -16,9 +16,11 @@ export function ConsistencyHeatmap({
   weeks?: number;
 }) {
   const today = new Date();
+  const dayOfWeek = today.getDay(); // 0 = Sunday, 6 = Saturday
+  const totalDays = (weeks - 1) * 7 + (dayOfWeek + 1);
   const days: { date: string; count: number }[] = [];
 
-  for (let i = weeks * 7 - 1; i >= 0; i--) {
+  for (let i = totalDays - 1; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10);

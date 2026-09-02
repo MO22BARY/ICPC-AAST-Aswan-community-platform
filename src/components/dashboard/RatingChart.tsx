@@ -24,7 +24,7 @@ export function RatingChart({ data }: { data: RatingPoint[] }) {
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={data}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-              <XAxis dataKey="date" fontSize={12} />
+              <XAxis dataKey="date" fontSize={12} minTickGap={25} />
               <YAxis fontSize={12} domain={["auto", "auto"]} />
               <Tooltip />
               <Line type="monotone" dataKey="rating" stroke="hsl(221.2 83.2% 53.3%)" strokeWidth={2} dot={false} />

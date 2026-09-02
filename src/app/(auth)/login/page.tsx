@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
+import { signIn, getSession } from "next-auth/react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,14 @@ export default function LoginPage() {
       setError("Invalid email or password.");
       return;
     }
-    router.push("/trainee");
+    const session = await getSession();
+    const destination =
+      session?.user?.role === "ADMIN"
+        ? "/admin"
+        : session?.user?.role === "MENTOR"
+        ? "/mentor"
+        : "/trainee";
+    router.push(destination);
     router.refresh();
   }
 

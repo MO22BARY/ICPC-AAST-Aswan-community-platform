@@ -78,7 +78,8 @@ type TaskAction =
       payload: { global: WorkspaceSheet[]; squad: WorkspaceSheet[] };
     }
   | { type: "TASK/LOAD_ERROR"; payload: string }
-  | { type: "TASK/MARK_TASK_DONE"; payload: { taskId: string; sheetId: string } };
+  | { type: "TASK/MARK_TASK_DONE"; payload: { taskId: string; sheetId: string } }
+  | { type: "TASK/SET_TASK_COMPLETED"; payload: { taskId: string; sheetId: string; isCompleted: boolean } };
 
 type EditorAction =
   | { type: "EDITOR/INIT" }
@@ -120,6 +121,26 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
                 ...sheet,
                 tasks: sheet.tasks.map((t) =>
                   t.id === action.payload.taskId && !t.autoTracked ? { ...t, isCompleted: true } : t
+                ),
+              }
+        );
+      return {
+        ...state,
+        globalSheets: patch(state.globalSheets),
+        squadSheets: patch(state.squadSheets),
+      };
+    }
+    case "TASK/SET_TASK_COMPLETED": {
+      const patch = (sheets: WorkspaceSheet[]) =>
+        sheets.map((sheet) =>
+          sheet.id !== action.payload.sheetId
+            ? sheet
+            : {
+                ...sheet,
+                tasks: sheet.tasks.map((t) =>
+                  t.id === action.payload.taskId && !t.autoTracked
+                    ? { ...t, isCompleted: action.payload.isCompleted }
+                    : t
                 ),
               }
         );
@@ -187,6 +208,7 @@ interface WorkspaceContextValue {
   setActiveSquad: (squadId: string | null) => void;
   fetchSheets: (squadId?: string) => Promise<void>;
   markTaskDone: (taskId: string, sheetId: string) => void;
+  setTaskCompleted: (taskId: string, sheetId: string, isCompleted: boolean) => void;
   activeSheets: WorkspaceSheet[];
 }
 
@@ -232,6 +254,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     dispatch({ slice: "task", action: { type: "TASK/MARK_TASK_DONE", payload: { taskId, sheetId } } });
   }, []);
 
+  const setTaskCompleted = useCallback((taskId: string, sheetId: string, isCompleted: boolean) => {
+    dispatch({
+      slice: "task",
+      action: { type: "TASK/SET_TASK_COMPLETED", payload: { taskId, sheetId, isCompleted } },
+    });
+  }, []);
+
   const activeSheets = useMemo(
     () => (state.task.mode === "GLOBAL" ? state.task.globalSheets : state.task.squadSheets),
     [state.task.mode, state.task.globalSheets, state.task.squadSheets]
@@ -244,6 +273,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setActiveSquad,
     fetchSheets,
     markTaskDone,
+    setTaskCompleted,
     activeSheets,
   };
 

@@ -93,6 +93,10 @@ export function parseCfProblemUrl(url: string): { contestId: number; index: stri
   if (contestMatch) {
     return { contestId: Number(contestMatch[1]), index: contestMatch[2].toUpperCase() };
   }
+  const gymMatch = url.match(/codeforces\.com\/gym\/(\d+)\/problem\/([A-Za-z0-9]+)/i);
+  if (gymMatch) {
+    return { contestId: Number(gymMatch[1]), index: gymMatch[2].toUpperCase() };
+  }
   return null;
 }
 

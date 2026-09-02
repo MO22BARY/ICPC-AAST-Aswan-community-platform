@@ -188,7 +188,16 @@ export function CreateSheetForm({
                 <Input
                   placeholder="https://codeforces.com/problemset/problem/..."
                   value={task.problemUrl}
-                  onChange={(e) => updateTask(index, { problemUrl: e.target.value })}
+                  onChange={(e) => {
+                    const url = e.target.value;
+                    let platform: "CODEFORCES" | "VJUDGE" | "INTERNAL" = "CODEFORCES";
+                    if (url.includes("vjudge.net")) {
+                      platform = "VJUDGE";
+                    } else if (url && !url.includes("codeforces.com")) {
+                      platform = "INTERNAL";
+                    }
+                    updateTask(index, { problemUrl: url, platform });
+                  }}
                   className="col-span-2"
                 />
                 <Input

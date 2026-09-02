@@ -8,7 +8,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Platform } from "@prisma/client";
+import { Platform, Role } from "@prisma/client";
 
 const bodySchema = z.object({ isCompleted: z.boolean() });
 
@@ -22,8 +22,33 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const task = await prisma.task.findUnique({ where: { id: params.taskId } });
+  const task = await prisma.task.findUnique({
+    where: { id: params.taskId },
+    include: {
+      sheet: {
+        select: {
+          visibility: true,
+          squadId: true,
+          squad: { select: { mentorId: true } },
+        },
+      },
+    },
+  });
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
+
+  // If task belongs to a SQUAD sheet, ensure the user has access to that squad
+  if (task.sheet.visibility === "SQUAD") {
+    const isOwnerMentor = session.user.role === Role.MENTOR && task.sheet.squad?.mentorId === session.user.id;
+    const isMemberTrainee = session.user.squadId === task.sheet.squadId;
+    const isAdmin = session.user.role === Role.ADMIN;
+
+    if (!isAdmin && !isOwnerMentor && !isMemberTrainee) {
+      return NextResponse.json(
+        { error: "Forbidden — you do not have access to this squad task" },
+        { status: 403 }
+      );
+    }
+  }
 
   // Codeforces tasks are auto-tracked: "solved" is derived from a real, synced
   // AC submission (see /api/sheets), never from a manual click. Block it here

@@ -53,7 +53,8 @@ export function UsersTable({ initialUsers, squads }: { initialUsers: UserRow[]; 
     setSavingId(null);
 
     if (!res.ok) {
-      alert("Failed to update user.");
+      const data = await res.json().catch(() => ({}));
+      alert(data.error ?? "Failed to update user.");
       return;
     }
 

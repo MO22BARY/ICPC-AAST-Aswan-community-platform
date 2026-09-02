@@ -17,7 +17,36 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const requestedSquadId = searchParams.get("squadId");
-  const effectiveSquadId = requestedSquadId ?? session.user.squadId ?? undefined;
+  let effectiveSquadId: string | undefined = undefined;
+
+  if (requestedSquadId) {
+    if (session.user.role === Role.ADMIN) {
+      effectiveSquadId = requestedSquadId;
+    } else if (session.user.role === Role.MENTOR) {
+      const squad = await prisma.squad.findUnique({
+        where: { id: requestedSquadId },
+        select: { mentorId: true },
+      });
+      if (!squad || squad.mentorId !== session.user.id) {
+        return NextResponse.json(
+          { error: "Forbidden — you do not have access to this squad's sheets" },
+          { status: 403 }
+        );
+      }
+      effectiveSquadId = requestedSquadId;
+    } else {
+      if (session.user.squadId !== requestedSquadId) {
+        return NextResponse.json(
+          { error: "Forbidden — you do not have access to this squad's sheets" },
+          { status: 403 }
+        );
+      }
+      effectiveSquadId = requestedSquadId;
+    }
+  } else {
+    effectiveSquadId = session.user.squadId ?? undefined;
+  }
+
   const userId = session.user.id;
 
   const [globalSheets, squadSheets, solvedCfProblemIds] = await Promise.all([
@@ -135,6 +164,17 @@ export async function POST(request: NextRequest) {
       if (!squad || squad.mentorId !== session.user.id) {
         return NextResponse.json({ error: "You can only create sheets for your own squad" }, { status: 403 });
       }
+    }
+  }
+
+  for (const t of data.tasks) {
+    if (t.platform === "CODEFORCES" && !buildProblemIdFromUrl(t.problemUrl)) {
+      return NextResponse.json(
+        {
+          error: `Task "${t.title}" has an invalid Codeforces URL: "${t.problemUrl}". Please use a valid Codeforces problem URL (e.g. https://codeforces.com/problemset/problem/4/A).`,
+        },
+        { status: 400 }
+      );
     }
   }
 

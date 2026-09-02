@@ -46,7 +46,7 @@ export default function HomePage() {
             <Users className="mb-2 h-6 w-6 text-primary" />
             <CardTitle>Squad Mentorship</CardTitle>
             <CardDescription>
-              Mentors lead dedicated squads, tracking each trainee's consistency and progress.
+              Mentors lead dedicated squads, tracking each trainee&apos;s consistency and progress.
             </CardDescription>
           </CardHeader>
         </Card>

@@ -28,7 +28,7 @@ export default async function MentorDashboardPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">My Squad{squads.length > 1 ? "s" : ""}</h1>
-        <p className="text-muted-foreground">Monitor your trainees' progress and consistency.</p>
+        <p className="text-muted-foreground">Monitor your trainees&apos; progress and consistency.</p>
       </div>
 
       {squads.length === 0 && (

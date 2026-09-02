@@ -24,7 +24,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-
+  if (parsed.data.role && params.userId === session.user.id && parsed.data.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "You cannot remove your own Admin role." }, { status: 400 });
+  }
   if (parsed.data.squadId) {
     const squad = await prisma.squad.findUnique({ where: { id: parsed.data.squadId } });
     if (!squad) {

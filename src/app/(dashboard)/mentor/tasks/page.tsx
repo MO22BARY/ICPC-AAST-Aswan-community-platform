@@ -23,7 +23,7 @@ export default async function MentorTasksPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Squad Tasks</h1>
-          <p className="text-muted-foreground">Custom sheets you've created to target your squad's weaknesses.</p>
+          <p className="text-muted-foreground">Custom sheets you&apos;ve created to target your squad&apos;s weaknesses.</p>
         </div>
         {mySquads.length > 0 ? (
           <CreateSheetForm
