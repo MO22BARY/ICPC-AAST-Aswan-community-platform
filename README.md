@@ -22,7 +22,7 @@
   - **Admin**: overview (community stats), users (role + squad management table), squads (list + create-squad modal), roadmap (GLOBAL sheets list + create-sheet modal).
 - **CI/CD**: `.github/workflows/deploy.yml` exists on disk (lint → type-check → Prisma migrate deploy → Vercel build/deploy) but is currently **untracked in git** — see Known Issues.
 - **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
-- **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`.
+- **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`. Neon database password rotated (Sept 2026) after the connection string was exposed in plaintext chat during setup — `DATABASE_URL` updated on Vercel, verified working end-to-end (login + `/admin` + session all confirmed live post-rotation).
 - **Deployed**: ✅ Live on Vercel, connected to a production Neon PostgreSQL database, with `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `CRON_SECRET` configured as Vercel environment variables.
 - **Production seeded**: ✅ `npm run db:seed` has been run against the production Neon database — a real Admin account (`admin@icpc-aast.com`) plus Mentor/2×Trainee/Squad/Sheets exist live. Verified via direct query: 4 users, 1 squad, 2 sheets, 5 tasks.
 
@@ -30,8 +30,7 @@
 1. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
 2. **Codeforces handle linking UI**: `POST /api/handles` works, but there's no settings page yet for a Trainee to self-link their handle — currently only doable via direct API call or the seed script.
 3. **Password change / profile settings page** — no UI yet for a user to change their own password after seeding/registration.
-4. **Rotate the Neon database password** — the connection string was shared in plaintext in chat twice. **Do this now** from the Neon dashboard (Settings → Reset password), then update `DATABASE_URL` in Vercel's environment variables and redeploy. Standard hygiene after any credential exposure, independent of whether anything bad has happened yet.
-5. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account.
+4. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account.
 
 ## URLs
 - **Production**: https://icpc-aast-aswan-community.vercel.app/
