@@ -2,6 +2,8 @@
 "use client";
 
 import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { signIn, getSession } from "next-auth/react";
 import Link from "next/link";
@@ -14,17 +16,18 @@ import { AswanFooter } from "@/components/theme/AswanFooter";
 import { FeluccaEmblem } from "@/components/theme/FeluccaEmblem";
 import { AnkhDivider } from "@/components/theme/AnkhIcon";
 import { User, Lock, Eye, EyeOff } from "lucide-react";
+import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+  });
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function onSubmit({ email, password }: LoginFormValues) {
     setError(null);
     setLoading(true);
 
@@ -81,7 +84,7 @@ export default function LoginPage() {
               </h2>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {/* Email */}
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-[#6d4829]">
@@ -90,15 +93,14 @@ export default function LoginPage() {
                 <div className="relative">
                   <User className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
                   <Input
+                    {...register("email")}
                     id="email"
                     type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="Enter your email"
                     className="pl-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
                   />
                 </div>
+                {errors.email && <p className="text-xs font-medium text-red-700">{errors.email.message}</p>}
               </div>
 
               {/* Password */}
@@ -109,11 +111,9 @@ export default function LoginPage() {
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
                   <Input
+                    {...register("password")}
                     id="password"
                     type={showPassword ? "text" : "password"}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
                     className="pl-10 pr-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
                   />
@@ -126,6 +126,7 @@ export default function LoginPage() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+                {errors.password && <p className="text-xs font-medium text-red-700">{errors.password.message}</p>}
               </div>
 
               <div className="flex justify-end">
