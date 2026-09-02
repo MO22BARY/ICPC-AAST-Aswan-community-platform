@@ -23,7 +23,7 @@ export function AswanNavbar() {
   return (
     <header className="relative z-40 bg-[#fbf8f2]/95 backdrop-blur-md border-b border-[#e2d5be] shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex h-24 items-center justify-between">
           {/* Hanging Emblem Badge */}
           <div className="flex-shrink-0 -mt-2">
             <AswanLogo />
@@ -60,6 +60,12 @@ export function AswanNavbar() {
               className="text-xs lg:text-sm font-bold uppercase tracking-wider text-[#4a321f] hover:text-[#184e60] transition-colors"
             >
               Scoreboard
+            </Link>
+            <Link
+              href="/#events"
+              className="text-xs lg:text-sm font-bold uppercase tracking-wider text-[#4a321f] hover:text-[#184e60] transition-colors"
+            >
+              Resources
             </Link>
             <Link
               href="/#contact"
@@ -146,6 +152,13 @@ export function AswanNavbar() {
             className="block text-sm font-bold uppercase tracking-wider text-[#4a321f] py-1"
           >
             Scoreboard
+          </Link>
+          <Link
+            href="/#events"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-1 text-sm font-bold uppercase tracking-wider text-[#4a321f]"
+          >
+            Resources
           </Link>
           <Link
             href="/#contact"

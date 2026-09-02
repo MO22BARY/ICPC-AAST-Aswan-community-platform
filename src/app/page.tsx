@@ -6,8 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { AswanNavbar } from "@/components/theme/AswanNavbar";
 import { AswanFooter } from "@/components/theme/AswanFooter";
 import { NubianPattern } from "@/components/theme/NubianPattern";
-import { FeluccaEmblem } from "@/components/theme/FeluccaEmblem";
-import { AnkhDivider } from "@/components/theme/AnkhIcon";
 import { Trophy, Laptop, Users, Brain, ArrowRight } from "lucide-react";
 
 export default function HomePage() {
@@ -19,45 +17,21 @@ export default function HomePage() {
       {/* ========================================================
        * HERO SECTION
        * ======================================================== */}
-      <section className="relative overflow-hidden py-12 lg:py-20">
-        {/* Scenic Nile Aswan Background with Parchment Blend */}
+      <section className="relative overflow-hidden bg-[#efe1c9]">
         <div className="absolute inset-0 z-0">
           <Image
-            src="/images/hero-aswan.jpg"
-            alt="Aswan Nile Landscape"
+            src="/images/aswan-cover.png"
+            alt="ICPC AAST Aswan Community cover"
             fill
             priority
-            className="object-cover object-top opacity-30 blur-[0.5px]"
+            className="object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#fbf8f2]/60 via-[#fbf8f2]/80 to-[#fbf8f2]" />
         </div>
 
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center flex flex-col items-center">
-          {/* Framed Header Box */}
-          <div className="bg-[#fffefb]/90 backdrop-blur-xs border-2 border-[#caa572] rounded-xl px-6 py-6 sm:px-12 sm:py-8 shadow-sm max-w-2xl w-full mb-6">
-            <h1 className="font-serif text-3xl sm:text-5xl font-extrabold tracking-widest text-[#3b2413] uppercase">
-              ICPC AAST Aswan
-            </h1>
-            <p className="text-xs sm:text-sm font-bold tracking-[0.35em] text-[#86592f] uppercase mt-1">
-              Community
-            </p>
-
-            <AnkhDivider />
-
-            <p className="font-serif text-xs sm:text-sm font-bold tracking-[0.25em] text-[#4a301a] uppercase mt-1">
-              Competitive Programming
-            </p>
-          </div>
-
-          {/* Central Circular Emblem */}
-          <div className="my-2">
-            <FeluccaEmblem className="w-48 h-48 sm:w-60 sm:h-60" showPillars={false} />
-          </div>
-
-          {/* Primary Call to Action */}
-          <div className="mt-4">
+        <div className="relative z-10 flex min-h-[360px] items-end justify-center px-4 pb-8 pt-[56%] sm:min-h-[520px] sm:pb-12">
+          <div className="rounded-md bg-[#184e60]/95 p-1 shadow-xl">
             <Link href="/register">
-              <Button className="bg-[#184e60] hover:bg-[#123e4d] text-white font-bold uppercase tracking-widest px-8 py-6 text-sm sm:text-base rounded-md shadow-md hover:shadow-lg transition-all hover:scale-[1.02]">
+              <Button className="rounded-md bg-[#184e60] px-10 py-6 text-sm font-bold uppercase tracking-widest text-white transition-all hover:scale-[1.02] hover:bg-[#123e4d] sm:text-base">
                 Start Coding
               </Button>
             </Link>
@@ -66,12 +40,12 @@ export default function HomePage() {
       </section>
 
       {/* Geometric Nubian Tribal Divider */}
-      <NubianPattern className="w-full my-6" />
+      <NubianPattern className="my-0 w-full" />
 
       {/* ========================================================
        * ABOUT US & MISSION SECTION
        * ======================================================== */}
-      <section id="about" className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="about" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Column: Felucca Community Story */}
           <div className="lg:col-span-5 space-y-6">
@@ -202,7 +176,7 @@ export default function HomePage() {
       {/* ========================================================
        * UPCOMING EVENTS SECTION
        * ======================================================== */}
-      <section id="events" className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="events" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="text-center mb-8">
           <h3 className="font-serif text-2xl sm:text-3xl font-extrabold tracking-widest text-[#382313] uppercase">
             Upcoming Events
