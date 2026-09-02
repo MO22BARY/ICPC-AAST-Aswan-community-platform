@@ -9,7 +9,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { LayoutDashboard, Users, ListChecks, Trophy, LogOut, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Users, ListChecks, Trophy, LogOut, ShieldCheck, Settings } from "lucide-react";
 
 interface NavItem {
   label: string;
@@ -17,21 +17,26 @@ interface NavItem {
   icon: React.ElementType;
 }
 
+const SETTINGS_ITEM: NavItem = { label: "Settings", href: "/settings", icon: Settings };
+
 const NAV_BY_ROLE: Record<string, NavItem[]> = {
   ADMIN: [
     { label: "Overview", href: "/admin", icon: LayoutDashboard },
     { label: "Users", href: "/admin/users", icon: Users },
     { label: "Squads", href: "/admin/squads", icon: ShieldCheck },
     { label: "Global Roadmap", href: "/admin/roadmap", icon: ListChecks },
+    SETTINGS_ITEM,
   ],
   MENTOR: [
     { label: "My Squad", href: "/mentor", icon: LayoutDashboard },
     { label: "Squad Tasks", href: "/mentor/tasks", icon: ListChecks },
+    SETTINGS_ITEM,
   ],
   TRAINEE: [
     { label: "Dashboard", href: "/trainee", icon: LayoutDashboard },
     { label: "Global Roadmap", href: "/trainee/roadmap", icon: ListChecks },
     { label: "Squad Tasks", href: "/trainee/squad-tasks", icon: Users },
+    SETTINGS_ITEM,
   ],
 };
 

@@ -8,18 +8,19 @@
 ## ✅ Completed So Far
 - **Prisma schema** (`prisma/schema.prisma`): `User`, `Squad`, `PlatformHandle`, `Submission`, `Sheet`, `Task`, plus a `TaskProgress` join model and NextAuth's `Account`/`Session`/`VerificationToken` models. Enums: `Role`, `Visibility`, `Platform`, `SubmissionVerdict`.
 - **Database**: migration `20260901165000_init` applied to both the local dev DB and the **production Neon PostgreSQL instance**. `prisma/seed.ts` seeds demo Admin/Mentor/2×Trainee accounts, a sample squad, a GLOBAL roadmap sheet, and a SQUAD sheet — safe to re-run (upsert-based).
-- **Auth**: NextAuth.js credentials provider (`src/lib/auth.ts`), JWT session strategy, `src/middleware.ts` for role-based route guarding (`/admin`, `/mentor`, `/trainee` prefixes), `/api/auth/register` route, and `/login` + `/register` pages.
+- **Auth**: NextAuth.js credentials provider (`src/lib/auth.ts`), JWT session strategy, `src/middleware.ts` for role-based route guarding (`/admin`, `/mentor`, `/trainee`, `/settings` prefixes), `/api/auth/register` route, and `/login` + `/register` pages.
 - **WorkspaceContext** (`src/context/WorkspaceContext.tsx`): reducer-based, slice-isolated state — `task` slice (Global ⇄ Squad toggle, sheet loading, task completion) and a dormant `editor` slice reserved for the future internal C++ evaluator, exposed via `useTaskMode()` and `useCodeEditor()` hooks.
 - **UI primitives** (shadcn-style, hand-written): Button, Card, Badge, Tabs, Progress, Avatar, Input, Label, Select, Dialog — all in `src/components/ui/`.
-- **Dashboard components**: `DashboardShell` (role-aware sidebar nav + sign-out), `SquadCard`, `TaskList` (animated, Framer Motion), `RatingChart` (recharts), `ConsistencyHeatmap` (GitHub-style), `UsersTable` (inline role/squad editing), `CreateSquadForm`, `CreateSheetForm` (shared between Admin/GLOBAL and Mentor/SQUAD sheet creation).
+- **Dashboard components**: `DashboardShell` (role-aware sidebar nav + sign-out + Settings link), `SquadCard`, `TaskList` (animated, Framer Motion), `RatingChart` (recharts), `ConsistencyHeatmap` (GitHub-style), `UsersTable` (inline role/squad editing), `CreateSquadForm`, `CreateSheetForm` (shared between Admin/GLOBAL and Mentor/SQUAD sheet creation), `HandleLinkForm` (self-service Codeforces link/unlink with live verification), `ChangePasswordForm` (self-service password change).
 - **Workspace components**: `TaskModeToggle` (animated Global/Squad switch), `FutureCodeEditor` (inert placeholder wired to the reserved editor slice), `WorkspaceTasksView` (shared view powering both `/trainee/roadmap` and `/trainee/squad-tasks`).
-- **API routes**: `/api/squads` (GET/POST, role-scoped), `/api/sheets` (GET/POST, dual global+squad payload), `/api/tasks/[taskId]/progress` (PATCH, completion toggle), `/api/handles` (GET/POST, Codeforces handle linking with live verification), `/api/users` + `/api/users/[userId]` (Admin-only list/role-assign/squad-assign), `/api/cron/fetch-solves` (secured Vercel Cron job).
+- **API routes**: `/api/squads` (GET/POST, role-scoped), `/api/sheets` (GET/POST, dual global+squad payload), `/api/tasks/[taskId]/progress` (PATCH, completion toggle), `/api/handles` (GET/POST/**DELETE**, Codeforces handle linking with live verification + self-service unlink), `/api/users` + `/api/users/[userId]` (Admin-only list/role-assign/squad-assign), `/api/users/me/password` (**PATCH**, self-service password change with current-password verification), `/api/cron/fetch-solves` (secured Vercel Cron job).
 - **Codeforces client** (`src/lib/codeforces.ts`): isolated fetch wrapper (`fetchUserStatus`, `fetchUserInfo`, `verifyHandleExists`, URL/ID builders) reused by both the cron job and the handle-linking API.
 - **Pages built and wired to real Prisma queries**:
   - Public: landing page, login, register.
   - Trainee: dashboard (rating + consistency), roadmap/squad-tasks (Dual-Task UI).
   - Mentor: dashboard (squad + trainee list), squad detail page, squad-tasks list + create-sheet modal.
   - **Admin**: overview (community stats), users (role + squad management table), squads (list + create-squad modal), roadmap (GLOBAL sheets list + create-sheet modal).
+  - **Settings** (`/settings`, all roles): link/unlink Codeforces handle with live CF-side verification, change own password with current-password check — the two previously-missing self-service flows.
 - **CI/CD**: `.github/workflows/deploy.yml` exists on disk (lint → type-check → Prisma migrate deploy → Vercel build/deploy) but is currently **untracked in git** — see Known Issues.
 - **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
 - **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`. Neon database password rotated (Sept 2026) after the connection string was exposed in plaintext chat during setup — `DATABASE_URL` updated on Vercel, verified working end-to-end (login + `/admin` + session all confirmed live post-rotation).
@@ -28,9 +29,9 @@
 
 ## ⏳ Not Yet Implemented (Recommended Next Steps)
 1. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
-2. **Codeforces handle linking UI**: `POST /api/handles` works, but there's no settings page yet for a Trainee to self-link their handle — currently only doable via direct API call or the seed script.
-3. **Password change / profile settings page** — no UI yet for a user to change their own password after seeding/registration.
-4. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account.
+2. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account. Now self-serviceable via `/settings`.
+3. **Admin-initiated password reset** — if a Mentor/Trainee forgets their password, there's currently no "forgot password" flow or Admin-triggered reset; only self-service change (requires knowing the current password) exists.
+4. **Multi-platform handle support** — `PlatformHandle` schema and `/settings` UI are Codeforces-only for now (`Platform` enum also has `VJUDGE`/`INTERNAL` for future use).
 
 ## URLs
 - **Production**: https://icpc-aast-aswan-community.vercel.app/
@@ -43,8 +44,8 @@
 
 ## User Guide
 1. Register at `/register` → lands as `TRAINEE` by default. Or sign in with a seeded demo account (see below).
-2. Trainee links their Codeforces handle via `POST /api/handles` (no dedicated settings page yet — see Next Steps).
-3. Trainee views `/trainee` for stats, `/trainee/roadmap` for the Global sheet, `/trainee/squad-tasks` for squad-specific tasks — toggled live via the animated switch, no page reload.
+2. Any signed-in user opens `/settings` to link/unlink their Codeforces handle (live-verified against the CF API before saving) and to change their own password (requires the current password).
+3. Trainee views `/trainee` for stats, `/trainee/roadmap` for the Global sheet, `/trainee/squad-tasks` for squad-specific tasks — toggled live via the animated switch, no page reload. A "Link your handle" shortcut appears on `/trainee` straight to `/settings` if no handle is linked yet.
 4. Mentor sees `/mentor` for their squad's trainees, `/mentor/squad/[id]` for per-trainee consistency heatmaps, and `/mentor/tasks` to create custom SQUAD sheets via a modal form.
 5. Admin sees `/admin` for org-wide stats, `/admin/users` to promote/demote roles and assign trainees to squads, `/admin/squads` to create squads and assign mentors, `/admin/roadmap` to create GLOBAL sheets by training level.
 6. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC), syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
@@ -68,4 +69,4 @@
 
 ## Known Issues
 - `npm audit` reports 7 remaining "high" severity advisories, all rooted in `next@14.2.35`'s transitive deps (`postcss`, `glob`, `minimatch`, `@typescript-eslint/*`) — these only resolve on a Next.js 15/16 major upgrade, which is a breaking change outside the explicitly requested "Next.js 14" stack. Flagging for awareness; revisit if/when the project allows a major-version bump.
-- `.github/workflows/deploy.yml` is present on disk but not committed to git (GitHub App permissions) — see Next Steps item #2.
+- `.github/workflows/deploy.yml` is present on disk but not committed to git (GitHub App permissions) — see Next Steps item #1.

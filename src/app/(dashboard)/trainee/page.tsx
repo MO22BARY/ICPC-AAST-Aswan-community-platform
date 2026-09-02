@@ -7,6 +7,9 @@ import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cfRatingToRank, formatDate } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { Link2 } from "lucide-react";
 
 export default async function TraineeDashboardPage() {
   const session = await getServerSession(authOptions);
@@ -49,6 +52,13 @@ export default async function TraineeDashboardPage() {
           </CardHeader>
           <CardContent>
             <p className="text-lg font-semibold">{handle?.handle ?? "Not linked"}</p>
+            {!handle && (
+              <Button asChild size="sm" variant="link" className="h-auto p-0 text-sm">
+                <Link href="/settings">
+                  <Link2 className="mr-1 h-3 w-3" /> Link your handle
+                </Link>
+              </Button>
+            )}
           </CardContent>
         </Card>
         <Card>

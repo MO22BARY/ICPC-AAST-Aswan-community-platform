@@ -58,3 +58,25 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ platformHandle }, { status: 201 });
 }
+
+const unlinkHandleSchema = z.object({
+  platform: z.literal("CODEFORCES"),
+});
+
+// DELETE /api/handles -> unlink the current user's Codeforces handle
+export async function DELETE(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const body = await request.json().catch(() => ({}));
+  const parsed = unlinkHandleSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  await prisma.platformHandle.deleteMany({
+    where: { userId: session.user.id, platform: parsed.data.platform },
+  });
+
+  return NextResponse.json({ success: true });
+}
