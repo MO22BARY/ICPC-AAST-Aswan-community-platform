@@ -20,7 +20,8 @@
   - Trainee: dashboard (rating + consistency), roadmap/squad-tasks (Dual-Task UI).
   - Mentor: dashboard (squad + trainee list), squad detail page, squad-tasks list + create-sheet modal.
   - **Admin**: overview (community stats), users (role + squad management table), squads (list + create-squad modal), roadmap (GLOBAL sheets list + create-sheet modal).
-  - **Settings** (`/settings`, all roles): link/unlink Codeforces handle with live CF-side verification, change own password with current-password check — the two previously-missing self-service flows.
+  - **Settings** (`/settings`, all roles): link/unlink Codeforces handle with live CF-side verification, on-demand solve sync, change own password with current-password check.
+  - **Scoreboard** (`/scoreboard`, all roles): Community leaderboard featuring top 3 podium cards, search, squad filtering, multi-metric sorting (CF rating, total solves, 7-day momentum), and squad-versus-squad comparison table.
   - **Admin → Users** (`/admin/users`): now also includes a **"Reset Password" action per user row** — opens a confirmation dialog, generates a random temporary password (e.g. `swift-falcon-4821`) server-side, sets it immediately, and displays it once (with a copy-to-clipboard button) for the Admin to relay to the user through a secure channel. Covers the "Mentor/Trainee forgot their password" case without any email-provider dependency.
 - **CI/CD**: `.github/workflows/deploy.yml` exists on disk (lint → type-check → Prisma migrate deploy → Vercel build/deploy) but is currently **untracked in git** — see Known Issues.
 - **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
