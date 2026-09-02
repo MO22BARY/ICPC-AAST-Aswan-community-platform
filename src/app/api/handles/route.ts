@@ -2,9 +2,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { verifyHandleExists, fetchUserInfo } from "@/lib/codeforces";
+import { fetchUserInfo } from "@/lib/codeforces";
 
 // GET /api/handles -> list the current user's linked platform handles
 export async function GET() {
@@ -31,32 +32,50 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const exists = await verifyHandleExists(parsed.data.handle);
-  if (!exists) {
+  // Single CF API call: fetchUserInfo also tells us whether the handle exists
+  // (an empty result / CodeforcesApiError means it doesn't), avoiding a second
+  // round-trip to Codeforces that previously doubled our request rate.
+  let info;
+  try {
+    [info] = await fetchUserInfo([parsed.data.handle]);
+  } catch {
+    return NextResponse.json({ error: "This Codeforces handle could not be found." }, { status: 404 });
+  }
+  if (!info) {
     return NextResponse.json({ error: "This Codeforces handle could not be found." }, { status: 404 });
   }
 
-  const [info] = await fetchUserInfo([parsed.data.handle]);
+  try {
+    const platformHandle = await prisma.platformHandle.upsert({
+      where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
+      update: {
+        handle: parsed.data.handle,
+        currentRating: info.rating ?? null,
+        maxRating: info.maxRating ?? null,
+        lastSyncedAt: new Date(),
+      },
+      create: {
+        userId: session.user.id,
+        platform: "CODEFORCES",
+        handle: parsed.data.handle,
+        currentRating: info.rating ?? null,
+        maxRating: info.maxRating ?? null,
+        lastSyncedAt: new Date(),
+      },
+    });
 
-  const platformHandle = await prisma.platformHandle.upsert({
-    where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
-    update: {
-      handle: parsed.data.handle,
-      currentRating: info?.rating ?? null,
-      maxRating: info?.maxRating ?? null,
-      lastSyncedAt: new Date(),
-    },
-    create: {
-      userId: session.user.id,
-      platform: "CODEFORCES",
-      handle: parsed.data.handle,
-      currentRating: info?.rating ?? null,
-      maxRating: info?.maxRating ?? null,
-      lastSyncedAt: new Date(),
-    },
-  });
-
-  return NextResponse.json({ platformHandle }, { status: 201 });
+    return NextResponse.json({ platformHandle }, { status: 201 });
+  } catch (err) {
+    // @@unique([platform, handle]) — this CF handle is already linked to a different account.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json(
+        { error: "This Codeforces handle is already linked to another account." },
+        { status: 409 }
+      );
+    }
+    console.error("[LINK_HANDLE_ERROR]", err);
+    return NextResponse.json({ error: "Something went wrong while linking the handle." }, { status: 500 });
+  }
 }
 
 const unlinkHandleSchema = z.object({
