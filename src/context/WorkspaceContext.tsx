@@ -24,6 +24,9 @@ export interface WorkspaceTask {
   platform: "CODEFORCES" | "VJUDGE" | "INTERNAL";
   rating?: number | null;
   isCompleted: boolean;
+  // true for CODEFORCES tasks: `isCompleted` is derived from a real, synced AC
+  // submission — it can NEVER be toggled by a manual click (see TaskList/markTaskDone).
+  autoTracked: boolean;
 }
 
 export interface WorkspaceSheet {
@@ -106,6 +109,9 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
     case "TASK/LOAD_ERROR":
       return { ...state, isLoading: false, error: action.payload };
     case "TASK/MARK_TASK_DONE": {
+      // autoTracked (Codeforces) tasks are never manually completable — solving
+      // it on Codeforces is what flips isCompleted (via the /api/sheets sync),
+      // so silently ignore any attempt to toggle one here.
       const patch = (sheets: WorkspaceSheet[]) =>
         sheets.map((sheet) =>
           sheet.id !== action.payload.sheetId
@@ -113,7 +119,7 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
             : {
                 ...sheet,
                 tasks: sheet.tasks.map((t) =>
-                  t.id === action.payload.taskId ? { ...t, isCompleted: true } : t
+                  t.id === action.payload.taskId && !t.autoTracked ? { ...t, isCompleted: true } : t
                 ),
               }
         );

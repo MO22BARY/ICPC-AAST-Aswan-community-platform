@@ -7,7 +7,8 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role, Visibility } from "@prisma/client";
+import { Role, Visibility, Platform } from "@prisma/client";
+import { buildProblemIdFromUrl } from "@/lib/codeforces";
 
 // GET /api/sheets?squadId=xxx
 export async function GET(request: NextRequest) {
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
   const effectiveSquadId = requestedSquadId ?? session.user.squadId ?? undefined;
   const userId = session.user.id;
 
-  const [globalSheets, squadSheets] = await Promise.all([
+  const [globalSheets, squadSheets, solvedCfProblemIds] = await Promise.all([
     prisma.sheet.findMany({
       where: { visibility: Visibility.GLOBAL },
       include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
@@ -32,6 +33,17 @@ export async function GET(request: NextRequest) {
           orderBy: { createdAt: "asc" },
         })
       : Promise.resolve([]),
+    // The trainee's real, synced Codeforces AC submissions — the single source of
+    // truth for whether a CODEFORCES task is "solved". A task is NEVER manually
+    // markable as done when it links to Codeforces; it flips automatically the
+    // moment the matching problemId shows up here (synced by /api/handles on
+    // link, and refreshed daily by the cron job).
+    prisma.submission
+      .findMany({
+        where: { userId, platform: Platform.CODEFORCES },
+        select: { problemId: true },
+      })
+      .then((rows) => new Set(rows.map((r) => r.problemId))),
   ]);
 
   const serialize = (sheets: typeof globalSheets, source: "GLOBAL" | "SQUAD") =>
@@ -39,14 +51,31 @@ export async function GET(request: NextRequest) {
       id: sheet.id,
       title: sheet.title,
       source,
-      tasks: sheet.tasks.map((task) => ({
-        id: task.id,
-        title: task.title,
-        problemUrl: task.problemUrl,
-        platform: task.platform,
-        rating: task.rating,
-        isCompleted: task.progress[0]?.isCompleted ?? false,
-      })),
+      tasks: sheet.tasks.map((task) => {
+        if (task.platform === Platform.CODEFORCES) {
+          const problemId = buildProblemIdFromUrl(task.problemUrl);
+          return {
+            id: task.id,
+            title: task.title,
+            problemUrl: task.problemUrl,
+            platform: task.platform,
+            rating: task.rating,
+            // Auto-derived from real Codeforces submissions — solving it on CF is
+            // what marks it done, not a manual click.
+            isCompleted: problemId ? solvedCfProblemIds.has(problemId) : false,
+            autoTracked: true,
+          };
+        }
+        return {
+          id: task.id,
+          title: task.title,
+          problemUrl: task.problemUrl,
+          platform: task.platform,
+          rating: task.rating,
+          isCompleted: task.progress[0]?.isCompleted ?? false,
+          autoTracked: false,
+        };
+      }),
     }));
 
   return NextResponse.json({

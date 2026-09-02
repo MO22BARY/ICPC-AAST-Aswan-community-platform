@@ -77,3 +77,27 @@ export function buildProblemUrl(contestId: number | undefined, index: string): s
 export function buildProblemId(contestId: number | undefined, index: string): string {
   return `${contestId ?? "NA"}${index}`;
 }
+
+/**
+ * Parse a Codeforces problem URL (either the "/problemset/problem/{contestId}/{index}"
+ * or "/contest/{contestId}/problem/{index}" form) back into { contestId, index } so a
+ * Task authored with a plain URL can be matched against a synced Submission's problemId
+ * (see buildProblemId). Returns null if the URL doesn't look like a CF problem link.
+ */
+export function parseCfProblemUrl(url: string): { contestId: number; index: string } | null {
+  const problemsetMatch = url.match(/codeforces\.com\/problemset\/problem\/(\d+)\/([A-Za-z0-9]+)/i);
+  if (problemsetMatch) {
+    return { contestId: Number(problemsetMatch[1]), index: problemsetMatch[2].toUpperCase() };
+  }
+  const contestMatch = url.match(/codeforces\.com\/contest\/(\d+)\/problem\/([A-Za-z0-9]+)/i);
+  if (contestMatch) {
+    return { contestId: Number(contestMatch[1]), index: contestMatch[2].toUpperCase() };
+  }
+  return null;
+}
+
+/** Build the same dedupe id (see buildProblemId) directly from a CF problem URL, or null if unparseable. */
+export function buildProblemIdFromUrl(url: string): string | null {
+  const parsed = parseCfProblemUrl(url);
+  return parsed ? buildProblemId(parsed.contestId, parsed.index) : null;
+}

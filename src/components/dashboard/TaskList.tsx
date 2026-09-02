@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, RefreshCw } from "lucide-react";
 import type { WorkspaceSheet } from "@/context/WorkspaceContext";
 import { cn } from "@/lib/utils";
 
@@ -32,36 +32,61 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
               <Progress value={percent} />
             </CardHeader>
             <CardContent className="space-y-2">
-              {sheet.tasks.map((task) => (
-                <motion.button
-                  key={task.id}
-                  onClick={() => onToggle?.(task.id, sheet.id)}
-                  whileTap={{ scale: 0.98 }}
-                  className={cn(
-                    "flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors",
-                    task.isCompleted ? "bg-emerald-50 dark:bg-emerald-950/30" : "hover:bg-accent"
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    {task.isCompleted ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                    ) : (
-                      <Circle className="h-4 w-4 text-muted-foreground" />
+              {sheet.tasks.map((task) => {
+                // Codeforces tasks are auto-tracked: isCompleted comes straight from a
+                // real synced AC submission, so there's nothing to click here — solving
+                // it on Codeforces (then re-syncing the handle) is what marks it done.
+                const isLocked = task.autoTracked && !task.isCompleted;
+                return (
+                  <motion.button
+                    key={task.id}
+                    onClick={() => !task.autoTracked && onToggle?.(task.id, sheet.id)}
+                    disabled={task.autoTracked}
+                    title={
+                      task.autoTracked
+                        ? task.isCompleted
+                          ? "Solved on Codeforces — auto-detected from your synced submissions"
+                          : "Solve this on Codeforces, then it will be marked done automatically once your handle re-syncs"
+                        : undefined
+                    }
+                    whileTap={task.autoTracked ? undefined : { scale: 0.98 }}
+                    className={cn(
+                      "flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors",
+                      task.isCompleted
+                        ? "bg-emerald-50 dark:bg-emerald-950/30"
+                        : task.autoTracked
+                        ? "cursor-default opacity-80"
+                        : "hover:bg-accent"
                     )}
-                    {task.title}
-                    {task.rating && <Badge variant="outline">{task.rating}</Badge>}
-                  </span>
-                  <a
-                    href={task.problemUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="text-muted-foreground hover:text-primary"
                   >
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </motion.button>
-              ))}
+                    <span className="flex items-center gap-2">
+                      {task.isCompleted ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      ) : isLocked ? (
+                        <RefreshCw className="h-4 w-4 text-muted-foreground" />
+                      ) : (
+                        <Circle className="h-4 w-4 text-muted-foreground" />
+                      )}
+                      {task.title}
+                      {task.rating && <Badge variant="outline">{task.rating}</Badge>}
+                      {task.autoTracked && (
+                        <Badge variant="outline" className="text-[10px] font-normal text-muted-foreground">
+                          Auto-synced from Codeforces
+                        </Badge>
+                      )}
+                    </span>
+                    <a
+                      href={task.problemUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-muted-foreground hover:text-primary"
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                    </a>
+                  </motion.button>
+                );
+              })}
             </CardContent>
           </Card>
         );

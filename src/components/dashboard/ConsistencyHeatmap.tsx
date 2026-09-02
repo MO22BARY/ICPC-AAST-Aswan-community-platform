@@ -37,7 +37,7 @@ export function ConsistencyHeatmap({
       <CardHeader>
         <CardTitle className="text-base">Solving Consistency</CardTitle>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex h-[260px] items-center overflow-x-auto">
         <div className="grid grid-flow-col gap-1" style={{ gridTemplateRows: "repeat(7, 1fr)" }}>
           {days.map((day) => (
             <div

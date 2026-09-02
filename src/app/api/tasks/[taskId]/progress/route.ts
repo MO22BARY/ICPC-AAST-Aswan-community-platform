@@ -8,6 +8,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { Platform } from "@prisma/client";
 
 const bodySchema = z.object({ isCompleted: z.boolean() });
 
@@ -23,6 +24,16 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
 
   const task = await prisma.task.findUnique({ where: { id: params.taskId } });
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
+
+  // Codeforces tasks are auto-tracked: "solved" is derived from a real, synced
+  // AC submission (see /api/sheets), never from a manual click. Block it here
+  // too so this can't be bypassed by calling the API directly.
+  if (task.platform === Platform.CODEFORCES) {
+    return NextResponse.json(
+      { error: "Codeforces tasks are marked done automatically once you solve them on Codeforces — solve it there, then re-sync your handle." },
+      { status: 400 }
+    );
+  }
 
   const progress = await prisma.taskProgress.upsert({
     where: { userId_taskId: { userId: session.user.id, taskId: task.id } },

@@ -25,6 +25,11 @@ export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource })
   }, []);
 
   async function handleToggle(taskId: string, sheetId: string) {
+    // TaskList already refuses to fire onToggle for autoTracked (Codeforces) tasks,
+    // but guard here too in case that ever changes — never PATCH a CF task manually.
+    const task = activeSheets.find((s) => s.id === sheetId)?.tasks.find((t) => t.id === taskId);
+    if (task?.autoTracked) return;
+
     markTaskDone(taskId, sheetId); // optimistic UI update
     await fetch(`/api/tasks/${taskId}/progress`, {
       method: "PATCH",
@@ -35,12 +40,14 @@ export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource })
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Tasks</h1>
           <p className="text-muted-foreground">Switch between the global roadmap and your squad's custom sheets.</p>
         </div>
-        <TaskModeToggle />
+        <div className="shrink-0">
+          <TaskModeToggle />
+        </div>
       </div>
 
       {state.task.isLoading ? (
