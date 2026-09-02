@@ -69,4 +69,7 @@
 
 ## Known Issues
 - `npm audit` reports 7 remaining "high" severity advisories, all rooted in `next@14.2.35`'s transitive deps (`postcss`, `glob`, `minimatch`, `@typescript-eslint/*`) — these only resolve on a Next.js 15/16 major upgrade, which is a breaking change outside the explicitly requested "Next.js 14" stack. Flagging for awareness; revisit if/when the project allows a major-version bump.
+
+## Fixed Bugs (log)
+- **500 on duplicate Codeforces handle link** (found + fixed 2026-09-02): `PlatformHandle` enforces `@@unique([platform, handle])` — one CF handle can only be linked to one platform account. Linking an already-claimed handle threw an unhandled Prisma `P2002` error, surfaced as a raw 500. Now caught and returned as a proper `409 Conflict` with a clear message. Found via a live production test (trying to link the seed's "tourist" handle, already claimed by `trainee1`, onto `trainee2`) — not caught by local build/smoke testing alone, since the seeded local DB has the same pre-existing link. Also removed a redundant Codeforces API call in the same route (previously called both `verifyHandleExists` and `fetchUserInfo`, doubling CF API hits per link attempt).
 - `.github/workflows/deploy.yml` is present on disk but not committed to git (GitHub App permissions) — see Next Steps item #1.
