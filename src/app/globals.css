@@ -59,3 +59,64 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer components {
+  .dashboard-theme {
+    --background: 38 45% 96%;
+    --foreground: 25 44% 15%;
+    --card: 40 100% 99%;
+    --card-foreground: 25 44% 15%;
+    --popover: 40 100% 99%;
+    --popover-foreground: 25 44% 15%;
+    --primary: 193 56% 30%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 38 45% 91%;
+    --secondary-foreground: 25 44% 20%;
+    --muted: 38 35% 92%;
+    --muted-foreground: 27 25% 40%;
+    --accent: 38 46% 89%;
+    --accent-foreground: 25 44% 15%;
+    --border: 36 39% 78%;
+    --input: 36 39% 78%;
+    --ring: 193 56% 30%;
+    background:
+      linear-gradient(180deg, rgba(255, 254, 251, 0.82), rgba(251, 248, 242, 0.96)),
+      url("/images/hero-aswan.jpg") center top / cover fixed;
+    color: hsl(var(--foreground));
+  }
+
+  .dashboard-theme main {
+    position: relative;
+  }
+
+  .dashboard-theme main::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, #caa572 20%, #184e60 50%, #caa572 80%, transparent);
+    opacity: 0.75;
+  }
+
+  .dashboard-theme h1,
+  .dashboard-theme h2,
+  .dashboard-theme h3 {
+    font-family: "Cinzel", "Playfair Display", Georgia, serif;
+    letter-spacing: 0.04em;
+    color: #382313;
+  }
+
+  .dashboard-theme .bg-muted\/40 {
+    background-color: rgba(246, 239, 225, 0.82);
+  }
+
+  .dashboard-theme .rounded-xl.border,
+  .dashboard-theme .rounded-md.border {
+    border-color: #d6be9a;
+    box-shadow: 0 4px 16px rgba(88, 57, 32, 0.06);
+  }
+
+  .dashboard-theme table thead {
+    background-color: rgba(246, 239, 225, 0.82);
+  }
+}

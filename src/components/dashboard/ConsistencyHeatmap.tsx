@@ -35,7 +35,7 @@ export function ConsistencyHeatmap({
   }
 
   return (
-    <Card>
+    <Card className="bg-[#fffdf9]">
       <CardHeader>
         <CardTitle className="text-base">Solving Consistency</CardTitle>
       </CardHeader>

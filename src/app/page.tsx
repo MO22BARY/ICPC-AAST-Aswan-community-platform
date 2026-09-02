@@ -121,7 +121,7 @@ export default function HomePage() {
           </div>
 
           {/* Right Column: 4 Mission Cards */}
-          <div className="lg:col-span-7 space-y-6">
+          <div id="teams" className="lg:col-span-7 space-y-6">
             <h3 className="font-serif text-xl sm:text-2xl font-bold tracking-widest text-[#382313] uppercase text-center lg:text-left">
               Our Mission
             </h3>

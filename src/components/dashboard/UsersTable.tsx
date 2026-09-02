@@ -118,8 +118,9 @@ export function UsersTable({ initialUsers, squads }: { initialUsers: UserRow[]; 
   return (
     <>
       <Card>
-        <CardContent className="p-0">
-          <table className="w-full text-sm">
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full min-w-[720px] text-sm">
+            <caption className="sr-only">Community users and their role and squad assignments</caption>
             <thead className="border-b bg-muted/40">
               <tr>
                 <th className="p-3 text-left font-medium">User</th>

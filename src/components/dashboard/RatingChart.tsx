@@ -11,7 +11,7 @@ export interface RatingPoint {
 
 export function RatingChart({ data }: { data: RatingPoint[] }) {
   return (
-    <Card>
+    <Card className="bg-[#fffdf9]">
       <CardHeader>
         <CardTitle className="text-base">Codeforces Rating Progress</CardTitle>
       </CardHeader>

@@ -21,7 +21,7 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
         const percent = sheet.tasks.length > 0 ? Math.round((completed / sheet.tasks.length) * 100) : 0;
 
         return (
-          <Card key={sheet.id}>
+          <Card key={sheet.id} className="bg-[#fffdf9]">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">{sheet.title}</CardTitle>
@@ -38,28 +38,31 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
                 // it on Codeforces (then re-syncing the handle) is what marks it done.
                 const isLocked = task.autoTracked && !task.isCompleted;
                 return (
-                  <motion.button
+                  <motion.div
                     key={task.id}
-                    onClick={() => !task.autoTracked && onToggle?.(task.id, sheet.id)}
-                    disabled={task.autoTracked}
-                    title={
-                      task.autoTracked
-                        ? task.isCompleted
-                          ? "Solved on Codeforces — auto-detected from your synced submissions"
-                          : "Solve this on Codeforces, then it will be marked done automatically once your handle re-syncs"
-                        : undefined
-                    }
-                    whileTap={task.autoTracked ? undefined : { scale: 0.98 }}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-md border p-3 text-left text-sm transition-colors",
+                      "flex w-full items-center justify-between rounded-md border text-left text-sm transition-colors",
                       task.isCompleted
                         ? "bg-emerald-50 dark:bg-emerald-950/30"
                         : task.autoTracked
                         ? "cursor-default opacity-80"
-                        : "hover:bg-accent"
+                        : "hover:bg-accent",
                     )}
                   >
-                    <span className="flex items-center gap-2">
+                    <motion.button
+                      type="button"
+                      onClick={() => !task.autoTracked && onToggle?.(task.id, sheet.id)}
+                      disabled={task.autoTracked}
+                      title={
+                        task.autoTracked
+                          ? task.isCompleted
+                            ? "Solved on Codeforces — auto-detected from your synced submissions"
+                            : "Solve this on Codeforces, then it will be marked done automatically once your handle re-syncs"
+                          : undefined
+                      }
+                      whileTap={task.autoTracked ? undefined : { scale: 0.98 }}
+                      className="flex min-w-0 flex-1 items-center gap-2 p-3 text-left"
+                    >
                       {task.isCompleted ? (
                         <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                       ) : isLocked ? (
@@ -74,17 +77,18 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
                           Auto-synced from Codeforces
                         </Badge>
                       )}
-                    </span>
+                    </motion.button>
                     <a
                       href={task.problemUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="text-muted-foreground hover:text-primary"
+                      aria-label={`Open ${task.title}`}
+                      className="mr-3 shrink-0 rounded-sm p-1 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       <ExternalLink className="h-4 w-4" />
                     </a>
-                  </motion.button>
+                  </motion.div>
                 );
               })}
             </CardContent>

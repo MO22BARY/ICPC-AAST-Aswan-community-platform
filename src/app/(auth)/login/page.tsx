@@ -82,10 +82,10 @@ export default function LoginPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Username or Email */}
+              {/* Email */}
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-[#6d4829]">
-                  Username or Email
+                  Email
                 </Label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
@@ -121,6 +121,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-3.5 top-3 text-[#8a5b2e] hover:text-[#184e60]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>

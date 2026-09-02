@@ -100,6 +100,8 @@ export function AswanNavbar() {
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="text-[#4a321f] hover:text-[#184e60] p-2"
               aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -109,7 +111,7 @@ export function AswanNavbar() {
 
       {/* Mobile Drawer Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-[#fbf8f2] border-b border-[#e2d5be] px-4 pt-2 pb-6 space-y-3">
+        <div id="mobile-navigation" className="md:hidden bg-[#fbf8f2] border-b border-[#e2d5be] px-4 pt-2 pb-6 space-y-3">
           <Link
             href="/"
             onClick={() => setMobileMenuOpen(false)}

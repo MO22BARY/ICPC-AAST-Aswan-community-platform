@@ -5,7 +5,7 @@ import { NubianPattern } from "./NubianPattern";
 
 export function AswanFooter() {
   return (
-    <footer className="relative bg-[#f6efe1] text-[#4a321f] mt-16 pt-6 pb-12 border-t border-[#e2d5be]">
+    <footer id="contact" className="relative bg-[#f6efe1] text-[#4a321f] mt-16 pt-6 pb-12 border-t border-[#e2d5be]">
       {/* Top Nubian geometric border */}
       <NubianPattern className="w-full mb-8" />
 

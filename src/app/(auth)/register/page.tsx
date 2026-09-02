@@ -13,12 +13,11 @@ import { AswanNavbar } from "@/components/theme/AswanNavbar";
 import { AswanFooter } from "@/components/theme/AswanFooter";
 import { FeluccaEmblem } from "@/components/theme/FeluccaEmblem";
 import { AnkhDivider } from "@/components/theme/AnkhIcon";
-import { User, Mail, Lock, Trophy, Hash } from "lucide-react";
+import { User, Mail, Lock, Trophy } from "lucide-react";
 
 export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [studentId, setStudentId] = useState("");
   const [cfHandle, setCfHandle] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -123,24 +122,6 @@ export default function RegisterPage() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g. Omar Ahmed"
-                    className="pl-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
-                  />
-                </div>
-              </div>
-
-              {/* Student ID / University ID */}
-              <div className="space-y-1.5">
-                <Label htmlFor="studentId" className="text-xs font-bold uppercase tracking-wider text-[#6d4829]">
-                  Student ID / University ID <span className="text-[10px] text-muted-foreground">(Optional)</span>
-                </Label>
-                <div className="relative">
-                  <Hash className="absolute left-3.5 top-3 h-4 w-4 text-[#8a5b2e]" />
-                  <Input
-                    id="studentId"
-                    type="text"
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    placeholder="e.g. 21100234"
                     className="pl-10 bg-[#faf6ee] border-[#dfcaab] focus-visible:ring-[#184e60] text-sm text-[#3b2413]"
                   />
                 </div>

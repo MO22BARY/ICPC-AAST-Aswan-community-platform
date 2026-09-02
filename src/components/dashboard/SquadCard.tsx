@@ -13,7 +13,7 @@ export interface SquadCardData {
 
 export function SquadCard({ squad }: { squad: SquadCardData }) {
   return (
-    <Card>
+    <Card className="bg-[#fffdf9]">
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle className="text-lg">{squad.name}</CardTitle>

@@ -134,9 +134,9 @@ export function DashboardShell({ session, children }: { session: Session; childr
   );
 
   return (
-    <div className="flex min-h-screen flex-col md:flex-row">
+    <div className="dashboard-theme flex min-h-screen flex-col md:flex-row">
       {/* Mobile top bar — hamburger trigger, only rendered below `md`. */}
-      <header className="flex items-center justify-between border-b bg-muted/40 p-4 md:hidden">
+      <header className="flex items-center justify-between border-b border-[#e2d5be] bg-[#f6efe1]/90 p-4 md:hidden">
         <span className="flex items-center gap-2 font-bold">
           <Trophy className="h-5 w-5 text-primary" />
           ICPC AAST
@@ -152,7 +152,7 @@ export function DashboardShell({ session, children }: { session: Session; childr
       </header>
 
       {/* Desktop sidebar — static column, always visible at `md` and up. */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r bg-muted/40 p-4 md:flex">{sidebarContent}</aside>
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e2d5be] bg-[#f6efe1]/90 p-4 md:flex">{sidebarContent}</aside>
 
       {/* Mobile sidebar — off-canvas drawer + backdrop, only mounted below `md`. */}
       <div
