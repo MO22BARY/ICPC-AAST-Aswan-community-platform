@@ -34,7 +34,7 @@
 5. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account.
 
 ## URLs
-- **Production**: deployed on Vercel (see your Vercel project dashboard for the exact `*.vercel.app` domain or custom domain).
+- **Production**: https://icpc-aast-aswan-community.vercel.app/
 - **GitHub**: https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform
 - **Database**: Neon PostgreSQL (production), local Postgres 17 for dev/testing.
 
@@ -62,9 +62,10 @@
 
 ## Deployment
 - **Platform**: Vercel.
-- **Status**: ✅ Live — deployed, connected to production Neon database, migrations applied.
+- **Domain**: https://icpc-aast-aswan-community.vercel.app/
+- **Status**: ✅ Live — deployed, connected to production Neon database, migrations applied, seeded, `NEXTAUTH_URL` aligned to the domain above.
 - **Tech Stack**: Next.js 14.2.35 + TypeScript + Tailwind + shadcn/ui + Framer Motion + Prisma 5 + NextAuth.js 4.
-- **Last Updated**: 2026-09-01
+- **Last Updated**: 2026-09-02
 
 ## Known Issues
 - `npm audit` reports 7 remaining "high" severity advisories, all rooted in `next@14.2.35`'s transitive deps (`postcss`, `glob`, `minimatch`, `@typescript-eslint/*`) — these only resolve on a Next.js 15/16 major upgrade, which is a breaking change outside the explicitly requested "Next.js 14" stack. Flagging for awareness; revisit if/when the project allows a major-version bump.
