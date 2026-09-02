@@ -5,31 +5,56 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { AswanNavbar } from "@/components/theme/AswanNavbar";
 import { AswanFooter } from "@/components/theme/AswanFooter";
-import { NubianPattern } from "@/components/theme/NubianPattern";
 import { Trophy, Laptop, Users, Brain, ArrowRight } from "lucide-react";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#fbf8f2] text-[#362214] selection:bg-[#184e60] selection:text-white">
+    <div
+      className="min-h-screen flex flex-col bg-[#f6ecda] text-[#362214] selection:bg-[#184e60] selection:text-white"
+      style={{ backgroundImage: "url('/images/parchment-background.png')" }}
+    >
       {/* Top Navigation */}
       <AswanNavbar />
 
       {/* ========================================================
        * HERO SECTION
        * ======================================================== */}
-      <section className="relative overflow-hidden bg-[#efe1c9]">
-        <div className="absolute inset-0 z-0">
+      <div className="h-[31px] w-full overflow-hidden bg-[#f6ecda]">
+        <Image
+          src="/images/nubian-banner.png"
+          alt=""
+          width={1021}
+          height={62}
+          className="h-[31px] w-full object-cover object-top"
+          aria-hidden="true"
+        />
+      </div>
+      <section className="relative overflow-hidden bg-[#d4b899]">
+        <div className="relative z-0 h-[235px] sm:h-[320px] lg:h-[390px]">
           <Image
-            src="/images/aswan-cover.png"
-            alt="ICPC AAST Aswan Community cover"
+            src="/images/nile-hero.png"
+            alt="Aswan Nile landscape with the community felucca"
             fill
             priority
             className="object-cover object-center"
           />
+          <div className="absolute inset-0 bg-[#3e2515]/20" />
         </div>
 
-        <div className="relative z-10 flex min-h-[360px] items-end justify-center px-4 pb-8 pt-[56%] sm:min-h-[520px] sm:pb-12">
-          <div className="rounded-md bg-[#184e60]/95 p-1 shadow-xl">
+        <div className="relative z-10 -mt-20 flex flex-col items-center px-4 pb-10 sm:-mt-28 lg:-mt-36">
+          <div className="w-full max-w-5xl border border-[#eadbc1] bg-[#fffefb]/90 px-5 py-6 text-center shadow-xl backdrop-blur-sm sm:px-10 sm:py-8">
+            <h1 className="font-serif text-3xl font-extrabold tracking-[0.08em] text-[#3b2413] uppercase sm:text-5xl lg:text-6xl">
+              ICPC AAST Aswan
+            </h1>
+            <p className="mt-1 text-sm font-bold tracking-[0.35em] text-[#86592f] uppercase sm:text-lg">
+              Community
+            </p>
+            <div className="mx-auto my-3 h-px max-w-xl bg-[#9b7042]" />
+            <p className="font-serif text-sm font-bold tracking-[0.2em] text-[#4a301a] uppercase sm:text-lg">
+              Competitive Programming
+            </p>
+          </div>
+          <div className="mt-[-1.5rem] rounded-md bg-[#184e60]/95 p-1 shadow-xl sm:mt-[-1.75rem]">
             <Link href="/register">
               <Button className="rounded-md bg-[#184e60] px-10 py-6 text-sm font-bold uppercase tracking-widest text-white transition-all hover:scale-[1.02] hover:bg-[#123e4d] sm:text-base">
                 Start Coding
@@ -40,7 +65,16 @@ export default function HomePage() {
       </section>
 
       {/* Geometric Nubian Tribal Divider */}
-      <NubianPattern className="my-0 w-full" />
+      <div className="h-[31px] w-full overflow-hidden bg-[#f6ecda]">
+        <Image
+          src="/images/nubian-banner.png"
+          alt=""
+          width={1021}
+          height={62}
+          className="h-[31px] w-full object-cover object-top"
+          aria-hidden="true"
+        />
+      </div>
 
       {/* ========================================================
        * ABOUT US & MISSION SECTION
