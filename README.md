@@ -31,8 +31,9 @@
 ## ⏳ Not Yet Implemented (Recommended Next Steps)
 1. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
 2. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account. Now self-serviceable via `/settings`.
-3. **Self-service "forgot password" via email** — the Admin-initiated reset (above) now covers the "forgot password" case operationally, but there is still no email-based self-service flow (user clicks "Forgot password?" on `/login`, gets a reset link by email, sets a new password themselves without an Admin). Building this requires adding a third-party email provider (e.g. Resend/SendGrid/Mailgun) — none is currently configured anywhere in the project (`.env.example` has no SMTP/email vars). Deferred until confirmed needed, since it means a new external dependency + API token.
-4. **Multi-platform handle support** — `PlatformHandle` schema and `/settings` UI are Codeforces-only for now (`Platform` enum also has `VJUDGE`/`INTERNAL` for future use).
+3. **Multi-platform handle support** — `PlatformHandle` schema and `/settings` UI are Codeforces-only for now (`Platform` enum also has `VJUDGE`/`INTERNAL` for future use).
+
+> **Note**: Self-service "forgot password via email" (a `/login` → "Forgot password?" → email reset link flow) was considered and explicitly **not built** per product decision — the Admin-initiated reset (`/admin/users` → Reset Password) fully covers the "user forgot their password" case without adding a third-party email provider dependency. Revisit only if a real need for user-initiated (no-Admin) self-recovery emerges.
 
 ## URLs
 - **Production**: https://icpc-aast-aswan-community.vercel.app/
