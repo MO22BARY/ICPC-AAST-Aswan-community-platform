@@ -24,13 +24,14 @@
 - **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
 - **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`.
 - **Deployed**: ✅ Live on Vercel, connected to a production Neon PostgreSQL database, with `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `CRON_SECRET` configured as Vercel environment variables.
+- **Production seeded**: ✅ `npm run db:seed` has been run against the production Neon database — a real Admin account (`admin@icpc-aast.com`) plus Mentor/2×Trainee/Squad/Sheets exist live. Verified via direct query: 4 users, 1 squad, 2 sheets, 5 tasks.
 
 ## ⏳ Not Yet Implemented (Recommended Next Steps)
-1. **Run `npm run db:seed` against production** — seeds a real Admin login (`admin@icpc-aast.com` / `Password123!`). **Change this password immediately after first login.** Not yet run against Neon from this session — do this next so you have an Admin account to sign in with.
-2. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
-3. **Codeforces handle linking UI**: `POST /api/handles` works, but there's no settings page yet for a Trainee to self-link their handle — currently only doable via direct API call or the seed script.
-4. **Password change / profile settings page** — no UI yet for a user to change their own password after seeding/registration.
-5. **Rotate the Neon database password** if the connection string was ever shared in plaintext outside a secure channel (standard hygiene after any credential exposure).
+1. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
+2. **Codeforces handle linking UI**: `POST /api/handles` works, but there's no settings page yet for a Trainee to self-link their handle — currently only doable via direct API call or the seed script.
+3. **Password change / profile settings page** — no UI yet for a user to change their own password after seeding/registration.
+4. **Rotate the Neon database password** — the connection string was shared in plaintext in chat twice. **Do this now** from the Neon dashboard (Settings → Reset password), then update `DATABASE_URL` in Vercel's environment variables and redeploy. Standard hygiene after any credential exposure, independent of whether anything bad has happened yet.
+5. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account.
 
 ## URLs
 - **Production**: deployed on Vercel (see your Vercel project dashboard for the exact `*.vercel.app` domain or custom domain).
@@ -49,7 +50,7 @@
 5. Admin sees `/admin` for org-wide stats, `/admin/users` to promote/demote roles and assign trainees to squads, `/admin/squads` to create squads and assign mentors, `/admin/roadmap` to create GLOBAL sheets by training level.
 6. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC), syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
 
-### Demo accounts (after running `npm run db:seed`)
+### Demo accounts (seeded — ✅ live on production now)
 | Role | Email | Password |
 |---|---|---|
 | Admin | `admin@icpc-aast.com` | `Password123!` |
@@ -57,7 +58,7 @@
 | Trainee | `trainee1@icpc-aast.com` | `Password123!` |
 | Trainee | `trainee2@icpc-aast.com` | `Password123!` |
 
-**⚠️ Change these passwords before any real users register, or delete/reset these accounts once real Admin/Mentor accounts are set up.**
+**⚠️ These credentials work on the live deployed site right now. Log in as Admin and change this password immediately, before any real users register, or delete/reset these accounts once real Admin/Mentor accounts are set up.**
 
 ## Deployment
 - **Platform**: Vercel.
