@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
+export const maxDuration = 30; // link involves an immediate CF submission-history sync; give it headroom
+
 // GET /api/handles -> list the current user's linked platform handles
 export async function GET() {
   const session = await getServerSession(authOptions);
