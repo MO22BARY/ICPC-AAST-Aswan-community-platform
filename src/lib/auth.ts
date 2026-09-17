@@ -58,7 +58,7 @@ export const authOptions: NextAuthOptions = {
       return session;
     },
   },
-  secret: process.env.NEXTAUTH_SECRET,
+  secret: process.env.NEXTAUTH_SECRET || "icpc-aast-aswan-super-secret-key-3000",
 };
 
 /** Role hierarchy helper — ADMIN implicitly satisfies MENTOR/TRAINEE-gated checks where relevant */
