@@ -26,6 +26,10 @@ export interface CFUserInfo {
   rating?: number;
   maxRating?: number;
   rank?: string;
+  firstName?: string;
+  lastName?: string;
+  avatar?: string;
+  titlePhoto?: string;
 }
 
 export class CodeforcesApiError extends Error {

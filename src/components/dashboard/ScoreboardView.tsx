@@ -335,12 +335,12 @@ export function ScoreboardView({
                                   href={`https://codeforces.com/profile/${trainee.cfHandle}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-xs hover:underline"
+                                  className={cn("inline-flex items-center gap-1 font-mono font-bold text-xs hover:underline", rankInfo.colorClass)}
                                 >
                                   {trainee.cfHandle}
-                                  <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                                  <ExternalLink className="h-3 w-3 opacity-60" />
                                 </a>
-                                <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0", rankInfo.colorClass)}>
+                                <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 font-medium", rankInfo.colorClass)}>
                                   {rankInfo.title}
                                 </Badge>
                               </div>

@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Session } from "next-auth";
@@ -20,6 +21,8 @@ import {
   Settings,
   Menu,
   X,
+  ExternalLink,
+  Code2,
 } from "lucide-react";
 
 interface NavItem {
@@ -61,28 +64,45 @@ export function DashboardShell({ session, children }: { session: Session; childr
   const navItems = NAV_BY_ROLE[role] ?? [];
   const initials = session.user.name?.slice(0, 2).toUpperCase() ?? "US";
 
-  // Mobile drawer state — the sidebar is a fixed-width column on desktop but an
-  // off-canvas slide-in drawer below the `md` breakpoint (there just isn't room
-  // for a permanent 256px rail next to real content on a phone screen).
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
 
-  // Close the drawer automatically whenever the route changes (e.g. after
-  // tapping a nav link) so it never stays open covering the new page.
   useEffect(() => {
     setIsMobileNavOpen(false);
   }, [pathname]);
 
+  const roleBadgeColor =
+    role === "ADMIN"
+      ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+      : role === "MENTOR"
+      ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
+      : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
+
   const sidebarContent = (
     <>
-      <div className="mb-6 flex items-center justify-between gap-2 px-2 font-bold">
-        <span className="flex items-center gap-2">
-          <Trophy className="h-5 w-5 shrink-0 text-primary" />
-          ICPC AAST
-        </span>
+      <div className="mb-6 flex items-center justify-between gap-2 px-2">
+        <Link href="/" className="flex items-center gap-2.5 group">
+          <div className="relative h-8 w-8 rounded-lg overflow-hidden border border-sky-500/30 bg-slate-900 flex items-center justify-center">
+            <Image
+              src="/images/aswan-badge.png"
+              alt="ICPC Aswan"
+              fill
+              sizes="32px"
+              className="object-contain p-0.5"
+            />
+          </div>
+          <div className="flex flex-col">
+            <span className="text-sm font-extrabold tracking-tight text-white group-hover:text-sky-400 transition-colors">
+              ICPC <span className="text-sky-400">AAST</span>
+            </span>
+            <span className="text-[9px] uppercase tracking-wider text-slate-400 -mt-0.5">
+              Aswan Platform
+            </span>
+          </div>
+        </Link>
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className="md:hidden text-slate-400 hover:text-white"
           onClick={() => setIsMobileNavOpen(false)}
           aria-label="Close menu"
         >
@@ -90,7 +110,10 @@ export function DashboardShell({ session, children }: { session: Session; childr
         </Button>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1">
+      <nav className="flex flex-1 flex-col gap-1.5">
+        <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          Navigation
+        </div>
         {navItems.map((item) => {
           const active = pathname === item.href;
           const Icon = item.icon;
@@ -99,31 +122,44 @@ export function DashboardShell({ session, children }: { session: Session; childr
               key={item.href}
               href={item.href}
               className={cn(
-                "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent"
+                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150",
+                active
+                  ? "bg-sky-500/15 text-sky-300 border border-sky-500/30 shadow-xs"
+                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
               )}
             >
-              <Icon className="h-4 w-4 shrink-0" />
+              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-sky-400" : "text-slate-500")} />
               <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
+
+        <div className="pt-4 px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+          External
+        </div>
+        <Link
+          href="/"
+          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors"
+        >
+          <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
+          <span className="truncate">Public Portal</span>
+        </Link>
       </nav>
 
-      <div className="flex items-center gap-3 rounded-md border p-3">
-        <Avatar className="shrink-0">
-          <AvatarFallback>{initials}</AvatarFallback>
+      <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 mt-auto">
+        <Avatar className="h-9 w-9 shrink-0 border border-slate-700 bg-slate-800 text-sky-400">
+          <AvatarFallback className="bg-slate-800 text-xs font-bold text-sky-300">{initials}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1 overflow-hidden">
-          <p className="truncate text-sm font-medium">{session.user.name}</p>
-          <Badge variant="secondary" className="mt-0.5">
+          <p className="truncate text-xs font-semibold text-slate-200">{session.user.name}</p>
+          <Badge variant="outline" className={cn("mt-0.5 text-[9px] font-bold px-1.5 py-0", roleBadgeColor)}>
             {role}
           </Badge>
         </div>
         <Button
           variant="ghost"
           size="icon"
-          className="shrink-0"
+          className="shrink-0 text-slate-400 hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
           onClick={() => signOut({ callbackUrl: "/login" })}
           title="Sign out"
         >
@@ -134,30 +170,33 @@ export function DashboardShell({ session, children }: { session: Session; childr
   );
 
   return (
-    <div className="dashboard-theme flex min-h-screen flex-col md:flex-row">
-      {/* Mobile top bar — hamburger trigger, only rendered below `md`. */}
-      <header className="flex items-center justify-between border-b border-[#e2d5be] bg-[#f6efe1]/90 p-4 md:hidden">
-        <span className="flex items-center gap-2 font-bold">
-          <Trophy className="h-5 w-5 text-primary" />
-          ICPC AAST
-        </span>
+    <div className="dashboard-theme flex min-h-screen flex-col md:flex-row bg-[#080c14] text-slate-100">
+      {/* Mobile top bar */}
+      <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/90 p-4 backdrop-blur-xl md:hidden">
+        <Link href="/" className="flex items-center gap-2 font-bold text-white">
+          <Trophy className="h-5 w-5 text-sky-400" />
+          <span>ICPC AAST Aswan</span>
+        </Link>
         <Button
           variant="ghost"
           size="icon"
           onClick={() => setIsMobileNavOpen(true)}
           aria-label="Open menu"
+          className="text-slate-300"
         >
           <Menu className="h-5 w-5" />
         </Button>
       </header>
 
-      {/* Desktop sidebar — static column, always visible at `md` and up. */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#e2d5be] bg-[#f6efe1]/90 p-4 md:flex">{sidebarContent}</aside>
+      {/* Desktop sidebar */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800/80 bg-slate-950/70 backdrop-blur-xl p-4 md:flex">
+        {sidebarContent}
+      </aside>
 
-      {/* Mobile sidebar — off-canvas drawer + backdrop, only mounted below `md`. */}
+      {/* Mobile sidebar */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-black/50 transition-opacity md:hidden",
+          "fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity md:hidden",
           isMobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"
         )}
         onClick={() => setIsMobileNavOpen(false)}
@@ -165,14 +204,16 @@ export function DashboardShell({ session, children }: { session: Session; childr
       />
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r bg-background p-4 shadow-lg transition-transform md:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-slate-950 p-4 shadow-2xl transition-transform md:hidden",
           isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
         {sidebarContent}
       </aside>
 
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-[#080c14]">
+        {children}
+      </main>
     </div>
   );
 }

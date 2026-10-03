@@ -146,7 +146,7 @@ export function CreateSheetForm({
 
           {visibility === "GLOBAL" && (
             <div className="space-y-1.5">
-              <Label>Training Level</Label>
+              <Label>Training Group</Label>
               <Select value={level} onValueChange={setLevel}>
                 <SelectTrigger className="w-40">
                   <SelectValue />
@@ -154,7 +154,7 @@ export function CreateSheetForm({
                 <SelectContent>
                   {[1, 2, 3, 4, 5].map((lvl) => (
                     <SelectItem key={lvl} value={String(lvl)}>
-                      Level {lvl}
+                      Group {lvl}
                     </SelectItem>
                   ))}
                 </SelectContent>

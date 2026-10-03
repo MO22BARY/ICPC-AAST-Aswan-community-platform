@@ -7,9 +7,14 @@ import { Providers } from "@/components/providers";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "ICPC AAST Aswan | Competitive Programming Community",
+  title: "ICPC AAST Aswan Community Platform",
   description:
-    "The training hub for ICPC AAST Aswan — squads, roadmaps, and Codeforces-tracked progress for competitive programmers.",
+    "Competitive programming training hub for ICPC AAST Aswan — squads, roadmaps, and Codeforces-tracked progress.",
+  openGraph: {
+    title: "ICPC AAST Aswan Community Platform",
+    description:
+      "Competitive programming training hub for ICPC AAST Aswan — squads, roadmaps, and Codeforces-tracked progress.",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

@@ -1,0 +1,67 @@
+// src/components/codeforces/CodeforcesApp.tsx
+"use client";
+
+import React, { useState } from "react";
+import { CodeforcesNavbar, NavTab } from "./CodeforcesNavbar";
+import { CodeforcesSidebar } from "./CodeforcesSidebar";
+import { CodeforcesMainStream } from "./CodeforcesMainStream";
+import { CodeforcesFooter } from "./CodeforcesFooter";
+import { useCFTheme } from "@/context/CodeforcesThemeContext";
+
+export function CodeforcesApp() {
+  const [activeTab, setActiveTab] = useState<NavTab>("HOME");
+  const [searchQuery, setSearchQuery] = useState("");
+  const { theme } = useCFTheme();
+
+  return (
+    <div
+      className={`min-h-screen flex flex-col font-sans transition-colors ${
+        theme === "classic"
+          ? "bg-[#f5f5f5] text-[#222222]"
+          : "bg-[#0d0e12] text-zinc-100"
+      }`}
+    >
+      {/* Codeforces Header Navigation */}
+      <CodeforcesNavbar
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+      />
+
+      {/* Main 2-Column Codeforces Container */}
+      <main className="flex-1 max-w-[1240px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
+        <div className="flex flex-col lg:flex-row gap-5">
+          {/* Left / Center Stream (approx 75% width on desktop) */}
+          <section className="flex-1 min-w-0">
+            <CodeforcesMainStream
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              searchQuery={searchQuery}
+              onOpenSubmitWithProblem={(problemId) => {
+                setActiveTab("SUBMIT");
+              }}
+            />
+          </section>
+
+          {/* Right Sidebar (.roundbox widgets, approx 25% width on desktop) */}
+          <aside className="w-full lg:w-[280px] xl:w-[310px] shrink-0">
+            <CodeforcesSidebar
+              onOpenSubmit={() => setActiveTab("CONTESTS")}
+              onNavigateTab={(tab) => {
+                setActiveTab(tab);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            />
+          </aside>
+        </div>
+      </main>
+
+      {/* Codeforces Authentic Footer */}
+      <CodeforcesFooter />
+    </div>
+  );
+}

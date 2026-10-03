@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Playfair+Display:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -6,48 +6,48 @@
 
 @layer base {
   :root {
+    --background: 222.2 47% 7%;
+    --foreground: 210 40% 98%;
+    --card: 222.2 47% 10%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222.2 47% 10%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 199 89% 48%;
+    --primary-foreground: 210 40% 98%;
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217.2 32.6% 15%;
+    --muted-foreground: 215 20.2% 65.1%;
+    --accent: 38 92% 50%;
+    --accent-foreground: 222.2 47.4% 11.2%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217.2 32.6% 18%;
+    --input: 217.2 32.6% 18%;
+    --ring: 199 89% 48%;
+    --radius: 0.75rem;
+  }
+
+  .light {
     --background: 0 0% 100%;
     --foreground: 222.2 84% 4.9%;
     --card: 0 0% 100%;
     --card-foreground: 222.2 84% 4.9%;
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
-    --primary: 221.2 83.2% 53.3%;
+    --primary: 199 89% 48%;
     --primary-foreground: 210 40% 98%;
     --secondary: 210 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
     --muted: 210 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
+    --accent: 38 92% 50%;
     --accent-foreground: 222.2 47.4% 11.2%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
     --border: 214.3 31.8% 91.4%;
     --input: 214.3 31.8% 91.4%;
-    --ring: 221.2 83.2% 53.3%;
-    --radius: 0.75rem;
-  }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 224.3 76.3% 48%;
+    --ring: 199 89% 48%;
   }
 }
 
@@ -57,31 +57,37 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: "rlig" 1, "calt" 1;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', monospace;
   }
 }
 
 @layer components {
   .dashboard-theme {
-    --background: 38 45% 96%;
-    --foreground: 25 44% 15%;
-    --card: 40 100% 99%;
-    --card-foreground: 25 44% 15%;
-    --popover: 40 100% 99%;
-    --popover-foreground: 25 44% 15%;
-    --primary: 193 56% 30%;
+    --background: 224 71% 4%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 8%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 8%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 199 89% 48%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 38 45% 91%;
-    --secondary-foreground: 25 44% 20%;
-    --muted: 38 35% 92%;
-    --muted-foreground: 27 25% 40%;
-    --accent: 38 46% 89%;
-    --accent-foreground: 25 44% 15%;
-    --border: 36 39% 78%;
-    --input: 36 39% 78%;
-    --ring: 193 56% 30%;
-    background:
-      linear-gradient(180deg, rgba(255, 254, 251, 0.82), rgba(251, 248, 242, 0.96)),
-      url("/images/hero-aswan.jpg") center top / cover fixed;
+    --secondary: 217 33% 15%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 13%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 38 92% 50%;
+    --accent-foreground: 0 0% 10%;
+    --border: 217 33% 16%;
+    --input: 217 33% 16%;
+    --ring: 199 89% 48%;
+    background-color: #080c14;
+    background-image: 
+      radial-gradient(at 15% 15%, rgba(14, 165, 233, 0.08) 0px, transparent 50%),
+      radial-gradient(at 85% 85%, rgba(245, 158, 11, 0.05) 0px, transparent 50%);
     color: hsl(var(--foreground));
   }
 
@@ -93,30 +99,52 @@
     content: "";
     position: absolute;
     inset: 0 0 auto;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, #caa572 20%, #184e60 50%, #caa572 80%, transparent);
-    opacity: 0.75;
-  }
-
-  .dashboard-theme h1,
-  .dashboard-theme h2,
-  .dashboard-theme h3 {
-    font-family: "Cinzel", "Playfair Display", Georgia, serif;
-    letter-spacing: 0.04em;
-    color: #382313;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(14, 165, 233, 0.4) 30%, rgba(245, 158, 11, 0.5) 70%, transparent);
+    opacity: 0.8;
   }
 
   .dashboard-theme .bg-muted\/40 {
-    background-color: rgba(246, 239, 225, 0.82);
+    background-color: rgba(15, 23, 42, 0.6);
   }
 
   .dashboard-theme .rounded-xl.border,
   .dashboard-theme .rounded-md.border {
-    border-color: #d6be9a;
-    box-shadow: 0 4px 16px rgba(88, 57, 32, 0.06);
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
   }
 
   .dashboard-theme table thead {
-    background-color: rgba(246, 239, 225, 0.82);
+    background-color: rgba(15, 23, 42, 0.8);
+  }
+
+  /* Codeforces Theme Configurations */
+  .cf-theme-classic {
+    background-color: #f7f7f7;
+    color: #222222;
+  }
+
+  .cf-theme-classic .bg-white {
+    background-color: #ffffff;
+  }
+
+  .cf-theme-classic a {
+    color: #0000ee;
+  }
+
+  .cf-theme-classic a:hover {
+    color: #0000ee;
+    text-decoration: underline;
+  }
+
+  .cf-theme-dark {
+    background-color: #121214;
+    color: #e4e4e7;
+  }
+
+  .cf-theme-dark .dark\:bg-zinc-900 {
+    background-color: #18181b;
   }
 }

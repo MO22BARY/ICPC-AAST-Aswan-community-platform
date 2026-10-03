@@ -139,6 +139,14 @@ class InMemoryPrismaStore {
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
+    {
+      id: "sq_pharaohs",
+      name: "Pharaohs of Code",
+      description: "Advanced division focused on Div1/Div2 CF contests and DP mastery.",
+      mentorId: "usr_mentor",
+      createdAt: new Date("2026-01-02"),
+      updatedAt: new Date("2026-01-02"),
+    },
   ];
 
   platformHandles: MockPlatformHandle[] = [
@@ -349,6 +357,21 @@ function createModelHandler(modelName: string) {
           members,
         };
       }
+      if (modelName === "task") {
+        const task = mockStore.tasks.find((t) => t.id === where.id);
+        if (!task) return null;
+        const sheet = mockStore.sheets.find((s) => s.id === task.sheetId);
+        const squad = sheet?.squadId ? mockStore.squads.find((sq) => sq.id === sheet.squadId) : null;
+        return {
+          ...task,
+          sheet: sheet
+            ? {
+                ...sheet,
+                squad: squad ? { mentorId: squad.mentorId } : null,
+              }
+            : null,
+        };
+      }
       if (modelName === "platformHandle") {
         const userId = where.userId_platform?.userId ?? where.userId;
         const platform = where.userId_platform?.platform ?? where.platform;
@@ -387,10 +410,22 @@ function createModelHandler(modelName: string) {
         let list = mockStore.users;
         if (where.role) list = list.filter((u) => u.role === where.role);
         if (where.squadId) list = list.filter((u) => u.squadId === where.squadId);
+        
+        // Handle Scoreboard 7-day query
+        const gte = args?.select?.submissions?.where?.solvedAt?.gte;
+        const gteTime = gte ? new Date(gte).getTime() : 0;
+
         return list.map((u) => {
           const squad = mockStore.squads.find((s) => s.id === u.squadId);
-          const platformHandles = mockStore.platformHandles.filter((p) => p.userId === u.id);
-          const submissions = mockStore.submissions.filter((s) => s.userId === u.id);
+          let platformHandles = mockStore.platformHandles.filter((p) => p.userId === u.id);
+          if (args?.select?.platformHandles?.where?.platform) {
+            platformHandles = platformHandles.filter((p) => p.platform === args.select.platformHandles.where.platform);
+          }
+          const allUserSubmissions = mockStore.submissions.filter((s) => s.userId === u.id);
+          const filteredSubmissions = gteTime
+            ? allUserSubmissions.filter((s) => new Date(s.solvedAt).getTime() >= gteTime)
+            : allUserSubmissions;
+
           return {
             id: u.id,
             name: u.name,
@@ -399,8 +434,8 @@ function createModelHandler(modelName: string) {
             squadId: u.squadId,
             squad: squad ? { id: squad.id, name: squad.name } : null,
             platformHandles,
-            submissions,
-            _count: { submissions: submissions.length },
+            submissions: filteredSubmissions,
+            _count: { submissions: allUserSubmissions.length },
           };
         });
       }
@@ -408,6 +443,7 @@ function createModelHandler(modelName: string) {
       if (modelName === "squad") {
         let list = mockStore.squads;
         if (where.mentorId) list = list.filter((s) => s.mentorId === where.mentorId);
+        if (where.id && where.id !== "__none__") list = list.filter((s) => s.id === where.id);
         return list.map((s) => {
           const mentor = mockStore.users.find((u) => u.id === s.mentorId);
           const members = mockStore.users
@@ -440,12 +476,17 @@ function createModelHandler(modelName: string) {
         if (where.visibility) list = list.filter((s) => s.visibility === where.visibility);
         if (where.level) list = list.filter((s) => s.level === where.level);
         if (where.squadId) list = list.filter((s) => s.squadId === where.squadId);
+        
+        const progressUserId = args?.include?.tasks?.include?.progress?.where?.userId;
+
         return list.map((sh) => {
           const tasks = mockStore.tasks
             .filter((t) => t.sheetId === sh.id)
             .map((t) => ({
               ...t,
-              progress: mockStore.taskProgress.filter((tp) => tp.taskId === t.id),
+              progress: mockStore.taskProgress.filter(
+                (tp) => tp.taskId === t.id && (!progressUserId || tp.userId === progressUserId)
+              ),
             }));
           return {
             ...sh,
@@ -457,7 +498,19 @@ function createModelHandler(modelName: string) {
       if (modelName === "submission") {
         let list = mockStore.submissions;
         if (where.userId) list = list.filter((s) => s.userId === where.userId);
+        if (where.platform) list = list.filter((s) => s.platform === where.platform);
+        if (where.solvedAt?.gte) {
+          const gteTime = new Date(where.solvedAt.gte).getTime();
+          list = list.filter((s) => new Date(s.solvedAt).getTime() >= gteTime);
+        }
         return list.map((s) => ({ ...s }));
+      }
+
+      if (modelName === "platformHandle") {
+        let list = mockStore.platformHandles;
+        if (where.userId) list = list.filter((p) => p.userId === where.userId);
+        if (where.platform) list = list.filter((p) => p.platform === where.platform);
+        return list.map((p) => ({ ...p }));
       }
 
       if (modelName === "task") {
@@ -541,7 +594,68 @@ function createModelHandler(modelName: string) {
         return { ...newSheet, tasks: mockStore.tasks.filter((t) => t.sheetId === id) };
       }
 
+      if (modelName === "taskProgress") {
+        const newTp: MockTaskProgress = {
+          id: `tp_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          userId: data.userId,
+          taskId: data.taskId,
+          isCompleted: !!data.isCompleted,
+          completedAt: data.completedAt ? new Date(data.completedAt) : null,
+        };
+        mockStore.taskProgress.push(newTp);
+        return { ...newTp };
+      }
+
+      if (modelName === "submission") {
+        const newSub: MockSubmission = {
+          id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          userId: data.userId,
+          platformHandleId: data.platformHandleId,
+          platform: data.platform ?? Platform.CODEFORCES,
+          problemId: data.problemId,
+          problemName: data.problemName,
+          problemUrl: data.problemUrl ?? null,
+          problemRating: data.problemRating ?? null,
+          tags: data.tags ?? [],
+          verdict: data.verdict ?? SubmissionVerdict.AC,
+          solvedAt: data.solvedAt ? new Date(data.solvedAt) : new Date(),
+          createdAt: new Date(),
+        };
+        mockStore.submissions.push(newSub);
+        return { ...newSub };
+      }
+
       return { id, ...data };
+    },
+
+    async createMany(args: any) {
+      const data = args?.data ?? [];
+      const items = Array.isArray(data) ? data : [data];
+      if (modelName === "submission") {
+        for (const item of items) {
+          const exists = mockStore.submissions.some(
+            (s) => s.userId === item.userId && s.platform === item.platform && s.problemId === item.problemId
+          );
+          if (!exists || !args?.skipDuplicates) {
+            mockStore.submissions.push({
+              id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+              userId: item.userId,
+              platformHandleId: item.platformHandleId,
+              platform: item.platform,
+              problemId: item.problemId,
+              problemName: item.problemName,
+              problemUrl: item.problemUrl ?? null,
+              problemRating: item.problemRating ?? null,
+              tags: item.tags ?? [],
+              verdict: item.verdict ?? SubmissionVerdict.AC,
+              solvedAt: item.solvedAt ? new Date(item.solvedAt) : new Date(),
+              createdAt: new Date(),
+            });
+          }
+        }
+        return { count: items.length };
+      }
+      return { count: 0 };
     },
 
     async update(args: any) {
@@ -560,11 +674,74 @@ function createModelHandler(modelName: string) {
           return { ...sq };
         }
       }
+      if (modelName === "platformHandle") {
+        const ph = mockStore.platformHandles.find(
+          (p) =>
+            p.id === where.id ||
+            (where.userId_platform &&
+              p.userId === where.userId_platform.userId &&
+              p.platform === where.userId_platform.platform)
+        );
+        if (ph) {
+          Object.assign(ph, data);
+          return { ...ph };
+        }
+      }
+      if (modelName === "taskProgress") {
+        const userId = where.userId_taskId?.userId ?? where.userId;
+        const taskId = where.userId_taskId?.taskId ?? where.taskId;
+        const tp = mockStore.taskProgress.find((p) => p.userId === userId && p.taskId === taskId);
+        if (tp) {
+          Object.assign(tp, data);
+          return { ...tp };
+        }
+      }
       return data;
     },
 
     async upsert(args: any) {
       const { where, create, update } = args;
+      if (modelName === "taskProgress") {
+        const userId = where.userId_taskId?.userId ?? where.userId;
+        const taskId = where.userId_taskId?.taskId ?? where.taskId;
+        const tp = mockStore.taskProgress.find((p) => p.userId === userId && p.taskId === taskId);
+        if (tp) {
+          Object.assign(tp, update);
+          return { ...tp };
+        }
+        const newTp: MockTaskProgress = {
+          id: `tp_${Date.now()}`,
+          userId: create.userId ?? userId,
+          taskId: create.taskId ?? taskId,
+          isCompleted: !!create.isCompleted,
+          completedAt: create.completedAt ? new Date(create.completedAt) : null,
+        };
+        mockStore.taskProgress.push(newTp);
+        return { ...newTp };
+      }
+      if (modelName === "platformHandle") {
+        const userId = where.userId_platform?.userId ?? where.userId;
+        const platform = where.userId_platform?.platform ?? where.platform;
+        const ph = mockStore.platformHandles.find(
+          (p) => (!userId || p.userId === userId) && (!platform || p.platform === platform)
+        );
+        if (ph) {
+          Object.assign(ph, update);
+          return { ...ph };
+        }
+        const newPh: MockPlatformHandle = {
+          id: `ph_${Date.now()}`,
+          userId: create.userId ?? userId,
+          platform: create.platform ?? platform ?? Platform.CODEFORCES,
+          handle: create.handle,
+          currentRating: create.currentRating ?? null,
+          maxRating: create.maxRating ?? null,
+          lastSyncedAt: create.lastSyncedAt ? new Date(create.lastSyncedAt) : new Date(),
+          createdAt: new Date(),
+        };
+        mockStore.platformHandles.push(newPh);
+        return { ...newPh };
+      }
       const existing = await this.findUnique({ where });
       if (existing) {
         return this.update({ where, data: update });
@@ -575,10 +752,27 @@ function createModelHandler(modelName: string) {
     async delete(args: any) {
       return {};
     },
+
+    async deleteMany(args: any) {
+      const where = args?.where ?? {};
+      if (modelName === "platformHandle") {
+        const initialCount = mockStore.platformHandles.length;
+        mockStore.platformHandles = mockStore.platformHandles.filter(
+          (p) =>
+            !(
+              (!where.userId || p.userId === where.userId) &&
+              (!where.platform || p.platform === where.platform)
+            )
+        );
+        return { count: initialCount - mockStore.platformHandles.length };
+      }
+      return { count: 0 };
+    },
   };
 }
 
 let realPrismaClient: PrismaClient | null = null;
+let dbConnectionFailed = false;
 
 if (process.env.DATABASE_URL) {
   try {
@@ -586,6 +780,7 @@ if (process.env.DATABASE_URL) {
       log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
     });
   } catch (e) {
+    dbConnectionFailed = true;
     console.warn("[AI Studio] Failed to initialize PrismaClient — using mock store");
   }
 }
@@ -616,11 +811,23 @@ export const prisma = new Proxy({} as PrismaClient, {
           get(mTarget, op: string | symbol) {
             if (typeof op === "string" && typeof realModel[op] === "function") {
               return async (...args: any[]) => {
+                if (dbConnectionFailed) {
+                  if (typeof (mTarget as any)[op] === "function") {
+                    return await (mTarget as any)[op](...args);
+                  }
+                  return null;
+                }
                 try {
                   return await realModel[op](...args);
                 } catch (err: any) {
-                  // Fall back to mock store if database is unreachable or offline
-                  console.warn(`[AI Studio] Database operation ${prop}.${op} failed, falling back to mock:`, err?.message || err);
+                  // If database is unreachable, flag it so subsequent operations are instant
+                  if (
+                    err?.message?.includes("Can't reach database server") ||
+                    err?.code === "P1001" ||
+                    err?.code === "P1000"
+                  ) {
+                    dbConnectionFailed = true;
+                  }
                   if (typeof (mTarget as any)[op] === "function") {
                     return await (mTarget as any)[op](...args);
                   }
