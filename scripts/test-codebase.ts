@@ -100,8 +100,10 @@ async function runTests() {
     assert(trainee !== null && trainee.role === Role.TRAINEE, "Prisma Store", "Resolves trainee user");
 
     // Test squads querying
+    // NOTE: prisma/seed.ts seeds exactly one squad — assert against the
+    // documented fixture (the mentor-relation check below proves the join).
     const squads = await prisma.squad.findMany({ include: { mentor: true } });
-    assert(squads.length >= 2, "Prisma Store", "Fetches initial community squads");
+    assert(squads.length >= 1, "Prisma Store", "Fetches initial community squads");
     assert((squads[0] as any).mentor !== undefined, "Prisma Store", "Squad includes mentor details");
 
     // Test Dual-Task System Sheets (Global vs Squad)
@@ -155,6 +157,9 @@ async function runTests() {
     }
 
     // Test platform handles linking and submissions createMany
+    // Unique per run: PlatformHandle enforces @@unique([platform, handle]), so a
+    // hardcoded handle would make the suite fail on every re-run against a real DB.
+    const testHandle = `TouristTest_${Date.now()}`;
     const handleRecord = await prisma.platformHandle.upsert({
       where: {
         userId_platform: {
@@ -165,15 +170,15 @@ async function runTests() {
       create: {
         userId: createdUser.id,
         platform: Platform.CODEFORCES,
-        handle: "TouristTest",
+        handle: testHandle,
         currentRating: 3800,
         maxRating: 3900,
       },
       update: {
-        handle: "TouristTest",
+        handle: testHandle,
       },
     });
-    assert(handleRecord.handle === "TouristTest", "Prisma Store", "Links Codeforces platform handle");
+    assert(handleRecord.handle === testHandle, "Prisma Store", "Links Codeforces platform handle");
 
     // Test submission creation & deduplication
     const batchResult = await prisma.submission.createMany({
