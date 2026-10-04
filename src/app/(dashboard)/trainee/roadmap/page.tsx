@@ -1,6 +1,6 @@
 // src/app/(dashboard)/trainee/roadmap/page.tsx
-import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
+import { redirect } from "next/navigation";
 
 export default function TraineeRoadmapPage() {
-  return <WorkspaceTasksView initialMode="GLOBAL" />;
+  redirect("/trainee");
 }

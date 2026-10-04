@@ -36,23 +36,17 @@ const SETTINGS_ITEM: NavItem = { label: "Settings", href: "/settings", icon: Set
 
 const NAV_BY_ROLE: Record<string, NavItem[]> = {
   ADMIN: [
-    { label: "Overview", href: "/admin", icon: LayoutDashboard },
-    { label: "Users", href: "/admin/users", icon: Users },
-    { label: "Squads", href: "/admin/squads", icon: ShieldCheck },
-    { label: "Global Roadmap", href: "/admin/roadmap", icon: ListChecks },
+    { label: "Community Settings", href: "/admin", icon: ShieldCheck },
     SCOREBOARD_ITEM,
     SETTINGS_ITEM,
   ],
   MENTOR: [
-    { label: "My Squad", href: "/mentor", icon: LayoutDashboard },
-    { label: "Squad Tasks", href: "/mentor/tasks", icon: ListChecks },
+    { label: "My Group", href: "/mentor", icon: LayoutDashboard },
     SCOREBOARD_ITEM,
     SETTINGS_ITEM,
   ],
   TRAINEE: [
     { label: "Dashboard", href: "/trainee", icon: LayoutDashboard },
-    { label: "Global Roadmap", href: "/trainee/roadmap", icon: ListChecks },
-    { label: "Squad Tasks", href: "/trainee/squad-tasks", icon: Users },
     SCOREBOARD_ITEM,
     SETTINGS_ITEM,
   ],

@@ -124,7 +124,7 @@ export function ScoreboardView({
           </TabsTrigger>
           <TabsTrigger value="squads" className="flex items-center gap-1.5">
             <ShieldCheck className="h-4 w-4" />
-            Squads
+            Groups
           </TabsTrigger>
         </TabsList>
 
@@ -236,13 +236,13 @@ export function ScoreboardView({
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">Squad:</span>
+                <span className="text-xs text-muted-foreground">Group:</span>
                 <Select value={selectedSquad} onValueChange={setSelectedSquad}>
                   <SelectTrigger className="w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">All Squads</SelectItem>
+                    <SelectItem value="all">All Groups</SelectItem>
                     {squads.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name}
@@ -277,7 +277,7 @@ export function ScoreboardView({
                     <tr>
                       <th className="w-12 p-3 text-center font-medium">#</th>
                       <th className="p-3 text-left font-medium">Trainee</th>
-                      <th className="p-3 text-left font-medium">Squad</th>
+                      <th className="p-3 text-left font-medium">Group</th>
                       <th className="p-3 text-left font-medium">Codeforces Handle</th>
                       <th className="p-3 text-right font-medium">Rating</th>
                       <th className="p-3 text-right font-medium">7 Days</th>
@@ -390,14 +390,14 @@ export function ScoreboardView({
         </TabsContent>
 
         {/* ========================================================
-         * SQUADS TAB
+         * GROUPS TAB
          * ======================================================== */}
         <TabsContent value="squads" className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Squad Rankings</CardTitle>
+              <CardTitle className="text-base">Group Rankings</CardTitle>
               <CardDescription>
-                Squads ranked by combined problem solves and average member rating.
+                Training groups ranked by combined problem solves and average member rating.
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
@@ -406,7 +406,7 @@ export function ScoreboardView({
                   <thead className="border-b bg-muted/40">
                     <tr>
                       <th className="w-12 p-3 text-center font-medium">#</th>
-                      <th className="p-3 text-left font-medium">Squad</th>
+                      <th className="p-3 text-left font-medium">Group</th>
                       <th className="p-3 text-left font-medium">Mentor</th>
                       <th className="p-3 text-right font-medium">Trainees</th>
                       <th className="p-3 text-right font-medium">Avg Rating</th>
@@ -470,7 +470,7 @@ export function ScoreboardView({
                     {sortedSquads.length === 0 && (
                       <tr>
                         <td colSpan={6} className="p-8 text-center text-sm text-muted-foreground">
-                          No squads created yet.
+                          No groups created yet.
                         </td>
                       </tr>
                     )}

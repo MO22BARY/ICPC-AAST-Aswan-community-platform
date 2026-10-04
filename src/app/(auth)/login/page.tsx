@@ -4,8 +4,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { signIn, getSession } from "next-auth/react";
+import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
@@ -14,7 +13,6 @@ import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import {
   Sun,
   Moon,
-  Search,
   AlertCircle,
   Sparkles,
   Lock,
@@ -22,10 +20,10 @@ import {
   ArrowRight,
   ShieldCheck,
   CheckCircle2,
+  Zap,
 } from "lucide-react";
 
 export default function LoginPage() {
-  const router = useRouter();
   const { theme, toggleTheme } = useCFTheme();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -50,26 +48,58 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  async function onSubmit({ email, password }: LoginFormValues) {
+  async function handleLogin(emailValue: string, passwordValue: string) {
     setError(null);
     setLoading(true);
 
-    const res = await signIn("credentials", { redirect: false, email, password });
+    try {
+      const res = await signIn("credentials", {
+        redirect: false,
+        email: emailValue.trim(),
+        password: passwordValue,
+      });
 
-    setLoading(false);
-    if (res?.error) {
-      setError("Invalid handle/email or password.");
-      return;
+      if (res?.error) {
+        setLoading(false);
+        setError("Invalid handle/email or password. Please verify your credentials.");
+        return;
+      }
+
+      // Check session to determine appropriate destination
+      let destination = "/trainee";
+      try {
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+        const sessionData = await sessionRes.json();
+        if (sessionData?.user?.role === "ADMIN") {
+          destination = "/admin";
+        } else if (sessionData?.user?.role === "MENTOR") {
+          destination = "/mentor";
+        } else {
+          destination = "/trainee";
+        }
+      } catch {
+        const lower = emailValue.toLowerCase();
+        if (lower.includes("admin")) destination = "/admin";
+        else if (lower.includes("mentor")) destination = "/mentor";
+      }
+
+      // Use full navigation to ensure session cookies are synced with Next.js server components
+      window.location.href = destination;
+    } catch {
+      setLoading(false);
+      setError("An unexpected network error occurred. Please try again.");
     }
-    const session = await getSession();
-    const destination =
-      session?.user?.role === "ADMIN"
-        ? "/admin"
-        : session?.user?.role === "MENTOR"
-        ? "/mentor"
-        : "/trainee";
-    router.push(destination);
-    router.refresh();
+  }
+
+  async function onSubmit({ email, password }: LoginFormValues) {
+    await handleLogin(email, password);
+  }
+
+  // Quick 1-click login helper
+  async function quickLogin(email: string, pass: string) {
+    setValue("email", email);
+    setValue("password", pass);
+    await handleLogin(email, pass);
   }
 
   return (
@@ -150,8 +180,9 @@ export default function LoginPage() {
           <section className="flex-1 w-full max-w-2xl mx-auto">
             <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
               {/* Iconic Codeforces Header */}
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight">
+              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight flex items-center justify-between">
                 <span>→ Fill in the form to login into Codeforces</span>
+                <span className="text-[11px] font-mono text-gray-500">ICPC AAST Aswan</span>
               </div>
 
               <div className="p-5 sm:p-7 space-y-5 text-xs">
@@ -162,47 +193,59 @@ export default function LoginPage() {
                   </div>
                 )}
 
-                {/* Quick Demo Access Bar */}
-                <div className="p-3 rounded border border-amber-300 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/30 space-y-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Instant Demo Accounts (Click to Autofill)</span>
+                {/* Quick 1-Click Access Bar */}
+                <div className="p-3.5 rounded border border-amber-300 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/30 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Instant 1-Click Demo Login</span>
+                    </div>
+                    <span className="text-[10px] text-amber-700 dark:text-amber-400 font-mono">
+                      Click any role to enter instantly
+                    </span>
                   </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
                     <button
                       type="button"
-                      onClick={() => {
-                        setValue("email", "trainee1@icpc-aast.com");
-                        setValue("password", "Password123!");
-                      }}
-                      className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-amber-500 rounded text-left transition-colors cursor-pointer"
+                      disabled={loading}
+                      onClick={() => quickLogin("trainee1@icpc-aast.com", "Password123!")}
+                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-emerald-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
                     >
-                      <div className="font-bold text-amber-700 dark:text-amber-400">Trainee User</div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
+                        <span>Trainee User</span>
+                        <Zap className="w-3 h-3 text-emerald-500" />
+                      </div>
                       <div className="text-[10px] text-gray-500 truncate">trainee1@icpc-aast.com</div>
+                      <div className="text-[9px] text-emerald-600 font-sans mt-0.5">Click to Login »</div>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setValue("email", "mentor@icpc-aast.com");
-                        setValue("password", "Password123!");
-                      }}
-                      className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-amber-500 rounded text-left transition-colors cursor-pointer"
+                      disabled={loading}
+                      onClick={() => quickLogin("mentor@icpc-aast.com", "Password123!")}
+                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-blue-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
                     >
-                      <div className="font-bold text-blue-700 dark:text-sky-400">Mentor User</div>
+                      <div className="font-bold text-blue-700 dark:text-sky-400 flex items-center justify-between">
+                        <span>Mentor User</span>
+                        <Zap className="w-3 h-3 text-sky-500" />
+                      </div>
                       <div className="text-[10px] text-gray-500 truncate">mentor@icpc-aast.com</div>
+                      <div className="text-[9px] text-blue-600 font-sans mt-0.5">Click to Login »</div>
                     </button>
 
                     <button
                       type="button"
-                      onClick={() => {
-                        setValue("email", "admin@icpc-aast.com");
-                        setValue("password", "Password123!");
-                      }}
-                      className="px-2.5 py-1.5 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-amber-500 rounded text-left transition-colors cursor-pointer"
+                      disabled={loading}
+                      onClick={() => quickLogin("admin@icpc-aast.com", "Password123!")}
+                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-purple-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
                     >
-                      <div className="font-bold text-purple-700 dark:text-purple-400">Admin User</div>
+                      <div className="font-bold text-purple-700 dark:text-purple-400 flex items-center justify-between">
+                        <span>Admin User</span>
+                        <Zap className="w-3 h-3 text-purple-500" />
+                      </div>
                       <div className="text-[10px] text-gray-500 truncate">admin@icpc-aast.com</div>
+                      <div className="text-[9px] text-purple-600 font-sans mt-0.5">Click to Login »</div>
                     </button>
                   </div>
                 </div>
@@ -216,7 +259,7 @@ export default function LoginPage() {
                     <div className="sm:col-span-2">
                       <input
                         type="text"
-                        placeholder="e.g. trainee1@icpc-aast.com"
+                        placeholder="e.g. admin, tourist, or trainee1@icpc-aast.com"
                         {...register("email")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
@@ -269,9 +312,10 @@ export default function LoginPage() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs font-mono transition-colors cursor-pointer shadow-xs"
+                        className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs font-mono transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
-                        {loading ? "Entering..." : "Enter"}
+                        <span>{loading ? "Entering..." : "Enter"}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
 
                       <Link
@@ -295,25 +339,24 @@ export default function LoginPage() {
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
-                  Before logging in, make sure your credentials correspond to your registered
-                  AASTMT Aswan account.
+                  You can log in using either your <strong>registered email</strong> or your <strong>Codeforces handle</strong> (e.g. <code>admin</code>, <code>mentor</code>, <code>tourist</code>).
                 </p>
-                <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-500">
-                  Password requirement: 8 characters minimum.
+                <div className="pt-2 border-t border-gray-200 dark:border-zinc-800 text-[10px] text-gray-500">
+                  Default testing password for all demo accounts: <code className="font-bold text-blue-600">Password123!</code>
                 </div>
               </div>
             </div>
 
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2 text-xs">
-              <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                New to ICPC AAST Aswan?
+            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2">
+              <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+                Need an account?
               </div>
               <p className="text-[10px] text-gray-500">
-                Join our competitive squads, solve weekly problem sheets, and earn XP.
+                Join our training groups (Beginners, Level 0.5, Intermediate).
               </p>
               <Link
                 href="/register"
-                className="block w-full py-1.5 px-3 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 text-gray-800 dark:text-gray-200 rounded font-bold text-xs transition-colors"
+                className="inline-block w-full py-1.5 px-3 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-800 dark:text-gray-200 font-bold text-xs transition-colors border border-gray-300 dark:border-zinc-700"
               >
                 Create Account »
               </Link>

@@ -88,11 +88,10 @@ export default function RegisterPage() {
     const signInRes = await signIn("credentials", { redirect: false, email, password });
 
     if (signInRes?.error) {
-      router.push("/login");
+      window.location.href = "/login";
       return;
     }
-    router.push("/trainee");
-    router.refresh();
+    window.location.href = "/trainee";
   }
 
   return (
@@ -352,7 +351,7 @@ export default function RegisterPage() {
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
                   Connecting your real Codeforces handle allows automatic synchronization of your
-                  Accepted submissions into your squad sheets with zero manual logging.
+                  Accepted submissions into your group problem sheets with zero manual logging.
                 </p>
                 <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-500">
                   You can verify ownership after sign-up via the Handle Verification Wizard.

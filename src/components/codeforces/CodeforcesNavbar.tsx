@@ -10,16 +10,10 @@ import { Search, Sun, Moon, Globe, LogIn, UserPlus, LogOut, LayoutDashboard } fr
 
 export type NavTab =
   | "HOME"
-  | "SCOREBOARD"
-  | "LEARNING_HUB"
-  | "DAILY_PUZZLE"
   | "ATTENDANCE"
-  | "VERIFY_HANDLE"
-  | "XP_LOGS"
-  | "CF_API"
-  | "PROBLEMSET"
-  | "CONTESTS"
-  | "SUBMIT";
+  | "SCOREBOARD"
+  | "DAILY_PUZZLE"
+  | "VERIFY_HANDLE";
 
 interface CodeforcesNavbarProps {
   activeTab: NavTab;
@@ -52,16 +46,9 @@ export function CodeforcesNavbar({
 
   const navTabs: { id: NavTab; label: string }[] = [
     { id: "HOME", label: "HOME" },
-    { id: "SCOREBOARD", label: "SCOREBOARD" },
-    { id: "LEARNING_HUB", label: "LEARNING HUB" },
-    { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
     { id: "ATTENDANCE", label: "ATTENDANCE" },
-    { id: "VERIFY_HANDLE", label: "VERIFY HANDLE" },
-    { id: "XP_LOGS", label: "XP LOGS" },
-    { id: "CF_API", label: "CF API" },
-    { id: "PROBLEMSET", label: "PROBLEMSET" },
-    { id: "CONTESTS", label: "CONTESTS" },
-    { id: "SUBMIT", label: "SUBMIT" },
+    { id: "SCOREBOARD", label: "SCOREBOARD" },
+    { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
   ];
 
   return (

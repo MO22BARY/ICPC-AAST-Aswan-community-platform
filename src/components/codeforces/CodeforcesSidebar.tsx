@@ -13,13 +13,11 @@ import { Search, Trophy, CheckCircle2, Clock, AlertCircle, Sparkles, Zap, Shield
 
 interface CodeforcesSidebarProps {
   onSelectUser?: (handle: string) => void;
-  onOpenSubmit?: (problemId?: string) => void;
   onNavigateTab?: (tab: NavTab) => void;
 }
 
 export function CodeforcesSidebar({
   onSelectUser,
-  onOpenSubmit,
   onNavigateTab,
 }: CodeforcesSidebarProps) {
   const [handleQuery, setHandleQuery] = useState("");
@@ -215,7 +213,7 @@ export function CodeforcesSidebar({
             onClick={() => onNavigateTab?.("SCOREBOARD")}
             className="text-[11px] text-blue-600 dark:text-sky-400 font-bold hover:underline cursor-pointer"
           >
-            View Master Plan Scoreboard »
+            View Community Scoreboard »
           </button>
         </div>
       </div>
@@ -272,24 +270,24 @@ export function CodeforcesSidebar({
       </div>
 
       {/* ========================================================
-       * 6. NEXT CONTEST COUNTDOWN
+       * 6. NEXT TRAINING SESSION & ATTENDANCE
        * ======================================================== */}
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2">
         <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider flex items-center justify-center gap-1">
           <Clock className="w-3.5 h-3.5 text-blue-600" />
-          <span>Before Next Round</span>
+          <span>Community Attendance</span>
         </div>
-        <div className="font-mono text-xl font-extrabold text-blue-600 dark:text-sky-400 tracking-tight">
-          02d 04:12:45
+        <div className="font-mono text-xs font-extrabold text-blue-600 dark:text-sky-400 tracking-tight">
+          3 Labs Active (101, 102, 201)
         </div>
         <div className="text-[10px] text-gray-500">
-          ICPC AAST Aswan Qualification Round #1 (Div. 2 + Div. 3)
+          Beginners (Level 0) • Level 0.5 • Intermediate (Level 1)
         </div>
         <button
-          onClick={() => onNavigateTab?.("CONTESTS")}
+          onClick={() => onNavigateTab?.("ATTENDANCE")}
           className="w-full py-1.5 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer"
         >
-          Register for Contest »
+          Open Attendance & Rooms »
         </button>
       </div>
     </aside>

@@ -1,6 +1,6 @@
 // src/app/(dashboard)/trainee/squad-tasks/page.tsx
-import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
+import { redirect } from "next/navigation";
 
 export default function TraineeSquadTasksPage() {
-  return <WorkspaceTasksView initialMode="SQUAD" />;
+  redirect("/trainee");
 }

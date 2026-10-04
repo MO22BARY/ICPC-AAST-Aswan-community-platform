@@ -9,11 +9,11 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "ICPC AAST Aswan Community Platform",
   description:
-    "Competitive programming training hub for ICPC AAST Aswan — squads, roadmaps, and Codeforces-tracked progress.",
+    "Competitive programming training hub for ICPC AAST Aswan — Beginners, Level 0.5, and Intermediate groups with Codeforces-tracked progress.",
   openGraph: {
     title: "ICPC AAST Aswan Community Platform",
     description:
-      "Competitive programming training hub for ICPC AAST Aswan — squads, roadmaps, and Codeforces-tracked progress.",
+      "Competitive programming training hub for ICPC AAST Aswan — Beginners, Level 0.5, and Intermediate groups with Codeforces-tracked progress.",
   },
 };
 

@@ -100,8 +100,18 @@ class InMemoryPrismaStore {
     },
     {
       id: "usr_mentor",
-      name: "Sara Mentor",
+      name: "Eng. Ahmed Maher",
       email: "mentor@icpc-aast.com",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.MENTOR,
+      squadId: null,
+      createdAt: new Date("2026-01-02"),
+      updatedAt: new Date("2026-01-02"),
+    },
+    {
+      id: "usr_mentor2",
+      name: "Eng. Sarah Nabil",
+      email: "sarah.mentor@icpc-aast.com",
       passwordHash: DEFAULT_PASSWORD_HASH,
       role: Role.MENTOR,
       squadId: null,
@@ -114,7 +124,7 @@ class InMemoryPrismaStore {
       email: "trainee1@icpc-aast.com",
       passwordHash: DEFAULT_PASSWORD_HASH,
       role: Role.TRAINEE,
-      squadId: "sq_gladiators",
+      squadId: "sq_beginners",
       createdAt: new Date("2026-01-03"),
       updatedAt: new Date("2026-01-03"),
     },
@@ -124,26 +134,84 @@ class InMemoryPrismaStore {
       email: "trainee2@icpc-aast.com",
       passwordHash: DEFAULT_PASSWORD_HASH,
       role: Role.TRAINEE,
-      squadId: "sq_gladiators",
+      squadId: "sq_accelerated",
       createdAt: new Date("2026-01-04"),
       updatedAt: new Date("2026-01-04"),
+    },
+    {
+      id: "usr_trainee3",
+      name: "Omar Taha",
+      email: "omar.taha@aastmt.edu",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.TRAINEE,
+      squadId: "sq_accelerated",
+      createdAt: new Date("2026-01-05"),
+      updatedAt: new Date("2026-01-05"),
+    },
+    {
+      id: "usr_trainee4",
+      name: "Salma Mahmoud",
+      email: "salma.m@aastmt.edu",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.TRAINEE,
+      squadId: "sq_intermediate",
+      createdAt: new Date("2026-01-06"),
+      updatedAt: new Date("2026-01-06"),
+    },
+    {
+      id: "usr_trainee5",
+      name: "Karim Hassan",
+      email: "karim.h@aastmt.edu",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.TRAINEE,
+      squadId: "sq_beginners",
+      createdAt: new Date("2026-01-07"),
+      updatedAt: new Date("2026-01-07"),
+    },
+    {
+      id: "usr_trainee6",
+      name: "Noor El-Din",
+      email: "noor.din@aastmt.edu",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.TRAINEE,
+      squadId: "sq_intermediate",
+      createdAt: new Date("2026-01-08"),
+      updatedAt: new Date("2026-01-08"),
+    },
+    {
+      id: "usr_trainee7",
+      name: "Hoda Farouk",
+      email: "hoda.f@aastmt.edu",
+      passwordHash: DEFAULT_PASSWORD_HASH,
+      role: Role.TRAINEE,
+      squadId: null,
+      createdAt: new Date("2026-01-09"),
+      updatedAt: new Date("2026-01-09"),
     },
   ];
 
   squads: MockSquad[] = [
     {
-      id: "sq_gladiators",
-      name: "Graph Gladiators",
-      description: "Squad focused on graph theory and shortest-path mastery.",
+      id: "sq_beginners",
+      name: "Beginners (Level 0)",
+      description: "Fundamental C++, fast I/O, and problem-solving basics. Room 101 (Lab A)",
       mentorId: "usr_mentor",
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
     {
-      id: "sq_pharaohs",
-      name: "Pharaohs of Code",
-      description: "Advanced division focused on Div1/Div2 CF contests and DP mastery.",
+      id: "sq_accelerated",
+      name: "Level 0.5 (Accelerated)",
+      description: "STL sets, maps, frequency arrays, and number theory. Room 102 (Lab B)",
       mentorId: "usr_mentor",
+      createdAt: new Date("2026-01-02"),
+      updatedAt: new Date("2026-01-02"),
+    },
+    {
+      id: "sq_intermediate",
+      name: "Intermediate (Level 1)",
+      description: "Binary search on answer, two pointers, and BFS/DFS. Room 201 (Lab C)",
+      mentorId: "usr_mentor2",
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
@@ -335,7 +403,19 @@ function createModelHandler(modelName: string) {
       if (modelName === "user") {
         let user: MockUser | undefined;
         if (where.email) {
-          user = mockStore.users.find((u) => u.email.toLowerCase() === where.email.toLowerCase());
+          const query = where.email.toLowerCase().trim();
+          user = mockStore.users.find((u) => u.email.toLowerCase() === query);
+          if (!user) {
+            // Check username prefix e.g. "admin", "mentor", "trainee1"
+            user = mockStore.users.find((u) => u.email.toLowerCase().split("@")[0] === query);
+          }
+          if (!user) {
+            // Check by Codeforces handle
+            const ph = mockStore.platformHandles.find((p) => p.handle.toLowerCase() === query);
+            if (ph) {
+              user = mockStore.users.find((u) => u.id === ph.userId);
+            }
+          }
         } else if (where.id) {
           user = mockStore.users.find((u) => u.id === where.id);
         }

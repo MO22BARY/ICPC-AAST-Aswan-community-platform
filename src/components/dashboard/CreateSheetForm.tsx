@@ -114,7 +114,7 @@ export function CreateSheetForm({
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{visibility === "GLOBAL" ? "Create Global Roadmap Sheet" : "Create Squad Sheet"}</DialogTitle>
+          <DialogTitle>{visibility === "GLOBAL" ? "Create Global Roadmap Sheet" : "Create Group Sheet"}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
@@ -128,10 +128,10 @@ export function CreateSheetForm({
 
           {visibility === "SQUAD" && squadOptions && squadOptions.length > 1 && (
             <div className="space-y-1.5">
-              <Label>Squad</Label>
+              <Label>Group</Label>
               <Select value={selectedSquadId} onValueChange={setSelectedSquadId}>
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a squad" />
+                  <SelectValue placeholder="Select a group" />
                 </SelectTrigger>
                 <SelectContent>
                   {squadOptions.map((squad) => (

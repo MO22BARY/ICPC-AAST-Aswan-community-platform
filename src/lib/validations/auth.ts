@@ -1,8 +1,8 @@
 import * as z from "zod";
 
 export const loginSchema = z.object({
-  email: z.string().email("Please enter a valid email address."),
-  password: z.string().min(8, "Password must be at least 8 characters."),
+  email: z.string().min(2, "Please enter your handle or email address."),
+  password: z.string().min(6, "Password must be at least 6 characters."),
 });
 
 export const registerSchema = z
@@ -14,7 +14,7 @@ export const registerSchema = z
       .max(40, "Codeforces handle is too long.")
       .optional()
       .or(z.literal("")),
-    password: z.string().min(8, "Password must be at least 8 characters.").max(100),
+    password: z.string().min(6, "Password must be at least 6 characters.").max(100),
     confirmPassword: z.string(),
     agreed: z.literal(true, {
       errorMap: () => ({ message: "You must agree to the community terms and conditions." }),

@@ -41,16 +41,12 @@ export function CodeforcesApp() {
               activeTab={activeTab}
               onTabChange={setActiveTab}
               searchQuery={searchQuery}
-              onOpenSubmitWithProblem={(problemId) => {
-                setActiveTab("SUBMIT");
-              }}
             />
           </section>
 
           {/* Right Sidebar (.roundbox widgets, approx 25% width on desktop) */}
           <aside className="w-full lg:w-[280px] xl:w-[310px] shrink-0">
             <CodeforcesSidebar
-              onOpenSubmit={() => setActiveTab("CONTESTS")}
               onNavigateTab={(tab) => {
                 setActiveTab(tab);
                 window.scrollTo({ top: 0, behavior: "smooth" });

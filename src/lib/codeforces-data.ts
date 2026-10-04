@@ -378,7 +378,7 @@ export const SAMPLE_BLOGS: CFBlogPost[] = [
     preview:
       "Welcome to the official ICPC AAST Aswan community portal! Our continuous training platform is synchronized directly with Codeforces. Read the roadmap and submission guidelines.",
     content:
-      "Hello Codeforces and ICPC AAST Aswan Community!\n\nWe are thrilled to launch the new Codeforces-integrated training environment for all squads. Whether you are training for ECPC or aiming to break 1600+ Expert on Codeforces, this platform tracks your solved submissions in real-time.\n\n### Key Rules:\n1. Solve problems directly on Codeforces or via our Submit panel.\n2. Ensure your Codeforces handle is linked in your profile settings.\n3. Squad sheets will refresh their solved status every 15 minutes.\n\nGood luck and high ratings to everyone!",
+      "Hello Codeforces and ICPC AAST Aswan Community!\n\nWe are thrilled to launch the new Codeforces-integrated training environment for all community groups: Beginners (Level 0), Level 0.5 (Accelerated), and Intermediate (Level 1). Whether you are training for ECPC or aiming to break 1600+ Expert on Codeforces, this platform tracks your solved submissions in real-time.\n\n### Key Rules:\n1. Solve problems directly on Codeforces or via our Submit panel.\n2. Ensure your Codeforces handle is linked in your profile settings.\n3. Training group sheets will refresh their solved status every 15 minutes.\n\nGood luck and high ratings to everyone!",
     tags: ["announcements", "icpc", "aswan", "training"],
     votes: 94,
     commentsCount: 32,
@@ -421,7 +421,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 2240,
     maxRating: 2310,
     solved: 1840,
-    squad: "Mentors Div 1",
+    squad: "Intermediate (Level 1)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=ziad",
   },
   {
@@ -430,7 +430,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 2150,
     maxRating: 2190,
     solved: 1620,
-    squad: "Pharaohs Div 1",
+    squad: "Intermediate (Level 1)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=nour",
   },
   {
@@ -439,7 +439,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1980,
     maxRating: 2040,
     solved: 1410,
-    squad: "Isis Div 2",
+    squad: "Intermediate (Level 1)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=amr",
   },
   {
@@ -448,7 +448,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1840,
     maxRating: 1890,
     solved: 990,
-    squad: "Nubian Div 2",
+    squad: "Intermediate (Level 1)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=kareem",
   },
   {
@@ -457,7 +457,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1670,
     maxRating: 1720,
     solved: 820,
-    squad: "Horus Div 2",
+    squad: "Level 0.5 (Accelerated)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=tariq",
   },
   {
@@ -466,7 +466,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1540,
     maxRating: 1590,
     solved: 650,
-    squad: "Anubis Div 3",
+    squad: "Level 0.5 (Accelerated)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=sara",
   },
   {
@@ -475,7 +475,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1460,
     maxRating: 1510,
     solved: 540,
-    squad: "Lotus Div 3",
+    squad: "Level 0.5 (Accelerated)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=mohamed",
   },
   {
@@ -484,7 +484,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1380,
     maxRating: 1420,
     solved: 410,
-    squad: "Sobek Div 4",
+    squad: "Beginners (Level 0)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=omar",
   },
   {
@@ -493,7 +493,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1290,
     maxRating: 1330,
     solved: 340,
-    squad: "Sobek Div 4",
+    squad: "Beginners (Level 0)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=salma",
   },
   {
@@ -502,7 +502,7 @@ export const SAMPLE_TOP_USERS: CFTopUser[] = [
     rating: 1140,
     maxRating: 1190,
     solved: 210,
-    squad: "Foundations Div 4",
+    squad: "Beginners (Level 0)",
     avatar: "https://api.dicebear.com/7.x/bottts/svg?seed=ahmed",
   },
 ];

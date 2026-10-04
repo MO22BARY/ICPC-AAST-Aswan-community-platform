@@ -84,7 +84,7 @@ export function WorkspaceTasksView({ initialMode }: { initialMode: TaskSource })
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Tasks</h1>
-          <p className="text-muted-foreground">Switch between the global roadmap and your squad&apos;s custom sheets.</p>
+          <p className="text-muted-foreground">Switch between the global roadmap and your group&apos;s custom sheets.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button

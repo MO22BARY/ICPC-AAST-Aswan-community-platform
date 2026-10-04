@@ -23,9 +23,27 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email.toLowerCase() },
+        const rawQuery = credentials.email.trim();
+        const identifier = rawQuery.toLowerCase();
+
+        let user = await prisma.user.findUnique({
+          where: { email: identifier },
         });
+
+        if (!user) {
+          // If searching by CF handle
+          try {
+            const ph = await prisma.platformHandle.findFirst({
+              where: { handle: { equals: rawQuery, mode: "insensitive" } },
+            });
+            if (ph?.userId) {
+              user = await prisma.user.findUnique({ where: { id: ph.userId } });
+            }
+          } catch {
+            // ignore
+          }
+        }
+
         if (!user) return null;
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash);

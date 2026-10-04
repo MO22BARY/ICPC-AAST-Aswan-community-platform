@@ -46,7 +46,7 @@ export function TaskModeToggle() {
         )}
       >
         <Users className="h-4 w-4 shrink-0" />
-        Squad Tasks
+        Group Tasks
       </button>
     </div>
   );

@@ -60,17 +60,17 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <Plus className="mr-2 h-4 w-4" /> New Squad
+          <Plus className="mr-2 h-4 w-4" /> New Group
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create a new squad</DialogTitle>
+          <DialogTitle>Create a new training group</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="squad-name">Squad name</Label>
-            <Input id="squad-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Graph Gladiators" />
+            <Label htmlFor="squad-name">Group name</Label>
+            <Input id="squad-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Beginners (Level 0)" />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="squad-desc">Description (optional)</Label>
@@ -78,7 +78,7 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
               id="squad-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Focused on graph theory training"
+              placeholder="e.g. Focused on C++ and STL fundamentals"
             />
           </div>
           <div className="space-y-1.5">
@@ -104,7 +104,7 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="submit" disabled={loading}>
-              {loading ? "Creating..." : "Create Squad"}
+              {loading ? "Creating..." : "Create Group"}
             </Button>
           </DialogFooter>
         </form>
