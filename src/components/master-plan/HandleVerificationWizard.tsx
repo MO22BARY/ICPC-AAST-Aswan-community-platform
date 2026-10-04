@@ -58,11 +58,11 @@ export function HandleVerificationWizard({
       setVerificationStatus("idle");
       setStatusMessage("");
     } catch {
-      // Offline fallback
-      const randomHex = Math.random().toString(36).substring(2, 7).toUpperCase();
-      setGeneratedCode(`AAST-${randomHex}`);
-      setVerificationStatus("idle");
-      setStatusMessage("");
+      // A locally invented code can never be confirmed by the server, so
+      // surface the failure instead of pretending the token exists.
+      setGeneratedCode(null);
+      setVerificationStatus("error");
+      setStatusMessage("Could not reach the server to generate a token. Please check your connection and try again.");
     }
   };
 
@@ -107,16 +107,10 @@ export function HandleVerificationWizard({
       setVerifiedProfile(profile);
       onVerificationComplete?.(profile.handle, profile.avatar, profile.rating, profile.rank);
     } catch {
-      // Local fallback in sandbox
-      setVerificationStatus("success");
-      const profile = {
-        handle: handle.trim(),
-        avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${handle.trim()}`,
-        rating: 1540,
-        rank: "Specialist",
-      };
-      setVerifiedProfile(profile);
-      onVerificationComplete?.(profile.handle, profile.avatar, profile.rating, profile.rank);
+      // Never fake a successful verification — an unconfirmed handle must
+      // stay unverified so the server remains the single source of truth.
+      setVerificationStatus("error");
+      setStatusMessage("Verification could not reach the server. Please try again in a moment.");
     }
   };
 

@@ -65,7 +65,20 @@ export default function LoginPage() {
         return;
       }
 
-      // Check session to determine appropriate destination
+      // Preserve where the user was originally heading. `middleware.ts` (via
+      // next-auth's withAuth) redirects unauthenticated visitors to
+      // /login?callbackUrl=<path>. Only same-origin *relative* paths are
+      // honored so this can't be abused as an open redirect.
+      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
+      const safeRequested =
+        requested &&
+        requested.startsWith("/") &&
+        !requested.startsWith("//") &&
+        !requested.startsWith("/\\")
+          ? requested
+          : null;
+
+      // Fall back to the role-appropriate dashboard.
       let destination = "/trainee";
       try {
         const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
@@ -78,13 +91,12 @@ export default function LoginPage() {
           destination = "/trainee";
         }
       } catch {
-        const lower = emailValue.toLowerCase();
-        if (lower.includes("admin")) destination = "/admin";
-        else if (lower.includes("mentor")) destination = "/mentor";
+        // Session lookup failed — keep the default; the middleware will still
+        // enforce the role guard (and bounce) on the destination route.
       }
 
       // Use full navigation to ensure session cookies are synced with Next.js server components
-      window.location.href = destination;
+      window.location.href = safeRequested ?? destination;
     } catch {
       setLoading(false);
       setError("An unexpected network error occurred. Please try again.");

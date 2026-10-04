@@ -80,8 +80,23 @@ export default function RegisterPage() {
     });
 
     if (!res.ok) {
-      const data = await res.json();
-      setError(data.error?.formErrors?.[0] ?? data.error ?? "Registration failed.");
+      const data = await res.json().catch(() => ({} as any));
+      const err = data?.error;
+      // The API returns either a plain string or a zod `flatten()` object
+      // ({ formErrors, fieldErrors }) — never hand the raw object to setState,
+      // React can't render it.
+      let message = "Registration failed. Please try again.";
+      if (typeof err === "string" && err.trim()) {
+        message = err;
+      } else if (Array.isArray(err?.formErrors) && err.formErrors.length > 0) {
+        message = String(err.formErrors[0]);
+      } else if (err && typeof err === "object") {
+        const firstField = Object.values(err.fieldErrors ?? {}).find(
+          (v): v is string[] => Array.isArray(v) && v.length > 0
+        );
+        message = firstField ? String(firstField[0]) : "Please review the form fields and try again.";
+      }
+      setError(message);
       return;
     }
 

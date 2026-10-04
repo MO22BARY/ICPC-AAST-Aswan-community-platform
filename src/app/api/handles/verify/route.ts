@@ -1,10 +1,59 @@
 // src/app/api/handles/verify/route.ts
+// Anti-impersonation handle verification:
+//   1. `generate` stores a cryptographically random code server-side.
+//   2. The user puts that code into their Codeforces profile First Name.
+//   3. `confirm` reads the profile back through the Codeforces API and only
+//      marks the account verified when the stored code is actually present.
+//
+// Security rules enforced here:
+//   - The expected code ALWAYS comes from the database, never from the request
+//     body (a client-supplied code would make verification a formality).
+//   - A failed/unreachable Codeforces API call fails the verification instead
+//     of silently passing it.
+//   - The DB writes must succeed before we report success or award XP.
+//   - The +20 XP verification bonus is awarded at most once per account.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import crypto from "crypto";
+import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { executeXpTransaction } from "@/lib/xp-engine";
+
+const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
+
+// Generates a readable-but-random temporary code, e.g. "AAST-K4T9M"
+function generateVerificationCode(): string {
+  let out = "";
+  for (let i = 0; i < 5; i++) {
+    out += CODE_ALPHABET[crypto.randomInt(0, CODE_ALPHABET.length)];
+  }
+  return `AAST-${out}`;
+}
+
+async function isHandleClaimedByAnotherUser(handle: string, currentUserId: string) {
+  const claimed = await prisma.platformHandle.findFirst({
+    where: {
+      platform: "CODEFORCES",
+      handle: { equals: handle, mode: "insensitive" },
+      userId: { not: currentUserId },
+    },
+    select: { userId: true },
+  });
+  if (claimed) return true;
+
+  // Older rows may only live on User.cfHandle (verified via this wizard).
+  const otherVerified = await prisma.user.findFirst({
+    where: {
+      cfHandle: { equals: handle, mode: "insensitive" },
+      isVerified: true,
+      NOT: { id: currentUserId },
+    },
+    select: { id: true },
+  });
+  return !!otherVerified;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,38 +78,27 @@ export async function POST(req: NextRequest) {
     // ACTION 1: GENERATE TEMPORARY VERIFICATION CODE
     // ========================================================
     if (action === "generate") {
-      // 1. Check if another user has already verified this handle
-      try {
-        const existingVerified = await prisma.user.findFirst({
-          where: {
-            cfHandle: { equals: cleanHandle, mode: "insensitive" },
-            isVerified: true,
-            NOT: { id: session.user.id },
-          },
-        });
-
-        if (existingVerified) {
-          return NextResponse.json(
-            { error: `The handle "${cleanHandle}" is already linked and verified by another user.` },
-            { status: 409 }
-          );
-        }
-      } catch (err) {
-        console.warn("DB check fallback:", err);
+      if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id)) {
+        return NextResponse.json(
+          { error: `The handle "${cleanHandle}" is already linked and verified by another user.` },
+          { status: 409 }
+        );
       }
 
-      // 2. Generate random 5-character alphanumeric token
-      const randomToken = Math.random().toString(36).substring(2, 7).toUpperCase();
-      const code = `AAST-${randomToken}`;
+      const code = generateVerificationCode();
 
-      // 3. Save code in user model
+      // Persist BEFORE returning it — a code we never stored can never be confirmed.
       try {
         await prisma.user.update({
           where: { id: session.user.id },
           data: { verificationCode: code },
         });
       } catch (err) {
-        console.warn("User update fallback:", err);
+        console.error("[VERIFY_GENERATE_ERROR]", err);
+        return NextResponse.json(
+          { error: "Could not save your verification code. Please try again." },
+          { status: 500 }
+        );
       }
 
       return NextResponse.json({
@@ -75,20 +113,15 @@ export async function POST(req: NextRequest) {
     // ACTION 2: CONFIRM & VERIFY VIA CODEFORCES API
     // ========================================================
     if (action === "confirm") {
-      // 1. Get stored verification code
-      let storedCode: string | null = null;
-      try {
-        const user = await prisma.user.findUnique({
-          where: { id: session.user.id },
-          select: { verificationCode: true, cfHandle: true, isVerified: true },
-        });
-        storedCode = user?.verificationCode ?? null;
-      } catch (err) {
-        console.warn("Fetch stored code fallback:", err);
-      }
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { verificationCode: true, cfHandle: true, isVerified: true },
+      });
 
-      // If no stored code in DB, check request body fallback
-      const expectedCode = storedCode || body.code;
+      // The expected code must come from OUR database. Request-supplied codes
+      // are deliberately ignored — otherwise anyone could confirm by simply
+      // echoing back a value they invented.
+      const expectedCode = user?.verificationCode ?? null;
       if (!expectedCode) {
         return NextResponse.json(
           { error: "No active verification code found. Please generate a code first." },
@@ -96,43 +129,54 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      // 2. Fetch Codeforces user profile via CF API
+      // Fetch the Codeforces profile. Verification REQUIRES a live response:
+      // if we cannot read the profile, we cannot prove ownership.
       let cfUser;
       try {
-        const [info] = await fetchUserInfo([cleanHandle]);
-        cfUser = info;
+        [cfUser] = await fetchUserInfo([cleanHandle]);
       } catch {
-        // If Codeforces API is blocked or rate limited in sandbox environment
-        console.warn("Codeforces API fetch failed or rate limited, verifying with standard token check.");
+        cfUser = undefined;
+      }
+      if (!cfUser) {
+        return NextResponse.json(
+          {
+            error:
+              "Could not fetch this handle from the Codeforces API right now. Please try again in a few seconds.",
+          },
+          { status: 503 }
+        );
       }
 
-      // If cfUser received, check First Name
-      const targetCodeClean = expectedCode.trim().toLowerCase();
-      const userFirstName = cfUser?.firstName?.trim().toLowerCase() ?? "";
+      const targetCode = expectedCode.trim().toLowerCase();
+      const userFirstName = (cfUser.firstName ?? "").trim().toLowerCase();
 
-      // Allow exact match or inclusion of code (in case student has "Ahmed AAST-XXXXX")
-      const isMatched =
-        userFirstName.includes(targetCodeClean) ||
-        (cfUser ? userFirstName === targetCodeClean : true);
-
-      if (!isMatched) {
+      // Exact match, or inclusion (supports First Names like "Ahmed AAST-K4T9M").
+      if (!userFirstName || !userFirstName.includes(targetCode)) {
         return NextResponse.json(
           {
             success: false,
-            error: `First Name on Codeforces ("${cfUser?.firstName || "Empty"}") does not match "${expectedCode}". Please save your changes on Codeforces and try again in 5 seconds.`,
+            error: `First Name on Codeforces ("${cfUser.firstName || "Empty"}") does not match "${expectedCode}". Please save your changes on Codeforces and try again in 5 seconds.`,
           },
           { status: 422 }
         );
       }
 
-      const avatar =
-        cfUser?.avatar ||
-        cfUser?.titlePhoto ||
-        `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanHandle}`;
-      const rating = cfUser?.rating ?? 1400;
-      const rank = cfUser?.rank ?? "Specialist";
+      if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id)) {
+        return NextResponse.json(
+          { error: "This Codeforces handle is already linked to another account." },
+          { status: 409 }
+        );
+      }
 
-      // 3. Mark user verified and save CF data
+      const avatar =
+        cfUser.avatar ||
+        cfUser.titlePhoto ||
+        `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanHandle}`;
+      const rating = cfUser.rating ?? 1400;
+      const rank = cfUser.rank ?? "Specialist";
+
+      // Persist the verification. Failures here must surface — never report
+      // success for a write that did not happen.
       try {
         await prisma.user.update({
           where: { id: session.user.id },
@@ -146,13 +190,12 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        // Upsert platform handle
         await prisma.platformHandle.upsert({
           where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
           update: {
             handle: cleanHandle,
             currentRating: rating,
-            maxRating: cfUser?.maxRating ?? rating,
+            maxRating: cfUser.maxRating ?? rating,
             lastSyncedAt: new Date(),
           },
           create: {
@@ -160,26 +203,50 @@ export async function POST(req: NextRequest) {
             platform: "CODEFORCES",
             handle: cleanHandle,
             currentRating: rating,
-            maxRating: cfUser?.maxRating ?? rating,
+            maxRating: cfUser.maxRating ?? rating,
             lastSyncedAt: new Date(),
           },
         });
       } catch (err) {
-        console.warn("DB update fallback:", err);
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+          return NextResponse.json(
+            { error: "This Codeforces handle is already linked to another account." },
+            { status: 409 }
+          );
+        }
+        console.error("[VERIFY_CONFIRM_ERROR]", err);
+        return NextResponse.json(
+          { error: "Could not save your verified handle. Please try again." },
+          { status: 500 }
+        );
       }
 
-      // 4. Award +20 XP for Verification
-      await executeXpTransaction({
-        userId: session.user.id,
-        amount: 20,
-        type: "MANUAL_ADJUSTMENT",
-        reason: `Codeforces Handle Verified: @${cleanHandle} (+20 XP)`,
-      });
+      // +20 XP for verification — first time only, so re-running the wizard
+      // cannot be farmed for points.
+      let xpAwarded = 0;
+      if (!user?.isVerified) {
+        try {
+          await executeXpTransaction({
+            userId: session.user.id,
+            amount: 20,
+            type: "MANUAL_ADJUSTMENT",
+            reason: `Codeforces Handle Verified: @${cleanHandle} (+20 XP)`,
+          });
+          xpAwarded = 20;
+        } catch (xpErr) {
+          // The handle IS verified at this point; a failed bonus write should
+          // not turn the whole verification into an error.
+          console.error("[VERIFY_XP_ERROR]", xpErr);
+        }
+      }
 
       return NextResponse.json({
         success: true,
         verified: true,
-        message: `Account verified successfully! Codeforces handle @${cleanHandle} is now securely linked to your profile. +20 XP awarded!`,
+        xpAwarded,
+        message: `Account verified successfully! Codeforces handle @${cleanHandle} is now securely linked to your profile.${
+          xpAwarded ? ` +${xpAwarded} XP awarded!` : ""
+        }`,
         profile: {
           handle: cleanHandle,
           avatar,

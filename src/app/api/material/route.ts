@@ -1,8 +1,15 @@
 // src/app/api/material/route.ts
+// Learning Hub weekly check-in.
+//
+// The client only tells us WHICH material was attempted and WHICH option was
+// picked. The correct MCQ answer, level, week, topic and XP reward all come
+// from the server-side catalog — never from the request body — and the award
+// is idempotent per (user, material).
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { processLearningHubCheckIn } from "@/lib/xp-engine";
+import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
+import { INITIAL_MASTER_MATERIALS } from "@/lib/master-plan-data";
 
 export async function POST(req: NextRequest) {
   try {
@@ -13,16 +20,24 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { materialId, level, week, topic, selectedOption, correctAnswer, xpReward = 15 } = body;
+    const { materialId, selectedOption } = body;
 
-    if (!materialId || !selectedOption || !correctAnswer) {
+    if (!materialId || typeof materialId !== "string" || !selectedOption) {
       return NextResponse.json(
-        { error: "Missing required fields: materialId, selectedOption, correctAnswer" },
+        { error: "Missing required fields: materialId, selectedOption" },
         { status: 400 }
       );
     }
 
-    const isCorrect = selectedOption.trim() === correctAnswer.trim();
+    // Resolve the material (and its authoritative MCQ answer) server-side.
+    const material = INITIAL_MASTER_MATERIALS.find((m) => m.id === materialId);
+    if (!material) {
+      return NextResponse.json({ error: "Unknown learning material." }, { status: 404 });
+    }
+
+    const isCorrect =
+      typeof selectedOption === "string" &&
+      selectedOption.trim() === material.mcqAnswer.trim();
 
     if (!isCorrect) {
       return NextResponse.json({
@@ -32,18 +47,32 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    const xpReward =
+      Number(material.xpReward) > 0 ? Number(material.xpReward) : XP_CONFIG.LEARNING_HUB_CHECKIN;
+
     const result = await processLearningHubCheckIn({
       userId: session.user.id,
-      level: Number(level) || 1,
-      week: Number(week) || 1,
-      topic: topic || "Weekly Topic",
+      level: material.level,
+      week: material.week,
+      topic: material.topic,
       xpReward,
+      idempotencyKey: material.id,
     });
+
+    if ((result as { alreadyAwarded?: boolean }).alreadyAwarded) {
+      return NextResponse.json({
+        success: true,
+        isCorrect: true,
+        alreadyAwarded: true,
+        message: `Check-in already completed for Week ${material.week}: ${material.topic}.`,
+        data: result,
+      });
+    }
 
     return NextResponse.json({
       success: true,
       isCorrect: true,
-      message: `Check-in passed! You earned +${xpReward} XP for mastering Week ${week}: ${topic}.`,
+      message: `Check-in passed! You earned +${xpReward} XP for mastering Week ${material.week}: ${material.topic}.`,
       data: result,
     });
   } catch (error: any) {

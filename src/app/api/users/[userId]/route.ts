@@ -3,9 +3,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
+import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
 
 const updateUserSchema = z.object({
   role: z.nativeEnum(Role).optional(),
@@ -34,11 +34,23 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
     }
   }
 
-  const user = await prisma.user.update({
-    where: { id: params.userId },
-    data: parsed.data,
-    select: { id: true, name: true, email: true, role: true, squadId: true },
-  });
+  const user = await prisma.user
+    .update({
+      where: { id: params.userId },
+      data: parsed.data,
+      select: { id: true, name: true, email: true, role: true, squadId: true },
+    })
+    .catch((err: unknown) => {
+      // P2025 = record does not exist -> surface a 404 instead of a raw 500.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+        return null;
+      }
+      throw err;
+    });
+
+  if (!user) {
+    return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
 
   return NextResponse.json({ user });
 }

@@ -1,7 +1,23 @@
 import * as z from "zod";
 
+// The login field doubles as "email OR Codeforces handle":
+//  - inputs containing "@" must be a well-formed email address
+//  - otherwise they must be a plain handle (letters / digits / underscore)
+// This rejects malformed values like "not-an-email" without breaking the
+// documented handle-based sign-in (admin, mentor, tourist, mona_cp, ...).
+const HANDLE_PATTERN = /^[A-Za-z0-9_]{2,40}$/;
+
 export const loginSchema = z.object({
-  email: z.string().min(2, "Please enter your handle or email address."),
+  email: z
+    .string()
+    .min(2, "Please enter your handle or email address.")
+    .refine(
+      (value) =>
+        value.includes("@")
+          ? z.string().email().safeParse(value).success
+          : HANDLE_PATTERN.test(value),
+      { message: "Please enter a valid email address or Codeforces handle." }
+    ),
   password: z.string().min(6, "Password must be at least 6 characters."),
 });
 

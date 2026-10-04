@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 const registerSchema = z.object({
@@ -28,6 +29,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "An account with this email already exists." }, { status: 409 });
     }
 
+    // A Codeforces handle can only ever be linked to one account
+    // (@@unique([platform, handle])) — reject the claim up front with a clear
+    // message instead of letting Prisma throw a raw 500 later.
+    const handle = cfHandle?.trim();
+    if (handle) {
+      const claimed = await prisma.platformHandle.findFirst({
+        where: { platform: "CODEFORCES", handle: { equals: handle, mode: "insensitive" } },
+        select: { userId: true },
+      });
+      if (claimed) {
+        return NextResponse.json(
+          { error: "That Codeforces handle is already linked to another account." },
+          { status: 409 }
+        );
+      }
+    }
+
     const passwordHash = await bcrypt.hash(password, 12);
 
     // New signups always land as TRAINEE; promotion to MENTOR/ADMIN is an explicit admin action.
@@ -37,12 +55,12 @@ export async function POST(request: NextRequest) {
         email: normalizedEmail,
         passwordHash,
         role: "TRAINEE",
-        ...(cfHandle && cfHandle.trim()
+        ...(handle
           ? {
               platformHandles: {
                 create: {
                   platform: "CODEFORCES",
-                  handle: cfHandle.trim(),
+                  handle,
                 },
               },
             }
@@ -53,6 +71,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
+    // Race with a concurrent identical signup (email or handle unique index).
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json(
+        { error: "An account with this email or Codeforces handle already exists." },
+        { status: 409 }
+      );
+    }
     console.error("[REGISTER_ERROR]", err);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
   }

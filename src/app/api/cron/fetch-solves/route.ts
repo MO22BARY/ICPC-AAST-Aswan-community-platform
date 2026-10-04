@@ -27,9 +27,17 @@ export const maxDuration = 60; // Vercel function budget for the whole batch
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function GET(request: NextRequest) {
-  // 1. Secure the endpoint
+  // 1. Secure the endpoint. If CRON_SECRET was never configured, refuse to run
+  //    — otherwise `Bearer undefined` would be a valid credential.
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    return NextResponse.json(
+      { error: "Server configuration error: CRON_SECRET is not set." },
+      { status: 500 }
+    );
+  }
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

@@ -1,8 +1,16 @@
 // src/lib/prisma.ts
-// Prisma client singleton with graceful offline fallback and in-memory seed store
-// for AI Studio environment when external PostgreSQL is not provisioned yet.
+// Prisma client entry point.
+//
+// - When DATABASE_URL is configured (dev/prod), the REAL PrismaClient is used
+//   and its errors are allowed to propagate. We deliberately do NOT fall back
+//   to the in-memory store on failure: a silent fallback would mask database
+//   outages, unique-constraint violations, etc. — and worst of all it would
+//   let `authorize()` authenticate against the seeded demo users while the
+//   real database is down.
+// - When no DATABASE_URL exists (local sandbox / preview without a database),
+//   a small in-memory seed store keeps the app runnable.
 
-import { PrismaClient, Role, Visibility, Platform, SubmissionVerdict } from "@prisma/client";
+import { Prisma, PrismaClient, Role, Visibility, Platform, SubmissionVerdict } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 // Pre-computed hash for "Password123!"
@@ -16,6 +24,14 @@ interface MockUser {
   image?: string | null;
   role: Role;
   squadId?: string | null;
+  // Master-plan fields (mirrors prisma User)
+  cfHandle?: string | null;
+  cfAvatar?: string | null;
+  cfRank?: string | null;
+  cfRating?: number | null;
+  totalXp?: number;
+  isVerified?: boolean;
+  verificationCode?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -84,6 +100,33 @@ interface MockTaskProgress {
   taskId: string;
   isCompleted: boolean;
   completedAt?: Date | null;
+}
+
+interface MockXpTransaction {
+  id: string;
+  userId: string;
+  amount: number;
+  type: string;
+  reason: string;
+  createdAt: Date;
+}
+
+/** Honors Prisma's `select` projection so sensitive fields (passwordHash)
+ * never leak out of the mock store the way they would with a real client. */
+function applySelect<T>(record: T, select?: Record<string, boolean | object> | null): T {
+  if (!select) return record;
+  const out: any = {};
+  for (const [key, enabled] of Object.entries(select)) {
+    if (enabled) out[key] = (record as any)?.[key];
+  }
+  return out as T;
+}
+
+function uniqueConstraintError(message = "Unique constraint failed on the fields: (`platform`,`handle`)") {
+  return new Prisma.PrismaClientKnownRequestError(message, {
+    code: "P2002",
+    clientVersion: "mock",
+  });
 }
 
 class InMemoryPrismaStore {
@@ -372,6 +415,8 @@ class InMemoryPrismaStore {
       completedAt: new Date(),
     },
   ];
+
+  xpTransactions: MockXpTransaction[] = [];
 }
 
 const mockStore = new InMemoryPrismaStore();
@@ -420,7 +465,7 @@ function createModelHandler(modelName: string) {
           user = mockStore.users.find((u) => u.id === where.id);
         }
         if (!user) return null;
-        return { ...user };
+        return applySelect({ ...user }, args?.select);
       }
       if (modelName === "squad") {
         const squad = mockStore.squads.find((s) => s.id === where.id || s.name === where.name);
@@ -490,6 +535,18 @@ function createModelHandler(modelName: string) {
         let list = mockStore.users;
         if (where.role) list = list.filter((u) => u.role === where.role);
         if (where.squadId) list = list.filter((u) => u.squadId === where.squadId);
+        if (where.cfHandle?.equals) {
+          const q = String(where.cfHandle.equals).toLowerCase().trim();
+          list = list.filter((u) => (u.cfHandle ?? "").toLowerCase().trim() === q);
+        }
+        if (typeof where.isVerified === "boolean") {
+          list = list.filter((u) => !!u.isVerified === where.isVerified);
+        }
+        if (where.NOT?.id) list = list.filter((u) => u.id !== where.NOT.id);
+        if (where.email) {
+          const q = String(where.email).toLowerCase().trim();
+          list = list.filter((u) => u.email.toLowerCase() === q);
+        }
         
         // Handle Scoreboard 7-day query
         const gte = args?.select?.submissions?.where?.solvedAt?.gte;
@@ -588,9 +645,28 @@ function createModelHandler(modelName: string) {
 
       if (modelName === "platformHandle") {
         let list = mockStore.platformHandles;
-        if (where.userId) list = list.filter((p) => p.userId === where.userId);
+        if (where.userId) {
+          if (typeof where.userId === "string") {
+            list = list.filter((p) => p.userId === where.userId);
+          } else if (where.userId.not) {
+            list = list.filter((p) => p.userId !== where.userId.not);
+          }
+        }
         if (where.platform) list = list.filter((p) => p.platform === where.platform);
+        if (where.handle?.equals) {
+          const q = String(where.handle.equals).toLowerCase().trim();
+          list = list.filter((p) => p.handle.toLowerCase().trim() === q);
+        }
         return list.map((p) => ({ ...p }));
+      }
+
+      if (modelName === "xpTransaction") {
+        let list = mockStore.xpTransactions;
+        if (where.userId) list = list.filter((t) => t.userId === where.userId);
+        if (where.type) list = list.filter((t) => t.type === where.type);
+        if (where.amount?.gt !== undefined) list = list.filter((t) => t.amount > where.amount.gt);
+        if (where.reason?.contains) list = list.filter((t) => t.reason.includes(where.reason.contains));
+        return list.map((t) => ({ ...t }));
       }
 
       if (modelName === "task") {
@@ -613,21 +689,36 @@ function createModelHandler(modelName: string) {
           passwordHash: data.passwordHash,
           role: data.role ?? Role.TRAINEE,
           squadId: data.squadId ?? null,
+          cfHandle: data.cfHandle ?? null,
+          cfAvatar: data.cfAvatar ?? null,
+          cfRank: data.cfRank ?? null,
+          cfRating: data.cfRating ?? null,
+          totalXp: data.totalXp ?? 0,
+          isVerified: data.isVerified ?? false,
+          verificationCode: data.verificationCode ?? null,
           createdAt: now,
           updatedAt: now,
         };
         mockStore.users.push(newUser);
         if (data.platformHandles?.create) {
           const ph = data.platformHandles.create;
+          const platform = ph.platform ?? Platform.CODEFORCES;
+          const handleTaken = mockStore.platformHandles.some(
+            (p) => p.platform === platform && p.handle.toLowerCase() === String(ph.handle).toLowerCase()
+          );
+          if (handleTaken) {
+            mockStore.users.pop(); // roll back the user create, mirroring a failed nested write
+            throw uniqueConstraintError();
+          }
           mockStore.platformHandles.push({
             id: `ph_${Date.now()}`,
             userId: id,
-            platform: ph.platform ?? Platform.CODEFORCES,
+            platform,
             handle: ph.handle,
             createdAt: now,
           });
         }
-        return { ...newUser };
+        return applySelect({ ...newUser }, args.select);
       }
 
       if (modelName === "squad") {
@@ -705,6 +796,19 @@ function createModelHandler(modelName: string) {
         return { ...newSub };
       }
 
+      if (modelName === "xpTransaction") {
+        const tx: MockXpTransaction = {
+          id,
+          userId: data.userId,
+          amount: data.amount,
+          type: data.type,
+          reason: data.reason,
+          createdAt: new Date(),
+        };
+        mockStore.xpTransactions.push(tx);
+        return applySelect({ ...tx }, args.select);
+      }
+
       return { id, ...data };
     },
 
@@ -740,19 +844,25 @@ function createModelHandler(modelName: string) {
 
     async update(args: any) {
       const { where, data } = args;
+      const notFound: () => never = () => {
+        // Mirror Prisma's behaviour so routes' P2025 -> 404 handling works
+        // identically in the sandbox and against the real database.
+        throw new Prisma.PrismaClientKnownRequestError(
+          `An operation failed because it depends on one or more records that were required but not found.`,
+          { code: "P2025", clientVersion: "mock" }
+        );
+      };
       if (modelName === "user") {
         const u = mockStore.users.find((usr) => usr.id === where.id);
-        if (u) {
-          Object.assign(u, data, { updatedAt: new Date() });
-          return { ...u };
-        }
+        if (!u) notFound();
+        Object.assign(u, data, { updatedAt: new Date() });
+        return applySelect({ ...u }, args.select);
       }
       if (modelName === "squad") {
         const sq = mockStore.squads.find((s) => s.id === where.id);
-        if (sq) {
-          Object.assign(sq, data, { updatedAt: new Date() });
-          return { ...sq };
-        }
+        if (!sq) notFound();
+        Object.assign(sq, data, { updatedAt: new Date() });
+        return { ...sq };
       }
       if (modelName === "platformHandle") {
         const ph = mockStore.platformHandles.find(
@@ -762,19 +872,17 @@ function createModelHandler(modelName: string) {
               p.userId === where.userId_platform.userId &&
               p.platform === where.userId_platform.platform)
         );
-        if (ph) {
-          Object.assign(ph, data);
-          return { ...ph };
-        }
+        if (!ph) notFound();
+        Object.assign(ph, data);
+        return { ...ph };
       }
       if (modelName === "taskProgress") {
         const userId = where.userId_taskId?.userId ?? where.userId;
         const taskId = where.userId_taskId?.taskId ?? where.taskId;
         const tp = mockStore.taskProgress.find((p) => p.userId === userId && p.taskId === taskId);
-        if (tp) {
-          Object.assign(tp, data);
-          return { ...tp };
-        }
+        if (!tp) notFound();
+        Object.assign(tp, data);
+        return { ...tp };
       }
       return data;
     },
@@ -806,14 +914,32 @@ function createModelHandler(modelName: string) {
           (p) => (!userId || p.userId === userId) && (!platform || p.platform === platform)
         );
         if (ph) {
+          if (update.handle) {
+            const conflict = mockStore.platformHandles.find(
+              (p) =>
+                p.id !== ph.id &&
+                p.platform === ph.platform &&
+                p.handle.toLowerCase() === String(update.handle).toLowerCase()
+            );
+            if (conflict) throw uniqueConstraintError();
+          }
           Object.assign(ph, update);
           return { ...ph };
         }
+        const newHandle = create.handle;
+        const createPlatform = create.platform ?? platform ?? Platform.CODEFORCES;
+        const createConflict = mockStore.platformHandles.find(
+          (p) =>
+            p.platform === createPlatform &&
+            newHandle &&
+            p.handle.toLowerCase() === String(newHandle).toLowerCase()
+        );
+        if (createConflict) throw uniqueConstraintError();
         const newPh: MockPlatformHandle = {
           id: `ph_${Date.now()}`,
           userId: create.userId ?? userId,
-          platform: create.platform ?? platform ?? Platform.CODEFORCES,
-          handle: create.handle,
+          platform: createPlatform,
+          handle: newHandle,
           currentRating: create.currentRating ?? null,
           maxRating: create.maxRating ?? null,
           lastSyncedAt: create.lastSyncedAt ? new Date(create.lastSyncedAt) : new Date(),
@@ -852,7 +978,7 @@ function createModelHandler(modelName: string) {
 }
 
 let realPrismaClient: PrismaClient | null = null;
-let dbConnectionFailed = false;
+let prismaInitError: unknown = null;
 
 if (process.env.DATABASE_URL) {
   try {
@@ -860,16 +986,29 @@ if (process.env.DATABASE_URL) {
       log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
     });
   } catch (e) {
-    dbConnectionFailed = true;
-    console.warn("[AI Studio] Failed to initialize PrismaClient — using mock store");
+    // A configured-but-broken database must NOT silently degrade into the mock
+    // store — every subsequent operation would report fake success.
+    prismaInitError = e;
+    console.error("[prisma] Failed to initialize PrismaClient for the configured DATABASE_URL", e);
   }
 }
 
-export const prisma = new Proxy({} as PrismaClient, {
+// DATABASE_URL set but the client could not be created: fail loudly on use
+// instead of serving fabricated data from the mock store.
+const brokenPrisma = new Proxy({} as PrismaClient, {
+  get(_target, prop: string | symbol) {
+    if (prop === "$disconnect") return async () => {};
+    throw new Error(
+      `[prisma] Database client is unavailable (DATABASE_URL is set but PrismaClient failed to initialize): ${String(prismaInitError)}`
+    );
+  },
+});
+
+const mockPrisma = new Proxy({} as PrismaClient, {
   get(_target, prop: string | symbol) {
     if (prop === "$transaction") {
       return async (arg: any) => {
-        if (typeof arg === "function") return arg(prisma);
+        if (typeof arg === "function") return arg(mockPrisma);
         if (Array.isArray(arg)) return Promise.all(arg);
         return [];
       };
@@ -882,48 +1021,16 @@ export const prisma = new Proxy({} as PrismaClient, {
     }
 
     if (typeof prop === "string") {
-      const mockHandler = createModelHandler(prop);
-
-      // If real Prisma is configured, delegate with error fallback
-      if (realPrismaClient && (realPrismaClient as any)[prop]) {
-        const realModel = (realPrismaClient as any)[prop];
-        return new Proxy(mockHandler, {
-          get(mTarget, op: string | symbol) {
-            if (typeof op === "string" && typeof realModel[op] === "function") {
-              return async (...args: any[]) => {
-                if (dbConnectionFailed) {
-                  if (typeof (mTarget as any)[op] === "function") {
-                    return await (mTarget as any)[op](...args);
-                  }
-                  return null;
-                }
-                try {
-                  return await realModel[op](...args);
-                } catch (err: any) {
-                  // If database is unreachable, flag it so subsequent operations are instant
-                  if (
-                    err?.message?.includes("Can't reach database server") ||
-                    err?.code === "P1001" ||
-                    err?.code === "P1000"
-                  ) {
-                    dbConnectionFailed = true;
-                  }
-                  if (typeof (mTarget as any)[op] === "function") {
-                    return await (mTarget as any)[op](...args);
-                  }
-                  return null;
-                }
-              };
-            }
-            return (mTarget as any)[op];
-          },
-        });
-      }
-
-      return mockHandler;
+      return createModelHandler(prop);
     }
 
     return undefined;
   },
 });
+
+// Real database configured -> use it STRICTLY (errors propagate to the routes,
+// which already translate them into proper HTTP responses).
+// No database configured -> in-memory store so the app still runs in sandboxes.
+export const prisma: PrismaClient =
+  realPrismaClient ?? (process.env.DATABASE_URL ? brokenPrisma : mockPrisma);
 

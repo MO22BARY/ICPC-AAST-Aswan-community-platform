@@ -60,63 +60,64 @@ export async function executeXpTransaction({
   type,
   reason,
 }: CreateXpTransactionInput) {
-  try {
-    return await prisma.$transaction(async (tx) => {
-      // 1. Fetch current user
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        select: { id: true, totalXp: true },
-      });
-
-      if (!user) {
-        throw new Error(`User not found: ${userId}`);
-      }
-
-      // 2. Prevent negative total XP
-      const newTotalXp = Math.max(0, user.totalXp + amount);
-
-      // 3. Create immutable ledger entry
-      const transaction = await tx.xpTransaction.create({
-        data: {
-          userId,
-          amount,
-          type: type as any,
-          reason,
-        },
-      });
-
-      // 4. Update user total XP
-      const updatedUser = await tx.user.update({
-        where: { id: userId },
-        data: { totalXp: newTotalXp },
-        select: { id: true, totalXp: true, name: true, cfHandle: true },
-      });
-
-      return {
-        transaction,
-        user: updatedUser,
-      };
+  // NOTE: errors intentionally propagate to the caller. An earlier version of
+  // this function caught every failure and returned a fabricated success
+  // payload, which made routes report “+XP awarded” when nothing was written.
+  return await prisma.$transaction(async (tx) => {
+    // 1. Fetch current user
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, totalXp: true },
     });
-  } catch (error) {
-    // Graceful fallback for mock/in-memory environments where postgres isn't running
-    console.warn("Prisma transaction fallback triggered:", error);
-    return {
-      transaction: {
-        id: `tx_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+
+    if (!user) {
+      throw new Error(`User not found: ${userId}`);
+    }
+
+    // 2. Prevent negative total XP (tolerate a missing/NaN total in the
+    //    no-database sandbox store rather than persisting NaN).
+    const currentXp = Number.isFinite(user.totalXp) ? user.totalXp : 0;
+    const newTotalXp = Math.max(0, currentXp + amount);
+
+    // 3. Create immutable ledger entry
+    const transaction = await tx.xpTransaction.create({
+      data: {
         userId,
         amount,
-        type,
+        type: type as any,
         reason,
-        createdAt: new Date(),
       },
-      user: {
-        id: userId,
-        totalXp: Math.max(0, 100 + amount),
-        name: "Trainee",
-        cfHandle: "trainee_cp",
-      },
+    });
+
+    // 4. Update user total XP
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: { totalXp: newTotalXp },
+      select: { id: true, totalXp: true, name: true, cfHandle: true },
+    });
+
+    return {
+      transaction,
+      user: updatedUser,
     };
-  }
+  });
+}
+
+/**
+ * Returns the ledger row for a previous award matching `key`, or null.
+ * Used to make XP awards idempotent (one award per user per key).
+ */
+async function findExistingAward(userId: string, type: XpEventType, key: string) {
+  if (!key) return null;
+  return await prisma.xpTransaction.findFirst({
+    where: {
+      userId,
+      type: type as any,
+      amount: { gt: 0 },
+      reason: { contains: key },
+    },
+    select: { id: true },
+  });
 }
 
 /**
@@ -124,6 +125,8 @@ export async function executeXpTransaction({
  * Updates attendance status for a session.
  * Automatically adds +30 XP (or +50 for bootcamp, +5 for active) on new attendance,
  * and atomically deducts the points if marked absent (Rollback).
+ * Idempotent per (user, session): re-submitting the same session never
+ * re-awards the positive XP.
  */
 export async function processSessionAttendance({
   sessionId,
@@ -147,11 +150,19 @@ export async function processSessionAttendance({
   const totalAmount = baseAmount + activeAmount;
 
   if (present) {
+    const alreadyAwarded = await findExistingAward(
+      userId,
+      isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
+      `[${sessionId}]`
+    );
+    if (alreadyAwarded) {
+      return { alreadyAwarded: true, transaction: alreadyAwarded };
+    }
     return await executeXpTransaction({
       userId,
       amount: totalAmount,
       type: isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
-      reason: `Attendance: ${sessionTitle} (+${baseAmount} XP${
+      reason: `Attendance: ${sessionTitle} [${sessionId}] (+${baseAmount} XP${
         activeInSession ? " +5 XP Active" : ""
       })`,
     });
@@ -161,7 +172,7 @@ export async function processSessionAttendance({
       userId,
       amount: -totalAmount,
       type: "MANUAL_ADJUSTMENT",
-      reason: `Rollback: Marked absent for ${sessionTitle} (-${totalAmount} XP)`,
+      reason: `Rollback: Marked absent for ${sessionTitle} [${sessionId}] (-${totalAmount} XP)`,
     });
   }
 }
@@ -275,30 +286,41 @@ export async function processContestSolve({
 
 /**
  * Daily Challenge Solve:
- * Awards +10 to +20 XP upon first successful solve of the daily challenge.
+ * Awards +10 to +20 XP upon the first successful solve of the daily challenge.
+ * `idempotencyKey` (e.g. "puz_today @ 2026-10-04") is embedded in the ledger
+ * reason so the same solve can never be awarded twice.
  */
 export async function processDailyPuzzleSolve({
   userId,
   puzzleTitle,
   date,
   xpReward = XP_CONFIG.DAILY_PUZZLE_MIN + 5,
+  idempotencyKey = "",
 }: {
   userId: string;
   puzzleTitle: string;
   date: string;
   xpReward?: number;
+  idempotencyKey?: string;
 }) {
+  const alreadyAwarded = await findExistingAward(userId, "DAILY_PUZZLE", idempotencyKey);
+  if (alreadyAwarded) {
+    return { alreadyAwarded: true, transaction: alreadyAwarded };
+  }
   return await executeXpTransaction({
     userId,
     amount: xpReward,
     type: "DAILY_PUZZLE",
-    reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)`,
+    reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
+      idempotencyKey ? ` [${idempotencyKey}]` : ""
+    }`,
   });
 }
 
 /**
  * Learning Hub Check-in MCQ:
  * Awards +15 XP upon correctly answering the verification question.
+ * `idempotencyKey` (e.g. the materialId) makes the award once-per-material.
  */
 export async function processLearningHubCheckIn({
   userId,
@@ -306,17 +328,25 @@ export async function processLearningHubCheckIn({
   week,
   topic,
   xpReward = XP_CONFIG.LEARNING_HUB_CHECKIN,
+  idempotencyKey = "",
 }: {
   userId: string;
   level: number;
   week: number;
   topic: string;
   xpReward?: number;
+  idempotencyKey?: string;
 }) {
+  const alreadyAwarded = await findExistingAward(userId, "LEARNING_MATERIAL", idempotencyKey);
+  if (alreadyAwarded) {
+    return { alreadyAwarded: true, transaction: alreadyAwarded };
+  }
   return await executeXpTransaction({
     userId,
     amount: xpReward,
     type: "LEARNING_MATERIAL",
-    reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)`,
+    reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
+      idempotencyKey ? ` [${idempotencyKey}]` : ""
+    }`,
   });
 }

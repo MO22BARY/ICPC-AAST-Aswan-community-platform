@@ -4,6 +4,7 @@
 
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
 
 const ROLE_PREFIXES: Record<string, string[]> = {
   "/admin": ["ADMIN"],
@@ -35,6 +36,10 @@ export default withAuth(
     pages: {
       signIn: "/login",
     },
+    // Same key as authOptions.secret — without this, withAuth falls back to the
+    // NEXTAUTH_SECRET env var only and rejects valid sessions (redirecting to
+    // /api/auth/error?error=Configuration) whenever the env var is absent.
+    secret: NEXTAUTH_SECRET,
   }
 );
 
