@@ -14,15 +14,13 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Plus } from "lucide-react";
 
-export function CreateSquadForm({ mentors }: { mentors: { id: string; name: string }[] }) {
+export function CreateSquadForm() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [mentorId, setMentorId] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -30,16 +28,11 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
     e.preventDefault();
     setError(null);
 
-    if (!mentorId) {
-      setError("Please select a mentor.");
-      return;
-    }
-
     setLoading(true);
     const res = await fetch("/api/squads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name, description: description || undefined, mentorId }),
+      body: JSON.stringify({ name, description: description || undefined }),
     });
     setLoading(false);
 
@@ -52,7 +45,6 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
     setOpen(false);
     setName("");
     setDescription("");
-    setMentorId("");
     router.refresh();
   }
 
@@ -80,26 +72,6 @@ export function CreateSquadForm({ mentors }: { mentors: { id: string; name: stri
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Focused on C++ and STL fundamentals"
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Mentor</Label>
-            <Select value={mentorId} onValueChange={setMentorId}>
-              <SelectTrigger>
-                <SelectValue placeholder="Select a mentor" />
-              </SelectTrigger>
-              <SelectContent>
-                {mentors.map((mentor) => (
-                  <SelectItem key={mentor.id} value={mentor.id}>
-                    {mentor.name}
-                  </SelectItem>
-                ))}
-                {mentors.length === 0 && (
-                  <SelectItem value="none" disabled>
-                    No mentors available — promote a user first
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>

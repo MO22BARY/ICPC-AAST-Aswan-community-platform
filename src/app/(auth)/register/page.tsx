@@ -379,7 +379,7 @@ export default function RegisterPage() {
                 Already registered?
               </div>
               <p className="text-[10px] text-gray-500">
-                Log into your existing trainee, mentor, or admin account.
+                Log into your existing trainee or admin account.
               </p>
               <Link
                 href="/login"

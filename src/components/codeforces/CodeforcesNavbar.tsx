@@ -113,8 +113,6 @@ export function CodeforcesNavbar({
                   href={
                     session.user.role === "ADMIN"
                       ? "/admin"
-                      : session.user.role === "MENTOR"
-                      ? "/mentor"
                       : "/trainee"
                   }
                   className="font-bold text-[#0000ee] dark:text-[#38bdf8] hover:underline flex items-center gap-1"

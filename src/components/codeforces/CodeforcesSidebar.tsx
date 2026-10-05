@@ -65,7 +65,7 @@ export function CodeforcesSidebar({
             via the anti-impersonation wizard to unlock private sheets and attendance XP.
           </p>
           <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 flex justify-between items-center text-[10px]">
-            <span className="text-gray-400">Head Mentor Ziad</span>
+            <span className="text-gray-400">Head Admin Ziad</span>
             <button
               onClick={() => onNavigateTab?.("VERIFY_HANDLE")}
               className="text-blue-600 dark:text-sky-400 hover:underline font-bold cursor-pointer"

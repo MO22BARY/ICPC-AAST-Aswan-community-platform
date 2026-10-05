@@ -7,7 +7,6 @@ export interface SquadCardData {
   id: string;
   name: string;
   description?: string | null;
-  mentorName: string;
   memberCount: number;
 }
 
@@ -24,11 +23,6 @@ export function SquadCard({ squad }: { squad: SquadCardData }) {
         </div>
         <CardDescription>{squad.description ?? "No description provided."}</CardDescription>
       </CardHeader>
-      <CardContent>
-        <p className="text-sm text-muted-foreground">
-          Mentor: <span className="font-medium text-foreground">{squad.mentorName}</span>
-        </p>
-      </CardContent>
     </Card>
   );
 }

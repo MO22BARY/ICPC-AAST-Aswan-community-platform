@@ -16,7 +16,6 @@ datasource db {
 
 enum Role {
   ADMIN
-  MENTOR
   TRAINEE
 }
 
@@ -130,9 +129,6 @@ model User {
   squadId String?
   squad   Squad?  @relation("SquadMembers", fields: [squadId], references: [id])
 
-  // Mentor -> can lead one or more squads
-  ledSquads Squad[] @relation("SquadMentor")
-
   // Every user can register platform handles
   platformHandles PlatformHandle[]
 
@@ -167,16 +163,11 @@ model Squad {
   name        String  @unique
   description String?
 
-  mentorId String
-  mentor   User   @relation("SquadMentor", fields: [mentorId], references: [id])
-
   members User[] @relation("SquadMembers")
   sheets  Sheet[] @relation("SquadSheets")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@index([mentorId])
 }
 
 model PlatformHandle {

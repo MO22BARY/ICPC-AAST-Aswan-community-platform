@@ -15,7 +15,7 @@ export const metadata = {
 };
 
 export default async function AdminCommunitySettingsPage() {
-  const [users, squads, mentors] = await Promise.all([
+  const [users, squads] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -29,27 +29,21 @@ export default async function AdminCommunitySettingsPage() {
     }),
     prisma.squad.findMany({
       include: {
-        mentor: { select: { id: true, name: true } },
         _count: { select: { members: true } },
       },
       orderBy: { createdAt: "asc" },
-    }),
-    prisma.user.findMany({
-      where: { role: Role.MENTOR },
-      select: { id: true, name: true },
     }),
   ]);
 
   const totalUsers = users.length;
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
-  const totalMentors = users.filter((u) => u.role === Role.MENTOR).length;
+  const totalAdmins = users.filter((u) => u.role === Role.ADMIN).length;
   const totalGroups = squads.length;
 
   const squadOptions = squads.map((s) => ({
     id: s.id,
     name: s.name,
     description: s.description,
-    mentorName: s.mentor.name,
     memberCount: s._count.members,
   }));
 
@@ -78,7 +72,7 @@ export default async function AdminCommunitySettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <CreateSquadForm mentors={mentors} />
+          <CreateSquadForm />
           <Button asChild size="sm" variant="outline">
             <Link href="/scoreboard" className="flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
@@ -121,15 +115,15 @@ export default async function AdminCommunitySettingsPage() {
         <Card className="shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Mentors & Coaches
+              Administrators
             </CardTitle>
             <ShieldCheck className="h-4 w-4 text-sky-500" />
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold font-mono text-sky-600 dark:text-sky-400">
-              {totalMentors}
+              {totalAdmins}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Leading labs & sessions</p>
+            <p className="text-[11px] text-muted-foreground mt-1">Managing the community</p>
           </CardContent>
         </Card>
 
@@ -158,7 +152,7 @@ export default async function AdminCommunitySettingsPage() {
               Community groups structured across the 3 training rooms.
             </p>
           </div>
-          <CreateSquadForm mentors={mentors} />
+          <CreateSquadForm />
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -183,7 +177,6 @@ export default async function AdminCommunitySettingsPage() {
                       <MapPin className="w-3 h-3 text-sky-500" />
                       {room}
                     </span>
-                    <span>Mentor: {squad.mentor.name}</span>
                   </div>
                 </CardContent>
               </Card>

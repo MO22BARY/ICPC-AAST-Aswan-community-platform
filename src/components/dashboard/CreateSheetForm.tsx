@@ -29,7 +29,7 @@ const emptyTask: TaskDraft = { title: "", problemUrl: "", platform: "CODEFORCES"
 /**
  * Shared sheet-creation form for both scopes:
  * - visibility="GLOBAL" -> requires `level`, posts without squadId (Admin only, enforced server-side)
- * - visibility="SQUAD"  -> requires `squadId`, posts without level (Mentor only, enforced server-side)
+ * - visibility="SQUAD"  -> requires `squadId`, posts without level (Admin only, enforced server-side)
  */
 export function CreateSheetForm({
   visibility,
@@ -38,9 +38,9 @@ export function CreateSheetForm({
   triggerLabel = "New Sheet",
 }: {
   visibility: "GLOBAL" | "SQUAD";
-  /** Use when the mentor leads exactly one squad — sent directly, no picker shown. */
+  /** Use when the target group is fixed — sent directly, no picker shown. */
   squadId?: string;
-  /** Use when the mentor leads multiple squads — renders a picker, first option preselected. */
+  /** Use when several groups are possible — renders a picker, first option preselected. */
   squadOptions?: { id: string; name: string }[];
   triggerLabel?: string;
 }) {

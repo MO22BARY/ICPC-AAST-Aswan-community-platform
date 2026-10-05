@@ -368,7 +368,7 @@ export function CodeforcesMainStream({
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
               <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                → Community Stream & Mentor Editorials
+                → Community Stream & Editorials
               </h3>
               <span className="text-[11px] text-gray-500">ICPC AAST Aswan</span>
             </div>

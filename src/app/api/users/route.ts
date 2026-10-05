@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 
-// GET /api/users?role=MENTOR -> list users (Admin only)
+// GET /api/users?role=ADMIN -> list users (Admin only)
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.role !== Role.ADMIN) {

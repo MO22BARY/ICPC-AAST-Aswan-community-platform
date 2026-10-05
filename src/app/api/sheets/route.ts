@@ -22,18 +22,6 @@ export async function GET(request: NextRequest) {
   if (requestedSquadId) {
     if (session.user.role === Role.ADMIN) {
       effectiveSquadId = requestedSquadId;
-    } else if (session.user.role === Role.MENTOR) {
-      const squad = await prisma.squad.findUnique({
-        where: { id: requestedSquadId },
-        select: { mentorId: true },
-      });
-      if (!squad || squad.mentorId !== session.user.id) {
-        return NextResponse.json(
-          { error: "Forbidden — you do not have access to this squad's sheets" },
-          { status: 403 }
-        );
-      }
-      effectiveSquadId = requestedSquadId;
     } else {
       if (session.user.squadId !== requestedSquadId) {
         return NextResponse.json(
@@ -133,7 +121,7 @@ const createSheetSchema = z.object({
 
 // POST /api/sheets
 // - visibility=GLOBAL  -> Admin only, must include `level`
-// - visibility=SQUAD   -> Mentor only, must include `squadId` they own (or Admin)
+// - visibility=SQUAD   -> Admin only, must include `squadId`
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -153,17 +141,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "`level` is required for GLOBAL sheets" }, { status: 400 });
     }
   } else {
-    if (session.user.role !== Role.MENTOR && session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Only Mentors can create SQUAD sheets" }, { status: 403 });
+    if (session.user.role !== Role.ADMIN) {
+      return NextResponse.json({ error: "Only Admins can create SQUAD sheets" }, { status: 403 });
     }
     if (!data.squadId) {
       return NextResponse.json({ error: "`squadId` is required for SQUAD sheets" }, { status: 400 });
-    }
-    if (session.user.role === Role.MENTOR) {
-      const squad = await prisma.squad.findUnique({ where: { id: data.squadId } });
-      if (!squad || squad.mentorId !== session.user.id) {
-        return NextResponse.json({ error: "You can only create sheets for your own squad" }, { status: 403 });
-      }
     }
   }
 

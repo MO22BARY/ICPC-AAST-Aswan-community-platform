@@ -19,10 +19,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Only ADMIN or MENTOR can record attendance
-    if (session.user.role !== "ADMIN" && session.user.role !== "MENTOR") {
+    // Only ADMIN can record attendance
+    if (session.user.role !== "ADMIN") {
       return NextResponse.json(
-        { error: "Forbidden: Only Instructors and Admins can log attendance." },
+        { error: "Forbidden: Only Admins can log attendance." },
         { status: 403 }
       );
     }

@@ -80,7 +80,7 @@ export const authOptions: NextAuthOptions = {
   secret: NEXTAUTH_SECRET,
 };
 
-/** Role hierarchy helper — ADMIN implicitly satisfies MENTOR/TRAINEE-gated checks where relevant */
+/** Role hierarchy helper — ADMIN implicitly satisfies TRAINEE-gated checks where relevant */
 export function hasRole(userRole: Role, allowed: Role[]): boolean {
   if (userRole === Role.ADMIN) return true;
   return allowed.includes(userRole);

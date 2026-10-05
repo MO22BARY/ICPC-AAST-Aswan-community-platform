@@ -1,7 +1,7 @@
 // prisma/seed.ts
-// Seeds a minimal but realistic dataset: one Admin, one Mentor leading one
-// Squad with two Trainees, a GLOBAL roadmap sheet (Level 1), and a SQUAD
-// sheet targeting Graph Theory. Safe to re-run — uses upsert everywhere.
+// Seeds a minimal but realistic dataset: one Admin, one Squad with two
+// Trainees, a GLOBAL roadmap sheet (Level 1), and a SQUAD sheet targeting
+// Graph Theory. Safe to re-run — uses upsert everywhere.
 //
 // Usage: npm run db:seed
 
@@ -27,17 +27,6 @@ async function main() {
     },
   });
 
-  const mentor = await prisma.user.upsert({
-    where: { email: "mentor@icpc-aast.com" },
-    update: {},
-    create: {
-      name: "Sara Mentor",
-      email: "mentor@icpc-aast.com",
-      passwordHash,
-      role: Role.MENTOR,
-    },
-  });
-
   // ---------- Squad ----------
   const squad = await prisma.squad.upsert({
     where: { name: "Graph Gladiators" },
@@ -45,7 +34,6 @@ async function main() {
     create: {
       name: "Graph Gladiators",
       description: "Squad focused on graph theory and shortest-path mastery.",
-      mentorId: mentor.id,
     },
   });
 
@@ -139,7 +127,7 @@ async function main() {
         description: "Targeted sheet for the squad's identified graph theory weakness.",
         visibility: Visibility.SQUAD,
         squadId: squad.id,
-        createdById: mentor.id,
+        createdById: admin.id,
         tasks: {
           create: [
             {
@@ -163,7 +151,6 @@ async function main() {
 
   console.log("Seed complete:");
   console.log(`  Admin:    admin@icpc-aast.com   / Password123!`);
-  console.log(`  Mentor:   mentor@icpc-aast.com  / Password123!`);
   console.log(`  Trainee1: trainee1@icpc-aast.com / Password123! (squad: ${squad.name})`);
   console.log(`  Trainee2: trainee2@icpc-aast.com / Password123! (squad: ${squad.name})`);
   console.log(`  Global sheet: ${globalSheet.title}`);

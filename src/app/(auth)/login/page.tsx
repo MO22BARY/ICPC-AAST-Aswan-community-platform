@@ -85,8 +85,6 @@ export default function LoginPage() {
         const sessionData = await sessionRes.json();
         if (sessionData?.user?.role === "ADMIN") {
           destination = "/admin";
-        } else if (sessionData?.user?.role === "MENTOR") {
-          destination = "/mentor";
         } else {
           destination = "/trainee";
         }
@@ -217,7 +215,7 @@ export default function LoginPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
                     <button
                       type="button"
                       disabled={loading}
@@ -232,19 +230,6 @@ export default function LoginPage() {
                       <div className="text-[9px] text-emerald-600 font-sans mt-0.5">Click to Login »</div>
                     </button>
 
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => quickLogin("mentor@icpc-aast.com", "Password123!")}
-                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-blue-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
-                    >
-                      <div className="font-bold text-blue-700 dark:text-sky-400 flex items-center justify-between">
-                        <span>Mentor User</span>
-                        <Zap className="w-3 h-3 text-sky-500" />
-                      </div>
-                      <div className="text-[10px] text-gray-500 truncate">mentor@icpc-aast.com</div>
-                      <div className="text-[9px] text-blue-600 font-sans mt-0.5">Click to Login »</div>
-                    </button>
 
                     <button
                       type="button"
@@ -351,7 +336,7 @@ export default function LoginPage() {
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
-                  You can log in using either your <strong>registered email</strong> or your <strong>Codeforces handle</strong> (e.g. <code>admin</code>, <code>mentor</code>, <code>tourist</code>).
+                  You can log in using either your <strong>registered email</strong> or your <strong>Codeforces handle</strong> (e.g. <code>admin</code>, <code>tourist</code>).
                 </p>
                 <div className="pt-2 border-t border-gray-200 dark:border-zinc-800 text-[10px] text-gray-500">
                   Default testing password for all demo accounts: <code className="font-bold text-blue-600">Password123!</code>

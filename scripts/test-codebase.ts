@@ -93,18 +93,14 @@ async function runTests() {
     const admin = await prisma.user.findUnique({ where: { email: "admin@icpc-aast.com" } });
     assert(admin !== null && admin.role === Role.ADMIN, "Prisma Store", "Resolves admin user with correct role");
 
-    const mentor = await prisma.user.findUnique({ where: { email: "mentor@icpc-aast.com" } });
-    assert(mentor !== null && mentor.role === Role.MENTOR, "Prisma Store", "Resolves mentor user");
-
     const trainee = await prisma.user.findUnique({ where: { email: "trainee1@icpc-aast.com" } });
     assert(trainee !== null && trainee.role === Role.TRAINEE, "Prisma Store", "Resolves trainee user");
 
     // Test squads querying
     // NOTE: prisma/seed.ts seeds exactly one squad — assert against the
-    // documented fixture (the mentor-relation check below proves the join).
-    const squads = await prisma.squad.findMany({ include: { mentor: true } });
+    // documented fixture.
+    const squads = await prisma.squad.findMany();
     assert(squads.length >= 1, "Prisma Store", "Fetches initial community squads");
-    assert((squads[0] as any).mentor !== undefined, "Prisma Store", "Squad includes mentor details");
 
     // Test Dual-Task System Sheets (Global vs Squad)
     const globalSheets = await prisma.sheet.findMany({ where: { visibility: "GLOBAL" }, include: { tasks: true } });

@@ -15,8 +15,6 @@ export function AswanNavbar() {
   const destination = session?.user
     ? session.user.role === "ADMIN"
       ? "/admin"
-      : session.user.role === "MENTOR"
-      ? "/mentor"
       : "/trainee"
     : "/register";
 

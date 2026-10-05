@@ -8,10 +8,9 @@ import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
 
 const ROLE_PREFIXES: Record<string, string[]> = {
   "/admin": ["ADMIN"],
-  "/mentor": ["ADMIN", "MENTOR"],
-  "/trainee": ["ADMIN", "MENTOR", "TRAINEE"], // any authenticated role can view trainee-facing pages
-  "/settings": ["ADMIN", "MENTOR", "TRAINEE"], // account settings — available to every authenticated role
-  "/scoreboard": ["ADMIN", "MENTOR", "TRAINEE"], // scoreboard — available to every authenticated role
+  "/trainee": ["ADMIN", "TRAINEE"], // any authenticated role can view trainee-facing pages
+  "/settings": ["ADMIN", "TRAINEE"], // account settings — available to every authenticated role
+  "/scoreboard": ["ADMIN", "TRAINEE"], // scoreboard — available to every authenticated role
 };
 
 export default withAuth(
@@ -25,7 +24,7 @@ export default withAuth(
       const allowedRoles = ROLE_PREFIXES[matchedPrefix];
       if (!allowedRoles.includes(token.role as string)) {
         // Authenticated but wrong role -> bounce to their own dashboard instead of a blank 403
-        const fallback = token.role === "ADMIN" ? "/admin" : token.role === "MENTOR" ? "/mentor" : "/trainee";
+        const fallback = token.role === "ADMIN" ? "/admin" : "/trainee";
         return NextResponse.redirect(new URL(fallback, req.url));
       }
     }
@@ -44,5 +43,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/admin/:path*", "/mentor/:path*", "/trainee/:path*", "/settings/:path*", "/scoreboard/:path*"],
+  matcher: ["/admin/:path*", "/trainee/:path*", "/settings/:path*", "/scoreboard/:path*"],
 };

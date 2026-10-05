@@ -16,7 +16,7 @@ export interface TraineeMasterRecord {
   id: string;
   name: string;
   email: string;
-  role: "TRAINEE" | "MENTOR" | "ADMIN";
+  role: "TRAINEE" | "ADMIN";
   squad?: string; // Optional/legacy
   group: string; // Beginners (Level 0), Level 0.5 (Accelerated), Intermediate (Level 1)
   room?: string; // Room 101 (Lab A), Room 102 (Lab B), Room 201 (Lab C)

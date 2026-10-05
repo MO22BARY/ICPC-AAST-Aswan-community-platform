@@ -28,13 +28,11 @@ const NAV_BY_ROLE: Record<string, NavItem[]> = {
     SCOREBOARD_ITEM,
     SETTINGS_ITEM,
   ],
-  MENTOR: [HOME_ITEM, { label: "My Group", href: "/mentor" }, SCOREBOARD_ITEM, SETTINGS_ITEM],
   TRAINEE: [HOME_ITEM, { label: "Dashboard", href: "/trainee" }, SCOREBOARD_ITEM, SETTINGS_ITEM],
 };
 
 const ROLE_HOME: Record<string, string> = {
   ADMIN: "/admin",
-  MENTOR: "/mentor",
   TRAINEE: "/trainee",
 };
 
@@ -61,8 +59,6 @@ export function DashboardShell({ session, children }: { session: Session; childr
   const roleChipColor =
     role === "ADMIN"
       ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-      : role === "MENTOR"
-      ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30"
       : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
 
   return (

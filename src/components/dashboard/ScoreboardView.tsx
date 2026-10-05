@@ -36,7 +36,6 @@ export interface SquadScoreboardRow {
   id: string;
   name: string;
   description: string | null;
-  mentorName: string;
   totalMembers: number;
   totalSolves: number;
   avgRating: number | null;
@@ -407,7 +406,6 @@ export function ScoreboardView({
                     <tr>
                       <th className="w-12 p-3 text-center font-medium">#</th>
                       <th className="p-3 text-left font-medium">Group</th>
-                      <th className="p-3 text-left font-medium">Mentor</th>
                       <th className="p-3 text-right font-medium">Trainees</th>
                       <th className="p-3 text-right font-medium">Avg Rating</th>
                       <th className="p-3 text-right font-medium">Total Solves</th>
@@ -442,9 +440,6 @@ export function ScoreboardView({
                               <p className="text-xs text-muted-foreground line-clamp-1">{squad.description}</p>
                             )}
                           </td>
-                          <td className="p-3">
-                            <span className="font-medium text-muted-foreground">{squad.mentorName}</span>
-                          </td>
                           <td className="p-3 text-right">
                             <span className="inline-flex items-center gap-1 font-medium">
                               <Users className="h-3.5 w-3.5 text-muted-foreground" />
@@ -469,7 +464,7 @@ export function ScoreboardView({
 
                     {sortedSquads.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="p-8 text-center text-sm text-muted-foreground">
+                        <td colSpan={5} className="p-8 text-center text-sm text-muted-foreground">
                           No groups created yet.
                         </td>
                       </tr>

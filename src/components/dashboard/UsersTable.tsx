@@ -31,7 +31,6 @@ export interface SquadOption {
   id: string;
   name: string;
   description?: string | null;
-  mentorName?: string;
   memberCount?: number;
 }
 
@@ -191,7 +190,6 @@ export function UsersTable({
               <SelectContent>
                 <SelectItem value="all">All Roles</SelectItem>
                 <SelectItem value="TRAINEE">Trainee</SelectItem>
-                <SelectItem value="MENTOR">Mentor</SelectItem>
                 <SelectItem value="ADMIN">Admin</SelectItem>
               </SelectContent>
             </Select>
@@ -270,12 +268,6 @@ export function UsersTable({
                             <span className="flex items-center gap-1.5">
                               <span className="w-2 h-2 rounded-full bg-emerald-500" />
                               Trainee
-                            </span>
-                          </SelectItem>
-                          <SelectItem value="MENTOR">
-                            <span className="flex items-center gap-1.5">
-                              <span className="w-2 h-2 rounded-full bg-sky-500" />
-                              Mentor
                             </span>
                           </SelectItem>
                           <SelectItem value="ADMIN">

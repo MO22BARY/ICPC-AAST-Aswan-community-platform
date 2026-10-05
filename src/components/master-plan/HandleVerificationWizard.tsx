@@ -171,7 +171,7 @@ export function HandleVerificationWizard({
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="e.g. tourist, ziad_mentor, mohamed_aswan"
+                placeholder="e.g. tourist, mohamed_aswan"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
                 className="flex-1 text-xs px-3 py-2 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"

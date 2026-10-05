@@ -1,7 +1,7 @@
 // src/app/api/tasks/[taskId]/progress/route.ts
 // Manual completion toggle — mirrors what WorkspaceContext.markTaskDone() calls.
-// Kept separate from Submission-driven auto-completion so mentors/trainees can
-// mark a task done even when it isn't auto-matched to a synced CF submission.
+// Kept separate from Submission-driven auto-completion so a user can mark a
+// task done even when it isn't auto-matched to a synced CF submission.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -29,7 +29,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
         select: {
           visibility: true,
           squadId: true,
-          squad: { select: { mentorId: true } },
         },
       },
     },
@@ -38,11 +37,10 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
 
   // If task belongs to a SQUAD sheet, ensure the user has access to that squad
   if (task.sheet.visibility === "SQUAD") {
-    const isOwnerMentor = session.user.role === Role.MENTOR && task.sheet.squad?.mentorId === session.user.id;
     const isMemberTrainee = session.user.squadId === task.sheet.squadId;
     const isAdmin = session.user.role === Role.ADMIN;
 
-    if (!isAdmin && !isOwnerMentor && !isMemberTrainee) {
+    if (!isAdmin && !isMemberTrainee) {
       return NextResponse.json(
         { error: "Forbidden — you do not have access to this squad task" },
         { status: 403 }

@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // New signups always land as TRAINEE; promotion to MENTOR/ADMIN is an explicit admin action.
+    // New signups always land as TRAINEE; promotion to ADMIN is an explicit admin action.
     const user = await prisma.user.create({
       data: {
         name,

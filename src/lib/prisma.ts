@@ -40,7 +40,6 @@ interface MockSquad {
   id: string;
   name: string;
   description?: string | null;
-  mentorId: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -142,26 +141,6 @@ class InMemoryPrismaStore {
       updatedAt: new Date("2026-01-01"),
     },
     {
-      id: "usr_mentor",
-      name: "Eng. Ahmed Maher",
-      email: "mentor@icpc-aast.com",
-      passwordHash: DEFAULT_PASSWORD_HASH,
-      role: Role.MENTOR,
-      squadId: null,
-      createdAt: new Date("2026-01-02"),
-      updatedAt: new Date("2026-01-02"),
-    },
-    {
-      id: "usr_mentor2",
-      name: "Eng. Sarah Nabil",
-      email: "sarah.mentor@icpc-aast.com",
-      passwordHash: DEFAULT_PASSWORD_HASH,
-      role: Role.MENTOR,
-      squadId: null,
-      createdAt: new Date("2026-01-02"),
-      updatedAt: new Date("2026-01-02"),
-    },
-    {
       id: "usr_trainee1",
       name: "Ahmed Trainee",
       email: "trainee1@icpc-aast.com",
@@ -238,7 +217,6 @@ class InMemoryPrismaStore {
       id: "sq_beginners",
       name: "Beginners (Level 0)",
       description: "Fundamental C++, fast I/O, and problem-solving basics. Room 101 (Lab A)",
-      mentorId: "usr_mentor",
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
@@ -246,7 +224,6 @@ class InMemoryPrismaStore {
       id: "sq_accelerated",
       name: "Level 0.5 (Accelerated)",
       description: "STL sets, maps, frequency arrays, and number theory. Room 102 (Lab B)",
-      mentorId: "usr_mentor",
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
@@ -254,7 +231,6 @@ class InMemoryPrismaStore {
       id: "sq_intermediate",
       name: "Intermediate (Level 1)",
       description: "Binary search on answer, two pointers, and BFS/DFS. Room 201 (Lab C)",
-      mentorId: "usr_mentor2",
       createdAt: new Date("2026-01-02"),
       updatedAt: new Date("2026-01-02"),
     },
@@ -302,7 +278,7 @@ class InMemoryPrismaStore {
       visibility: Visibility.SQUAD,
       level: null,
       squadId: "sq_gladiators",
-      createdById: "usr_mentor",
+      createdById: "usr_admin",
       createdAt: new Date("2026-01-10"),
       updatedAt: new Date("2026-01-10"),
     },
@@ -451,7 +427,7 @@ function createModelHandler(modelName: string) {
           const query = where.email.toLowerCase().trim();
           user = mockStore.users.find((u) => u.email.toLowerCase() === query);
           if (!user) {
-            // Check username prefix e.g. "admin", "mentor", "trainee1"
+            // Check username prefix e.g. "admin", "trainee1"
             user = mockStore.users.find((u) => u.email.toLowerCase().split("@")[0] === query);
           }
           if (!user) {
@@ -491,8 +467,7 @@ function createModelHandler(modelName: string) {
           ...task,
           sheet: sheet
             ? {
-                ...sheet,
-                squad: squad ? { mentorId: squad.mentorId } : null,
+                ...sheet,                  squad: squad ? { id: squad.id } : null,
               }
             : null,
         };
@@ -579,10 +554,8 @@ function createModelHandler(modelName: string) {
 
       if (modelName === "squad") {
         let list = mockStore.squads;
-        if (where.mentorId) list = list.filter((s) => s.mentorId === where.mentorId);
         if (where.id && where.id !== "__none__") list = list.filter((s) => s.id === where.id);
         return list.map((s) => {
-          const mentor = mockStore.users.find((u) => u.id === s.mentorId);
           const members = mockStore.users
             .filter((u) => u.squadId === s.id)
             .map((m) => {
@@ -600,8 +573,6 @@ function createModelHandler(modelName: string) {
             id: s.id,
             name: s.name,
             description: s.description,
-            mentorId: s.mentorId,
-            mentor: { name: mentor?.name ?? "Assigned Mentor" },
             members,
             _count: { members: members.length },
           };
@@ -726,7 +697,6 @@ function createModelHandler(modelName: string) {
           id,
           name: data.name,
           description: data.description ?? null,
-          mentorId: data.mentorId,
           createdAt: now,
           updatedAt: now,
         };
