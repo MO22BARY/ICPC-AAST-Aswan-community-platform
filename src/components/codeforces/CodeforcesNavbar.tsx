@@ -44,12 +44,18 @@ export function CodeforcesNavbar({
     return () => clearInterval(interval);
   }, []);
 
-  const navTabs: { id: NavTab; label: string }[] = [
-    { id: "HOME", label: "HOME" },
-    { id: "ATTENDANCE", label: "ATTENDANCE" },
-    { id: "SCOREBOARD", label: "SCOREBOARD" },
-    { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
-  ];
+  // When not logged in, users can ONLY see HOME and SCOREBOARD
+  const navTabs: { id: NavTab; label: string }[] = session?.user
+    ? [
+        { id: "HOME", label: "HOME" },
+        { id: "SCOREBOARD", label: "SCOREBOARD" },
+        { id: "ATTENDANCE", label: "ATTENDANCE" },
+        { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
+      ]
+    : [
+        { id: "HOME", label: "HOME" },
+        { id: "SCOREBOARD", label: "SCOREBOARD" },
+      ];
 
   return (
     <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors">

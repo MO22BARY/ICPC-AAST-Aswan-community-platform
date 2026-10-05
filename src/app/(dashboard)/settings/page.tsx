@@ -3,34 +3,47 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { HandleLinkForm } from "@/components/dashboard/HandleLinkForm";
+import { SettingsHandleManager } from "@/components/dashboard/SettingsHandleManager";
 import { ChangePasswordForm } from "@/components/dashboard/ChangePasswordForm";
+
+export const metadata = {
+  title: "Settings & Verification | ICPC AAST Aswan",
+  description: "Manage your competitive programming profile, Codeforces handle verification, and password.",
+};
 
 export default async function SettingsPage() {
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
 
-  const handle = await prisma.platformHandle.findUnique({
-    where: { userId_platform: { userId, platform: "CODEFORCES" } },
-    select: { handle: true, currentRating: true, maxRating: true, lastSyncedAt: true },
-  });
+  const [handle, user] = await Promise.all([
+    prisma.platformHandle.findUnique({
+      where: { userId_platform: { userId, platform: "CODEFORCES" } },
+      select: { handle: true, currentRating: true, maxRating: true, lastSyncedAt: true },
+    }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { isVerified: true, cfHandle: true },
+    }),
+  ]);
 
   return (
-    <div className="max-w-2xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <p className="text-muted-foreground">Manage your competitive programming profile and account security.</p>
+        <h1 className="text-2xl font-bold">Settings &amp; Verification</h1>
+        <p className="text-muted-foreground">
+          Manage your competitive programming profile, verify Codeforces ownership, and update security credentials.
+        </p>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Codeforces handle</CardTitle>
+          <CardTitle>Codeforces Handle &amp; Verification</CardTitle>
           <CardDescription>
-            Link your Codeforces account to track ratings and sync solved problems automatically.
+            Link your Codeforces handle directly or complete the anti-impersonation verification wizard to earn +20 XP.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <HandleLinkForm
+          <SettingsHandleManager
             initialHandle={
               handle
                 ? {
@@ -41,6 +54,7 @@ export default async function SettingsPage() {
                   }
                 : null
             }
+            isVerified={user?.isVerified || false}
           />
         </CardContent>
       </Card>

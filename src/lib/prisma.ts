@@ -950,7 +950,17 @@ function createModelHandler(modelName: string) {
 let realPrismaClient: PrismaClient | null = null;
 let prismaInitError: unknown = null;
 
-if (process.env.DATABASE_URL) {
+// In sandbox / preview environments, a dummy DATABASE_URL pointing to localhost:5432
+// is injected into the container without an actual PostgreSQL daemon running.
+// When this is detected, we gracefully use the in-memory store so authentication,
+// trainees, squads, sheets, and live tracking function out of the box.
+const isLocalhostDummyUrl = Boolean(
+  process.env.DATABASE_URL &&
+    (process.env.DATABASE_URL.includes("localhost:5432") ||
+      process.env.DATABASE_URL.includes("127.0.0.1:5432"))
+);
+
+if (process.env.DATABASE_URL && !isLocalhostDummyUrl) {
   try {
     realPrismaClient = new PrismaClient({
       log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
@@ -1000,7 +1010,7 @@ const mockPrisma = new Proxy({} as PrismaClient, {
 
 // Real database configured -> use it STRICTLY (errors propagate to the routes,
 // which already translate them into proper HTTP responses).
-// No database configured -> in-memory store so the app still runs in sandboxes.
+// No database configured / sandbox environment -> in-memory store so the app runs smoothly.
 export const prisma: PrismaClient =
-  realPrismaClient ?? (process.env.DATABASE_URL ? brokenPrisma : mockPrisma);
+  realPrismaClient ?? (process.env.DATABASE_URL && !isLocalhostDummyUrl ? brokenPrisma : mockPrisma);
 

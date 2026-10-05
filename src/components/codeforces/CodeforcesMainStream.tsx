@@ -302,154 +302,78 @@ export function CodeforcesMainStream({
             </div>
           </div>
 
-          {/* Quick Hub Navigation Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            {/* Card 1: Attendance */}
-            <div
-              onClick={() => onTabChange("ATTENDANCE")}
-              className="p-3.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 cursor-pointer transition-all shadow-xs space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <span>Lab Attendance</span>
-                </span>
-                <span className="font-mono text-[10px] text-emerald-600 font-bold">3 Rooms</span>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                1-Click attendance taking, active participation bonus (+5 XP), and group moves.
-              </p>
-            </div>
-
-            {/* Card 2: Scoreboard */}
-            <div
-              onClick={() => onTabChange("SCOREBOARD")}
-              className="p-3.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 cursor-pointer transition-all shadow-xs space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <Trophy className="w-4 h-4 text-amber-500" />
-                  <span>Community Scoreboard</span>
-                </span>
-                <span className="font-mono text-[10px] text-blue-600 font-bold">
-                  {trainees.length} Trainees
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                Live rankings sorted by Total XP, CF rating, attendance & problem sheets.
-              </p>
-            </div>
-
-            {/* Card 3: Daily Challenge */}
-            <div
-              onClick={() => onTabChange("DAILY_PUZZLE")}
-              className="p-3.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500 cursor-pointer transition-all shadow-xs space-y-1.5"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <Sparkles className="w-4 h-4 text-purple-500" />
-                  <span>لغز اليوم (Daily Puzzle)</span>
-                </span>
-                <span className="font-mono text-[10px] text-green-600 font-bold">+15 XP</span>
-              </div>
-              <p className="text-[11px] text-gray-500">
-                Bug hunts, time complexity challenges, and code tracing refreshed daily.
-              </p>
-            </div>
-          </div>
-
-          {/* Quick Daily Challenge Widget on Home */}
-          <DailyPuzzleCard
-            onSolvePuzzle={handleSolvePuzzle}
-            solvedPuzzleIds={solvedPuzzleIds}
-          />
-
-          {/* Community Stream & Mentor Editorials */}
-          <div className="space-y-4">
+          {/* Community Announcements & Updates */}
+          <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
-              <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                → Community Stream & Editorials
+              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+                → Announcements & Training Updates
               </h3>
-              <span className="text-[11px] text-gray-500">ICPC AAST Aswan</span>
+              <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
             </div>
 
-            {SAMPLE_BLOGS.map((blog) => {
-              const tier = getRankTier(blog.authorRating);
-              const votes = blogVotes[blog.id] ?? blog.votes;
-              return (
-                <article
-                  key={blog.id}
-                  className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden"
-                >
-                  <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-sky-400 transition-colors cursor-pointer">
-                      {blog.title}
-                    </h2>
-                    {blog.isPinned && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
-                        PINNED NOTICE
-                      </span>
-                    )}
-                  </div>
+            {/* Announcement 1 */}
+            <article className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+              <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                  ECPC 2026 Master Plan — Lab Schedule & Attendance
+                </h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
+                  ANNOUNCEMENT
+                </span>
+              </div>
+              <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60">
+                <span>By</span>{" "}
+                <span className="font-bold text-blue-600 dark:text-sky-400 font-mono">
+                  Eng. Ziad El-Sayed
+                </span>{" "}
+                <span>· October 2026 · AASTMT Aswan Campus</span>
+              </div>
+              <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
+                <p>
+                  Welcome all trainees to the ICPC AAST Aswan competitive programming season! In-person training labs
+                  are active across our three designated rooms (Room 101, 102, and 201). Weekly attendance contributes
+                  directly to your community XP and team selection eligibility for ECPC.
+                </p>
+                <p className="text-[11px] text-gray-500">
+                  Make sure to bring your laptop and have your Codeforces handle linked to track all accepted problem solves.
+                </p>
+              </div>
+            </article>
 
-                  <div className="px-4 pt-2.5 flex items-center gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-                    <span>By</span>
-                    <span
-                      className="font-bold font-mono hover:underline cursor-pointer"
-                      style={{ color: tier.colorHex }}
-                    >
-                      {blog.author}
-                    </span>
-                    <span>·</span>
-                    <span>{blog.date}</span>
-                    <span>·</span>
-                    <span className="text-gray-400">AASTMT Aswan</span>
-                  </div>
-
-                  <div className="px-4 py-3 text-xs text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-line border-b border-gray-100 dark:border-zinc-800">
-                    {blog.content}
-                  </div>
-
-                  <div className="px-4 py-2 bg-gray-50/70 dark:bg-zinc-900/70 flex flex-wrap items-center justify-between gap-3 text-[11px]">
-                    <div className="flex items-center gap-1.5 font-mono">
-                      <button
-                        onClick={() => handleVote(blog.id, 1)}
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-zinc-800 text-gray-600 dark:text-gray-300 cursor-pointer"
-                        title="Vote up"
-                      >
-                        <ArrowUp className="w-3.5 h-3.5 text-green-600" />
-                      </button>
-                      <span className="font-bold text-gray-800 dark:text-gray-100">
-                        {votes >= 0 ? `+${votes}` : votes}
-                      </span>
-                      <button
-                        onClick={() => handleVote(blog.id, -1)}
-                        className="p-1 rounded hover:bg-gray-200 dark:hover:bg-zinc-800 text-gray-600 dark:text-gray-300 cursor-pointer"
-                        title="Vote down"
-                      >
-                        <ArrowDown className="w-3.5 h-3.5 text-red-600" />
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-gray-500">
-                      {blog.tags.map((t) => (
-                        <span
-                          key={t}
-                          className="hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer font-mono"
-                        >
-                          #{t}
-                        </span>
-                      ))}
-                    </div>
-
-                    <div className="flex items-center gap-1 text-gray-500 hover:text-blue-600 cursor-pointer">
-                      <MessageSquare className="w-3.5 h-3.5" />
-                      <span>{blog.commentsCount} comments</span>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
+            {/* Announcement 2 */}
+            <article className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+              <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                  Official Community Scoreboard: Ranked Purely by XP
+                </h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-mono">
+                  XP LEADERBOARD
+                </span>
+              </div>
+              <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60">
+                <span>By</span>{" "}
+                <span className="font-bold text-amber-600 dark:text-amber-400 font-mono">
+                  ICPC AAST Training Committee
+                </span>{" "}
+                <span>· October 2026 · Live Standings</span>
+              </div>
+              <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
+                <p>
+                  The community scoreboard now ranks all trainees strictly by earned XP across problem sheets,
+                  lab attendance sessions, and contests. Check your current ranking and squad standings anytime
+                  via the Scoreboard tab.
+                </p>
+                <div className="pt-2">
+                  <button
+                    onClick={() => onTabChange("SCOREBOARD")}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                    <span>View Community Scoreboard »</span>
+                  </button>
+                </div>
+              </div>
+            </article>
           </div>
         </div>
       )}

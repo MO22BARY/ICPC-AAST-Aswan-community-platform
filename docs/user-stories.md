@@ -261,41 +261,48 @@ this repository.
 
 ## 5. Acceptance-Criteria Coverage Map
 
-| Story | Route / Component | Endpoint(s) |
-| --- | --- | --- |
-| AUTH-1 / TR-1 | `/register` | `POST /api/auth/register` |
-| AUTH-2 | `/login` | `POST /api/auth/[...nextauth]` |
-| AUTH-3 / AUTH-4 | `DashboardShell` | `signOut` |
-| AUTH role guard | `src/middleware.ts` | — |
-| ADMIN-1,2,3 | `/admin`, `CreateSquadForm` | `POST /api/squads` |
-| ADMIN-4,5,6,7 | `UsersTable` | `GET/PATCH /api/users`, `POST /api/users/[id]/reset-password` |
-| ADMIN-8,9 | `CreateSheetForm` | `POST /api/sheets` |
-| ADMIN-10 | — | `POST /api/attendance` |
-| ADMIN-11 / TR-10 | `/scoreboard`, `MasterScoreboard` | — |
-| ADMIN-12 / TR-3,5 | `/settings`, `HandleLinkForm`, `ChangePasswordForm` | `POST/DELETE /api/handles`, `PATCH /api/users/me/password` |
-| TR-2,7 | `/trainee`, `RatingChart`, `ConsistencyHeatmap` | — |
-| TR-4 | `HandleLinkForm` | `POST /api/handles/sync`, `POST /api/cron/fetch-solves` |
-| TR-6 | `HandleVerificationWizard` | `POST /api/handles/verify` |
-| TR-8,9 | — | `GET /api/sheets`, `PATCH /api/tasks/[taskId]/progress`, `POST /api/puzzle`, `POST /api/material` |
+| Story | Route / Component | Endpoint(s) | Status |
+| --- | --- | --- | --- |
+| AUTH-1 / TR-1 | `/register` | `POST /api/auth/register` | Shipped |
+| AUTH-2 | `/login` | `POST /api/auth/[...nextauth]` | Shipped |
+| AUTH-3 / AUTH-4 | `DashboardShell` | `signOut` | Shipped |
+| AUTH role guard | `src/middleware.ts` | — | Shipped |
+| ADMIN-1,2,3 | `/admin`, `CreateSquadForm` | `POST /api/squads` | Shipped |
+| ADMIN-4,5,6,7 | `UsersTable` | `GET/PATCH /api/users`, `POST /api/users/[id]/reset-password` | Shipped |
+| ADMIN-8,9 | `CreateSheetForm` (`GLOBAL` / `SQUAD`) | `POST /api/sheets` | Shipped |
+| ADMIN-10 | `/admin` (`AdminAttendanceManager` / `InstructorAttendance`) | `POST /api/attendance` | Shipped |
+| ADMIN-11 / TR-10 | `/scoreboard`, `MasterScoreboard` | Real Prisma Users + Submissions | Shipped |
+| ADMIN-12 / TR-3,5 | `/settings`, `HandleLinkForm`, `ChangePasswordForm` | `POST/DELETE /api/handles`, `PATCH /api/users/me/password` | Shipped |
+| TR-2,7 | `/trainee`, `RatingChart`, `ConsistencyHeatmap` | — | Shipped |
+| TR-4 | `HandleLinkForm` | `POST /api/handles/sync`, `POST /api/cron/fetch-solves` | Shipped |
+| TR-6 | `/settings` (`SettingsHandleManager` + `HandleVerificationWizard`) | `POST /api/handles/verify` | Shipped |
+| TR-8 | `/trainee`, `/trainee/roadmap`, `/trainee/squad-tasks` (`WorkspaceTasksView`) | `GET /api/sheets`, `PATCH /api/tasks/[taskId]/progress` | Shipped |
+| TR-9 | `/trainee` (`DailyPuzzleCard` + `LearningHubCard`) | `POST /api/puzzle`, `POST /api/material` | Shipped |
 
 ---
 
-## 6. Backlog (not yet delivered)
+## 6. Delivered Backlog Milestones
 
-These stories are **partially implemented**: the data layer and APIs exist, but
-there is no page that surfaces them, so a trainee or admin cannot yet reach them
-through the UI. They are the natural next milestones.
+All 5 backlog items from the master plan have been implemented and connected end-to-end:
 
-1. **Roadmap / sheet UI for trainees** — mount the dual `{ global, squad }`
-   sheets (`GET /api/sheets`) on `/trainee` instead of redirecting.
-2. **Daily puzzle & learning-hub UI** — surface `DailyPuzzleCard` and the
-   material check-in so tasks TR-9 can actually award XP.
-3. **Admin attendance UI** — mount `InstructorAttendance` so ADMIN-10 can be
-   performed without calling the API directly.
-4. **Handle verification wizard in Settings** — complete TR-6 by offering the
-   verification flow, not only the direct link.
-5. **Live scoreboard data** — `/scoreboard` currently renders the master-plan
-   seed records; wire it to real XP/submission aggregates.
+1. ✅ **Roadmap & Squad Sheets UI for Trainees (TR-8)**:
+   - Mounted `WorkspaceTasksView` on `/trainee` (via interactive tabs) and dedicated routes `/trainee/roadmap` (GLOBAL) and `/trainee/squad-tasks` (SQUAD).
+   - Codeforces tasks automatically derived from verified AC submissions; manual progress updates supported for custom tasks.
+
+2. ✅ **Daily Puzzle & Learning Hub UI (TR-9)**:
+   - Integrated `DailyPuzzleCard` on `/trainee` connected to `POST /api/puzzle` with server-side validation and Cairo midnight reset countdown.
+   - Built and integrated `LearningHubCard` on `/trainee` connected to `POST /api/material` for weekly slides, video lectures, and MCQ check-ins awarding +15 XP.
+
+3. ✅ **Admin Attendance UI (ADMIN-10)**:
+   - Built and mounted `AdminAttendanceManager` on `/admin` under the "Session Attendance (XP)" tab.
+   - Instructors and Admins can record session presence, bonus active participation, and immediately synchronize the XP ledger via `POST /api/attendance`.
+
+4. ✅ **Handle Verification Wizard in Settings (TR-6)**:
+   - Integrated `SettingsHandleManager` into `/settings` providing both direct linking and the anti-impersonation `HandleVerificationWizard`.
+   - Generates server-stored temporary token (`AAST-XXXXX`), confirms via Codeforces API profile, and awards +20 XP.
+
+5. ✅ **Live Scoreboard Data (ADMIN-11 / TR-10)**:
+   - `/scoreboard` now aggregates real Prisma database users, their verified Codeforces handles, actual problem solves, rating tiers, and live XP ledger transactions.
 
 ---
 

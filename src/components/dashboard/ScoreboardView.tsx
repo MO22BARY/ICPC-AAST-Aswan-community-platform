@@ -50,7 +50,7 @@ export function ScoreboardView({
 }) {
   const [search, setSearch] = useState("");
   const [selectedSquad, setSelectedSquad] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<"rating" | "total" | "recent">("rating");
+  const [sortBy, setSortBy] = useState<"rating" | "total" | "recent">("total");
 
   // Filter and sort trainees
   const filteredTrainees = useMemo(() => {

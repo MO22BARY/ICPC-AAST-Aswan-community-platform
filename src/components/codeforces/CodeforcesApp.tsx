@@ -1,7 +1,9 @@
 // src/components/codeforces/CodeforcesApp.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import { CodeforcesNavbar, NavTab } from "./CodeforcesNavbar";
 import { CodeforcesSidebar } from "./CodeforcesSidebar";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
@@ -9,9 +11,40 @@ import { CodeforcesFooter } from "./CodeforcesFooter";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 
 export function CodeforcesApp() {
+  const { data: session } = useSession();
+  const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<NavTab>("HOME");
   const [searchQuery, setSearchQuery] = useState("");
   const { theme } = useCFTheme();
+
+  // Support ?tab=scoreboard in URL
+  useEffect(() => {
+    const tabParam = searchParams.get("tab")?.toUpperCase();
+    if (tabParam === "SCOREBOARD") {
+      setActiveTab("SCOREBOARD");
+    } else if (tabParam === "HOME") {
+      setActiveTab("HOME");
+    } else if (session?.user && (tabParam === "ATTENDANCE" || tabParam === "DAILY_PUZZLE")) {
+      setActiveTab(tabParam as NavTab);
+    }
+  }, [searchParams, session]);
+
+  // If unauthenticated user somehow lands on protected tab, revert to HOME
+  useEffect(() => {
+    if (!session?.user && activeTab !== "HOME" && activeTab !== "SCOREBOARD") {
+      setActiveTab("HOME");
+    }
+  }, [session, activeTab]);
+
+  const handleTabChange = (tab: NavTab) => {
+    if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {
+      // Unauthenticated users can only see HOME and SCOREBOARD
+      window.location.href = "/login";
+      return;
+    }
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   return (
     <div
@@ -24,10 +57,7 @@ export function CodeforcesApp() {
       {/* Codeforces Header Navigation */}
       <CodeforcesNavbar
         activeTab={activeTab}
-        onTabChange={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        onTabChange={handleTabChange}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
       />
@@ -39,7 +69,7 @@ export function CodeforcesApp() {
           <section className="flex-1 min-w-0">
             <CodeforcesMainStream
               activeTab={activeTab}
-              onTabChange={setActiveTab}
+              onTabChange={handleTabChange}
               searchQuery={searchQuery}
             />
           </section>
@@ -47,10 +77,7 @@ export function CodeforcesApp() {
           {/* Right Sidebar (.roundbox widgets, approx 25% width on desktop) */}
           <aside className="w-full lg:w-[280px] xl:w-[310px] shrink-0">
             <CodeforcesSidebar
-              onNavigateTab={(tab) => {
-                setActiveTab(tab);
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
+              onNavigateTab={handleTabChange}
             />
           </aside>
         </div>

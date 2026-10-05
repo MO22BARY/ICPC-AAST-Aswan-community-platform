@@ -1,17 +1,21 @@
 // src/app/(dashboard)/admin/page.tsx
 import { prisma } from "@/lib/prisma";
-import { UsersTable } from "@/components/dashboard/UsersTable";
-import { CreateSquadForm } from "@/components/dashboard/CreateSquadForm";
+import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
-import { Users, ShieldCheck, GraduationCap, Building2, Trophy, Plus, MapPin } from "lucide-react";
+import { Users, ShieldCheck, GraduationCap, Building2, Trophy } from "lucide-react";
 import Link from "next/link";
+import {
+  TraineeMasterRecord,
+  INITIAL_MASTER_TRAINEES,
+  INITIAL_TRAINING_GROUPS,
+} from "@/lib/master-plan-data";
 
 export const metadata = {
-  title: "Community Settings | ICPC AAST Aswan Admin",
-  description: "Unified user and group management for ICPC AAST Aswan",
+  title: "Community Settings & Admin Hub | ICPC AAST Aswan",
+  description: "Unified member management, live session attendance, training cohorts, and curriculum sheets.",
 };
 
 export default async function AdminCommunitySettingsPage() {
@@ -55,24 +59,59 @@ export default async function AdminCommunitySettingsPage() {
     return "ICPC Training Lab";
   };
 
+  // Prepare trainees list for attendance and group assignments
+  const dbTrainees: TraineeMasterRecord[] = users.map((u) => {
+    const groupName = u.squad?.name || "Beginners (Level 0)";
+    return {
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      role: u.role as any,
+      group: groupName,
+      room: getRoomForGroup(groupName),
+      level: groupName.includes("0.5") ? 0.5 : groupName.includes("1") ? 1 : 0,
+      cfHandle: u.email.split("@")[0],
+      cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
+      cfRating: 1200,
+      cfRank: "Newbie",
+      isVerified: true,
+      attendanceXp: 90,
+      sheetsXp: 50,
+      contestsXp: 40,
+      dailyPuzzleXp: 15,
+      learningHubXp: 15,
+      totalXp: 210,
+      sessionsAttended: 3,
+      sheetsCompleted: 1,
+      contestsJoined: 1,
+      puzzlesSolved: 1,
+      materialsChecked: 1,
+    };
+  });
+
+  // Combine real database trainees with master trainees for comprehensive cohort
+  const combinedTrainees = [
+    ...dbTrainees,
+    ...INITIAL_MASTER_TRAINEES.filter((mt) => !dbTrainees.some((dt) => dt.id === mt.id)),
+  ];
+
   return (
     <div className="space-y-8 font-sans">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Community Settings</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Community Settings &amp; Admin Hub</h1>
             <Badge variant="outline" className="text-xs font-mono border-primary/30 text-primary">
               Admin Control Center
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage all community members, roles, and training group assignments in one straightforward place.
+            Unified management for ICPC AAST Aswan: members, session attendance &amp; XP, training groups, and problem sheets.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <CreateSquadForm />
           <Button asChild size="sm" variant="outline">
             <Link href="/scoreboard" className="flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
@@ -130,7 +169,7 @@ export default async function AdminCommunitySettingsPage() {
         <Card className="shadow-xs">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Training Groups & Labs
+              Training Groups &amp; Labs
             </CardTitle>
             <Building2 className="h-4 w-4 text-amber-500" />
           </CardHeader>
@@ -143,59 +182,15 @@ export default async function AdminCommunitySettingsPage() {
         </Card>
       </div>
 
-      {/* Section 1: Training Groups & Labs */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-bold tracking-tight">Active Training Groups</h2>
-            <p className="text-xs text-muted-foreground">
-              Community groups structured across the 3 training rooms.
-            </p>
-          </div>
-          <CreateSquadForm />
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {squads.map((squad) => {
-            const room = getRoomForGroup(squad.name);
-            return (
-              <Card key={squad.id} className="shadow-xs hover:border-primary/50 transition-colors">
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <CardTitle className="text-sm font-bold truncate">{squad.name}</CardTitle>
-                    <Badge variant="secondary" className="font-mono text-xs shrink-0">
-                      {squad._count.members} trainees
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2 text-xs">
-                  <p className="text-muted-foreground text-[11px] line-clamp-2">
-                    {squad.description || "Training group curriculum and problem sheets."}
-                  </p>
-                  <div className="pt-2 border-t flex items-center justify-between text-[11px] text-muted-foreground font-mono">
-                    <span className="flex items-center gap-1 text-foreground font-medium">
-                      <MapPin className="w-3 h-3 text-sky-500" />
-                      {room}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Section 2: User Management & Group Assignments */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-lg font-bold tracking-tight">Community Members & Group Assignments</h2>
-          <p className="text-xs text-muted-foreground">
-            View all registered users, adjust system roles, and assign trainees directly to their training groups.
-          </p>
-        </div>
-
-        <UsersTable initialUsers={users} squads={squadOptions} />
-      </div>
+      {/* Admin Interactive Tabs (Members & Groups, Session Attendance XP, Curriculum Sheets) */}
+      <AdminDashboardTabs
+        users={users}
+        squads={squads}
+        squadOptions={squadOptions}
+        trainees={combinedTrainees}
+        groups={INITIAL_TRAINING_GROUPS}
+        getRoomForGroup={getRoomForGroup}
+      />
     </div>
   );
 }

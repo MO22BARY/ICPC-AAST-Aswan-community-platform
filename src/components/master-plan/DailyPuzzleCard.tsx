@@ -65,16 +65,51 @@ export function DailyPuzzleCard({
     return () => clearInterval(interval);
   }, []);
 
-  const handleSubmitAnswer = () => {
-    if (!selectedOption) return;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [apiFeedback, setApiFeedback] = useState<string | null>(null);
 
-    if (selectedOption === puzzle.correctAnswer) {
-      setFeedback("correct");
-      if (!isAlreadySolved) {
-        onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
+  const handleSubmitAnswer = async () => {
+    if (!selectedOption || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setApiFeedback(null);
+
+    try {
+      const res = await fetch("/api/puzzle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          puzzleId: puzzle.id,
+          selectedOption,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+
+      if (data.isCorrect) {
+        setFeedback("correct");
+        setApiFeedback(data.message || `Correct answer! +${puzzle.xpReward} XP awarded!`);
+        if (!isAlreadySolved) {
+          onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
+        }
+      } else {
+        setFeedback("incorrect");
+        setApiFeedback(data.error || "Incorrect option. Check the explanation and try again!");
       }
-    } else {
-      setFeedback("incorrect");
+    } catch {
+      // Local fallback
+      if (selectedOption === puzzle.correctAnswer) {
+        setFeedback("correct");
+        setApiFeedback(`Correct answer! +${puzzle.xpReward} XP awarded!`);
+        if (!isAlreadySolved) {
+          onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
+        }
+      } else {
+        setFeedback("incorrect");
+        setApiFeedback("Incorrect option. Try another choice!");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -82,6 +117,7 @@ export function DailyPuzzleCard({
     setSelectedPuzzleId(id);
     setSelectedOption(null);
     setFeedback("none");
+    setApiFeedback(null);
   };
 
   const categoryLabels: Record<string, { label: string; color: string }> = {
@@ -213,7 +249,7 @@ export function DailyPuzzleCard({
             <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded space-y-1.5 text-xs text-emerald-900 dark:text-emerald-300">
               <div className="font-bold flex items-center gap-1.5 text-sm">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Correct Answer! You earned +{puzzle.xpReward} XP!</span>
+                <span>{apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}</span>
               </div>
               <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
                 <strong>Explanation:</strong> {puzzle.explanation}
@@ -228,7 +264,7 @@ export function DailyPuzzleCard({
                 <span>Incorrect Answer</span>
               </div>
               <p className="text-[11px]">
-                Review the code or asymptotic calculation carefully and try again.
+                {apiFeedback || "Review the code or asymptotic calculation carefully and try again."}
               </p>
             </div>
           )}
@@ -252,11 +288,11 @@ export function DailyPuzzleCard({
 
             <button
               onClick={handleSubmitAnswer}
-              disabled={!selectedOption || isAlreadySolved || feedback === "correct"}
+              disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
               className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
             >
               <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>Submit Answer »</span>
+              <span>{isSubmitting ? "Verifying..." : "Submit Answer »"}</span>
             </button>
           </div>
         </div>

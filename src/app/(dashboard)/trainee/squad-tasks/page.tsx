@@ -1,6 +1,11 @@
 // src/app/(dashboard)/trainee/squad-tasks/page.tsx
-import { redirect } from "next/navigation";
+import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
+
+export const metadata = {
+  title: "Group Training Sheets | ICPC AAST Aswan",
+  description: "Targeted problem sheets assigned specifically to your community training group.",
+};
 
 export default function TraineeSquadTasksPage() {
-  redirect("/trainee");
+  return <WorkspaceTasksView initialMode="SQUAD" />;
 }

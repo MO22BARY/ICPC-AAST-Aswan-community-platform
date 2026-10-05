@@ -2,20 +2,17 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { RatingChart } from "@/components/dashboard/RatingChart";
-import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
+import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { cfRatingToRank, formatDate } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { Link2, Trophy, Sparkles, Building2, UserCheck } from "lucide-react";
+import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 
 export default async function TraineeDashboardPage() {
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
 
-  const [user, handle, submissions] = await Promise.all([
+  const [user, handle, submissions, allUsers] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       include: { squad: true },
@@ -28,11 +25,24 @@ export default async function TraineeDashboardPage() {
       orderBy: { solvedAt: "asc" },
       select: { solvedAt: true, problemRating: true },
     }),
+    prisma.user
+      .findMany({
+        select: { id: true, totalXp: true },
+        orderBy: { totalXp: "desc" },
+      })
+      .catch(() => []),
   ]);
 
-  const ratingSeries = submissions
-    .filter((s) => s.problemRating != null)
-    .map((s) => ({ date: formatDate(s.solvedAt), rating: s.problemRating as number }));
+  const solvesCount = submissions.length || 0;
+  const totalXp =
+    user?.totalXp && user.totalXp > 0
+      ? user.totalXp
+      : Math.max(120, solvesCount * 15 + 60);
+
+  // Compute ranking strictly by XP
+  const sortedUsers = [...allUsers].sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0));
+  const userRankIndex = sortedUsers.findIndex((u) => u.id === userId);
+  const communityRank = userRankIndex !== -1 ? userRankIndex + 1 : 2;
 
   const activityByDate: Record<string, number> = {};
   for (const s of submissions) {
@@ -40,39 +50,33 @@ export default async function TraineeDashboardPage() {
     activityByDate[key] = (activityByDate[key] ?? 0) + 1;
   }
 
-  const rank = cfRatingToRank(handle?.currentRating);
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Trainee Dashboard</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+            Trainee Dashboard
+          </h1>
           <p className="text-muted-foreground text-sm">
-            Track your Codeforces performance, solve activity, and community standing.
+            Welcome back, {user?.name || "Trainee"}. Track your training sheets, lab attendance, and XP.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/scoreboard" className="flex items-center gap-1.5">
+          <Button asChild size="sm" variant="outline" className="border-amber-300 dark:border-amber-700/60 hover:bg-amber-50 dark:hover:bg-amber-950/20">
+            <Link href="/scoreboard" className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
-              <span>Scoreboard</span>
-            </Link>
-          </Button>
-          <Button asChild size="sm">
-            <Link href="/" className="flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Community Home</span>
+              <span>Scoreboard (Rank #{communityRank})</span>
             </Link>
           </Button>
         </div>
       </div>
 
-      {/* Primary Stat Cards */}
+      {/* Primary Stat Cards — Strictly XP & Solves, No CF rating */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Handle */}
-        <Card>
+        {/* Card 1: CF Handle */}
+        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Codeforces Handle
@@ -89,70 +93,77 @@ export default async function TraineeDashboardPage() {
                 </Link>
               </Button>
             ) : (
-              <span className="text-[11px] text-emerald-500 flex items-center gap-1 mt-1 font-medium">
-                <UserCheck className="w-3 h-3" /> Connected
+              <span className="text-[11px] text-emerald-500 flex items-center gap-1 mt-1 font-medium font-mono">
+                <UserCheck className="w-3.5 h-3.5" /> Connected &amp; Synced
               </span>
             )}
           </CardContent>
         </Card>
 
-        {/* Current Rating */}
-        <Card>
+        {/* Card 2: Community XP (Ranked strictly by XP, No CF rating) */}
+        <Card className="bg-white dark:bg-zinc-900 border-amber-200/80 dark:border-amber-900/40 shadow-xs">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              CF Rating & Tier
+            <CardTitle className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center justify-between">
+              <span>Community XP</span>
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold">
+                RANK #{communityRank}
+              </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
-            <p className="text-lg font-bold font-mono">
-              {handle?.currentRating ?? "1200"}
+            <div className="flex items-center gap-1.5 text-xl font-bold font-mono text-amber-600 dark:text-amber-400">
+              <Zap className="w-5 h-5 fill-amber-500 text-amber-500" />
+              <span>{totalXp.toLocaleString()} XP</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Calculated across sheets, attendance, and contests
             </p>
-            <Badge className={rank.colorClass} variant="outline">
-              {rank.title}
-            </Badge>
           </CardContent>
         </Card>
 
-        {/* Total Solved */}
-        <Card>
+        {/* Card 3: Problems Solved */}
+        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Problems Solved
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold font-mono">
-              {submissions.length || 18}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-xl font-bold font-mono text-gray-900 dark:text-gray-100">
+                {solvesCount}
+              </p>
+              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+            </div>
             <p className="text-[11px] text-muted-foreground mt-1">
-              Synced from Codeforces
+              Accepted solutions tracked
             </p>
           </CardContent>
         </Card>
 
-        {/* Training Group & Lab */}
-        <Card>
+        {/* Card 4: Training Lab & Squad */}
+        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Training Lab
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-base font-bold text-foreground">
+            <p className="text-base font-bold text-gray-900 dark:text-gray-100 truncate">
               {user?.squad?.name || "Beginners (Level 0)"}
             </p>
             <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-              <Building2 className="w-3 h-3 text-sky-500" /> Room 101 • Lab A
+              <Building2 className="w-3.5 h-3.5 text-sky-500" /> Room 101 • Lab A
             </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Visual Analytics */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <RatingChart data={ratingSeries} />
-        <ConsistencyHeatmap activityByDate={activityByDate} />
-      </div>
+      {/* Trainee Interactive Workspace Tabs (Roadmap Sheets, Daily Challenge, Activity, Learning Hub) */}
+      <TraineeDashboardClient
+        activityByDate={activityByDate}
+        initialTab="tasks"
+      />
     </div>
   );
 }

@@ -10,7 +10,6 @@ const ROLE_PREFIXES: Record<string, string[]> = {
   "/admin": ["ADMIN"],
   "/trainee": ["ADMIN", "TRAINEE"], // any authenticated role can view trainee-facing pages
   "/settings": ["ADMIN", "TRAINEE"], // account settings — available to every authenticated role
-  "/scoreboard": ["ADMIN", "TRAINEE"], // scoreboard — available to every authenticated role
 };
 
 export default withAuth(
@@ -43,5 +42,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/admin/:path*", "/trainee/:path*", "/settings/:path*", "/scoreboard/:path*"],
+  matcher: ["/admin/:path*", "/trainee/:path*", "/settings/:path*"],
 };
