@@ -1,29 +1,55 @@
+// src/app/not-found.tsx
+"use client";
+
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { AswanNavbar } from "@/components/theme/AswanNavbar";
-import { AswanFooter } from "@/components/theme/AswanFooter";
+import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
+import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
 
 export default function NotFound() {
+  const { theme } = useCFTheme();
+
   return (
     <div
-      className="min-h-screen flex flex-col bg-[#f6ecda] text-[#362214]"
-      style={{ backgroundImage: "url('/images/parchment-background.png')" }}
+      className={`min-h-screen flex flex-col font-sans transition-colors ${
+        theme === "classic" ? "bg-[#f5f5f5] text-[#222222]" : "bg-[#0d0e12] text-zinc-100"
+      }`}
     >
-      <AswanNavbar />
-      <main className="flex-1 flex flex-col items-center justify-center px-4 py-16 text-center">
-        <h1 className="font-serif text-4xl sm:text-5xl font-extrabold uppercase tracking-wider text-[#382313] mb-4">
-          404 - Page Not Found
-        </h1>
-        <p className="text-sm sm:text-base text-[#543b27] max-w-md mb-8">
-          The scroll or chamber you are looking for has vanished into the desert sands.
-        </p>
-        <Link href="/">
-          <Button className="bg-[#184e60] hover:bg-[#123e4d] text-white font-bold uppercase tracking-wider text-xs px-6 py-3 rounded">
-            Return Home
-          </Button>
-        </Link>
+      {/* Codeforces-style header strip */}
+      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors">
+        <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+          <CodeforcesBarsLogo />
+          <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">
+            ICPC AAST Aswan
+          </span>
+        </div>
+      </header>
+
+      {/* 404 roundbox, same pattern as the first page widgets */}
+      <main className="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-4 py-4 sm:py-6 flex items-center justify-center">
+        <div className="w-full max-w-xl rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+          <div className="bg-[#f0f0f0] dark:bg-zinc-800/90 px-4 py-2 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-sm text-gray-900 dark:text-gray-100">
+              → 404: Page not found
+            </span>
+            <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">Error</span>
+          </div>
+          <div className="p-6 text-center space-y-4">
+            <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+              The page you are looking for does not exist or has been moved. Head back to the
+              community home to continue training.
+            </p>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-bold transition-colors"
+            >
+              Return Home »
+            </Link>
+          </div>
+        </div>
       </main>
-      <AswanFooter />
+
+      <CodeforcesFooter />
     </div>
   );
 }

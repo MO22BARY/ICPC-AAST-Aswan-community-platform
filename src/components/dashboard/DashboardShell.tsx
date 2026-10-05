@@ -3,211 +3,168 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Session } from "next-auth";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard,
-  Users,
-  ListChecks,
-  Trophy,
-  LogOut,
-  ShieldCheck,
-  Settings,
-  Menu,
-  X,
-  ExternalLink,
-  Code2,
-} from "lucide-react";
+import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
+import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
+import { Moon, Sun, LogOut } from "lucide-react";
 
 interface NavItem {
   label: string;
   href: string;
-  icon: React.ElementType;
 }
 
-const SCOREBOARD_ITEM: NavItem = { label: "Scoreboard", href: "/scoreboard", icon: Trophy };
-const SETTINGS_ITEM: NavItem = { label: "Settings", href: "/settings", icon: Settings };
+const HOME_ITEM: NavItem = { label: "Home", href: "/" };
+const SCOREBOARD_ITEM: NavItem = { label: "Scoreboard", href: "/scoreboard" };
+const SETTINGS_ITEM: NavItem = { label: "Settings", href: "/settings" };
 
 const NAV_BY_ROLE: Record<string, NavItem[]> = {
   ADMIN: [
-    { label: "Community Settings", href: "/admin", icon: ShieldCheck },
+    HOME_ITEM,
+    { label: "Community Settings", href: "/admin" },
     SCOREBOARD_ITEM,
     SETTINGS_ITEM,
   ],
-  MENTOR: [
-    { label: "My Group", href: "/mentor", icon: LayoutDashboard },
-    SCOREBOARD_ITEM,
-    SETTINGS_ITEM,
-  ],
-  TRAINEE: [
-    { label: "Dashboard", href: "/trainee", icon: LayoutDashboard },
-    SCOREBOARD_ITEM,
-    SETTINGS_ITEM,
-  ],
+  MENTOR: [HOME_ITEM, { label: "My Group", href: "/mentor" }, SCOREBOARD_ITEM, SETTINGS_ITEM],
+  TRAINEE: [HOME_ITEM, { label: "Dashboard", href: "/trainee" }, SCOREBOARD_ITEM, SETTINGS_ITEM],
+};
+
+const ROLE_HOME: Record<string, string> = {
+  ADMIN: "/admin",
+  MENTOR: "/mentor",
+  TRAINEE: "/trainee",
 };
 
 export function DashboardShell({ session, children }: { session: Session; children: React.ReactNode }) {
   const pathname = usePathname();
+  const { theme, toggleTheme } = useCFTheme();
   const role = session.user.role;
   const navItems = NAV_BY_ROLE[role] ?? [];
-  const initials = session.user.name?.slice(0, 2).toUpperCase() ?? "US";
-
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [serverTime, setServerTime] = useState("");
 
   useEffect(() => {
-    setIsMobileNavOpen(false);
-  }, [pathname]);
+    const updateTime = () => {
+      setServerTime(new Date().toISOString().substring(11, 19) + " UTC");
+    };
+    updateTime();
+    const interval = setInterval(updateTime, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-  const roleBadgeColor =
+  // The role home stays "active" on its subpages (e.g. /trainee/roadmap).
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  const roleChipColor =
     role === "ADMIN"
-      ? "bg-amber-500/20 text-amber-300 border-amber-500/30"
+      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
       : role === "MENTOR"
-      ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
-      : "bg-emerald-500/20 text-emerald-300 border-emerald-500/30";
-
-  const sidebarContent = (
-    <>
-      <div className="mb-6 flex items-center justify-between gap-2 px-2">
-        <Link href="/" className="flex items-center gap-2.5 group">
-          <div className="relative h-8 w-8 rounded-lg overflow-hidden border border-sky-500/30 bg-slate-900 flex items-center justify-center">
-            <Image
-              src="/images/aswan-badge.png"
-              alt="ICPC Aswan"
-              fill
-              sizes="32px"
-              className="object-contain p-0.5"
-            />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-extrabold tracking-tight text-white group-hover:text-sky-400 transition-colors">
-              ICPC <span className="text-sky-400">AAST</span>
-            </span>
-            <span className="text-[9px] uppercase tracking-wider text-slate-400 -mt-0.5">
-              Aswan Platform
-            </span>
-          </div>
-        </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="md:hidden text-slate-400 hover:text-white"
-          onClick={() => setIsMobileNavOpen(false)}
-          aria-label="Close menu"
-        >
-          <X className="h-5 w-5" />
-        </Button>
-      </div>
-
-      <nav className="flex flex-1 flex-col gap-1.5">
-        <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          Navigation
-        </div>
-        {navItems.map((item) => {
-          const active = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium transition-all duration-150",
-                active
-                  ? "bg-sky-500/15 text-sky-300 border border-sky-500/30 shadow-xs"
-                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              )}
-            >
-              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-sky-400" : "text-slate-500")} />
-              <span className="truncate">{item.label}</span>
-            </Link>
-          );
-        })}
-
-        <div className="pt-4 px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          External
-        </div>
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-colors"
-        >
-          <ExternalLink className="h-4 w-4 shrink-0 text-slate-500" />
-          <span className="truncate">Public Portal</span>
-        </Link>
-      </nav>
-
-      <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 mt-auto">
-        <Avatar className="h-9 w-9 shrink-0 border border-slate-700 bg-slate-800 text-sky-400">
-          <AvatarFallback className="bg-slate-800 text-xs font-bold text-sky-300">{initials}</AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 flex-1 overflow-hidden">
-          <p className="truncate text-xs font-semibold text-slate-200">{session.user.name}</p>
-          <Badge variant="outline" className={cn("mt-0.5 text-[9px] font-bold px-1.5 py-0", roleBadgeColor)}>
-            {role}
-          </Badge>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="shrink-0 text-slate-400 hover:text-red-400 hover:bg-red-500/10 h-8 w-8"
-          onClick={() => signOut({ callbackUrl: "/login" })}
-          title="Sign out"
-        >
-          <LogOut className="h-4 w-4" />
-        </Button>
-      </div>
-    </>
-  );
+      ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/30"
+      : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30";
 
   return (
-    <div className="dashboard-theme flex min-h-screen flex-col md:flex-row bg-[#080c14] text-slate-100">
-      {/* Mobile top bar */}
-      <header className="flex items-center justify-between border-b border-slate-800 bg-slate-950/90 p-4 backdrop-blur-xl md:hidden">
-        <Link href="/" className="flex items-center gap-2 font-bold text-white">
-          <Trophy className="h-5 w-5 text-sky-400" />
-          <span>ICPC AAST Aswan</span>
-        </Link>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setIsMobileNavOpen(true)}
-          aria-label="Open menu"
-          className="text-slate-300"
-        >
-          <Menu className="h-5 w-5" />
-        </Button>
+    <div
+      className={`min-h-screen flex flex-col font-sans transition-colors ${
+        theme === "classic" ? "bg-[#f5f5f5] text-[#222222]" : "bg-[#0d0e12] text-zinc-100"
+      }`}
+    >
+      {/* Codeforces-style header (same chrome as the public first page) */}
+      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors">
+        {/* Upper utility bar */}
+        <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <CodeforcesBarsLogo />
+
+          <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
+            {/* Server time display (authentic CF style) */}
+            <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
+              <span>Server time:</span>
+              <span className="font-semibold text-gray-700 dark:text-gray-300">
+                {serverTime || "12:00:00 UTC"}
+              </span>
+            </div>
+
+            {/* Theme switcher (shared with the first page) */}
+            <button
+              onClick={toggleTheme}
+              className="flex items-center gap-1 px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 hover:border-blue-500 transition-colors cursor-pointer"
+              title="Toggle between Classic Light & Dark Edition"
+            >
+              {theme === "classic" ? (
+                <>
+                  <Moon className="w-3.5 h-3.5 text-blue-600" />
+                  <span className="font-medium">Dark Mode</span>
+                </>
+              ) : (
+                <>
+                  <Sun className="w-3.5 h-3.5 text-amber-500" />
+                  <span className="font-medium">Classic CF</span>
+                </>
+              )}
+            </button>
+
+            {/* Signed-in controls */}
+            <div className="flex items-center gap-2 border-l border-gray-300 dark:border-zinc-700 pl-3">
+              <span
+                className={`hidden sm:inline-block font-mono text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border ${roleChipColor}`}
+              >
+                {role}
+              </span>
+              <Link
+                href={ROLE_HOME[role] ?? "/trainee"}
+                className="font-bold text-[#0000ee] dark:text-[#38bdf8] hover:underline truncate max-w-[140px]"
+                title={session.user.name ?? "My Dashboard"}
+              >
+                {session.user.name ?? "My Dashboard"}
+              </Link>
+              <span className="text-gray-400">|</span>
+              <button
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="flex items-center gap-1 text-gray-600 dark:text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
+                title="Sign out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Logout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Role-aware tab navigation (Codeforces tab strip) */}
+        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a]">
+          <div className="max-w-[1240px] mx-auto px-4">
+            <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
+              {navItems.map((item) => {
+                const active = isActive(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all",
+                      active
+                        ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
+                        : "border-transparent text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
+                    )}
+                  >
+                    {item.label.toUpperCase()}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
       </header>
 
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800/80 bg-slate-950/70 backdrop-blur-xl p-4 md:flex">
-        {sidebarContent}
-      </aside>
-
-      {/* Mobile sidebar */}
-      <div
-        className={cn(
-          "fixed inset-0 z-40 bg-black/60 backdrop-blur-sm transition-opacity md:hidden",
-          isMobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"
-        )}
-        onClick={() => setIsMobileNavOpen(false)}
-        aria-hidden={!isMobileNavOpen}
-      />
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r border-slate-800 bg-slate-950 p-4 shadow-2xl transition-transform md:hidden",
-          isMobileNavOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        {sidebarContent}
-      </aside>
-
-      <main className="min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-[#080c14]">
+      {/* Page content in the same 1240px Codeforces container as the first page */}
+      <main className="flex-1 w-full max-w-[1240px] mx-auto px-3 sm:px-4 py-4 sm:py-6">
         {children}
       </main>
+
+      {/* Codeforces Authentic Footer */}
+      <CodeforcesFooter />
     </div>
   );
 }
