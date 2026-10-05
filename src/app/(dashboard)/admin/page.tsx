@@ -11,7 +11,10 @@ import {
   TraineeMasterRecord,
   INITIAL_MASTER_TRAINEES,
   INITIAL_TRAINING_GROUPS,
+  getRoomForGroup,
 } from "@/lib/master-plan-data";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Community Settings & Admin Hub | ICPC AAST Aswan",
@@ -50,14 +53,6 @@ export default async function AdminCommunitySettingsPage() {
     description: s.description,
     memberCount: s._count.members,
   }));
-
-  // Room mapping for standard community levels
-  const getRoomForGroup = (groupName: string) => {
-    if (groupName.includes("Beginner") || groupName.includes("Level 0")) return "Room 101 (Lab A)";
-    if (groupName.includes("0.5") || groupName.includes("Accelerated")) return "Room 102 (Lab B)";
-    if (groupName.includes("Intermediate") || groupName.includes("Level 1")) return "Room 201 (Lab C)";
-    return "ICPC Training Lab";
-  };
 
   // Prepare trainees list for attendance and group assignments
   const dbTrainees: TraineeMasterRecord[] = users.map((u) => {
@@ -189,7 +184,6 @@ export default async function AdminCommunitySettingsPage() {
         squadOptions={squadOptions}
         trainees={combinedTrainees}
         groups={INITIAL_TRAINING_GROUPS}
-        getRoomForGroup={getRoomForGroup}
       />
     </div>
   );

@@ -16,7 +16,7 @@ import {
   Building2,
   Plus,
 } from "lucide-react";
-import { TraineeMasterRecord, TrainingGroup } from "@/lib/master-plan-data";
+import { TraineeMasterRecord, TrainingGroup, getRoomForGroup as defaultGetRoomForGroup } from "@/lib/master-plan-data";
 
 interface AdminDashboardTabsProps {
   users: any[];
@@ -24,7 +24,7 @@ interface AdminDashboardTabsProps {
   squadOptions: { id: string; name: string; description: string | null; memberCount: number }[];
   trainees: TraineeMasterRecord[];
   groups: TrainingGroup[];
-  getRoomForGroup: (groupName: string) => string;
+  getRoomForGroup?: (groupName: string) => string;
 }
 
 export function AdminDashboardTabs({
@@ -33,7 +33,7 @@ export function AdminDashboardTabs({
   squadOptions,
   trainees,
   groups,
-  getRoomForGroup,
+  getRoomForGroup = defaultGetRoomForGroup,
 }: AdminDashboardTabsProps) {
   const [tab, setTab] = useState<"members" | "attendance" | "sheets">("members");
 

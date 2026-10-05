@@ -782,3 +782,10 @@ export const INITIAL_MASTER_TRANSACTIONS: MasterXpTransaction[] = [
     createdAt: "2026-09-29T14:10:00Z",
   },
 ];
+
+export const getRoomForGroup = (groupName: string) => {
+  if (groupName.includes("Beginner") || groupName.includes("Level 0")) return "Room 101 (Lab A)";
+  if (groupName.includes("0.5") || groupName.includes("Accelerated")) return "Room 102 (Lab B)";
+  if (groupName.includes("Intermediate") || groupName.includes("Level 1")) return "Room 201 (Lab C)";
+  return "ICPC Training Lab";
+};
