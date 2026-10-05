@@ -513,6 +513,28 @@ function createModelHandler(modelName: string) {
         if (where.cfHandle?.equals) {
           const q = String(where.cfHandle.equals).toLowerCase().trim();
           list = list.filter((u) => (u.cfHandle ?? "").toLowerCase().trim() === q);
+        } else if (typeof where.cfHandle === "string") {
+          const q = where.cfHandle.toLowerCase().trim();
+          list = list.filter((u) => (u.cfHandle ?? "").toLowerCase().trim() === q);
+        }
+        if (where.OR && Array.isArray(where.OR)) {
+          list = list.filter((u) => {
+            return where.OR.some((cond: any) => {
+              if (cond.email?.startsWith) {
+                const prefix = String(cond.email.startsWith).toLowerCase();
+                if (u.email.toLowerCase().startsWith(prefix)) return true;
+              }
+              if (cond.cfHandle) {
+                const target = String(cond.cfHandle.equals ?? cond.cfHandle).toLowerCase();
+                if ((u.cfHandle ?? "").toLowerCase() === target) return true;
+              }
+              if (cond.email?.equals || typeof cond.email === "string") {
+                const target = String(cond.email?.equals ?? cond.email).toLowerCase();
+                if (u.email.toLowerCase() === target) return true;
+              }
+              return false;
+            });
+          });
         }
         if (typeof where.isVerified === "boolean") {
           list = list.filter((u) => !!u.isVerified === where.isVerified);

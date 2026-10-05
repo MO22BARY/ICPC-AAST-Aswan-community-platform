@@ -27,12 +27,46 @@ export const authOptions: NextAuthOptions = {
         const rawQuery = credentials.email.trim();
         const identifier = rawQuery.toLowerCase();
 
-        let user = await prisma.user.findUnique({
-          where: { email: identifier },
-        });
+        let user: any = null;
 
+        // 1. Direct email lookup
+        try {
+          user = await prisma.user.findUnique({
+            where: { email: identifier },
+          });
+        } catch {
+          // ignore
+        }
+
+        // 2. Lookup by username prefix (e.g. "admin" for admin@icpc-aast.com) or direct cfHandle
+        if (!user && !identifier.includes("@")) {
+          try {
+            user = await prisma.user.findFirst({
+              where: {
+                OR: [
+                  { email: { startsWith: `${identifier}@`, mode: "insensitive" } },
+                  { cfHandle: { equals: rawQuery, mode: "insensitive" } },
+                ],
+              },
+            });
+          } catch {
+            try {
+              user = await prisma.user.findFirst({
+                where: {
+                  OR: [
+                    { email: { startsWith: `${identifier}@` } },
+                    { cfHandle: rawQuery },
+                  ],
+                },
+              });
+            } catch {
+              // ignore
+            }
+          }
+        }
+
+        // 3. Platform handle lookup (e.g. Codeforces handle "tourist", "mona_cp")
         if (!user) {
-          // If searching by CF handle
           try {
             const ph = await prisma.platformHandle.findFirst({
               where: { handle: { equals: rawQuery, mode: "insensitive" } },
@@ -41,11 +75,20 @@ export const authOptions: NextAuthOptions = {
               user = await prisma.user.findUnique({ where: { id: ph.userId } });
             }
           } catch {
-            // ignore
+            try {
+              const ph = await prisma.platformHandle.findFirst({
+                where: { handle: rawQuery },
+              });
+              if (ph?.userId) {
+                user = await prisma.user.findUnique({ where: { id: ph.userId } });
+              }
+            } catch {
+              // ignore
+            }
           }
         }
 
-        if (!user) return null;
+        if (!user || !user.passwordHash) return null;
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!isValid) return null;

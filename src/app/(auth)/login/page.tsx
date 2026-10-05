@@ -4,7 +4,7 @@
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
@@ -21,12 +21,15 @@ import {
   ShieldCheck,
   CheckCircle2,
   Zap,
+  Loader2,
 } from "lucide-react";
 
 export default function LoginPage() {
   const { theme, toggleTheme } = useCFTheme();
+  const { data: session, status } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
   const [serverTime, setServerTime] = useState("");
 
   useEffect(() => {
@@ -39,36 +42,9 @@ export default function LoginPage() {
     return () => clearInterval(interval);
   }, []);
 
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    formState: { errors },
-  } = useForm<LoginFormValues>({
-    resolver: zodResolver(loginSchema),
-  });
-
-  async function handleLogin(emailValue: string, passwordValue: string) {
-    setError(null);
-    setLoading(true);
-
-    try {
-      const res = await signIn("credentials", {
-        redirect: false,
-        email: emailValue.trim(),
-        password: passwordValue,
-      });
-
-      if (res?.error) {
-        setLoading(false);
-        setError("Invalid handle/email or password. Please verify your credentials.");
-        return;
-      }
-
-      // Preserve where the user was originally heading. `middleware.ts` (via
-      // next-auth's withAuth) redirects unauthenticated visitors to
-      // /login?callbackUrl=<path>. Only same-origin *relative* paths are
-      // honored so this can't be abused as an open redirect.
+  // If already logged in, redirect user directly to their respective hub
+  useEffect(() => {
+    if (status === "authenticated" && session?.user) {
       const requested = new URLSearchParams(window.location.search).get("callbackUrl");
       const safeRequested =
         requested &&
@@ -78,25 +54,89 @@ export default function LoginPage() {
           ? requested
           : null;
 
-      // Fall back to the role-appropriate dashboard.
-      let destination = "/trainee";
-      try {
-        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
-        const sessionData = await sessionRes.json();
-        if (sessionData?.user?.role === "ADMIN") {
-          destination = "/admin";
-        } else {
-          destination = "/trainee";
-        }
-      } catch {
-        // Session lookup failed — keep the default; the middleware will still
-        // enforce the role guard (and bounce) on the destination route.
+      const destination = session.user.role === "ADMIN" ? "/admin" : "/trainee";
+      window.location.href = safeRequested ?? destination;
+    }
+  }, [status, session]);
+
+  // Read URL query parameters for next-auth redirect errors
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const err = params.get("error");
+    if (err) {
+      if (err === "CredentialsSignin") {
+        setError("Invalid credentials. Please verify your handle or email and password.");
+      } else if (err === "SessionRequired") {
+        setError("Please enter your account to access that page.");
+      } else {
+        setError(`Sign-in notification: ${err}`);
+      }
+    }
+  }, []);
+
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+  });
+
+  async function handleLogin(emailValue: string, passwordValue: string, accountKey?: string) {
+    setError(null);
+    setLoading(true);
+    if (accountKey) setActiveAccountKey(accountKey);
+
+    const cleanInput = emailValue.trim();
+
+    try {
+      const res = await signIn("credentials", {
+        redirect: false,
+        email: cleanInput,
+        password: passwordValue,
+      });
+
+      if (res?.error) {
+        setLoading(false);
+        setActiveAccountKey(null);
+        setError("Invalid handle/email or password. Please verify your credentials.");
+        return;
       }
 
-      // Use full navigation to ensure session cookies are synced with Next.js server components
+      // Preserve callback URL if valid relative path
+      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
+      const safeRequested =
+        requested &&
+        requested.startsWith("/") &&
+        !requested.startsWith("//") &&
+        !requested.startsWith("/\\")
+          ? requested
+          : null;
+
+      // Smart default destination
+      const isLikelyAdmin = cleanInput.toLowerCase().includes("admin");
+      let destination = isLikelyAdmin ? "/admin" : "/trainee";
+
+      try {
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
+        if (sessionRes.ok) {
+          const sessionData = await sessionRes.json();
+          if (sessionData?.user?.role === "ADMIN") {
+            destination = "/admin";
+          } else if (sessionData?.user?.role === "TRAINEE") {
+            destination = "/trainee";
+          }
+        }
+      } catch {
+        // Keep smart default destination
+      }
+
+      // Use full navigation to sync cookies with Next.js App Router server components
       window.location.href = safeRequested ?? destination;
     } catch {
       setLoading(false);
+      setActiveAccountKey(null);
       setError("An unexpected network error occurred. Please try again.");
     }
   }
@@ -106,10 +146,10 @@ export default function LoginPage() {
   }
 
   // Quick 1-click login helper
-  async function quickLogin(email: string, pass: string) {
+  async function quickLogin(email: string, pass: string, key: string) {
     setValue("email", email);
     setValue("password", pass);
-    await handleLogin(email, pass);
+    await handleLogin(email, pass, key);
   }
 
   return (
@@ -215,34 +255,77 @@ export default function LoginPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
                     <button
                       type="button"
                       disabled={loading}
-                      onClick={() => quickLogin("trainee1@icpc-aast.com", "Password123!")}
-                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-emerald-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
-                    >
-                      <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
-                        <span>Trainee User</span>
-                        <Zap className="w-3 h-3 text-emerald-500" />
-                      </div>
-                      <div className="text-[10px] text-gray-500 truncate">trainee1@icpc-aast.com</div>
-                      <div className="text-[9px] text-emerald-600 font-sans mt-0.5">Click to Login »</div>
-                    </button>
-
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => quickLogin("admin@icpc-aast.com", "Password123!")}
-                      className="px-2.5 py-2 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-zinc-700 hover:border-purple-500 rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer"
+                      onClick={() => quickLogin("admin@icpc-aast.com", "Password123!", "admin")}
+                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
+                        activeAccountKey === "admin"
+                          ? "border-purple-600 ring-2 ring-purple-500/20"
+                          : "border-amber-200 dark:border-zinc-700 hover:border-purple-500"
+                      }`}
                     >
                       <div className="font-bold text-purple-700 dark:text-purple-400 flex items-center justify-between">
-                        <span>Admin User</span>
-                        <Zap className="w-3 h-3 text-purple-500" />
+                        <span>Admin</span>
+                        {loading && activeAccountKey === "admin" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-600" />
+                        ) : (
+                          <Zap className="w-3.5 h-3.5 text-purple-500" />
+                        )}
                       </div>
-                      <div className="text-[10px] text-gray-500 truncate">admin@icpc-aast.com</div>
-                      <div className="text-[9px] text-purple-600 font-sans mt-0.5">Click to Login »</div>
+                      <div className="text-[10px] text-gray-500 truncate mt-0.5">admin@icpc-aast.com</div>
+                      <div className="text-[9px] text-purple-600 font-sans mt-1">
+                        {loading && activeAccountKey === "admin" ? "Signing in..." : "Enter as Admin »"}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => quickLogin("trainee1@icpc-aast.com", "Password123!", "trainee1")}
+                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
+                        activeAccountKey === "trainee1"
+                          ? "border-emerald-600 ring-2 ring-emerald-500/20"
+                          : "border-amber-200 dark:border-zinc-700 hover:border-emerald-500"
+                      }`}
+                    >
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
+                        <span>Trainee 1</span>
+                        {loading && activeAccountKey === "trainee1" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                        ) : (
+                          <Zap className="w-3.5 h-3.5 text-emerald-500" />
+                        )}
+                      </div>
+                      <div className="text-[10px] text-gray-500 truncate mt-0.5">trainee1 (tourist)</div>
+                      <div className="text-[9px] text-emerald-600 font-sans mt-1">
+                        {loading && activeAccountKey === "trainee1" ? "Signing in..." : "Enter as Trainee 1 »"}
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => quickLogin("trainee2@icpc-aast.com", "Password123!", "trainee2")}
+                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
+                        activeAccountKey === "trainee2"
+                          ? "border-sky-600 ring-2 ring-sky-500/20"
+                          : "border-amber-200 dark:border-zinc-700 hover:border-sky-500"
+                      }`}
+                    >
+                      <div className="font-bold text-sky-700 dark:text-sky-400 flex items-center justify-between">
+                        <span>Trainee 2</span>
+                        {loading && activeAccountKey === "trainee2" ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
+                        ) : (
+                          <Zap className="w-3.5 h-3.5 text-sky-500" />
+                        )}
+                      </div>
+                      <div className="text-[10px] text-gray-500 truncate mt-0.5">trainee2 (mona_cp)</div>
+                      <div className="text-[9px] text-sky-600 font-sans mt-1">
+                        {loading && activeAccountKey === "trainee2" ? "Signing in..." : "Enter as Trainee 2 »"}
+                      </div>
                     </button>
                   </div>
                 </div>
@@ -256,7 +339,7 @@ export default function LoginPage() {
                     <div className="sm:col-span-2">
                       <input
                         type="text"
-                        placeholder="e.g. admin, tourist, or trainee1@icpc-aast.com"
+                        placeholder="e.g. admin, tourist, mona_cp, or email"
                         {...register("email")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
@@ -311,8 +394,17 @@ export default function LoginPage() {
                         disabled={loading}
                         className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs font-mono transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
                       >
-                        <span>{loading ? "Entering..." : "Enter"}</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        {loading && !activeAccountKey ? (
+                          <>
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            <span>Entering...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Enter</span>
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </>
+                        )}
                       </button>
 
                       <Link

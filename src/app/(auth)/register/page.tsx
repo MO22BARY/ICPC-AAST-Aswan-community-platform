@@ -100,7 +100,8 @@ export default function RegisterPage() {
       return;
     }
 
-    const signInRes = await signIn("credentials", { redirect: false, email, password });
+    const cleanEmail = email.trim();
+    const signInRes = await signIn("credentials", { redirect: false, email: cleanEmail, password });
 
     if (signInRes?.error) {
       window.location.href = "/login";
