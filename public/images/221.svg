@@ -1,0 +1,100 @@
+<svg viewBox="0 0 500 500" width="500" height="500" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#141c2b" />
+      <stop offset="100%" stop-color="#05070c" />
+    </radialGradient>
+    <linearGradient id="goldBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b47820" />
+      <stop offset="15%" stop-color="#dfa745" />
+      <stop offset="50%" stop-color="#f8d374" />
+      <stop offset="85%" stop-color="#dfa745" />
+      <stop offset="100%" stop-color="#a36b18" />
+    </linearGradient>
+    <linearGradient id="goldBeamH" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fae08f" />
+      <stop offset="35%" stop-color="#dfa745" />
+      <stop offset="100%" stop-color="#9a6515" />
+    </linearGradient>
+    <linearGradient id="waveCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="50%" stop-color="#00e5ff" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="waveCyanLight" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="60%" stop-color="#e0f2fe" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="boatWood" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9a6332" />
+      <stop offset="50%" stop-color="#6e421d" />
+      <stop offset="100%" stop-color="#45270f" />
+    </linearGradient>
+    <linearGradient id="flagTextGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ef4444" />
+      <stop offset="28%" stop-color="#f87171" />
+      <stop offset="42%" stop-color="#f8fafc" />
+      <stop offset="58%" stop-color="#f8fafc" />
+      <stop offset="72%" stop-color="#4ade80" />
+      <stop offset="100%" stop-color="#16a34a" />
+    </linearGradient>
+    <linearGradient id="metallicText" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+    <clipPath id="sailClip">
+      <polygon points="245,55 358,300 178,325" />
+    </clipPath>
+  </defs>
+
+  <rect width="500" height="500" rx="36" fill="url(#bgGlow)" />
+  <rect width="496" height="496" x="2" y="2" rx="34" stroke="#f59e0b" stroke-width="3" stroke-opacity="0.4" />
+
+  <g id="temple">
+    <path d="M 90 355 L 142 355 L 138 340 L 94 340 Z" fill="url(#goldBeam)" />
+    <path d="M 95 340 L 137 340 L 133 195 L 99 195 Z" fill="url(#goldBeam)" />
+    <path d="M 92 195 L 140 195 L 148 175 L 84 175 Z" fill="url(#goldBeamH)" />
+    <path d="M 358 355 L 410 355 L 406 340 L 362 340 Z" fill="url(#goldBeam)" />
+    <path d="M 363 340 L 405 340 L 401 195 L 367 195 Z" fill="url(#goldBeam)" />
+    <path d="M 360 195 L 408 195 L 416 175 L 352 175 Z" fill="url(#goldBeamH)" />
+    <rect x="65" y="142" width="370" height="33" rx="3" fill="url(#goldBeamH)" />
+    <path d="M 75 142 L 425 142 L 445 125 L 55 125 Z" fill="url(#goldBeam)" />
+    <rect x="70" y="121" width="360" height="4.5" fill="#fde68a" />
+    <g transform="translate(85, 137)">
+      <polygon points="0,22 16,0 32,22" fill="#15803d" stroke="#000" stroke-width="1.2" />
+      <polygon points="26,0 42,22 58,0" fill="#dc2626" stroke="#000" stroke-width="1.2" />
+      <polygon points="52,22 68,0 84,22" fill="#18181b" stroke="#000" stroke-width="1.2" />
+    </g>
+  </g>
+
+  <g id="boat">
+    <line x1="245" y1="48" x2="210" y2="310" stroke="#78350f" stroke-width="6" stroke-linecap="round" />
+    <g clip-path="url(#sailClip)">
+      <rect x="150" y="45" width="230" height="290" fill="#ffffff" />
+      <path d="M 150 45 L 380 45 L 380 200 L 150 175 Z" fill="#0f172a" />
+      <path d="M 150 175 L 380 200 L 380 255 L 150 240 Z" fill="#f8fafc" />
+      <path d="M 150 240 L 380 255 L 380 340 L 150 340 Z" fill="#16a34a" />
+      <polygon points="170,325 245,55 255,200" fill="#e11d48" />
+    </g>
+    <polygon points="245,55 358,300 178,325" fill="none" stroke="#000000" stroke-width="3" stroke-linejoin="round" />
+    <path d="M 115 285 C 135 320 200 365 340 345 C 385 338 375 325 380 320 C 340 332 210 328 140 288 Z" fill="url(#boatWood)" stroke="#271506" stroke-width="2.5" />
+    <path d="M 140 288 C 210 328 340 332 380 320 L 370 316 C 330 326 210 322 145 285 Z" fill="#c28e40" opacity="0.8" />
+  </g>
+
+  <g id="waves">
+    <path d="M 120 365 C 180 340 240 380 310 355 C 360 338 395 350 415 340 C 385 365 330 375 280 365 C 210 350 160 385 120 365 Z" fill="#0284c7" opacity="0.85" />
+    <path d="M 115 358 C 170 335 220 375 290 355 C 350 338 385 362 405 348 C 380 375 325 385 270 370 C 200 352 155 382 115 358 Z" fill="url(#waveCyan)" />
+    <path d="M 140 360 Q 210 395 280 365 Q 350 335 390 355 Q 330 385 250 375 Q 180 368 140 360 Z" fill="url(#waveCyanLight)" />
+  </g>
+
+  <g id="text" font-family="DejaVu Sans, Arial, sans-serif" font-weight="900" text-anchor="middle">
+    <text x="145" y="425" font-size="42" fill="#ef4444">I</text>
+    <text x="175" y="425" font-size="42" fill="#f97316">C</text>
+    <text x="210" y="425" font-size="42" fill="#22c55e">P</text>
+    <text x="245" y="425" font-size="42" fill="#16a34a">C</text>
+    <text x="325" y="425" font-size="42" fill="url(#metallicText)" letter-spacing="2">AASTMT</text>
+    <text x="250" y="465" font-size="25" font-weight="800" letter-spacing="4" fill="url(#flagTextGradient)">ASWAN COMMUNITY</text>
+  </g>
+</svg>

@@ -1,29 +1,43 @@
 // src/components/codeforces/CodeforcesFooter.tsx
 import React from "react";
 import Link from "next/link";
-import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
+import { AswanEmblem } from "@/components/common/AswanEmblem";
 
 export function CodeforcesFooter() {
   return (
     <footer className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors">
-      <div className="max-w-[1240px] mx-auto px-4 flex flex-col items-center justify-center space-y-2 text-center">
-        <div className="flex items-center gap-2">
-          <CodeforcesBarsLogo size="sm" showSubtitle={false} />
-        </div>
+      <div className="max-w-[1240px] mx-auto px-4 flex flex-col items-center justify-center space-y-3 text-center">
+        {/* Official Community Logo (221.png Emblem) & Motto */}
+        <Link
+          href="/"
+          className="inline-flex items-center gap-3 group select-none hover:-translate-y-0.5 transition-transform duration-200"
+        >
+          <div className="relative shrink-0 rounded-lg overflow-hidden bg-black border border-amber-500/40 shadow-xs flex items-center justify-center transition-transform group-hover:scale-105">
+            <AswanEmblem size={48} />
+          </div>
 
+          <div className="flex flex-col text-left justify-center leading-none">
+            <span className="font-mono font-black tracking-tight text-base sm:text-lg text-[#0038e0] dark:text-[#38bdf8] uppercase">
+              ICPC AAST ASWAN COMMUNITY
+            </span>
+            <span className="font-mono font-bold text-[10px] sm:text-[11px] text-[#dc2626] dark:text-[#f87171] mt-0.5 tracking-tight">
+              Don&apos;t stop trying. Sometimes you will reach.
+            </span>
+          </div>
+        </Link>
+
+        {/* Community Info (Replaced deleted Codeforces copyright text) */}
         <div className="text-[11px] space-y-1">
-          <div>
-            <span className="font-semibold text-gray-700 dark:text-gray-300">Codeforces</span> (c) Copyright 2010-2026 Mike Mirzayanov
+          <div className="text-gray-600 dark:text-gray-400 font-mono">
+            &copy; 2026 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
-          <div>
-            The only programming contests Web 2.0 platform • <span className="font-semibold text-blue-600 dark:text-sky-400">ICPC AASTMT Aswan Community Platform</span>
-          </div>
-          <div className="text-gray-400 text-[10px]">
-            Server time: UTC+2 (Cairo Time) • Supported by AASTMT Aswan Campus & Upper Egypt ICPC Hub
+          <div className="text-gray-400 text-[10px] font-mono">
+            Server time: UTC+2 (Cairo Time) &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2 text-[11px]">
+        {/* Footer Navigation Links */}
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1 text-[11px]">
           <Link href="/" className="text-blue-600 dark:text-sky-400 hover:underline">
             Home
           </Link>

@@ -135,13 +135,6 @@ export function CodeforcesSidebar({
             </div>
             <div className="text-[10px] text-gray-500 mt-0.5">Sun & Thu 5:30 PM</div>
           </div>
-
-          <button
-            onClick={() => onNavigateTab?.("ATTENDANCE")}
-            className="w-full py-1.5 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors cursor-pointer text-center"
-          >
-            Take Attendance »
-          </button>
         </div>
       </div>
 

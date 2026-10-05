@@ -212,33 +212,6 @@ export function CodeforcesMainStream({
        * ======================================================== */}
       {activeTab === "HOME" && (
         <div className="space-y-5">
-          {/* Welcome ICPC AAST Aswan Banner */}
-          <div className="rounded border border-blue-300 dark:border-blue-900/60 bg-blue-50/70 dark:bg-blue-950/30 p-4 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="bg-blue-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded uppercase font-mono">
-                    ICPC AAST Aswan
-                  </span>
-                  <span className="text-xs text-blue-800 dark:text-blue-300 font-bold">
-                    Official Competitive Programming Community Platform
-                  </span>
-                </div>
-                <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 leading-relaxed">
-                  Track trainee attendance across our 3 training labs (Room 101, 102, 201) and monitor real-time rankings on our community scoreboard.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => onTabChange("ATTENDANCE")}
-                  className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-bold transition-colors cursor-pointer"
-                >
-                  Take Attendance »
-                </button>
-              </div>
-            </div>
-          </div>
-
           {/* The 3 Community Levels & Rooms Cards */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
