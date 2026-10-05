@@ -36,6 +36,9 @@
 
 > **Note**: Self-service "forgot password via email" (a `/login` → "Forgot password?" → email reset link flow) was considered and explicitly **not built** per product decision — the Admin-initiated reset (`/admin/users` → Reset Password) fully covers the "user forgot their password" case without adding a third-party email provider dependency. Revisit only if a real need for user-initiated (no-Admin) self-recovery emerges.
 
+## Documentation
+- **User Stories** (`docs/user-stories.md`) — the full backlog for the two live roles, **ADMIN** and **TRAINEE**, with acceptance criteria mapped to the real routes, components, and API endpoints.
+
 ## URLs
 - **Production**: https://icpc-aast-aswan-community.vercel.app/
 - **GitHub**: https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform
