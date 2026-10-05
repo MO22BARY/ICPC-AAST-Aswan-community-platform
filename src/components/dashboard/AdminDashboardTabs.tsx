@@ -3,22 +3,20 @@
 
 import React, { useState } from "react";
 import { UsersTable } from "@/components/dashboard/UsersTable";
+import { SquadsTable } from "@/components/dashboard/SquadsTable";
 import { CreateSquadForm } from "@/components/dashboard/CreateSquadForm";
 import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
 import { AdminAttendanceManager } from "@/components/master-plan/AdminAttendanceManager";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import {
   Users,
+  Building2,
   CalendarCheck,
   FileSpreadsheet,
-  MapPin,
-  Building2,
-  Plus,
 } from "lucide-react";
 import { TraineeMasterRecord, TrainingGroup, getRoomForGroup as defaultGetRoomForGroup } from "@/lib/master-plan-data";
 
-interface AdminDashboardTabsProps {
+export interface AdminDashboardTabsProps {
   users: any[];
   squads: any[];
   squadOptions: { id: string; name: string; description: string | null; memberCount: number }[];
@@ -35,30 +33,51 @@ export function AdminDashboardTabs({
   groups,
   getRoomForGroup = defaultGetRoomForGroup,
 }: AdminDashboardTabsProps) {
-  const [tab, setTab] = useState<"members" | "attendance" | "sheets">("members");
+  const [tab, setTab] = useState<"users" | "squads" | "attendance" | "sheets">("users");
+  const [selectedSquadFilter, setSelectedSquadFilter] = useState<string>("all");
+
+  const handleSelectSquadFromTable = (squadId: string) => {
+    setSelectedSquadFilter(squadId);
+    setTab("users");
+  };
 
   return (
     <div className="space-y-6">
-      {/* Codeforces Sub-tab Bar */}
-      <div className="border-b border-gray-300 dark:border-zinc-800 flex items-center justify-between gap-3 overflow-x-auto text-xs font-bold">
+      {/* Codeforces Authentic Sub-tab Bar */}
+      <div className="border-b border-gray-300 dark:border-zinc-800 flex items-center justify-between gap-3 overflow-x-auto text-xs font-bold no-scrollbar">
         <div className="flex items-center gap-1">
+          {/* Tab 1: User Management */}
           <button
-            onClick={() => setTab("members")}
+            onClick={() => setTab("users")}
             className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "members"
-                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900"
+              tab === "users"
+                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
                 : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
             }`}
           >
             <Users className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-            <span>MEMBERS &amp; GROUPS</span>
+            <span>USER MANAGEMENT</span>
           </button>
 
+          {/* Tab 2: Squad & Training Labs */}
+          <button
+            onClick={() => setTab("squads")}
+            className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+              tab === "squads"
+                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
+                : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5 text-amber-500" />
+            <span>SQUADS &amp; LABS</span>
+          </button>
+
+          {/* Tab 3: Attendance (XP) */}
           <button
             onClick={() => setTab("attendance")}
             className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               tab === "attendance"
-                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900"
+                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
                 : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
             }`}
           >
@@ -66,11 +85,12 @@ export function AdminDashboardTabs({
             <span>SESSION ATTENDANCE (XP)</span>
           </button>
 
+          {/* Tab 4: Curriculum Sheets */}
           <button
             onClick={() => setTab("sheets")}
             className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
               tab === "sheets"
-                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900"
+                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
                 : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
             }`}
           >
@@ -79,80 +99,71 @@ export function AdminDashboardTabs({
           </button>
         </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 py-1">
-          <CreateSheetForm
-            visibility="GLOBAL"
-            triggerLabel="New Global Sheet"
-          />
-          <CreateSheetForm
-            visibility="SQUAD"
-            squadOptions={squadOptions}
-            triggerLabel="New Group Sheet"
-          />
+        {/* Action Buttons in Tab Header */}
+        <div className="flex items-center gap-2 py-1 shrink-0">
+          {tab === "users" && (
+            <CreateSquadForm />
+          )}
+
+          {tab === "squads" && (
+            <CreateSquadForm />
+          )}
+
+          {tab === "sheets" && (
+            <>
+              <CreateSheetForm
+                visibility="GLOBAL"
+                triggerLabel="New Global Sheet"
+              />
+              <CreateSheetForm
+                visibility="SQUAD"
+                squadOptions={squadOptions}
+                triggerLabel="New Group Sheet"
+              />
+            </>
+          )}
         </div>
       </div>
 
-      {/* Tab: Members & Groups */}
-      {tab === "members" && (
-        <div className="space-y-8">
-          {/* Active Groups Overview */}
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-bold tracking-tight">Active Training Groups</h2>
-                <p className="text-xs text-muted-foreground">
-                  Community cohorts organized by level across the 3 physical lab rooms.
-                </p>
-              </div>
-              <CreateSquadForm />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {squads.map((squad) => {
-                const room = getRoomForGroup(squad.name);
-                return (
-                  <Card key={squad.id} className="shadow-xs hover:border-primary/50 transition-colors">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="text-sm font-bold truncate">{squad.name}</CardTitle>
-                        <Badge variant="secondary" className="font-mono text-xs shrink-0">
-                          {squad._count.members} trainees
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2 text-xs">
-                      <p className="text-muted-foreground text-[11px] line-clamp-2">
-                        {squad.description || "Training group curriculum and problem sheets."}
-                      </p>
-                      <div className="pt-2 border-t flex items-center justify-between text-[11px] text-muted-foreground font-mono">
-                        <span className="flex items-center gap-1 text-foreground font-medium">
-                          <MapPin className="w-3 h-3 text-sky-500" />
-                          {room}
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Members Table */}
-          <div className="space-y-4">
+      {/* Tab 1: Clean User Management Table */}
+      {tab === "users" && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-bold tracking-tight">Community Members &amp; Group Assignments</h2>
+              <h2 className="text-lg font-bold tracking-tight">Community User Management</h2>
               <p className="text-xs text-muted-foreground">
-                View all registered users, adjust system roles, and assign trainees directly to their training groups.
+                Manage registered community members, assign training squads &amp; labs, promote administrators, and generate temporary passwords.
               </p>
             </div>
-
-            <UsersTable initialUsers={users} squads={squadOptions} />
           </div>
+
+          <UsersTable
+            initialUsers={users}
+            squads={squadOptions}
+            initialSquadFilter={selectedSquadFilter}
+          />
         </div>
       )}
 
-      {/* Tab: Attendance & Sessions */}
+      {/* Tab 2: Clean Squad & Lab Management Table */}
+      {tab === "squads" && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">Training Groups &amp; Physical Labs</h2>
+            <p className="text-xs text-muted-foreground">
+              Cohorts mapped across physical training labs (Room 101, Room 102, Room 201). Manage enrolled members and group-scoped problem sheets.
+            </p>
+          </div>
+
+          <SquadsTable
+            squads={squadOptions}
+            onSelectSquadFilter={handleSelectSquadFromTable}
+            onNavigateToSheets={() => setTab("sheets")}
+          />
+        </div>
+      )}
+
+      {/* Tab 3: Attendance & Sessions */}
       {tab === "attendance" && (
         <div className="space-y-4">
           <div>
@@ -169,7 +180,7 @@ export function AdminDashboardTabs({
         </div>
       )}
 
-      {/* Tab: Curriculum Sheets */}
+      {/* Tab 4: Curriculum Sheets */}
       {tab === "sheets" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-md border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50">
