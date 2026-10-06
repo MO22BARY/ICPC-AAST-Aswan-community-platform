@@ -1,105 +1,181 @@
-# ICPC AAST Aswan — Competitive Programming Platform
+# ICPC AAST Aswan Community Platform
 
-## Project Overview
-- **Name**: ICPC AAST Aswan Platform
-- **Goal**: Squad-based mentorship platform for competitive programming training, with a dual global/squad task system and automated Codeforces progress tracking.
-- **Stack**: Next.js 14 (App Router) + TypeScript + Tailwind CSS + shadcn/ui + Framer Motion + Prisma ORM (PostgreSQL) + NextAuth.js, deployed on Vercel.
+<p align="center">
+  <img src="/images/221.png" alt="ICPC AAST Aswan Logo" width="130" height="130" />
+</p>
 
-## ✅ Completed So Far
-- **Prisma schema** (`prisma/schema.prisma`): `User`, `Squad`, `PlatformHandle`, `Submission`, `Sheet`, `Task`, plus a `TaskProgress` join model and NextAuth's `Account`/`Session`/`VerificationToken` models. Enums: `Role`, `Visibility`, `Platform`, `SubmissionVerdict`.
-- **Database**: migration `20260901165000_init` applied to both the local dev DB and the **production Neon PostgreSQL instance**. `prisma/seed.ts` seeds demo Admin/Mentor/2×Trainee accounts, a sample squad, a GLOBAL roadmap sheet, and a SQUAD sheet — safe to re-run (upsert-based).
-- **Auth**: NextAuth.js credentials provider (`src/lib/auth.ts`), JWT session strategy, `src/middleware.ts` for role-based route guarding (`/admin`, `/mentor`, `/trainee`, `/settings` prefixes), `/api/auth/register` route, and `/login` + `/register` pages.
-- **WorkspaceContext** (`src/context/WorkspaceContext.tsx`): reducer-based, slice-isolated state — `task` slice (Global ⇄ Squad toggle, sheet loading, task completion) and a dormant `editor` slice reserved for the future internal C++ evaluator, exposed via `useTaskMode()` and `useCodeEditor()` hooks.
-- **UI primitives** (shadcn-style, hand-written): Button, Card, Badge, Tabs, Progress, Avatar, Input, Label, Select, Dialog — all in `src/components/ui/`.
-- **Dashboard components**: `DashboardShell` (role-aware sidebar nav + sign-out + Settings link), `SquadCard`, `TaskList` (animated, Framer Motion — **Codeforces tasks are auto-tracked**: shown with a refresh icon + "Auto-synced from Codeforces" badge, non-clickable, only flip to done once the trainee actually solves them on CF; non-CF tasks keep the manual click-to-complete toggle), `RatingChart` (recharts), `ConsistencyHeatmap` (GitHub-style), `UsersTable` (inline role/squad editing + **Admin-initiated password reset dialog**), `CreateSquadForm`, `CreateSheetForm` (shared between Admin/GLOBAL and Mentor/SQUAD sheet creation), `HandleLinkForm` (self-service Codeforces link/unlink with live verification), `ChangePasswordForm` (self-service password change).
-- **Workspace components**: `TaskModeToggle` (animated Global/Squad switch), `FutureCodeEditor` (inert placeholder wired to the reserved editor slice), `WorkspaceTasksView` (shared view powering both `/trainee/roadmap` and `/trainee/squad-tasks`).
-- **API routes**: `/api/squads` (GET/POST, role-scoped), `/api/sheets` (GET, dual global+squad payload — **Codeforces tasks' `isCompleted` is derived live from the trainee's synced `Submission` rows, not stored progress**; POST for sheet creation), `/api/tasks/[taskId]/progress` (PATCH, manual completion toggle — **non-Codeforces tasks only**; rejects with 400 for any `CODEFORCES`-platform task, since those can only be completed by solving them on Codeforces), `/api/handles` (GET/POST/**DELETE**, Codeforces handle linking with live verification + **immediate submission sync** + self-service unlink with cascade-delete), `/api/users` + `/api/users/[userId]` (Admin-only list/role-assign/squad-assign), `/api/users/me/password` (**PATCH**, self-service password change with current-password verification), `/api/users/[userId]/reset-password` (**POST**, Admin-only — generates and sets a random one-time temporary password for any user, no knowledge of the old password required), `/api/cron/fetch-solves` (secured Vercel Cron job, once daily).
-- **Codeforces client** (`src/lib/codeforces.ts`): isolated fetch wrapper (`fetchUserStatus`, `fetchUserInfo`, `verifyHandleExists`, URL/ID builders, plus `parseCfProblemUrl`/`buildProblemIdFromUrl` to map a Task's `problemUrl` to the same `problemId` format used by synced `Submission` rows, powering auto-completion). **Submission sync logic** (`src/lib/syncSubmissions.ts`): shared, idempotent fetch+upsert-AC-submissions function used by BOTH the daily cron job and the immediate on-link sync, so a newly-linked handle's dashboard populates in seconds instead of waiting up to 24h for the next cron run.
-- **Pages built and wired to real Prisma queries**:
-  - Public: landing page, login, register.
-  - Trainee: dashboard (rating + consistency), roadmap/squad-tasks (Dual-Task UI).
-  - Mentor: dashboard (squad + trainee list), squad detail page, squad-tasks list + create-sheet modal.
-  - **Admin**: overview (community stats), users (role + squad management table), squads (list + create-squad modal), roadmap (GLOBAL sheets list + create-sheet modal).
-  - **Settings** (`/settings`, all roles): link/unlink Codeforces handle with live CF-side verification, on-demand solve sync, change own password with current-password check.
-  - **Scoreboard** (`/scoreboard`, all roles): Community leaderboard featuring top 3 podium cards, search, squad filtering, multi-metric sorting (CF rating, total solves, 7-day momentum), and squad-versus-squad comparison table.
-  - **Admin → Users** (`/admin/users`): now also includes a **"Reset Password" action per user row** — opens a confirmation dialog, generates a random temporary password (e.g. `swift-falcon-4821`) server-side, sets it immediately, and displays it once (with a copy-to-clipboard button) for the Admin to relay to the user through a secure channel. Covers the "Mentor/Trainee forgot their password" case without any email-provider dependency.
-- **CI/CD**: `.github/workflows/deploy.yml` exists on disk (lint → type-check → Prisma migrate deploy → Vercel build/deploy) but is currently **untracked in git** — see Known Issues.
-- **Config**: `vercel.json` (cron schedule, Hobby-plan compliant), `tailwind.config.ts`, `postcss.config.mjs`, `components.json`, `next.config.mjs`, `tsconfig.json`, `.env.example`, Next.js-appropriate `.gitignore`.
-- **Security**: upgraded `next` to `14.2.35` (latest patched 14.x) to close a critical advisory found in `npm audit`. Neon database password rotated (Sept 2026) after the connection string was exposed in plaintext chat during setup — `DATABASE_URL` updated on Vercel, verified working end-to-end (login + `/admin` + session all confirmed live post-rotation).
-- **Deployed**: ✅ Live on Vercel, connected to a production Neon PostgreSQL database, with `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `CRON_SECRET` configured as Vercel environment variables.
-- **Production seeded**: ✅ `npm run db:seed` has been run against the production Neon database — a real Admin account (`admin@icpc-aast.com`) plus Mentor/2×Trainee/Squad/Sheets exist live. Verified via direct query: 4 users, 1 squad, 2 sheets, 5 tasks.
+<p align="center">
+  <strong>The Official Competitive Programming Platform for AASTMT Aswan Campus</strong><br>
+  <em>"Don't stop trying. Sometimes you will reach."</em>
+</p>
 
-## ⏳ Not Yet Implemented (Recommended Next Steps)
-1. **CI/CD workflow re-enable**: `.github/workflows/deploy.yml` was stripped from git tracking because the connected GitHub App lacks the `workflows` permission (GitHub rejected the push). The file still exists on disk. Either (a) grant the App the "Workflows" permission and re-add it with `git add -f .github/workflows/deploy.yml`, or (b) paste its contents manually via the GitHub web UI. Not strictly required since Vercel's own GitHub integration already auto-deploys on push.
-2. **Change demo account passwords** (all currently `Password123!`) before real users start registering/using the platform — especially the Admin account. Now self-serviceable via `/settings`.
-3. **Multi-platform handle support** — `PlatformHandle` schema and `/settings` UI are Codeforces-only for now (`Platform` enum also has `VJUDGE`/`INTERNAL` for future use).
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-14.2-black?style=flat-square&logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/TypeScript-5.x-blue?style=flat-square&logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-38bdf8?style=flat-square&logo=tailwind-css" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Prisma-5.x-2d3748?style=flat-square&logo=prisma" alt="Prisma" />
+  <img src="https://img.shields.io/badge/NextAuth.js-4.x-purple?style=flat-square&logo=auth0" alt="NextAuth" />
+  <img src="https://img.shields.io/badge/Codeforces-API_Tracked-red?style=flat-square&logo=codeforces" alt="Codeforces" />
+</p>
 
-> **Note**: Self-service "forgot password via email" (a `/login` → "Forgot password?" → email reset link flow) was considered and explicitly **not built** per product decision — the Admin-initiated reset (`/admin/users` → Reset Password) fully covers the "user forgot their password" case without adding a third-party email provider dependency. Revisit only if a real need for user-initiated (no-Admin) self-recovery emerges.
+---
 
-## Documentation
-- **User Stories** (`docs/user-stories.md`) — the full backlog for the two live roles, **ADMIN** and **TRAINEE**, with acceptance criteria mapped to the real routes, components, and API endpoints.
+## 📌 Overview
 
-## URLs
-- **Production**: https://icpc-aast-aswan-community.vercel.app/
-- **GitHub**: https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform
-- **Database**: Neon PostgreSQL (production), local Postgres 17 for dev/testing.
+The **ICPC AAST Aswan Community Platform** is a specialized competitive programming training hub built for the Arab Academy for Science, Technology, and Maritime Transport (AASTMT) Aswan Campus. 
 
-## Data Architecture
-- **Storage**: PostgreSQL via Prisma ORM. Production: Neon (serverless Postgres). Local dev: Postgres 17 in-sandbox (`icpc_aast` database).
-- **Core models**: see `prisma/schema.prisma` — `User` (role-based), `Squad` (mentor-led, trainee-membered), `Sheet`/`Task` (Global-by-level or Squad-scoped), `Submission` (Codeforces-synced, deduped via `@@unique([userId, platform, problemId])`), `PlatformHandle` (per-user per-platform, rating cache), `TaskProgress` (per-user per-task completion).
+Engineered with the authentic aesthetic and workflow of **Codeforces**, the platform unifies training cohorts (**Beginners / Level 0**, **Level 0.5 Accelerated**, and **Intermediate / Level 1**), automated problem verification, in-person lab session attendance, and an XP-based community leaderboard.
 
-## User Guide
-1. Register at `/register` → lands as `TRAINEE` by default. Or sign in with a seeded demo account (see below).
-2. Any signed-in user opens `/settings` to link/unlink their Codeforces handle (live-verified against the CF API before saving, with solved problems synced immediately so the dashboard populates within seconds) and to change their own password (requires the current password).
-3. Trainee views `/trainee` for stats, `/trainee/roadmap` for the Global sheet, `/trainee/squad-tasks` for squad-specific tasks — toggled live via the animated switch, no page reload. A "Link your handle" shortcut appears on `/trainee` straight to `/settings` if no handle is linked yet.
-4. Mentor sees `/mentor` for their squad's trainees, `/mentor/squad/[id]` for per-trainee consistency heatmaps, and `/mentor/tasks` to create custom SQUAD sheets via a modal form.
-5. Admin sees `/admin` for org-wide stats, `/admin/users` to promote/demote roles, assign trainees to squads, and **reset any user's password** (generates a one-time temporary password to relay to them), `/admin/squads` to create squads and assign mentors, `/admin/roadmap` to create GLOBAL sheets by training level.
-6. Vercel Cron hits `/api/cron/fetch-solves` once daily (03:00 UTC), syncing every linked Codeforces handle's AC submissions and rating. (Limited to once/day on Vercel's Hobby plan — upgrade to Pro for more frequent syncs, e.g. every 6 hours.)
+---
 
-### Demo accounts (seeded — ✅ live on production now)
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@icpc-aast.com` | `Password123!` |
-| Mentor | `mentor@icpc-aast.com` | `Password123!` |
-| Trainee | `trainee1@icpc-aast.com` | `Password123!` |
-| Trainee | `trainee2@icpc-aast.com` | `Password123!` |
+## ✨ Key Features
 
-**⚠️ These credentials work on the live deployed site right now. Log in as Admin and change this password immediately, before any real users register, or delete/reset these accounts once real Admin/Mentor accounts are set up.**
+### 🏛️ Authentic Codeforces Interface & Navigation
+- **Pixel-Accurate Codeforces Theme**: Classic CF Light mode and Dark mode with smooth 350ms fade transitions.
+- **Unified Navigation Strip**: Consistent header tabs across all views (`HOME`, `SCOREBOARD`, `COMMUNITY SETTINGS`, `ATTENDANCE`, `DAILY PUZZLE`, `SETTINGS`).
+- **Live Server Clock & UTC Indicators**: Codeforces-authentic status bar and multi-language controls.
 
-## Deployment
-- **Platform**: Vercel.
-- **Domain**: https://icpc-aast-aswan-community.vercel.app/
-- **Status**: ✅ Live — deployed, connected to production Neon database, migrations applied, seeded, `NEXTAUTH_URL` aligned to the domain above.
-- **Tech Stack**: Next.js 14.2.35 + TypeScript + Tailwind + shadcn/ui + Framer Motion + Prisma 5 + NextAuth.js 4.
-- **Last Updated**: 2026-09-02
+### 🏆 Community Scoreboard (XP-Ranked)
+- **Pure Merit Progression**: Trainees are ranked strictly by total XP earned through sheet problem solves, lab attendance, daily puzzles, and contest participation.
+- **Cohort Categorization**: Real-time filtering by training group (Beginners in Room 101, Accelerated in Room 102, Intermediate in Room 201).
+- **Podium Showcase**: Top 3 trainee spotlight featuring total XP and verified Codeforces rank tiers.
 
-## Known Issues
-- `npm audit` reports 7 remaining "high" severity advisories, all rooted in `next@14.2.35`'s transitive deps (`postcss`, `glob`, `minimatch`, `@typescript-eslint/*`) — these only resolve on a Next.js 15/16 major upgrade, which is a breaking change outside the explicitly requested "Next.js 14" stack. Flagging for awareness; revisit if/when the project allows a major-version bump.
+### 🛡️ Admin Control Center (`/admin`)
+- **Cohort & Lab Management**: Assign and transition trainees between physical training labs and curriculum levels.
+- **Session Attendance & XP Engine**: Record in-person lab presence and award automated XP (+30 XP present, +5 XP active participation).
+- **Curriculum & Sheet Creation**: Create and assign problem sets with auto-detected Codeforces URLs.
+- **Member Directory**: Manage user roles (Admin vs. Trainee), view verified CF handles, and perform secure password resets.
 
-## Fixed Bugs (log)
-- **Production login/register 500s caused by schema drift — missing Master Plan migration** (found + fixed 2026-10-04): `prisma/schema.prisma` contained the entire Master Plan schema (7 new tables — `XpTransaction`, `Attendance`, `CommunitySession`, `DailyPuzzle`, `PuzzleSolve`, `Material`, `MaterialSolve` — plus `User.cfHandle/cfAvatar/cfRank/cfRating/totalXp/isVerified/verificationCode`), but the only migration ever applied to Neon was `20260901165000_init`. Prisma's default `findUnique` selects every scalar column, so **every** `user` query (login `authorize()`, register) failed with P2022 ("column User.cfHandle does not exist") → generic 500s on `/api/auth/register` and "Invalid handle/email or password" on `/login`. The old `prisma.ts` mock fallback silently swallowed these errors (logins were quietly authenticating against the in-memory demo store), which is why the breakage only became visible after the fallback was removed. Fixed by generating and committing the missing migration `20261004170000_master_plan` (produced with `prisma migrate diff` from a database replayed to the exact production state; verified it applies cleanly and leaves zero schema-vs-DB drift). **Production still needs `npm run db:migrate:deploy` against the Neon DATABASE_URL.** Verified end-to-end locally on PostgreSQL 14 starting from the exact prod state: migrate deploy → seed → register (201, duplicate email 409, duplicate CF-handle claim 409), login for a freshly registered user and the seeded mentor, wrong password rejected, XP ledger idempotency on real Postgres, test suite 25/25 twice consecutively.
-- **Test suite could not pass on a freshly seeded database** (found + fixed 2026-10-04): `scripts/test-codebase.ts` asserted `squads.length >= 2` while `prisma/seed.ts` seeds exactly one squad, and it upserted a hardcoded handle `TouristTest` that collides with `@@unique([platform, handle])` on any second run against a real database. Aligned the fixtures with the documented seed (squad `>= 1`, still verifying the mentor join in the next assertion) and made the test handle unique per run — assertions' meaning unchanged; suite now passes repeatedly on a real database.
-- **Spoofable Codeforces handle verification** (found + fixed 2026-10-04): `/api/handles/verify` `confirm` treated a *failed* Codeforces API lookup as a pass (`cfUser ? … : true`), accepted the expected code from the request body instead of the stored one, swallowed DB write errors while still reporting success (and awarding +20 XP), and re-awarded the bonus on every confirm. Fixed: the expected code always comes from the DB, a failed/unreachable CF API now returns 503 (and a first-name mismatch returns 422), handle-claimed-by-another-account returns 409 (incl. `P2002`), DB write failures surface as 500 before any success response, the token is generated with `crypto.randomInt`, and the +20 XP bonus is awarded at most once per account. The `HandleVerificationWizard` client also stopped fabricating a local token on network failure and stopped faking a "verified" success state. Verified live: spoofed client code → 400/422, claimed handle → 409, free handle → 200.
-- **Client-trusted XP in `/api/puzzle` and `/api/material`** (found + fixed 2026-10-04): both endpoints compared `selectedOption` against a `correctAnswer` *supplied by the client* and honored a client-supplied `xpReward`, so any signed-in user could self-award unlimited XP with one crafted POST. Fixed: answers, level/week/topic and XP now resolve server-side from the canonical catalogs in `master-plan-data.ts`, the "day" comes from the server clock, and awards are idempotent per (user, puzzle, day) / (user, material) via ledger-reason keys (`findExistingAward`). `/api/attendance` got the same per-(user, session) idempotency. Verified live: spoofed answer rejected, spoofed `xpReward: 99999` awarded exactly 15, repeat submit → `alreadyAwarded`.
-- **Silent Prisma → mock-store fallback masked every database error** (found + fixed 2026-10-04): `src/lib/prisma.ts` wrapped the real client so *any* query error (outage, `P2002`, `P2025`, …) silently returned in-memory mock data — worst case, `authorize()` would authenticate against the seeded demo users while the production DB was down. Fixed: with `DATABASE_URL` set the real client is used strictly (a broken client fails loudly); the in-memory store is only used when no database is configured at all. The mock now also enforces `@@unique([platform, handle])` (P2002), raises `P2025` on missing-record updates, honors `select` (no more `passwordHash` leaking into API responses) and supports the filters the verify/claim checks rely on.
-- **XP engine reported fake success** (found + fixed 2026-10-04): `executeXpTransaction` caught every failure and returned a fabricated `{transaction, user}` payload, so routes replied "+XP awarded" when nothing was written. It now propagates errors to the routes' existing error handling.
-- **Middleware/session secret mismatch broke every protected redirect when `NEXTAUTH_SECRET` was unset** (found + fixed 2026-10-04): `withAuth` only read the env var while `authOptions` used a fallback, so unauthenticated visits went to `/api/auth/error?error=Configuration` instead of `/login`. Both now share `src/lib/auth-secret.ts` (imported by middleware without pulling Prisma into the edge bundle), and the login page now honors the `?callbackUrl=` the middleware attaches (validated to same-origin relative paths), so users land on the page they originally requested instead of always being dumped on their role dashboard.
-- **Unhandled Prisma errors returned raw 500s** (found + fixed 2026-10-04): `POST /api/auth/register` now maps `P2002` (and a pre-check) to 409 for duplicate email *and* duplicate CF-handle claims; `PATCH /api/users/[userId]` maps `P2025` to 404. `/api/cron/fetch-solves` now refuses to run (500 config error) when `CRON_SECRET` is unset — previously `Bearer undefined` was a valid credential.
-- **Login schema accepted any 2+ char string** (found + fixed 2026-10-04): the repo's own suite (`bun run test`, "Rejects malformed email") was failing. `loginSchema` now requires a well-formed email when the value contains `@`, or a plain handle (`[A-Za-z0-9_]{2,40}`) otherwise — all documented demo logins (email, `admin`, `tourist`, …) still work. Also fixed the register page crashing with "Objects are not valid as a React child" when the API returned zod field errors (it passed the raw object to `setError`).
-- **Authenticated pages were the old dark shell, not the first-page style** (found + fixed 2026-10-04): after entering/registering in any role the user was redirected to the legacy dark `DashboardShell` — a stark `#080c14` sidebar layout with `dashboard-theme` CSS tokens. Now **every authenticated page matches the first page**: `DashboardShell` renders the exact Codeforces chrome (logo bar, role tab strip, server time, theme toggle, CF footer), content sits in the same 1240px container, and design tokens (`bg-card`, `text-muted-foreground`, `--radius`, link color) follow the active Codeforces theme (`cf-theme-classic` / `cf-theme-dark`), so the dashboard, scoreboard, settings and 404 pages all share the first page's look. Also removed the duplicate inner header the scoreboard page carried and restyled the 404 page to the same style.
-- **Mock store + sandbox parity fixes** (2026-10-04): the in-memory store now supports `xpTransaction` queries (ledger idempotency works without a DB) and `cfHandle`/`isVerified`/`NOT` user filters (the verify wizard's availability check no longer false-409s).
-- **Dashboard sidebar overflowed / squeezed page text on mobile viewports** (found + fixed 2026-09-02): `DashboardShell.tsx`'s `<aside>` had a hardcoded `w-64` with zero responsive behavior and was always rendered regardless of viewport width, so on narrow screens (e.g. 390px) it pushed the main content into an overflowing horizontal layout, wrapping titles/body text character-by-character. Self-discovered while screenshot-testing the auto-tracking UI at mobile width (not part of the originally requested fixes); flagged to the user, who confirmed fixing it. Fixed by converting to a responsive off-canvas drawer pattern: a `md:hidden` mobile top bar with a hamburger trigger, the original sidebar kept as a static `hidden md:flex` column at `md`+, and a new `fixed`-position drawer `<aside>` (`translate-x-0`/`-translate-x-full` + `transition-transform`) with a semi-transparent backdrop, both `md:hidden` and toggled by `isMobileNavOpen` state that auto-closes on route change (`useEffect` keyed on `usePathname()`). Verified via Playwright at three viewports: 390px and 768px both now report `scrollWidth === clientWidth` (no more horizontal overflow), the hamburger → drawer → nav-click → auto-close → navigate flow works end-to-end, and 1280px desktop correctly shows no hamburger (unchanged static-sidebar UX) — all confirmed both numerically (overflow/visibility checks) and visually (reviewed screenshots of closed/open drawer, post-nav state, tablet breakpoint, and desktop).
-- **Codeforces tasks could be marked "done" by manually clicking them, without actually solving the problem — and solving it for real gave no credit** (found + fixed 2026-09-02): task completion (`TaskProgress`) was a purely manual per-click toggle, completely disconnected from the `Submission` table that's actually synced from Codeforces. A trainee could click a CF task row to fake-complete it, and conversely a problem genuinely solved on CF never flipped its task to "done" — the two systems never talked to each other. Fixed by making `GET /api/sheets` derive `isCompleted` for any `CODEFORCES`-platform task directly from the trainee's real synced `Submission` rows (matching the task's `problemUrl` against `problemId` via the new `parseCfProblemUrl`/`buildProblemIdFromUrl` helpers in `src/lib/codeforces.ts`) instead of `TaskProgress`; non-Codeforces tasks (`VJUDGE`/`INTERNAL`, e.g. future internal-evaluator problems) keep the old manual-toggle flow untouched. `PATCH /api/tasks/[taskId]/progress` now rejects (400) any attempt to manually complete a `CODEFORCES` task server-side, so it can't be bypassed by calling the API directly. The UI (`TaskList.tsx`) makes CF tasks non-clickable, with a refresh icon + "Auto-synced from Codeforces" badge and an explanatory tooltip ("solve it on Codeforces, then re-sync your handle"). Verified locally: created a throwaway sheet with a task pointing at a problem the linked handle had actually solved plus one it hadn't — after syncing, `isCompleted` was `true`/`false` respectively; confirmed the manual-PATCH rejection returns the expected 400; screenshot-confirmed the disabled/badged UI on `/trainee/roadmap`.
-- **Two UI layout bugs found from user screenshots** (found + fixed 2026-09-02): (1) the Global Roadmap/Squad Tasks toggle (`TaskModeToggle.tsx`) had a fixed `w-64` container too narrow for its icon+label content, causing the text to wrap and the icon to visually misalign — switched to `w-fit`/`inline-flex` with `whitespace-nowrap`, `px-4` padding, and `shrink-0` icons, plus made the page header (`WorkspaceTasksView.tsx`) responsive (`flex-col` on mobile, `flex-row` on desktop) so the toggle never gets squeezed. (2) The Solving Consistency heatmap card (`ConsistencyHeatmap.tsx`) had a dot-grid noticeably shorter than its sibling Rating Chart card (which uses a fixed `height={260}` `ResponsiveContainer`), leaving dead white space below the dots — fixed by matching the heatmap's `CardContent` to `h-[260px]` with `items-center` (vertically centers the grid) and `overflow-x-auto` (scroll safety at narrow widths). Both verified visually via a local Playwright screenshot after installing the missing `libatk1.0-0`/related headless-Chromium system libraries in the sandbox.
-- **Dashboard stayed empty (Rating Chart / Total Solved = 0) right after linking a Codeforces handle** (found + fixed 2026-09-02): the `Submission` table — which both the Rating Chart and the "Total Solved" stat read from — was only ever populated by the daily Vercel Cron job (`03:00 UTC`, once/day on the Hobby plan). A user linking their handle mid-day saw an empty dashboard for up to 24h with no indication anything had worked. Fixed by extracting the fetch+upsert logic into a shared `syncHandleSubmissions()` (`src/lib/syncSubmissions.ts`) and calling it **immediately** after a successful handle link in `POST /api/handles`, in addition to the existing daily cron (which still runs to catch newly-solved problems going forward). The link-success message now also reports how many problems were synced (e.g. "Synced 364 solved problems"). Verified locally by linking a real, highly-active CF handle (`jiangly`) and confirming 364 submissions synced in ~2.6s and the dashboard updated on the very next page load — then unlinked to confirm cascade-delete still correctly clears `Submission` rows via `onDelete: Cascade`.
-- **500 on duplicate Codeforces handle link** (found + fixed 2026-09-02): `PlatformHandle` enforces `@@unique([platform, handle])` — one CF handle can only be linked to one platform account. Linking an already-claimed handle threw an unhandled Prisma `P2002` error, surfaced as a raw 500. Now caught and returned as a proper `409 Conflict` with a clear message. Found via a live production test (trying to link the seed's "tourist" handle, already claimed by `trainee1`, onto `trainee2`) — not caught by local build/smoke testing alone, since the seeded local DB has the same pre-existing link. Also removed a redundant Codeforces API call in the same route (previously called both `verifyHandleExists` and `fetchUserInfo`, doubling CF API hits per link attempt).
-- **Missing `.eslintrc.json` stalled headless CI/CD runs & hid 5 unescaped JSX apostrophes** (found + fixed 2026-09-02): `.eslintrc.json` was absent, causing `npm run lint` (`next lint`) to hang on interactive preset prompts in automated environments. Added `.eslintrc.json` extending `next/core-web-vitals` and corrected unescaped JSX apostrophes in `mentor/page.tsx`, `mentor/tasks/page.tsx`, `page.tsx`, and `WorkspaceTasksView.tsx`.
-- **Horizontal Privilege Escalation (IDOR) on Squad Sheets** (found + fixed 2026-09-02): `GET /api/sheets?squadId=xxx` allowed any signed-in user to inspect private sheets of other squads without verifying membership or ownership. Fixed by restricting access to Admins, the squad's leading Mentor, or member Trainees, returning `403 Forbidden` otherwise.
-- **N+1 Database roundtrips in Codeforces submission sync** (found + fixed 2026-09-02): `syncHandleSubmissions` executed hundreds of sequential single-row `upsert` queries to Neon Postgres per handle. Fixed by deduplicating submissions in memory (preserving the earliest AC timestamp) and inserting via a single `prisma.submission.createMany({ skipDuplicates: true })` call. Also added `lastSyncedAt` updates and null checks on `sub.problem`.
-- **Vercel Cron timeout risk on growing handle count** (found + fixed 2026-09-02): `GET /api/cron/fetch-solves` processed all handles sequentially with a 1.5s delay, risking exceeding Vercel's 60s execution budget. Fixed by adding fair round-robin scheduling (`orderBy: [{ lastSyncedAt: "asc" }]`) and batch capping (`take: 30`).
-- **Unvalidated Codeforces URLs could lock tasks permanently** (found + fixed 2026-09-02): Creating a `CODEFORCES` task with an invalid or non-CF URL made it permanently uncompletable because auto-sync could never match it and manual completion was disabled. Fixed by validating CF URLs on `POST /api/sheets` and auto-detecting `CODEFORCES`/`VJUDGE`/`INTERNAL` platforms from pasted URLs in `CreateSheetForm.tsx`.
-- **One-way manual task completion without rollback** (found + fixed 2026-09-02): Trainees could only mark manual tasks as completed (`isCompleted: true`), with no way to uncheck them, and optimistic updates lacked failure rollbacks. Fixed by implementing bidirectional toggling and optimistic rollback in `WorkspaceContext.tsx` and `WorkspaceTasksView.tsx`.
-- **Rating chart X-axis labels smudged on high solve counts** (found + fixed 2026-09-02): High volumes of submissions caused dense, illegible text overlap on `RatingChart.tsx`. Fixed by adding `minTickGap={25}`.
-- **Consistency heatmap rows drifted based on current day** (found + fixed 2026-09-02): `ConsistencyHeatmap.tsx` calculated days relative to `today` without week-boundary alignment, causing days of the week to shift rows arbitrarily. Fixed by aligning the grid to Sunday start.
-- **Admin self-demotion lockout and silent error handling** (found + fixed 2026-09-02): Admins could demote themselves to Trainee, risking lockout, while `UsersTable.tsx` swallowed server error messages with a generic alert. Fixed with a self-demotion guard in `PATCH /api/users/[userId]` and dynamic error message surfacing.
-- `.github/workflows/deploy.yml` is present on disk but not committed to git (GitHub App permissions) — see Next Steps item #1.
+### ⚡ Automated Codeforces Integration
+- **Live Submission Sync**: Automatic synchronization of accepted (`AC`) problem submissions directly from Codeforces API.
+- **Instant On-Link Syncing**: When a trainee links their Codeforces handle, their past solves populate in seconds without waiting for daily cron runs.
+- **Anti-Impersonation Handle Verification**: Multi-step verification ensuring trainees legitimately own their submitted handles via unique token validation.
+
+### 🧩 Daily Challenges & Training Materials
+- **Daily Puzzle (لغز اليوم)**: Daily algorithm & math trivia awarding bonus community XP with tamper-proof server-side validation.
+- **Topic Roadmaps**: Structured curriculum sheets covering STL, Two Pointers, Prefix Sums, Binary Search, and Graph Theory (BFS/DFS).
+
+---
+
+## 🛠️ Tech Stack
+
+- **Framework**: [Next.js 14](https://nextjs.org/) (App Router, Server & Client Components)
+- **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) with PostCSS & Tailwind Animate
+- **Database & ORM**: [PostgreSQL](https://www.postgresql.org/) via [Prisma ORM](https://www.prisma.io/)
+- **Authentication**: [NextAuth.js](https://next-auth.js.org/) (Credentials Provider with JWT session strategy)
+- **State & Theme**: React Context (`CodeforcesThemeContext`, `WorkspaceContext`)
+- **Icons & Graphics**: [Lucide React](https://lucide.dev/) + Custom SVG Vector Assets (`AswanEmblem.tsx`)
+- **Hosting**: Vercel Serverless
+
+---
+
+## 📁 Project Structure
+
+```text
+├── prisma/
+│   ├── schema.prisma             # Database schema (User, Squad, Submission, XP, etc.)
+│   ├── seed.ts                   # Initial database seeds for roles & demo groups
+│   └── migrations/               # Prisma migration history
+├── public/
+│   └── images/
+│       ├── 221.png               # High-resolution community emblem
+│       └── 221.svg               # Vector source emblem
+├── src/
+│   ├── app/                      # Next.js App Router
+│   │   ├── (auth)/
+│   │   │   ├── login/page.tsx    # Codeforces-styled authentication & demo login
+│   │   │   └── register/page.tsx # New trainee account creation
+│   │   ├── (dashboard)/
+│   │   │   ├── admin/            # Community Settings & Admin Hub
+│   │   │   ├── trainee/          # Trainee performance dashboard
+│   │   │   └── settings/         # Profile & Codeforces handle verification
+│   │   ├── api/                  # RESTful API route handlers
+│   │   │   ├── attendance/       # Session presence & XP commits
+│   │   │   ├── auth/             # NextAuth endpoints & registration
+│   │   │   ├── handles/          # CF handle verification & instant sync
+│   │   │   ├── puzzle/           # Daily algorithm challenge engine
+│   │   │   └── sheets/           # Problem sheets & task progress
+│   │   ├── scoreboard/page.tsx   # Public community standings page
+│   │   ├── layout.tsx            # Global app layout & font configurations
+│   │   └── page.tsx              # Platform home view (CodeforcesApp)
+│   ├── components/
+│   │   ├── codeforces/           # Authentic Codeforces layout & navigation
+│   │   │   ├── CodeforcesApp.tsx
+│   │   │   ├── CodeforcesBarsLogo.tsx
+│   │   │   ├── CodeforcesNavbar.tsx
+│   │   │   ├── CodeforcesSidebar.tsx
+│   │   │   └── CodeforcesFooter.tsx
+│   │   ├── common/
+│   │   │   └── AswanEmblem.tsx   # Vector Egyptian temple & Nile sailboat logo
+│   │   ├── dashboard/            # Admin & trainee UI components
+│   │   ├── master-plan/          # Attendance manager, scoreboard & daily puzzle
+│   │   ├── scoreboard/           # Public scoreboard client
+│   │   └── ui/                   # Reusable UI primitives (Button, Card, Input, etc.)
+│   ├── context/                  # Theme & Workspace React Context providers
+│   └── lib/                      # Utilities, Codeforces API client & Prisma instance
+└── package.json
+```
+
+---
+
+## 🚀 Getting Started
+
+### 1. Prerequisites
+- Node.js `18.x` or higher (Node `20+` recommended)
+- PostgreSQL database (Local or hosted, e.g., Neon / Supabase)
+
+### 2. Installation
+Clone the repository and install dependencies:
+```bash
+git clone https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform.git
+cd ICPC-AAST-Aswan-community-platform
+npm install
+```
+
+### 3. Environment Variables
+Copy `.env.example` to `.env` and configure your credentials:
+```bash
+cp .env.example .env
+```
+
+Ensure the following variables are defined:
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/icpc_aast?schema=public"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="your-generated-nextauth-secret-key"
+CRON_SECRET="your-cron-security-token"
+```
+
+### 4. Database Setup & Seeding
+Apply database migrations and populate default community cohorts:
+```bash
+npx prisma migrate deploy
+npm run db:seed
+```
+
+### 5. Running the Application
+Start the development server:
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+---
+
+## 👤 Demo Accounts
+
+The seed script creates the following pre-configured accounts:
+
+| Role | Identifier / Email | Password | Access Level |
+|---|---|---|---|
+| **Admin** | `admin` / `admin@icpc-aast.com` | `Password123!` | Full control of users, attendance, cohorts, and sheets |
+| **Trainee (Intermediate)** | `tourist` / `trainee1@icpc-aast.com` | `Password123!` | Level 1 Trainee with linked Codeforces handle |
+| **Trainee (Accelerated)** | `mona_cp` / `trainee2@icpc-aast.com` | `Password123!` | Level 0.5 Trainee tracking solves and attendance |
+
+---
+
+## 📜 Community & License
+
+Built with pride on the banks of the Nile by and for the **ICPC AAST Aswan Community**.  
+All rights reserved. Designed for competitive programming excellence.

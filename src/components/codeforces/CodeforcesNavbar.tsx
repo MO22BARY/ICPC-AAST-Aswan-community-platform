@@ -20,7 +20,7 @@ export type NavTab =
 
 interface CodeforcesNavbarProps {
   activeTab: NavTab;
-  onTabChange: (tab: NavTab) => void;
+  onTabChange?: (tab: NavTab) => void;
   searchQuery?: string;
   onSearchChange?: (q: string) => void;
 }
@@ -34,6 +34,27 @@ export function CodeforcesNavbar({
   const { data: session } = useSession();
   const { theme, toggleTheme } = useCFTheme();
   const [serverTime, setServerTime] = useState("");
+
+  const getTabHref = (id: NavTab): string => {
+    switch (id) {
+      case "HOME":
+        return "/";
+      case "SCOREBOARD":
+        return "/scoreboard";
+      case "COMMUNITY_SETTINGS":
+        return "/admin";
+      case "MY_DASHBOARD":
+        return "/trainee";
+      case "ATTENDANCE":
+        return "/?tab=attendance";
+      case "DAILY_PUZZLE":
+        return "/?tab=daily_puzzle";
+      case "SETTINGS":
+        return "/settings";
+      default:
+        return "/";
+    }
+  };
 
   useEffect(() => {
     const updateTime = () => {
@@ -176,11 +197,19 @@ export function CodeforcesNavbar({
           <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
             {navTabs.map((tab) => {
               const isActive = activeTab === tab.id;
-              if (tab.href) {
+              const canHandleInPage = Boolean(
+                onTabChange &&
+                  (tab.id === "HOME" ||
+                    tab.id === "SCOREBOARD" ||
+                    tab.id === "ATTENDANCE" ||
+                    tab.id === "DAILY_PUZZLE")
+              );
+
+              if (canHandleInPage) {
                 return (
-                  <Link
+                  <button
                     key={tab.id}
-                    href={tab.href}
+                    onClick={() => onTabChange?.(tab.id)}
                     className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all cursor-pointer ${
                       isActive
                         ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
@@ -188,13 +217,14 @@ export function CodeforcesNavbar({
                     }`}
                   >
                     {tab.label}
-                  </Link>
+                  </button>
                 );
               }
+
               return (
-                <button
+                <Link
                   key={tab.id}
-                  onClick={() => onTabChange(tab.id)}
+                  href={tab.href || getTabHref(tab.id)}
                   className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all cursor-pointer ${
                     isActive
                       ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
@@ -202,7 +232,7 @@ export function CodeforcesNavbar({
                   }`}
                 >
                   {tab.label}
-                </button>
+                </Link>
               );
             })}
           </nav>
