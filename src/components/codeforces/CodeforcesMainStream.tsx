@@ -1,7 +1,7 @@
 // src/components/codeforces/CodeforcesMainStream.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   SAMPLE_BLOGS,
@@ -17,6 +17,10 @@ import {
   MasterXpTransaction,
   TrainingGroup,
 } from "@/lib/master-plan-data";
+import {
+  CommunityAnnouncement,
+  getStoredAnnouncements,
+} from "@/lib/announcements-store";
 import { NavTab } from "./CodeforcesNavbar";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
@@ -58,6 +62,16 @@ export function CodeforcesMainStream({
   const [sessions, setSessions] = useState<MasterPlanSession[]>(INITIAL_MASTER_SESSIONS);
   const [transactions, setTransactions] = useState<MasterXpTransaction[]>(INITIAL_MASTER_TRANSACTIONS);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>(["puz_trace"]);
+  const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
+
+  useEffect(() => {
+    setAnnouncements(getStoredAnnouncements());
+    const handleUpdate = () => {
+      setAnnouncements(getStoredAnnouncements());
+    };
+    window.addEventListener("aswan_announcements_changed", handleUpdate);
+    return () => window.removeEventListener("aswan_announcements_changed", handleUpdate);
+  }, []);
 
   // Blog votes simulation
   const [blogVotes, setBlogVotes] = useState<Record<string, number>>({
@@ -279,74 +293,67 @@ export function CodeforcesMainStream({
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                → Announcements & Training Updates
+                → Announcements &amp; Training Updates
               </h3>
               <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
             </div>
 
-            {/* Announcement 1 */}
-            <article className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-              <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                  ECPC 2026 Master Plan — Lab Schedule & Attendance
-                </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
-                  ANNOUNCEMENT
-                </span>
-              </div>
-              <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60">
-                <span>By</span>{" "}
-                <span className="font-bold text-blue-600 dark:text-sky-400 font-mono">
-                  Eng. Ziad El-Sayed
-                </span>{" "}
-                <span>· October 2026 · AASTMT Aswan Campus</span>
-              </div>
-              <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
-                <p>
-                  Welcome all trainees to the ICPC AAST Aswan competitive programming season! In-person training labs
-                  are active across our three designated rooms (Room 101, 102, and 201). Weekly attendance contributes
-                  directly to your community XP and team selection eligibility for ECPC.
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  Make sure to bring your laptop and have your Codeforces handle linked to track all accepted problem solves.
-                </p>
-              </div>
-            </article>
-
-            {/* Announcement 2 */}
-            <article className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-              <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                  Official Community Scoreboard: Ranked Purely by XP
-                </h2>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 font-mono">
-                  XP LEADERBOARD
-                </span>
-              </div>
-              <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60">
-                <span>By</span>{" "}
-                <span className="font-bold text-amber-600 dark:text-amber-400 font-mono">
-                  ICPC AAST Training Committee
-                </span>{" "}
-                <span>· October 2026 · Live Standings</span>
-              </div>
-              <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2">
-                <p>
-                  The community scoreboard now ranks all trainees strictly by earned XP across problem sheets,
-                  lab attendance sessions, and contests. Check your current ranking and squad standings anytime
-                  via the Scoreboard tab.
-                </p>
-                <div className="pt-2">
-                  <button
-                    onClick={() => onTabChange("SCOREBOARD")}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                    <span>View Community Scoreboard »</span>
-                  </button>
+            {announcements.map((ann) => (
+              <article
+                key={ann.id}
+                className={`rounded border bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-all ${
+                  ann.isPinned
+                    ? "border-amber-300 dark:border-amber-800/80"
+                    : "border-gray-300 dark:border-zinc-700"
+                }`}
+              >
+                <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    {ann.isPinned && (
+                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-mono">
+                        PINNED
+                      </span>
+                    )}
+                    <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                      {ann.title}
+                    </h2>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
+                    {ann.category}
+                  </span>
                 </div>
-              </div>
-            </article>
+
+                <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60 flex items-center justify-between">
+                  <div>
+                    <span>By</span>{" "}
+                    <span className="font-bold text-blue-600 dark:text-sky-400 font-mono">
+                      {ann.author}
+                    </span>{" "}
+                    <span>· {ann.date} {ann.location ? `· ${ann.location}` : ""}</span>
+                  </div>
+                </div>
+
+                <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2 whitespace-pre-line">
+                  <p>{ann.content}</p>
+
+                  {ann.actionLabel && (
+                    <div className="pt-2">
+                      <button
+                        onClick={() => {
+                          if (ann.actionTab) {
+                            onTabChange(ann.actionTab as NavTab);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                        <span>{ann.actionLabel}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </article>
+            ))}
           </div>
         </div>
       )}

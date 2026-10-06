@@ -40,7 +40,7 @@ export function CodeforcesNavbar({
       case "HOME":
         return "/";
       case "SCOREBOARD":
-        return "/scoreboard";
+        return "/?tab=scoreboard";
       case "COMMUNITY_SETTINGS":
         return "/admin";
       case "MY_DASHBOARD":

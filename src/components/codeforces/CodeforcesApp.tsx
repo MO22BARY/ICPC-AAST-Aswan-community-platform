@@ -55,6 +55,8 @@ export function CodeforcesApp() {
       return;
     }
     setActiveTab(tab);
+    const targetUrl = tab === "HOME" ? "/" : `/?tab=${tab.toLowerCase()}`;
+    window.history.pushState(null, "", targetUrl);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 

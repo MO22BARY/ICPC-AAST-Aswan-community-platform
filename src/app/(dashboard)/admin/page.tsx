@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
-import { Users, ShieldCheck, GraduationCap, Building2, Trophy } from "lucide-react";
+import { Users, ShieldCheck, GraduationCap, Building2, Trophy, Globe, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 import {
   TraineeMasterRecord,
@@ -18,11 +18,11 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Community Settings & Admin Hub | ICPC AAST Aswan",
-  description: "Unified member management, live session attendance, training cohorts, and curriculum sheets.",
+  description: "Unified management for ICPC AAST Aswan: announcements, member directory, attendance & XP, cohorts, and curriculum sheets.",
 };
 
 export default async function AdminCommunitySettingsPage() {
-  const [users, squads] = await Promise.all([
+  const [users, squads, sheets] = await Promise.all([
     prisma.user.findMany({
       select: {
         id: true,
@@ -42,12 +42,20 @@ export default async function AdminCommunitySettingsPage() {
       },
       orderBy: { createdAt: "asc" },
     }),
+    prisma.sheet.findMany({
+      include: {
+        tasks: { orderBy: { order: "asc" } },
+        squad: { select: { id: true, name: true } },
+      },
+      orderBy: [{ level: "asc" }, { createdAt: "desc" }],
+    }),
   ]);
 
   const totalUsers = users.length;
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
   const totalAdmins = users.filter((u) => u.role === Role.ADMIN).length;
   const totalGroups = squads.length;
+  const totalSheets = sheets.length;
 
   const squadOptions = squads.map((s) => ({
     id: s.id,
@@ -93,24 +101,33 @@ export default async function AdminCommunitySettingsPage() {
   ];
 
   return (
-    <div className="space-y-8 font-sans">
+    <div className="space-y-6 font-sans">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-200 dark:border-zinc-800 pb-5">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Community Settings &amp; Admin Hub</h1>
-            <Badge variant="outline" className="text-xs font-mono border-primary/30 text-primary">
+            <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+              Community Settings &amp; Admin Hub
+            </h1>
+            <Badge variant="outline" className="text-xs font-mono border-primary/30 text-primary bg-primary/5">
               Admin Control Center
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            Unified management for ICPC AAST Aswan: members, session attendance &amp; XP, training groups, and problem sheets.
+            Unified management for ICPC AAST Aswan: announcements, trainees &amp; members, cohorts &amp; labs, live session attendance, and problem sheets.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button asChild size="sm" variant="outline">
-            <Link href="/scoreboard" className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline" className="text-xs">
+            <Link href="/" className="flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <span>Platform Feed</span>
+            </Link>
+          </Button>
+
+          <Button asChild size="sm" variant="outline" className="text-xs">
+            <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
               <span>Scoreboard</span>
             </Link>
@@ -119,73 +136,89 @@ export default async function AdminCommunitySettingsPage() {
       </div>
 
       {/* Stats Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Total Community Members
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <Card className="shadow-xs bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 pt-3 px-4">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Total Members
             </CardTitle>
-            <Users className="h-4 w-4 text-primary" />
+            <Users className="h-3.5 w-3.5 text-blue-600 dark:text-sky-400" />
           </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold font-mono">{totalUsers}</p>
-            <p className="text-[11px] text-muted-foreground mt-1">Registered on platform</p>
+          <CardContent className="pb-3 px-4">
+            <p className="text-2xl font-bold font-mono text-gray-900 dark:text-gray-100">{totalUsers}</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Registered accounts</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <Card className="shadow-xs bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 pt-3 px-4">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Active Trainees
             </CardTitle>
-            <GraduationCap className="h-4 w-4 text-emerald-500" />
+            <GraduationCap className="h-3.5 w-3.5 text-emerald-500" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pb-3 px-4">
             <p className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
               {totalTrainees}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Enrolled in training</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Enrolled in training</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <Card className="shadow-xs bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 pt-3 px-4">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Administrators
             </CardTitle>
-            <ShieldCheck className="h-4 w-4 text-sky-500" />
+            <ShieldCheck className="h-3.5 w-3.5 text-sky-500" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pb-3 px-4">
             <p className="text-2xl font-bold font-mono text-sky-600 dark:text-sky-400">
               {totalAdmins}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Managing the community</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Managing staff</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Training Groups &amp; Labs
+        <Card className="shadow-xs bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 pt-3 px-4">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Cohorts &amp; Labs
             </CardTitle>
-            <Building2 className="h-4 w-4 text-amber-500" />
+            <Building2 className="h-3.5 w-3.5 text-amber-500" />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pb-3 px-4">
             <p className="text-2xl font-bold font-mono text-amber-600 dark:text-amber-400">
               {totalGroups}
             </p>
-            <p className="text-[11px] text-muted-foreground mt-1">Active community levels</p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Physical training rooms</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-xs bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1.5 pt-3 px-4">
+            <CardTitle className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Problem Sheets
+            </CardTitle>
+            <FileSpreadsheet className="h-3.5 w-3.5 text-purple-500" />
+          </CardHeader>
+          <CardContent className="pb-3 px-4">
+            <p className="text-2xl font-bold font-mono text-purple-600 dark:text-purple-400">
+              {totalSheets}
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-0.5">Curriculum problem sets</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Admin Interactive Tabs (Members & Groups, Session Attendance XP, Curriculum Sheets) */}
+      {/* Admin Interactive Tabs (Announcements, Members, Cohorts & Labs, Attendance XP, Curriculum Sheets, System Config) */}
       <AdminDashboardTabs
         users={users}
         squads={squads}
         squadOptions={squadOptions}
         trainees={combinedTrainees}
         groups={INITIAL_TRAINING_GROUPS}
+        sheets={sheets}
       />
     </div>
   );
