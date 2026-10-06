@@ -36,7 +36,7 @@ export function PublicScoreboardClient({
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors ${
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
         theme === "classic"
           ? "bg-[#f5f5f5] text-[#222222]"
           : "bg-[#0d0e12] text-zinc-100"

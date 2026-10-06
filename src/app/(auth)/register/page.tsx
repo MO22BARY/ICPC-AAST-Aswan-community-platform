@@ -112,14 +112,14 @@ export default function RegisterPage() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors ${
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
         theme === "classic"
           ? "bg-[#f5f5f5] text-[#222222]"
           : "bg-[#0d0e12] text-zinc-100"
       }`}
     >
       {/* Top Codeforces Utility Header */}
-      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs">
+      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs transition-colors duration-300 ease-in-out">
         <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <CodeforcesBarsLogo />
 
@@ -163,7 +163,7 @@ export default function RegisterPage() {
         </div>
 
         {/* Tab Sub-bar */}
-        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a]">
+        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
           <div className="max-w-[1240px] mx-auto px-4 py-1 flex items-center gap-4 text-xs font-bold text-gray-700 dark:text-gray-300">
             <Link href="/" className="hover:text-blue-600">
               HOME

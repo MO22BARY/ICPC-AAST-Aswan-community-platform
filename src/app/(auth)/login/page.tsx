@@ -154,14 +154,14 @@ export default function LoginPage() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors ${
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
         theme === "classic"
           ? "bg-[#f5f5f5] text-[#222222]"
           : "bg-[#0d0e12] text-zinc-100"
       }`}
     >
       {/* Top Codeforces Utility Header */}
-      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs">
+      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs transition-colors duration-300 ease-in-out">
         <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <CodeforcesBarsLogo />
 
@@ -205,7 +205,7 @@ export default function LoginPage() {
         </div>
 
         {/* Tab Sub-bar */}
-        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a]">
+        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
           <div className="max-w-[1240px] mx-auto px-4 py-1 flex items-center gap-4 text-xs font-bold text-gray-700 dark:text-gray-300">
             <Link href="/" className="hover:text-blue-600">
               HOME
@@ -228,9 +228,9 @@ export default function LoginPage() {
         <div className="flex flex-col lg:flex-row gap-6 items-start">
           {/* Main Enter Form (.roundbox) */}
           <section className="flex-1 w-full max-w-2xl mx-auto">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-colors duration-300 ease-in-out">
               {/* Iconic Codeforces Header */}
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight flex items-center justify-between">
+              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight flex items-center justify-between transition-colors duration-300 ease-in-out">
                 <span>→ Fill in the form to login into Codeforces</span>
                 <span className="text-[11px] font-mono text-gray-500">ICPC AAST Aswan</span>
               </div>
@@ -422,8 +422,8 @@ export default function LoginPage() {
 
           {/* Right Sidebar (.roundbox) */}
           <aside className="w-full lg:w-72 shrink-0 space-y-4">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-3 py-1.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs tracking-tight">
+            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-colors duration-300 ease-in-out">
+              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-3 py-1.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs tracking-tight transition-colors duration-300 ease-in-out">
                 <span>→ Pay attention</span>
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
@@ -436,7 +436,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2">
+            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2 transition-colors duration-300 ease-in-out">
               <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
                 Need an account?
               </div>

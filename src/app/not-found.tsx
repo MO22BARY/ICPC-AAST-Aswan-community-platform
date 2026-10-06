@@ -11,12 +11,12 @@ export default function NotFound() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col font-sans transition-colors ${
+      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
         theme === "classic" ? "bg-[#f5f5f5] text-[#222222]" : "bg-[#0d0e12] text-zinc-100"
       }`}
     >
       {/* Codeforces-style header strip */}
-      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors">
+      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors duration-300 ease-in-out">
         <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
           <CodeforcesBarsLogo />
           <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400">

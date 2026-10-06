@@ -58,7 +58,7 @@ export function CodeforcesNavbar({
       ];
 
   return (
-    <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors">
+    <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors duration-300 ease-in-out">
       {/* Upper Utility Bar */}
       <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Left: Codeforces 3-Bar Brand Logo */}
@@ -157,7 +157,7 @@ export function CodeforcesNavbar({
       </div>
 
       {/* Iconic Codeforces Tab Navigation Menu */}
-      <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a]">
+      <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
         <div className="max-w-[1240px] mx-auto px-4">
           <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
             {navTabs.map((tab) => {

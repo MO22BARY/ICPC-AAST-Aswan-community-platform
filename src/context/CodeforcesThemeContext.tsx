@@ -20,16 +20,38 @@ const CFThemeContext = createContext<CFThemeContextType>({
 export function CFThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<CFTheme>("dark");
 
+  const applyThemeToDOM = (themeToApply: CFTheme, withTransition = true) => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+
+    if (withTransition) {
+      root.classList.add("theme-transitioning");
+      setTimeout(() => {
+        root.classList.remove("theme-transitioning");
+      }, 400);
+    }
+
+    if (themeToApply === "dark") {
+      root.classList.add("dark");
+      root.classList.remove("light");
+    } else {
+      root.classList.remove("dark");
+      root.classList.add("light");
+    }
+  };
+
   useEffect(() => {
     const saved = localStorage.getItem("cf-theme") as CFTheme | null;
-    if (saved === "classic" || saved === "dark") {
-      setThemeState(saved);
-    }
+    const initial = saved === "classic" || saved === "dark" ? saved : "dark";
+    setThemeState(initial);
+    // Apply without jarring transition on initial load
+    applyThemeToDOM(initial, false);
   }, []);
 
   const setTheme = (newTheme: CFTheme) => {
     setThemeState(newTheme);
     localStorage.setItem("cf-theme", newTheme);
+    applyThemeToDOM(newTheme, true);
   };
 
   const toggleTheme = () => {
@@ -39,7 +61,11 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <CFThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-      <div className={theme === "classic" ? "cf-theme-classic" : "cf-theme-dark"}>
+      <div
+        className={`min-h-screen transition-colors duration-300 ease-in-out ${
+          theme === "classic" ? "cf-theme-classic light" : "cf-theme-dark dark"
+        }`}
+      >
         {children}
       </div>
     </CFThemeContext.Provider>

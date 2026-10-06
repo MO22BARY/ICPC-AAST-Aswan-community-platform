@@ -5,7 +5,7 @@ import { AswanEmblem } from "@/components/common/AswanEmblem";
 
 export function CodeforcesFooter() {
   return (
-    <footer className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors">
+    <footer className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors duration-300 ease-in-out">
       <div className="max-w-[1240px] mx-auto px-4 flex flex-col items-center justify-center space-y-3 text-center">
         {/* Official Community Logo (221.png Emblem) & Motto */}
         <Link
