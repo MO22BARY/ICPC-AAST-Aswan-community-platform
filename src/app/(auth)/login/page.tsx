@@ -54,7 +54,7 @@ export default function LoginPage() {
           ? requested
           : null;
 
-      const destination = session.user.role === "ADMIN" ? "/admin" : "/trainee";
+      const destination = "/";
       window.location.href = safeRequested ?? destination;
     }
   }, [status, session]);
@@ -114,26 +114,11 @@ export default function LoginPage() {
           ? requested
           : null;
 
-      // Smart default destination
-      const isLikelyAdmin = cleanInput.toLowerCase().includes("admin");
-      let destination = isLikelyAdmin ? "/admin" : "/trainee";
-
-      try {
-        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
-        if (sessionRes.ok) {
-          const sessionData = await sessionRes.json();
-          if (sessionData?.user?.role === "ADMIN") {
-            destination = "/admin";
-          } else if (sessionData?.user?.role === "TRAINEE") {
-            destination = "/trainee";
-          }
-        }
-      } catch {
-        // Keep smart default destination
-      }
+      // Default destination is the main community platform (/)
+      const destination = safeRequested ?? "/";
 
       // Use full navigation to sync cookies with Next.js App Router server components
-      window.location.href = safeRequested ?? destination;
+      window.location.href = destination;
     } catch {
       setLoading(false);
       setActiveAccountKey(null);

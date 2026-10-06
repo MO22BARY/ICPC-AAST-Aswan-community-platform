@@ -12,7 +12,10 @@ export type NavTab =
   | "HOME"
   | "ATTENDANCE"
   | "SCOREBOARD"
+  | "COMMUNITY_SETTINGS"
+  | "MY_DASHBOARD"
   | "DAILY_PUZZLE"
+  | "SETTINGS"
   | "VERIFY_HANDLE";
 
 interface CodeforcesNavbarProps {
@@ -45,13 +48,24 @@ export function CodeforcesNavbar({
   }, []);
 
   // When not logged in, users can ONLY see HOME and SCOREBOARD
-  const navTabs: { id: NavTab; label: string }[] = session?.user
-    ? [
-        { id: "HOME", label: "HOME" },
-        { id: "SCOREBOARD", label: "SCOREBOARD" },
-        { id: "ATTENDANCE", label: "ATTENDANCE" },
-        { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
-      ]
+  const navTabs: { id: NavTab; label: string; href?: string }[] = session?.user
+    ? session.user.role === "ADMIN"
+      ? [
+          { id: "HOME", label: "HOME" },
+          { id: "SCOREBOARD", label: "SCOREBOARD" },
+          { id: "COMMUNITY_SETTINGS", label: "COMMUNITY SETTINGS", href: "/admin" },
+          { id: "ATTENDANCE", label: "ATTENDANCE" },
+          { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
+          { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
+        ]
+      : [
+          { id: "HOME", label: "HOME" },
+          { id: "SCOREBOARD", label: "SCOREBOARD" },
+          { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
+          { id: "ATTENDANCE", label: "ATTENDANCE" },
+          { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
+          { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
+        ]
     : [
         { id: "HOME", label: "HOME" },
         { id: "SCOREBOARD", label: "SCOREBOARD" },
@@ -162,6 +176,21 @@ export function CodeforcesNavbar({
           <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
             {navTabs.map((tab) => {
               const isActive = activeTab === tab.id;
+              if (tab.href) {
+                return (
+                  <Link
+                    key={tab.id}
+                    href={tab.href}
+                    className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all cursor-pointer ${
+                      isActive
+                        ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
+                        : "border-transparent text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
+                    }`}
+                  >
+                    {tab.label}
+                  </Link>
+                );
+              }
               return (
                 <button
                   key={tab.id}

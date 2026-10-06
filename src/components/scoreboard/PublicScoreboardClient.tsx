@@ -29,6 +29,12 @@ export function PublicScoreboardClient({
       router.push("/");
     } else if (tab === "SCOREBOARD") {
       window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (tab === "COMMUNITY_SETTINGS") {
+      router.push("/admin");
+    } else if (tab === "MY_DASHBOARD") {
+      router.push("/trainee");
+    } else if (tab === "SETTINGS") {
+      router.push("/settings");
     } else {
       router.push(`/?tab=${tab.toLowerCase()}`);
     }

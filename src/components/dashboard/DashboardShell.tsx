@@ -17,18 +17,23 @@ interface NavItem {
   href: string;
 }
 
-const HOME_ITEM: NavItem = { label: "Home", href: "/" };
-const SCOREBOARD_ITEM: NavItem = { label: "Scoreboard", href: "/scoreboard" };
-const SETTINGS_ITEM: NavItem = { label: "Settings", href: "/settings" };
-
 const NAV_BY_ROLE: Record<string, NavItem[]> = {
   ADMIN: [
-    HOME_ITEM,
-    { label: "Community Settings", href: "/admin" },
-    SCOREBOARD_ITEM,
-    SETTINGS_ITEM,
+    { label: "HOME", href: "/" },
+    { label: "SCOREBOARD", href: "/scoreboard" },
+    { label: "COMMUNITY SETTINGS", href: "/admin" },
+    { label: "ATTENDANCE", href: "/?tab=attendance" },
+    { label: "DAILY PUZZLE", href: "/?tab=daily_puzzle" },
+    { label: "SETTINGS", href: "/settings" },
   ],
-  TRAINEE: [HOME_ITEM, { label: "Dashboard", href: "/trainee" }, SCOREBOARD_ITEM, SETTINGS_ITEM],
+  TRAINEE: [
+    { label: "HOME", href: "/" },
+    { label: "SCOREBOARD", href: "/scoreboard" },
+    { label: "MY DASHBOARD", href: "/trainee" },
+    { label: "ATTENDANCE", href: "/?tab=attendance" },
+    { label: "DAILY PUZZLE", href: "/?tab=daily_puzzle" },
+    { label: "SETTINGS", href: "/settings" },
+  ],
 };
 
 const ROLE_HOME: Record<string, string> = {
@@ -113,7 +118,7 @@ export function DashboardShell({ session, children }: { session: Session; childr
                 className="font-bold text-[#0000ee] dark:text-[#38bdf8] hover:underline truncate max-w-[140px]"
                 title={session.user.name ?? "My Dashboard"}
               >
-                {session.user.name ?? "My Dashboard"}
+                {role === "ADMIN" ? "ICPC AAST Admin" : (session.user.name ?? "My Dashboard")}
               </Link>
               <span className="text-gray-400">|</span>
               <button

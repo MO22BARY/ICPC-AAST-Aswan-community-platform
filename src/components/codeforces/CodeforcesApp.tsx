@@ -37,6 +37,18 @@ export function CodeforcesApp() {
   }, [session, activeTab]);
 
   const handleTabChange = (tab: NavTab) => {
+    if (tab === "COMMUNITY_SETTINGS") {
+      window.location.href = "/admin";
+      return;
+    }
+    if (tab === "MY_DASHBOARD") {
+      window.location.href = "/trainee";
+      return;
+    }
+    if (tab === "SETTINGS") {
+      window.location.href = "/settings";
+      return;
+    }
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {
       // Unauthenticated users can only see HOME and SCOREBOARD
       window.location.href = "/login";
