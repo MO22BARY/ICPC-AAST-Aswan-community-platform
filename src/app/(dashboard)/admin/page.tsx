@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Community Settings | ICPC AAST Aswan",
-  description: "Simple, easy management for announcements, trainees, attendance, cohorts, and sheets.",
+  description: "Simple, easy management for announcements, training rooms, groups, and sheets.",
 };
 
 export default async function AdminCommunitySettingsPage() {

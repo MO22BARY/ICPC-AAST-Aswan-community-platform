@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   SAMPLE_BLOGS,
   getRankTier,
@@ -56,6 +57,7 @@ export function CodeforcesMainStream({
   onTabChange,
   searchQuery = "",
 }: CodeforcesMainStreamProps) {
+  const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>(INITIAL_MASTER_TRAINEES);
   const [groups, setGroups] = useState<TrainingGroup[]>(INITIAL_TRAINING_GROUPS);
@@ -359,9 +361,9 @@ export function CodeforcesMainStream({
       )}
 
       {/* ========================================================
-       * 2. TAB: ATTENDANCE (INSTRUCTOR DASHBOARD)
+       * 2. TAB: ATTENDANCE (INSTRUCTOR DASHBOARD - ADMIN ONLY)
        * ======================================================== */}
-      {activeTab === "ATTENDANCE" && (
+      {activeTab === "ATTENDANCE" && session?.user?.role === "ADMIN" && (
         <InstructorAttendance
           sessions={sessions}
           trainees={trainees}

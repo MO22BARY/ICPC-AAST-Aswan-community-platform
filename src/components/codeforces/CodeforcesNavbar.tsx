@@ -83,7 +83,6 @@ export function CodeforcesNavbar({
           { id: "HOME", label: "HOME" },
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
-          { id: "ATTENDANCE", label: "ATTENDANCE" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]

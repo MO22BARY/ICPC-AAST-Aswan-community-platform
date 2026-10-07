@@ -17,20 +17,30 @@ export function CodeforcesApp() {
   const [searchQuery, setSearchQuery] = useState("");
   const { theme } = useCFTheme();
 
-  // Support ?tab=scoreboard in URL
+  // Support ?tab=scoreboard, ?tab=attendance, etc. in URL
   useEffect(() => {
     const tabParam = searchParams.get("tab")?.toUpperCase();
     if (tabParam === "SCOREBOARD") {
       setActiveTab("SCOREBOARD");
     } else if (tabParam === "HOME") {
       setActiveTab("HOME");
-    } else if (session?.user && (tabParam === "ATTENDANCE" || tabParam === "DAILY_PUZZLE")) {
-      setActiveTab(tabParam as NavTab);
+    } else if (tabParam === "ATTENDANCE") {
+      // ONLY Admin can access attendance
+      if (session?.user?.role === "ADMIN") {
+        setActiveTab("ATTENDANCE");
+      } else {
+        setActiveTab("HOME");
+      }
+    } else if (session?.user && tabParam === "DAILY_PUZZLE") {
+      setActiveTab("DAILY_PUZZLE");
     }
   }, [searchParams, session]);
 
-  // If unauthenticated user somehow lands on protected tab, revert to HOME
+  // If unauthenticated or trainee lands on forbidden tab, revert to HOME
   useEffect(() => {
+    if (activeTab === "ATTENDANCE" && session?.user?.role !== "ADMIN") {
+      setActiveTab("HOME");
+    }
     if (!session?.user && activeTab !== "HOME" && activeTab !== "SCOREBOARD") {
       setActiveTab("HOME");
     }
@@ -47,6 +57,10 @@ export function CodeforcesApp() {
     }
     if (tab === "SETTINGS") {
       window.location.href = "/settings";
+      return;
+    }
+    if (tab === "ATTENDANCE" && session?.user?.role !== "ADMIN") {
+      // Trainees and guests cannot access attendance
       return;
     }
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {

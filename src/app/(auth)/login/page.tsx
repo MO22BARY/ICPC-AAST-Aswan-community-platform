@@ -50,7 +50,9 @@ export default function LoginPage() {
         requested &&
         requested.startsWith("/") &&
         !requested.startsWith("//") &&
-        !requested.startsWith("/\\")
+        !requested.startsWith("/\\") &&
+        !requested.startsWith("/login") &&
+        !requested.startsWith("/enter")
           ? requested
           : null;
 
@@ -110,7 +112,9 @@ export default function LoginPage() {
         requested &&
         requested.startsWith("/") &&
         !requested.startsWith("//") &&
-        !requested.startsWith("/\\")
+        !requested.startsWith("/\\") &&
+        !requested.startsWith("/login") &&
+        !requested.startsWith("/enter")
           ? requested
           : null;
 
