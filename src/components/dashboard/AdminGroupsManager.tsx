@@ -595,17 +595,18 @@ export function AdminGroupsManager({
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(squad)}
-                    className="p-1 rounded text-gray-400 hover:text-amber-500 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-gray-700 dark:text-gray-200 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-gray-300 dark:border-zinc-700 text-xs font-semibold transition-colors cursor-pointer"
                     title="Edit Group Name & Description"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
+                    <Edit2 className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Edit</span>
                   </button>
 
                   <button
                     type="button"
                     disabled={deletingSquadId === squad.id}
                     onClick={() => handleDeleteGroup(squad)}
-                    className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     title="Remove Group"
                   >
                     {deletingSquadId === squad.id ? (
@@ -613,6 +614,7 @@ export function AdminGroupsManager({
                     ) : (
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
+                    <span>Remove</span>
                   </button>
                 </div>
               </div>

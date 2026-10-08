@@ -76,7 +76,6 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "COMMUNITY_SETTINGS", label: "COMMUNITY SETTINGS", href: "/admin" },
           { id: "ATTENDANCE", label: "ATTENDANCE" },
-          { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]
       : [

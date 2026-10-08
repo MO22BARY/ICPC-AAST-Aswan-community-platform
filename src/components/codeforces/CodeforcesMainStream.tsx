@@ -389,13 +389,24 @@ export function CodeforcesMainStream({
       )}
 
       {/* ========================================================
-       * 4. TAB: DAILY PUZZLE (لغز اليوم)
+       * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)
        * ======================================================== */}
       {activeTab === "DAILY_PUZZLE" && (
-        <DailyPuzzleCard
-          onSolvePuzzle={handleSolvePuzzle}
-          solvedPuzzleIds={solvedPuzzleIds}
-        />
+        session?.user?.role === "ADMIN" ? (
+          <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
+            <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+              Daily Puzzle is for Trainees Only
+            </h3>
+            <p className="text-xs text-gray-500 max-w-md mx-auto">
+              Daily Puzzle challenges are designed exclusively for trainees to play and earn XP. This page is removed from the admin role.
+            </p>
+          </div>
+        ) : (
+          <DailyPuzzleCard
+            onSolvePuzzle={handleSolvePuzzle}
+            solvedPuzzleIds={solvedPuzzleIds}
+          />
+        )
       )}
 
       {/* ========================================================

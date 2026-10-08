@@ -229,6 +229,38 @@ export function AdminCodeforcesSheetsManager({
     }
   };
 
+  const [deletingSheetId, setDeletingSheetId] = useState<string | null>(null);
+
+  const handleDeleteSheet = async (sheetId: string, sheetTitle: string) => {
+    if (!confirm(`Are you sure you want to remove the sheet "${sheetTitle}"? This will unassign it from all trainees.`)) {
+      return;
+    }
+
+    setDeletingSheetId(sheetId);
+    try {
+      const res = await fetch(`/api/sheets/${sheetId}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to remove sheet.");
+        return;
+      }
+
+      setSheets((prev) => prev.filter((s) => s.id !== sheetId));
+      if (expandedSheetId === sheetId) {
+        setExpandedSheetId(null);
+      }
+      setFeedback(`Sheet "${sheetTitle}" has been removed.`);
+      setTimeout(() => setFeedback(null), 3500);
+    } catch {
+      alert("Network error deleting sheet.");
+    } finally {
+      setDeletingSheetId(null);
+    }
+  };
+
   return (
     <div className="space-y-4 font-sans">
       {/* Top Bar */}
@@ -539,6 +571,18 @@ export function AdminCodeforcesSheetsManager({
                         <span>Open Sheet on Codeforces ↗</span>
                       </a>
                     )}
+
+                    {/* Remove Sheet Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSheet(sheet.id, sheet.title)}
+                      disabled={deletingSheetId === sheet.id}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      title="Remove this sheet"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Remove</span>
+                    </button>
 
                     {taskCount > 0 && (
                       <button

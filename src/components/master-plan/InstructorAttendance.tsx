@@ -53,6 +53,21 @@ export function InstructorAttendance({
   // 2. Filter by groups only
   const [selectedGroupId, setSelectedGroupId] = useState<string>("all");
 
+  // Dynamic list of unique groups from trainees & groups store
+  const availableGroups = useMemo(() => {
+    const map = new Map<string, number>();
+    trainees.forEach((t) => {
+      const g = t.group || t.squad || "Unassigned";
+      map.set(g, (map.get(g) || 0) + 1);
+    });
+    groups.forEach((g) => {
+      if (!map.has(g.name)) {
+        map.set(g.name, 0);
+      }
+    });
+    return Array.from(map.entries()).map(([name, count]) => ({ name, count }));
+  }, [trainees, groups]);
+
   // 3. Attendee Status Map (traineeId -> PRESENT | ACTIVE | ABSENT)
   const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>(() => {
     const map: Record<string, AttendanceStatus> = {};
@@ -103,9 +118,7 @@ export function InstructorAttendance({
   // Filter trainees by group only
   const filteredTrainees = useMemo(() => {
     if (selectedGroupId === "all") return trainees;
-    return trainees.filter((t) =>
-      t.group.toLowerCase().includes(selectedGroupId.toLowerCase())
-    );
+    return trainees.filter((t) => (t.group || t.squad) === selectedGroupId);
   }, [trainees, selectedGroupId]);
 
   // Bulk actions for current group
@@ -125,6 +138,20 @@ export function InstructorAttendance({
       const next = { ...prev };
       filteredTrainees.forEach((t) => {
         next[t.id] = "ACTIVE";
+      });
+      return next;
+    });
+    setSavedNotification(null);
+  };
+
+  // Convert absent trainees in current group to active
+  const handleMakeAbsentActive = () => {
+    setStatusMap((prev) => {
+      const next = { ...prev };
+      filteredTrainees.forEach((t) => {
+        if (!next[t.id] || next[t.id] === "ABSENT") {
+          next[t.id] = "ACTIVE";
+        }
       });
       return next;
     });
@@ -286,7 +313,7 @@ export function InstructorAttendance({
               <span>Filter by Group:</span>
             </span>
 
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <div className="flex flex-wrap items-center gap-1 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setSelectedGroupId("all")}
@@ -299,41 +326,20 @@ export function InstructorAttendance({
                 All Groups ({trainees.length})
               </button>
 
-              <button
-                type="button"
-                onClick={() => setSelectedGroupId("Beginners")}
-                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
-                  selectedGroupId === "Beginners"
-                    ? "bg-blue-600 text-white shadow-2xs"
-                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
-                }`}
-              >
-                Beginners (Level 0)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedGroupId("0.5")}
-                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
-                  selectedGroupId === "0.5"
-                    ? "bg-blue-600 text-white shadow-2xs"
-                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
-                }`}
-              >
-                Accelerated (0.5)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setSelectedGroupId("Intermediate")}
-                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
-                  selectedGroupId === "Intermediate"
-                    ? "bg-blue-600 text-white shadow-2xs"
-                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
-                }`}
-              >
-                Intermediate (Level 1)
-              </button>
+              {availableGroups.map((g) => (
+                <button
+                  key={g.name}
+                  type="button"
+                  onClick={() => setSelectedGroupId(g.name)}
+                  className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                    selectedGroupId === g.name
+                      ? "bg-blue-600 text-white shadow-2xs"
+                      : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
+                  }`}
+                >
+                  {g.name} ({g.count})
+                </button>
+              ))}
             </div>
           </div>
 
@@ -362,17 +368,18 @@ export function InstructorAttendance({
             </button>
 
             <button
-              onClick={handleMarkAllActive}
+              onClick={handleMakeAbsentActive}
               className="px-2.5 py-1 rounded bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[11px] cursor-pointer"
+              title="Convert absent trainees to active"
             >
-              All Active
+              ⚡ Make Absent Active
             </button>
 
             <button
               onClick={handleClearAll}
               className="px-2.5 py-1 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-400 text-[11px] cursor-pointer"
             >
-              Clear All
+              Reset All
             </button>
           </div>
         </div>
@@ -460,45 +467,71 @@ export function InstructorAttendance({
                       {/* Action Buttons: Present / Active / Absent */}
                       <td className="py-2.5 px-3 text-right">
                         <div className="inline-flex items-center gap-1.5 justify-end">
-                          {/* Present Button */}
-                          <button
-                            type="button"
-                            onClick={() => setTraineeStatus(trainee.id, isPresent ? "ABSENT" : "PRESENT")}
-                            className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer ${
-                              isPresent
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
-                                : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-emerald-400"
-                            }`}
-                            title="Mark trainee Present (+30 XP)"
-                          >
-                            ✓ Present
-                          </button>
+                          {/* If Absent -> Highlighted "Make Active (+5 XP)" button */}
+                          {isAbsent ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setTraineeStatus(trainee.id, "ACTIVE")}
+                                className="px-2.5 py-1 rounded font-bold text-[11px] bg-amber-500 hover:bg-amber-600 text-slate-950 transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                                title="Trainee is absent: make active (+5 XP)"
+                              >
+                                <Zap className="w-3 h-3 fill-slate-950" />
+                                <span>Make Active (+5 XP)</span>
+                              </button>
 
-                          {/* "If trainee absent, make it active (+5 XP)" */}
-                          <button
-                            type="button"
-                            onClick={() => setTraineeStatus(trainee.id, isActive ? "ABSENT" : "ACTIVE")}
-                            className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
-                              isActive
-                                ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs"
-                                : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-amber-400"
-                            }`}
-                            title="If absent, make active (+5 XP)"
-                          >
-                            <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
-                            <span>Active (+5 XP)</span>
-                          </button>
+                              <button
+                                type="button"
+                                onClick={() => setTraineeStatus(trainee.id, "PRESENT")}
+                                className="px-2.5 py-1 rounded font-bold text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
+                                title="Mark trainee Present (+30 XP)"
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                                <span>Present (+30 XP)</span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {/* Present Toggle */}
+                              <button
+                                type="button"
+                                onClick={() => setTraineeStatus(trainee.id, isPresent ? "ABSENT" : "PRESENT")}
+                                className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
+                                  isPresent
+                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+                                    : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-emerald-400"
+                                }`}
+                                title="Mark trainee Present (+30 XP)"
+                              >
+                                <Check className="w-3 h-3 stroke-[3]" />
+                                <span>{isPresent ? "Present (+30 XP)" : "Present"}</span>
+                              </button>
 
-                          {/* Absent Reset */}
-                          {!isAbsent && (
-                            <button
-                              type="button"
-                              onClick={() => setTraineeStatus(trainee.id, "ABSENT")}
-                              className="px-2 py-1 rounded text-gray-400 hover:text-red-600 text-[11px] hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                              title="Mark Absent"
-                            >
-                              Reset
-                            </button>
+                              {/* Active Toggle */}
+                              <button
+                                type="button"
+                                onClick={() => setTraineeStatus(trainee.id, isActive ? "ABSENT" : "ACTIVE")}
+                                className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
+                                  isActive
+                                    ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs"
+                                    : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-amber-400"
+                                }`}
+                                title="Active in session (+5 XP)"
+                              >
+                                <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
+                                <span>{isActive ? "Active (+5 XP)" : "Make Active"}</span>
+                              </button>
+
+                              {/* Reset to Absent */}
+                              <button
+                                type="button"
+                                onClick={() => setTraineeStatus(trainee.id, "ABSENT")}
+                                className="px-2 py-1 rounded text-gray-400 hover:text-red-600 text-[11px] hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                                title="Reset to Absent (0 XP)"
+                              >
+                                Reset
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
