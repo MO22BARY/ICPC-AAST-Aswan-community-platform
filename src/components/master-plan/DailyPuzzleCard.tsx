@@ -2,10 +2,15 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
+import { useSession } from "next-auth/react";
 import {
   MasterDailyPuzzle,
   INITIAL_MASTER_PUZZLES,
 } from "@/lib/master-plan-data";
+import {
+  getTodayDailyPuzzle,
+} from "@/lib/daily-puzzle-store";
 import {
   Sparkles,
   Clock,
@@ -15,7 +20,9 @@ import {
   Code2,
   Zap,
   Check,
-  RotateCcw,
+  ShieldAlert,
+  ExternalLink,
+  Settings,
 } from "lucide-react";
 
 interface DailyPuzzleCardProps {
@@ -27,14 +34,21 @@ export function DailyPuzzleCard({
   onSolvePuzzle,
   solvedPuzzleIds = [],
 }: DailyPuzzleCardProps) {
-  const [selectedPuzzleId, setSelectedPuzzleId] = useState<string>("puz_today");
+  const { data: session } = useSession();
+  const isAdmin = session?.user?.role === "ADMIN";
+
+  const [puzzle, setPuzzle] = useState<MasterDailyPuzzle>(getTodayDailyPuzzle);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
   const [cairoTimeRemaining, setCairoTimeRemaining] = useState<string>("");
 
-  const puzzle =
-    INITIAL_MASTER_PUZZLES.find((p) => p.id === selectedPuzzleId) ||
-    INITIAL_MASTER_PUZZLES[0];
+  useEffect(() => {
+    const handleUpdate = () => {
+      setPuzzle(getTodayDailyPuzzle());
+    };
+    window.addEventListener("aswan_puzzle_changed", handleUpdate);
+    return () => window.removeEventListener("aswan_puzzle_changed", handleUpdate);
+  }, []);
 
   const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
 
@@ -42,8 +56,7 @@ export function DailyPuzzleCard({
   useEffect(() => {
     const calculateCairoCountdown = () => {
       const now = new Date();
-      // Cairo is UTC+2 (or UTC+3 in daylight saving)
-      // Standardize to UTC+2
+      // Cairo standard UTC+2
       const cairoOffsetMs = 2 * 60 * 60 * 1000;
       const cairoTime = new Date(now.getTime() + cairoOffsetMs);
 
@@ -69,6 +82,11 @@ export function DailyPuzzleCard({
   const [apiFeedback, setApiFeedback] = useState<string | null>(null);
 
   const handleSubmitAnswer = async () => {
+    if (isAdmin) {
+      alert("Only trainees can play and submit answers to earn XP. Admins configure puzzles in Community Settings.");
+      return;
+    }
+
     if (!selectedOption || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -113,13 +131,6 @@ export function DailyPuzzleCard({
     }
   };
 
-  const handleSelectPuzzle = (id: string) => {
-    setSelectedPuzzleId(id);
-    setSelectedOption(null);
-    setFeedback("none");
-    setApiFeedback(null);
-  };
-
   const categoryLabels: Record<string, { label: string; color: string }> = {
     BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "text-red-600 bg-red-500/10 border-red-500/20" },
     TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "text-blue-600 bg-blue-500/10 border-blue-500/20" },
@@ -129,14 +140,35 @@ export function DailyPuzzleCard({
 
   return (
     <div className="space-y-4 font-sans">
-      {/* Main Puzzle Card */}
+      {/* Admin Notice (If admin visits this page) */}
+      {isAdmin && (
+        <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            <div>
+              <span className="font-bold">Admin Preview Mode:</span> Only trainees can play and submit answers to earn XP.
+              You can configure and edit today&apos;s puzzle in Community Settings.
+            </div>
+          </div>
+
+          <Link
+            href="/admin?tab=puzzle"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shrink-0 transition-colors shadow-2xs"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            <span>Manage in Community Settings ↗</span>
+          </Link>
+        </div>
+      )}
+
+      {/* Main Puzzle Card: ONLY PUZZLE FOR TODAY */}
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
         {/* Title Bar */}
         <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500" />
             <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
-              لغز اليوم — Daily Challenge (Gamification)
+              لغز اليوم — Today&apos;s Daily Challenge
             </h3>
           </div>
 
@@ -144,7 +176,7 @@ export function DailyPuzzleCard({
             {/* Countdown to Cairo midnight */}
             <div className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
-              <span>Reset in Cairo:</span>
+              <span>Resets in:</span>
               <strong className="text-gray-800 dark:text-gray-200">{cairoTimeRemaining}</strong>
             </div>
 
@@ -154,38 +186,16 @@ export function DailyPuzzleCard({
           </div>
         </div>
 
-        {/* Puzzle Selector Pills */}
-        <div className="px-4 py-2 bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex items-center gap-2 overflow-x-auto text-[11px] font-mono">
-          <span className="text-gray-400 text-[10px] shrink-0">Recent Puzzles:</span>
-          {INITIAL_MASTER_PUZZLES.map((p) => {
-            const isSolved = solvedPuzzleIds.includes(p.id);
-            const isSelected = p.id === puzzle.id;
-            return (
-              <button
-                key={p.id}
-                onClick={() => handleSelectPuzzle(p.id)}
-                className={`px-2.5 py-1 rounded text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
-                  isSelected
-                    ? "bg-blue-600 text-white"
-                    : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-blue-500"
-                }`}
-              >
-                {p.date === "2026-10-03" ? "Today's Puzzle" : p.date} {isSolved && "✓"}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Puzzle Content */}
+        {/* Puzzle Content for Today */}
         <div className="p-4 space-y-4 text-xs">
           {/* Category Pill */}
           <div className="flex items-center gap-2">
             <span
               className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded border ${
-                categoryLabels[puzzle.category]?.color
+                categoryLabels[puzzle.category]?.color || "text-blue-600 bg-blue-500/10 border-blue-500/20"
               }`}
             >
-              {categoryLabels[puzzle.category]?.label}
+              {categoryLabels[puzzle.category]?.label || puzzle.category}
             </span>
             <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
@@ -207,12 +217,12 @@ export function DailyPuzzleCard({
           {/* Multiple Choice Options */}
           <div className="space-y-2 pt-1">
             <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              Select Your Answer:
+              {isAdmin ? "Options & Answer Key (Preview):" : "Select Your Answer:"}
             </label>
             {puzzle.options.map((opt, idx) => {
               const isSelected = selectedOption === opt;
               const isCorrectOpt = opt === puzzle.correctAnswer;
-              const showResult = feedback !== "none";
+              const showResult = feedback !== "none" || (isAdmin && isCorrectOpt);
 
               let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500";
               if (isSelected) {
@@ -229,16 +239,23 @@ export function DailyPuzzleCard({
                 <div
                   key={idx}
                   onClick={() => {
-                    if (feedback === "none" && !isAlreadySolved) {
+                    if (!isAdmin && feedback === "none" && !isAlreadySolved) {
                       setSelectedOption(opt);
                     }
                   }}
-                  className={`p-3 rounded border text-xs cursor-pointer transition-colors flex items-start gap-2.5 ${optClass}`}
+                  className={`p-3 rounded border text-xs ${
+                    isAdmin ? "cursor-default" : "cursor-pointer"
+                  } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
                   <span className="font-mono font-bold text-gray-400 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
                   <span className="flex-1 leading-normal">{opt}</span>
+                  {isAdmin && isCorrectOpt && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-green-600 text-white shrink-0">
+                      Correct Key
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -274,26 +291,45 @@ export function DailyPuzzleCard({
             <div className="p-3 bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 rounded text-xs text-gray-700 dark:text-gray-300 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
                 <Check className="w-4 h-4 text-green-600 stroke-[3]" />
-                <span>You have already solved this puzzle and claimed your XP.</span>
+                <span>You have already solved today&apos;s puzzle and claimed your XP.</span>
               </div>
               <span className="font-mono text-gray-500 text-[11px]">Solved</span>
+            </div>
+          )}
+
+          {/* Explanation in Admin Preview */}
+          {isAdmin && (
+            <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded text-xs text-blue-900 dark:text-sky-300">
+              <strong>Admin Note / Explanation:</strong> {puzzle.explanation}
             </div>
           )}
 
           {/* Submit Action */}
           <div className="pt-2 flex items-center justify-between">
             <span className="text-[11px] text-gray-500">
-              Rules: Solved once per trainee • Refreshes daily at 12:00 AM Cairo Time.
+              {isAdmin
+                ? "Trainee game mode • Admins manage challenges in Community Settings"
+                : "Rules: Solved once per trainee • Refreshes daily at 12:00 AM Cairo Time."}
             </span>
 
-            <button
-              onClick={handleSubmitAnswer}
-              disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
-              className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
-            >
-              <Zap className="w-3.5 h-3.5 fill-current" />
-              <span>{isSubmitting ? "Verifying..." : "Submit Answer »"}</span>
-            </button>
+            {isAdmin ? (
+              <Link
+                href="/admin?tab=puzzle"
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                <span>Edit in Community Settings »</span>
+              </Link>
+            ) : (
+              <button
+                onClick={handleSubmitAnswer}
+                disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+              >
+                <Zap className="w-3.5 h-3.5 fill-current" />
+                <span>{isSubmitting ? "Verifying..." : "Submit Answer »"}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

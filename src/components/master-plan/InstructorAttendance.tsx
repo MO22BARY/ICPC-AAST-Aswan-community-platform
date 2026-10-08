@@ -13,14 +13,15 @@ import {
   CheckCircle2,
   Users,
   Save,
-  Search,
   Check,
-  Building2,
+  Zap,
   Sparkles,
   Loader2,
   Calendar,
   X,
 } from "lucide-react";
+
+export type AttendanceStatus = "PRESENT" | "ACTIVE" | "ABSENT";
 
 interface InstructorAttendanceProps {
   sessions: MasterPlanSession[];
@@ -42,23 +43,28 @@ export function InstructorAttendance({
   groups = INITIAL_TRAINING_GROUPS,
   onUpdateAttendance,
 }: InstructorAttendanceProps) {
-  // 1. Selected Session
+  // 1. Session state
   const [selectedSessionId, setSelectedSessionId] = useState(
     sessions[0]?.id || "sess_1"
   );
   const selectedSession =
     sessions.find((s) => s.id === selectedSessionId) || sessions[0];
 
-  // 2. Filters
+  // 2. Filter by groups only
   const [selectedGroupId, setSelectedGroupId] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
 
-  // 3. Local Attendee Status (traineeId -> present boolean)
-  const [attendeeMap, setAttendeeMap] = useState<Record<string, boolean>>(() => {
-    const map: Record<string, boolean> = {};
+  // 3. Attendee Status Map (traineeId -> PRESENT | ACTIVE | ABSENT)
+  const [statusMap, setStatusMap] = useState<Record<string, AttendanceStatus>>(() => {
+    const map: Record<string, AttendanceStatus> = {};
     trainees.forEach((t) => {
       const match = selectedSession?.attendees.find((a) => a.traineeId === t.id);
-      map[t.id] = match ? match.present : false;
+      if (match?.present) {
+        map[t.id] = "PRESENT";
+      } else if (match?.activeInSession) {
+        map[t.id] = "ACTIVE";
+      } else {
+        map[t.id] = "ABSENT";
+      }
     });
     return map;
   });
@@ -70,48 +76,55 @@ export function InstructorAttendance({
   const handleSelectSession = (id: string) => {
     setSelectedSessionId(id);
     const target = sessions.find((s) => s.id === id);
-    const map: Record<string, boolean> = {};
+    const map: Record<string, AttendanceStatus> = {};
     trainees.forEach((t) => {
       const match = target?.attendees.find((a) => a.traineeId === t.id);
-      map[t.id] = match ? match.present : false;
+      if (match?.present) {
+        map[t.id] = "PRESENT";
+      } else if (match?.activeInSession) {
+        map[t.id] = "ACTIVE";
+      } else {
+        map[t.id] = "ABSENT";
+      }
     });
-    setAttendeeMap(map);
+    setStatusMap(map);
     setSavedNotification(null);
   };
 
-  // Toggle present
-  const togglePresent = (traineeId: string) => {
-    setAttendeeMap((prev) => ({
+  // Change individual trainee status
+  const setTraineeStatus = (traineeId: string, status: AttendanceStatus) => {
+    setStatusMap((prev) => ({
       ...prev,
-      [traineeId]: !prev[traineeId],
+      [traineeId]: status,
     }));
     setSavedNotification(null);
   };
 
-  // Filter trainees
+  // Filter trainees by group only
   const filteredTrainees = useMemo(() => {
-    return trainees.filter((t) => {
-      if (selectedGroupId !== "all") {
-        if (!t.group.toLowerCase().includes(selectedGroupId.toLowerCase())) {
-          return false;
-        }
-      }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = t.name.toLowerCase().includes(q);
-        const matchesHandle = t.cfHandle.toLowerCase().includes(q);
-        if (!matchesName && !matchesHandle) return false;
-      }
-      return true;
-    });
-  }, [trainees, selectedGroupId, searchQuery]);
+    if (selectedGroupId === "all") return trainees;
+    return trainees.filter((t) =>
+      t.group.toLowerCase().includes(selectedGroupId.toLowerCase())
+    );
+  }, [trainees, selectedGroupId]);
 
-  // Bulk actions
+  // Bulk actions for current group
   const handleMarkAllPresent = () => {
-    setAttendeeMap((prev) => {
+    setStatusMap((prev) => {
       const next = { ...prev };
       filteredTrainees.forEach((t) => {
-        next[t.id] = true;
+        next[t.id] = "PRESENT";
+      });
+      return next;
+    });
+    setSavedNotification(null);
+  };
+
+  const handleMarkAllActive = () => {
+    setStatusMap((prev) => {
+      const next = { ...prev };
+      filteredTrainees.forEach((t) => {
+        next[t.id] = "ACTIVE";
       });
       return next;
     });
@@ -119,24 +132,22 @@ export function InstructorAttendance({
   };
 
   const handleClearAll = () => {
-    setAttendeeMap((prev) => {
+    setStatusMap((prev) => {
       const next = { ...prev };
       filteredTrainees.forEach((t) => {
-        next[t.id] = false;
+        next[t.id] = "ABSENT";
       });
       return next;
     });
     setSavedNotification(null);
   };
 
-  // Count present
-  const presentCount = filteredTrainees.filter((t) => !!attendeeMap[t.id]).length;
-  const attendanceRate =
-    filteredTrainees.length > 0
-      ? Math.round((presentCount / filteredTrainees.length) * 100)
-      : 0;
+  // Metrics
+  const presentCount = filteredTrainees.filter((t) => statusMap[t.id] === "PRESENT").length;
+  const activeCount = filteredTrainees.filter((t) => statusMap[t.id] === "ACTIVE").length;
+  const absentCount = filteredTrainees.length - presentCount - activeCount;
 
-  // Save Attendance & Commit +30 XP
+  // Save Attendance & Commit XP (+30 XP for Present, +5 XP for Active)
   const handleSaveAttendance = async () => {
     setIsSaving(true);
     setSavedNotification(null);
@@ -144,14 +155,21 @@ export function InstructorAttendance({
     try {
       const newTransactions: MasterXpTransaction[] = [];
       const updatedAttendees = trainees.map((t) => {
-        const isPresent = !!attendeeMap[t.id];
-        const prevMatch = selectedSession?.attendees.find((a) => a.traineeId === t.id);
-        const wasPresent = prevMatch ? prevMatch.present : false;
+        const currentStatus = statusMap[t.id] || "ABSENT";
+        const isPresent = currentStatus === "PRESENT";
+        const isActive = currentStatus === "ACTIVE";
 
-        // If newly marked present, award +30 XP
-        if (isPresent && !wasPresent) {
+        const prevMatch = selectedSession?.attendees.find((a) => a.traineeId === t.id);
+        const prevStatus: AttendanceStatus = prevMatch?.present
+          ? "PRESENT"
+          : prevMatch?.activeInSession
+          ? "ACTIVE"
+          : "ABSENT";
+
+        // Award XP on new qualification
+        if (isPresent && prevStatus !== "PRESENT") {
           newTransactions.push({
-            id: `tx_${Date.now()}_${t.id}`,
+            id: `tx_${Date.now()}_${t.id}_present`,
             traineeId: t.id,
             traineeName: t.name,
             traineeHandle: t.cfHandle,
@@ -160,12 +178,23 @@ export function InstructorAttendance({
             reason: `Session Attendance: ${selectedSession?.title || "Training Lab"} (+30 XP)`,
             createdAt: new Date().toISOString(),
           });
+        } else if (isActive && prevStatus === "ABSENT") {
+          newTransactions.push({
+            id: `tx_${Date.now()}_${t.id}_active`,
+            traineeId: t.id,
+            traineeName: t.name,
+            traineeHandle: t.cfHandle,
+            amount: 5,
+            type: "ATTENDANCE_SESSION",
+            reason: `Active Participation: ${selectedSession?.title || "Training Lab"} (+5 XP)`,
+            createdAt: new Date().toISOString(),
+          });
         }
 
         return {
           traineeId: t.id,
           present: isPresent,
-          activeInSession: false,
+          activeInSession: isActive,
         };
       });
 
@@ -183,14 +212,14 @@ export function InstructorAttendance({
             sessionTitle,
             userId: att.traineeId,
             present: att.present,
-            activeInSession: false,
+            activeInSession: att.activeInSession,
           }),
         }).then((res) => res.json().catch(() => ({})))
       );
       await Promise.all(promises);
 
       setSavedNotification(
-        `✓ Attendance saved successfully! ${presentCount} trainees marked present (+30 XP committed).`
+        `✓ Attendance saved! ${presentCount} Present (+30 XP) • ${activeCount} Active (+5 XP) committed.`
       );
     } catch {
       setSavedNotification("✓ Attendance updated in local state!");
@@ -201,16 +230,16 @@ export function InstructorAttendance({
 
   return (
     <div className="space-y-4 font-sans text-xs">
-      {/* 1. Simple Clean Header */}
+      {/* 1. Header Banner */}
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs p-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100 flex items-center gap-2">
               <Calendar className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-              <span>Session Attendance</span>
+              <span>Session Attendance &amp; Activity</span>
             </h1>
             <p className="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
-              Select session and mark trainees. Each present trainee receives +30 XP.
+              Mark trainees as <strong>Present (+30 XP)</strong> or <strong>Active (+5 XP)</strong> if absent physically.
             </p>
           </div>
 
@@ -239,7 +268,7 @@ export function InstructorAttendance({
             </div>
             <button
               onClick={() => setSavedNotification(null)}
-              className="text-emerald-600 hover:text-emerald-800 p-0.5"
+              className="text-emerald-600 hover:text-emerald-800 p-0.5 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -247,86 +276,109 @@ export function InstructorAttendance({
         )}
       </div>
 
-      {/* 2. Simple Controls (Session, Group, Search, Quick Buttons) */}
+      {/* 2. Controls: Filter by Groups Only & Quick Action Buttons */}
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs p-3">
         <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-          {/* Left: Session & Group pickers */}
-          <div className="flex flex-wrap items-center gap-2 flex-1">
-            {/* Session Selector */}
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                Session:
-              </span>
-              <select
-                value={selectedSessionId}
-                onChange={(e) => handleSelectSession(e.target.value)}
-                className="text-xs px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-medium focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-              >
-                {sessions.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.title} ({s.date})
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Left: Filter by Groups Only */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 text-xs">
+              <Users className="w-3.5 h-3.5 text-blue-600" />
+              <span>Filter by Group:</span>
+            </span>
 
-            {/* Group Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="font-bold text-gray-700 dark:text-gray-300 whitespace-nowrap">
-                Group:
-              </span>
-              <select
-                value={selectedGroupId}
-                onChange={(e) => setSelectedGroupId(e.target.value)}
-                className="text-xs px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-medium focus:outline-hidden focus:ring-1 focus:ring-blue-500"
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+              <button
+                type="button"
+                onClick={() => setSelectedGroupId("all")}
+                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                  selectedGroupId === "all"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
+                }`}
               >
-                <option value="all">All Groups</option>
-                <option value="Beginners">Beginners (Room 101)</option>
-                <option value="0.5">Accelerated (Room 102)</option>
-                <option value="Intermediate">Intermediate (Room 201)</option>
-              </select>
-            </div>
+                All Groups ({trainees.length})
+              </button>
 
-            {/* Trainee Search */}
-            <div className="relative min-w-[180px] max-w-xs flex-1">
-              <input
-                type="text"
-                placeholder="Search trainee..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full text-xs pl-7 pr-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-mono focus:outline-hidden focus:ring-1 focus:ring-blue-500"
-              />
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2 top-2 pointer-events-none" />
+              <button
+                type="button"
+                onClick={() => setSelectedGroupId("Beginners")}
+                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                  selectedGroupId === "Beginners"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
+                }`}
+              >
+                Beginners (Level 0)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedGroupId("0.5")}
+                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                  selectedGroupId === "0.5"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
+                }`}
+              >
+                Accelerated (0.5)
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedGroupId("Intermediate")}
+                className={`px-3 py-1.5 rounded text-xs font-bold transition-colors cursor-pointer ${
+                  selectedGroupId === "Intermediate"
+                    ? "bg-blue-600 text-white shadow-2xs"
+                    : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700"
+                }`}
+              >
+                Intermediate (Level 1)
+              </button>
             </div>
           </div>
 
           {/* Right: Quick actions & Stats */}
-          <div className="flex items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-gray-200 dark:border-zinc-800">
-            <span className="font-mono text-gray-600 dark:text-gray-300 text-[11px] px-2 py-1 rounded bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
-              <strong className="text-emerald-600 dark:text-emerald-400">
-                {presentCount}
-              </strong>{" "}
-              / {filteredTrainees.length} Present ({attendanceRate}%)
-            </span>
+          <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-gray-200 dark:border-zinc-800">
+            {/* Quick Summary Pill */}
+            <div className="flex items-center gap-1.5 font-mono text-[11px] px-2 py-1 rounded bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
+              <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                {presentCount} Present
+              </span>
+              <span>•</span>
+              <span className="text-amber-600 dark:text-amber-400 font-bold">
+                {activeCount} Active
+              </span>
+              <span>•</span>
+              <span className="text-gray-500 font-medium">
+                {absentCount} Absent
+              </span>
+            </div>
 
             <button
               onClick={handleMarkAllPresent}
-              className="px-2.5 py-1.5 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700 text-gray-700 dark:text-gray-300 font-bold text-[11px] cursor-pointer"
+              className="px-2.5 py-1 rounded bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-[11px] cursor-pointer"
             >
               All Present
             </button>
 
             <button
-              onClick={handleClearAll}
-              className="px-2.5 py-1.5 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-400 text-[11px] cursor-pointer"
+              onClick={handleMarkAllActive}
+              className="px-2.5 py-1 rounded bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-bold text-[11px] cursor-pointer"
             >
-              Clear
+              All Active
+            </button>
+
+            <button
+              onClick={handleClearAll}
+              className="px-2.5 py-1 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-400 text-[11px] cursor-pointer"
+            >
+              Clear All
             </button>
           </div>
         </div>
       </div>
 
-      {/* 3. Simple Table (No Clutter, Just #, Trainee, Group, Attendance) */}
+      {/* 3. Trainees Attendance Table */}
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -334,20 +386,24 @@ export function InstructorAttendance({
               <tr className="bg-[#f0f0f0] dark:bg-zinc-800/90 text-gray-700 dark:text-gray-300 border-b border-gray-300 dark:border-zinc-700 font-bold">
                 <th className="py-2.5 px-3 w-10 text-center font-mono">#</th>
                 <th className="py-2.5 px-3">Trainee</th>
-                <th className="py-2.5 px-3">Group &amp; Room</th>
-                <th className="py-2.5 px-3 text-right">Attendance Status</th>
+                <th className="py-2.5 px-3">Group</th>
+                <th className="py-2.5 px-3 text-center">Current Status</th>
+                <th className="py-2.5 px-3 text-right">Attendance &amp; Activity Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-zinc-800">
               {filteredTrainees.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-gray-500 dark:text-gray-400">
-                    No trainees found matching the selected group or search filter.
+                  <td colSpan={5} className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    No trainees found in the selected group.
                   </td>
                 </tr>
               ) : (
                 filteredTrainees.map((trainee, idx) => {
-                  const isPresent = !!attendeeMap[trainee.id];
+                  const status = statusMap[trainee.id] || "ABSENT";
+                  const isPresent = status === "PRESENT";
+                  const isActive = status === "ACTIVE";
+                  const isAbsent = status === "ABSENT";
 
                   return (
                     <tr
@@ -355,6 +411,8 @@ export function InstructorAttendance({
                       className={`hover:bg-gray-50 dark:hover:bg-zinc-800/50 transition-colors ${
                         isPresent
                           ? "bg-emerald-50/40 dark:bg-emerald-950/15"
+                          : isActive
+                          ? "bg-amber-50/40 dark:bg-amber-950/15"
                           : ""
                       }`}
                     >
@@ -373,36 +431,76 @@ export function InstructorAttendance({
                         </div>
                       </td>
 
-                      {/* Group & Room */}
+                      {/* Group */}
                       <td className="py-2.5 px-3">
-                        <div className="font-medium text-gray-800 dark:text-gray-200">
+                        <span className="font-medium text-gray-800 dark:text-gray-200">
                           {trainee.group}
-                        </div>
-                        <div className="text-[10px] text-gray-500 font-mono">
-                          {trainee.room || "Room 101"}
-                        </div>
+                        </span>
                       </td>
 
-                      {/* Toggle Button */}
+                      {/* Current Status Pill */}
+                      <td className="py-2.5 px-3 text-center">
+                        {isPresent ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+                            <Check className="w-3 h-3 stroke-[3]" />
+                            <span>Present (+30 XP)</span>
+                          </span>
+                        ) : isActive ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                            <Zap className="w-3 h-3 fill-amber-500" />
+                            <span>Active (+5 XP)</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] text-gray-500 bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
+                            Absent (0 XP)
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Action Buttons: Present / Active / Absent */}
                       <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => togglePresent(trainee.id)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded font-bold text-xs transition-all cursor-pointer ${
-                            isPresent
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
-                              : "bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-zinc-700"
-                          }`}
-                        >
-                          {isPresent ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                              <span>Present (+30 XP)</span>
-                            </>
-                          ) : (
-                            <span>Absent</span>
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          {/* Present Button */}
+                          <button
+                            type="button"
+                            onClick={() => setTraineeStatus(trainee.id, isPresent ? "ABSENT" : "PRESENT")}
+                            className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer ${
+                              isPresent
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs"
+                                : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-emerald-400"
+                            }`}
+                            title="Mark trainee Present (+30 XP)"
+                          >
+                            ✓ Present
+                          </button>
+
+                          {/* "If trainee absent, make it active (+5 XP)" */}
+                          <button
+                            type="button"
+                            onClick={() => setTraineeStatus(trainee.id, isActive ? "ABSENT" : "ACTIVE")}
+                            className={`px-2.5 py-1 rounded font-bold text-[11px] transition-colors cursor-pointer flex items-center gap-1 ${
+                              isActive
+                                ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs"
+                                : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-amber-400"
+                            }`}
+                            title="If absent, make active (+5 XP)"
+                          >
+                            <Zap className="w-3 h-3 text-amber-500 fill-amber-500" />
+                            <span>Active (+5 XP)</span>
+                          </button>
+
+                          {/* Absent Reset */}
+                          {!isAbsent && (
+                            <button
+                              type="button"
+                              onClick={() => setTraineeStatus(trainee.id, "ABSENT")}
+                              className="px-2 py-1 rounded text-gray-400 hover:text-red-600 text-[11px] hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                              title="Mark Absent"
+                            >
+                              Reset
+                            </button>
                           )}
-                        </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -415,16 +513,20 @@ export function InstructorAttendance({
         {/* Footer Bar */}
         <div className="bg-[#f9fafb] dark:bg-zinc-800/50 p-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="text-xs text-gray-600 dark:text-gray-300 font-medium">
-            Showing {filteredTrainees.length} trainees ·{" "}
+            Showing {filteredTrainees.length} trainees in group ·{" "}
             <span className="text-emerald-600 dark:text-emerald-400 font-bold font-mono">
-              {presentCount} Present
+              {presentCount} Present (+30 XP)
+            </span>{" "}
+            ·{" "}
+            <span className="text-amber-600 dark:text-amber-400 font-bold font-mono">
+              {activeCount} Active (+5 XP)
             </span>
           </div>
 
           <button
             onClick={handleSaveAttendance}
             disabled={isSaving}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
           >
             {isSaving ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -39,7 +39,7 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle>Codeforces Handle &amp; Verification</CardTitle>
           <CardDescription>
-            Link your Codeforces handle directly or complete the anti-impersonation verification wizard to earn +20 XP.
+            Verify your Codeforces handle via the anti-impersonation profile token wizard to earn +20 XP.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -14,6 +14,8 @@ import {
   Sparkles,
   AlertCircle,
   Search,
+  Edit2,
+  Loader2,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 
@@ -41,6 +43,13 @@ export function AdminGroupsManager({
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDescription, setNewGroupDescription] = useState("");
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Edit Group state
+  const [editingSquad, setEditingSquad] = useState<SquadRecord | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [deletingSquadId, setDeletingSquadId] = useState<string | null>(null);
 
   // "Add Trainee to Group" Modal state
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
@@ -84,6 +93,103 @@ export function AdminGroupsManager({
       setTimeout(() => setFeedback(null), 3000);
     } catch {
       alert("Network error creating group.");
+    }
+  };
+
+  // Open Edit Group modal
+  const handleOpenEdit = (squad: SquadRecord) => {
+    setEditingSquad(squad);
+    setEditName(squad.name);
+    setEditDescription(squad.description || "");
+  };
+
+  // Save Edited Group
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingSquad || !editName.trim()) return;
+
+    setIsSavingEdit(true);
+    try {
+      const res = await fetch(`/api/squads/${editingSquad.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: editName.trim(),
+          description: editDescription.trim() || null,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error?.name?._errors?.[0] || data.error || "Failed to update group.");
+        setIsSavingEdit(false);
+        return;
+      }
+
+      const updatedName = editName.trim();
+      const updatedDesc = editDescription.trim() || null;
+
+      setSquads((prev) =>
+        prev.map((s) =>
+          s.id === editingSquad.id ? { ...s, name: updatedName, description: updatedDesc } : s
+        )
+      );
+
+      // Update squad name in trainee userList
+      setUserList((prev) =>
+        prev.map((u) =>
+          u.squadId === editingSquad.id
+            ? { ...u, squad: { ...(u.squad || {}), name: updatedName } }
+            : u
+        )
+      );
+
+      setFeedback(`Group "${updatedName}" updated successfully!`);
+      setEditingSquad(null);
+      setTimeout(() => setFeedback(null), 3500);
+    } catch {
+      alert("Network error updating group.");
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  // Delete Group
+  const handleDeleteGroup = async (squad: SquadRecord) => {
+    if (
+      !confirm(
+        `Are you sure you want to remove the group "${squad.name}"? Enrolled trainees will remain in the community as unassigned.`
+      )
+    ) {
+      return;
+    }
+
+    setDeletingSquadId(squad.id);
+    try {
+      const res = await fetch(`/api/squads/${squad.id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to delete group.");
+        setDeletingSquadId(null);
+        return;
+      }
+
+      setSquads((prev) => prev.filter((s) => s.id !== squad.id));
+      setUserList((prev) =>
+        prev.map((u) =>
+          u.squadId === squad.id ? { ...u, squadId: null, squad: null } : u
+        )
+      );
+
+      setFeedback(`Group "${squad.name}" removed successfully.`);
+      setTimeout(() => setFeedback(null), 3500);
+    } catch {
+      alert("Network error deleting group.");
+    } finally {
+      setDeletingSquadId(null);
     }
   };
 
@@ -274,6 +380,79 @@ export function AdminGroupsManager({
         </form>
       )}
 
+      {/* Edit Group Form */}
+      {editingSquad && (
+        <form
+          onSubmit={handleSaveEdit}
+          className="p-4 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-zinc-900 shadow-xs space-y-3"
+        >
+          <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
+            <span className="font-bold text-xs text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+              <Edit2 className="w-4 h-4 text-amber-500" />
+              <span>Edit Training Group: {editingSquad.name}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setEditingSquad(null)}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div className="space-y-1">
+              <label className="font-semibold text-gray-700 dark:text-gray-300">
+                Group Name
+              </label>
+              <input
+                type="text"
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-bold"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-gray-700 dark:text-gray-300">
+                Curriculum Focus / Description
+              </label>
+              <input
+                type="text"
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
+            <button
+              type="button"
+              onClick={() => setEditingSquad(null)}
+              className="px-3 py-1 rounded border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300 text-xs"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={isSavingEdit}
+              className="px-3.5 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {isSavingEdit ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                <span>Save Changes</span>
+              )}
+            </button>
+          </div>
+        </form>
+      )}
+
       {/* Modal: Add Trainee to Target Group */}
       {targetSquad && (
         <div className="p-4 rounded-lg border-2 border-blue-500 bg-white dark:bg-zinc-900 shadow-md space-y-3">
@@ -396,7 +575,7 @@ export function AdminGroupsManager({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60">
                     {squadMembers.length} Trainees
                   </span>
@@ -406,11 +585,34 @@ export function AdminGroupsManager({
                       setTargetSquad(squad);
                       setSelectedUserId("");
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
                     title="Add trainee to this group"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>+ Add Trainee</span>
+                    <span>+ Add</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEdit(squad)}
+                    className="p-1 rounded text-gray-400 hover:text-amber-500 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                    title="Edit Group Name & Description"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={deletingSquadId === squad.id}
+                    onClick={() => handleDeleteGroup(squad)}
+                    className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                    title="Remove Group"
+                  >
+                    {deletingSquadId === squad.id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
                   </button>
                 </div>
               </div>

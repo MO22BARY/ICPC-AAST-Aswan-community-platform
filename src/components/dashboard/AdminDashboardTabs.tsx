@@ -7,11 +7,13 @@ import { AdminAnnouncementsManager } from "@/components/dashboard/AdminAnnouncem
 import { AdminTrainingRoomsManager } from "@/components/dashboard/AdminTrainingRoomsManager";
 import { AdminGroupsManager } from "@/components/dashboard/AdminGroupsManager";
 import { AdminCodeforcesSheetsManager } from "@/components/dashboard/AdminCodeforcesSheetsManager";
+import { AdminDailyPuzzleManager } from "@/components/dashboard/AdminDailyPuzzleManager";
 import {
   Megaphone,
   Building2,
   Users,
   FileSpreadsheet,
+  Sparkles,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 
@@ -24,7 +26,7 @@ export interface AdminDashboardTabsProps {
   sheets?: any[];
 }
 
-type AdminTabKey = "announcements" | "rooms" | "groups" | "sheets";
+type AdminTabKey = "announcements" | "rooms" | "groups" | "sheets" | "puzzle";
 
 export function AdminDashboardTabs({
   users,
@@ -42,7 +44,8 @@ export function AdminDashboardTabs({
       requestedTab === "rooms" ||
       requestedTab === "groups" ||
       requestedTab === "sheets" ||
-      requestedTab === "announcements"
+      requestedTab === "announcements" ||
+      requestedTab === "puzzle"
     ) {
       setTab(requestedTab as AdminTabKey);
     }
@@ -104,6 +107,19 @@ export function AdminDashboardTabs({
             <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600" />
             <span>SHEETS ({sheets.length})</span>
           </button>
+
+          {/* Tab 5: Daily Puzzle (Admin Access) */}
+          <button
+            onClick={() => setTab("puzzle")}
+            className={`flex items-center gap-1.5 px-3.5 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+              tab === "puzzle"
+                ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
+                : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+            <span>DAILY PUZZLE</span>
+          </button>
         </div>
       </div>
 
@@ -131,6 +147,9 @@ export function AdminDashboardTabs({
           squadOptions={squadOptions}
         />
       )}
+
+      {/* Tab 5: Daily Puzzle Management */}
+      {tab === "puzzle" && <AdminDailyPuzzleManager />}
     </div>
   );
 }

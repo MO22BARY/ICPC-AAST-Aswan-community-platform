@@ -25,6 +25,9 @@ import {
   Zap,
   Check,
   Sparkles,
+  Globe,
+  Video,
+  ExternalLink,
 } from "lucide-react";
 
 interface AdminTrainingRoomsManagerProps {
@@ -49,6 +52,9 @@ export function AdminTrainingRoomsManager({
   const [coachName, setCoachName] = useState("Eng. Community Coach");
   const [capacity, setCapacity] = useState(35);
   const [notes, setNotes] = useState("");
+  const [isOnline, setIsOnline] = useState(false);
+  const [meetingUrl, setMeetingUrl] = useState("https://meet.google.com/icpc-aswan-live");
+  const [meetingPlatform, setMeetingPlatform] = useState("Google Meet");
 
   // "Take Session" state for a specific room
   const [activeSessionRoom, setActiveSessionRoom] = useState<TrainingRoomRecord | null>(null);
@@ -80,6 +86,9 @@ export function AdminTrainingRoomsManager({
     setCoachName("Eng. Coach");
     setCapacity(35);
     setNotes("");
+    setIsOnline(false);
+    setMeetingUrl("https://meet.google.com/icpc-aswan-live");
+    setMeetingPlatform("Google Meet");
     setIsCreatingRoom(true);
   };
 
@@ -93,6 +102,9 @@ export function AdminTrainingRoomsManager({
     setCoachName(room.coachName);
     setCapacity(room.capacity);
     setNotes(room.notes || "");
+    setIsOnline(Boolean(room.isOnline));
+    setMeetingUrl(room.meetingUrl || "https://meet.google.com/icpc-aswan-live");
+    setMeetingPlatform(room.meetingPlatform || "Google Meet");
     setIsCreatingRoom(true);
   };
 
@@ -103,21 +115,24 @@ export function AdminTrainingRoomsManager({
     if (editingRoomId) {
       updateStoredTrainingRoom(editingRoomId, {
         name: roomName.trim(),
-        roomNumber: roomName.replace(/\D/g, "") || "101",
-        building: building.trim(),
+        roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
+        building: isOnline ? (building.includes("Virtual") ? building : `🌐 Online (${meetingPlatform})`) : building.trim(),
         days: days.trim(),
         hours: hours.trim(),
         assignedGroupName: assignedGroupName.trim(),
         coachName: coachName.trim(),
         capacity: Number(capacity) || 35,
         notes: notes.trim(),
+        isOnline,
+        meetingUrl: isOnline ? meetingUrl.trim() : undefined,
+        meetingPlatform: isOnline ? meetingPlatform : undefined,
       });
-      setFeedback(`Training room "${roomName}" updated!`);
+      setFeedback(`Training session room "${roomName}" updated!`);
     } else {
       addStoredTrainingRoom({
         name: roomName.trim(),
-        roomNumber: roomName.replace(/\D/g, "") || "101",
-        building: building.trim(),
+        roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
+        building: isOnline ? `🌐 Online (${meetingPlatform})` : building.trim(),
         days: days.trim(),
         hours: hours.trim(),
         assignedGroupId: squads.find((s) => s.name === assignedGroupName)?.id || "custom",
@@ -125,8 +140,11 @@ export function AdminTrainingRoomsManager({
         coachName: coachName.trim(),
         capacity: Number(capacity) || 35,
         notes: notes.trim(),
+        isOnline,
+        meetingUrl: isOnline ? meetingUrl.trim() : undefined,
+        meetingPlatform: isOnline ? meetingPlatform : undefined,
       });
-      setFeedback(`New training room "${roomName}" created successfully!`);
+      setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
 
     setIsCreatingRoom(false);
@@ -273,7 +291,7 @@ export function AdminTrainingRoomsManager({
           <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
             <span className="font-bold text-xs text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
               <Building2 className="w-4 h-4 text-amber-500" />
-              <span>{editingRoomId ? "Edit Training Room" : "Add New Training Room"}</span>
+              <span>{editingRoomId ? "Edit Training Room / Session" : "Add New Training Room or Online Session"}</span>
             </span>
             <button
               type="button"
@@ -283,6 +301,88 @@ export function AdminTrainingRoomsManager({
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {/* Session Mode Selector: On-Campus vs Online */}
+          <div className="flex items-center gap-2 p-2 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700">
+            <span className="text-xs font-bold text-gray-700 dark:text-gray-300">Session Mode:</span>
+            <button
+              type="button"
+              onClick={() => {
+                setIsOnline(false);
+                if (building.includes("Online") || building.includes("Virtual")) {
+                  setBuilding("AASTMT Aswan Campus");
+                }
+              }}
+              className={`px-3 py-1 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                !isOnline
+                  ? "bg-amber-500 text-slate-950 shadow-xs"
+                  : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-zinc-700"
+              }`}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>🏢 On-Campus (Physical Lab)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsOnline(true);
+                if (!building.includes("Online") && !building.includes("Virtual")) {
+                  setBuilding(`🌐 Virtual Online (${meetingPlatform})`);
+                }
+                if (!roomName) {
+                  setRoomName("Online Session (Google Meet)");
+                }
+              }}
+              className={`px-3 py-1 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                isOnline
+                  ? "bg-sky-600 text-white shadow-xs"
+                  : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-zinc-700"
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              <span>🌐 Online Session (Meet / Discord)</span>
+            </button>
+          </div>
+
+          {/* If Online Session, show Meeting URL & Platform fields */}
+          {isOnline && (
+            <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-950/30 border border-sky-300 dark:border-sky-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-sky-900 dark:text-sky-300 flex items-center gap-1">
+                  <Video className="w-3.5 h-3.5 text-sky-600" />
+                  <span>Meeting / Session Link (Google Meet / Zoom / Discord)</span>
+                </label>
+                <input
+                  type="url"
+                  required={isOnline}
+                  placeholder="https://meet.google.com/abc-defg-hij"
+                  value={meetingUrl}
+                  onChange={(e) => setMeetingUrl(e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded border border-sky-300 dark:border-sky-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-xs"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-sky-900 dark:text-sky-300">
+                  Online Platform
+                </label>
+                <select
+                  value={meetingPlatform}
+                  onChange={(e) => {
+                    setMeetingPlatform(e.target.value);
+                    setBuilding(`🌐 Virtual Online (${e.target.value})`);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded border border-sky-300 dark:border-sky-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-medium text-xs"
+                >
+                  <option value="Google Meet">Google Meet</option>
+                  <option value="Discord">Discord Voice Channel</option>
+                  <option value="Zoom">Zoom Meeting</option>
+                  <option value="YouTube Live">YouTube Live Stream</option>
+                </select>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div className="space-y-1">
@@ -419,6 +519,24 @@ export function AdminTrainingRoomsManager({
           </div>
 
           {/* Session Details Inputs */}
+          {activeSessionRoom.isOnline && activeSessionRoom.meetingUrl && (
+            <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold">
+                <Globe className="w-4 h-4 text-sky-600" />
+                <span>🌐 Online Virtual Session Room Active ({activeSessionRoom.meetingPlatform || "Google Meet"})</span>
+              </div>
+              <a
+                href={activeSessionRoom.meetingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition-colors"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>Open Live Meeting Link ↗</span>
+              </a>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-zinc-800/40 p-3 rounded-md">
             <div>
               <label className="font-semibold text-gray-600 dark:text-gray-400 block mb-1">
@@ -591,9 +709,23 @@ export function AdminTrainingRoomsManager({
                   </div>
                 </div>
 
-                {/* Group Tag */}
-                <div className="inline-block px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60 font-mono text-[11px] font-bold">
-                  {room.assignedGroupName}
+                {/* Group Tag & Online Badge */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="inline-block px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60 font-mono text-[11px] font-bold">
+                    {room.assignedGroupName}
+                  </div>
+
+                  {room.isOnline ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800 font-mono text-[10px] font-extrabold">
+                      <Globe className="w-3 h-3 text-sky-600" />
+                      ONLINE SESSION
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-zinc-700 text-[10px]">
+                      <Building2 className="w-3 h-3 text-amber-500" />
+                      ON-CAMPUS
+                    </span>
+                  )}
                 </div>
 
                 {/* Day & Hours Schedule */}
@@ -607,9 +739,27 @@ export function AdminTrainingRoomsManager({
                     <span>{room.hours}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-gray-500">
-                    <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                    {room.isOnline ? (
+                      <Video className="w-3.5 h-3.5 text-sky-500 shrink-0" />
+                    ) : (
+                      <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                    )}
                     <span className="truncate">{room.building}</span>
                   </div>
+
+                  {room.isOnline && room.meetingUrl && (
+                    <div className="pt-1">
+                      <a
+                        href={room.meetingUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>Join Meeting Link ({room.meetingPlatform || "Meet"})</span>
+                      </a>
+                    </div>
+                  )}
                 </div>
 
                 {room.notes && (

@@ -14,6 +14,7 @@ import {
   Trash2,
   Sparkles,
   Link2,
+  Globe,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -35,6 +36,7 @@ export interface SheetRecord {
   id: string;
   title: string;
   description?: string | null;
+  sheetUrl?: string | null;
   visibility: "GLOBAL" | "SQUAD";
   level?: number | null;
   squadId?: string | null;
@@ -45,6 +47,22 @@ export interface SheetRecord {
 interface AdminCodeforcesSheetsManagerProps {
   initialSheets: SheetRecord[];
   squadOptions: { id: string; name: string }[];
+}
+
+export function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
+  if (sheet.sheetUrl) return sheet.sheetUrl;
+  if (sheet.description) {
+    const match = sheet.description.match(/https?:\/\/(www\.)?codeforces\.com\/[^\s\]\)\>]+/i);
+    if (match) return match[0];
+  }
+  // Fallback for default sheets if they contain CF
+  if (sheet.title.toLowerCase().includes("sheet #1") || sheet.title.toLowerCase().includes("sheet 1")) {
+    return "https://codeforces.com/group/MWSDmqGsZm/contest/219158";
+  }
+  if (sheet.title.toLowerCase().includes("sheet #2") || sheet.title.toLowerCase().includes("sheet 2")) {
+    return "https://codeforces.com/group/MWSDmqGsZm/contest/219432";
+  }
+  return null;
 }
 
 export function AdminCodeforcesSheetsManager({
@@ -59,10 +77,12 @@ export function AdminCodeforcesSheetsManager({
 
   // New Sheet form state
   const [title, setTitle] = useState("");
+  const [sheetUrl, setSheetUrl] = useState("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"GLOBAL" | "SQUAD">("GLOBAL");
   const [level, setLevel] = useState<number>(0);
   const [squadId, setSquadId] = useState<string>(squadOptions[0]?.id || "");
+  const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<CodeforcesTaskInput[]>([
     {
       title: "Watermelon",
@@ -101,10 +121,11 @@ export function AdminCodeforcesSheetsManager({
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: val };
 
-      // Auto-populate title if Codeforces URL pasted
+      // Auto-populate title if Codeforces problem URL pasted
       if (field === "problemUrl" && typeof val === "string") {
-        const match = val.match(/problemset\/problem\/(\d+)\/([A-Za-z0-9]+)/i) ||
-                      val.match(/contest\/(\d+)\/problem\/([A-Za-z0-9]+)/i);
+        const match =
+          val.match(/problemset\/problem\/(\d+)\/([A-Za-z0-9]+)/i) ||
+          val.match(/contest\/(\d+)\/problem\/([A-Za-z0-9]+)/i);
         if (match && !updated[index].title) {
           updated[index].title = `CF ${match[1]}${match[2].toUpperCase()}`;
         }
@@ -118,17 +139,26 @@ export function AdminCodeforcesSheetsManager({
     e.preventDefault();
     if (!title.trim()) return;
 
-    const validProblems = problems.filter((p) => p.title.trim() && p.problemUrl.trim());
-    if (validProblems.length === 0) {
-      alert("Please add at least one problem with title and Codeforces link.");
+    if (!sheetUrl.trim()) {
+      alert("Please enter the Codeforces sheet URL (e.g. https://codeforces.com/group/.../contest/...)");
       return;
     }
 
     setIsSubmitting(true);
     try {
+      // Optional valid problem tasks
+      const validProblems = showOptionalProblems
+        ? problems.filter((p) => p.title.trim() && p.problemUrl.trim())
+        : [];
+
+      const cleanSheetUrl = sheetUrl.trim();
+      const combinedDescription = description.trim()
+        ? `${description.trim()}\n\nCodeforces Sheet: ${cleanSheetUrl}`
+        : `Codeforces Sheet: ${cleanSheetUrl}`;
+
       const payload: any = {
         title: title.trim(),
-        description: description.trim() || undefined,
+        description: combinedDescription,
         visibility,
         tasks: validProblems.map((p) => ({
           title: p.title.trim(),
@@ -161,38 +191,36 @@ export function AdminCodeforcesSheetsManager({
         id: data.sheet.id,
         title: data.sheet.title,
         description: data.sheet.description,
+        sheetUrl: cleanSheetUrl,
         visibility: data.sheet.visibility,
         level: data.sheet.level,
         squadId: data.sheet.squadId,
         squad: squadOptions.find((s) => s.id === data.sheet.squadId) || null,
-        tasks: data.sheet.tasks?.map((t: any) => ({
-          id: t.id,
-          title: t.title,
-          problemUrl: t.problemUrl,
-          platform: t.platform,
-          rating: t.rating,
-        })) || validProblems.map((p, idx) => ({
-          id: `task_${idx}`,
-          title: p.title,
-          problemUrl: p.problemUrl,
-          platform: "CODEFORCES",
-          rating: p.rating,
-        })),
+        tasks:
+          data.sheet.tasks?.map((t: any) => ({
+            id: t.id,
+            title: t.title,
+            problemUrl: t.problemUrl,
+            platform: t.platform,
+            rating: t.rating,
+          })) ||
+          validProblems.map((p, idx) => ({
+            id: `task_${idx}`,
+            title: p.title,
+            problemUrl: p.problemUrl,
+            platform: "CODEFORCES",
+            rating: p.rating,
+          })),
       };
 
       setSheets((prev) => [newSheet, ...prev]);
       setExpandedSheetId(newSheet.id);
       setIsCreatingSheet(false);
       setTitle("");
+      setSheetUrl("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
       setDescription("");
-      setProblems([
-        {
-          title: "Watermelon",
-          problemUrl: "https://codeforces.com/problemset/problem/4/A",
-          rating: 800,
-        },
-      ]);
-      setFeedback(`Sheet "${newSheet.title}" created with ${validProblems.length} Codeforces problems!`);
+      setShowOptionalProblems(false);
+      setFeedback(`Sheet "${newSheet.title}" created with direct Codeforces link!`);
       setTimeout(() => setFeedback(null), 3500);
     } catch {
       alert("Network error creating sheet.");
@@ -208,17 +236,21 @@ export function AdminCodeforcesSheetsManager({
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="w-4 h-4 text-purple-600 dark:text-purple-400" />
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-            Curriculum Sheets ({sheets.length})
+            Codeforces Problem Sheets ({sheets.length})
           </h2>
         </div>
 
         {!isCreatingSheet && (
           <button
-            onClick={() => setIsCreatingSheet(true)}
+            onClick={() => {
+              setIsCreatingSheet(true);
+              setTitle("");
+              setSheetUrl("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
+            }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Add Sheet (Codeforces Links)</span>
+            <span>Add Sheet (Codeforces Link)</span>
           </button>
         )}
       </div>
@@ -239,7 +271,7 @@ export function AdminCodeforcesSheetsManager({
           <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
             <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
               <FileSpreadsheet className="w-4 h-4 text-purple-600" />
-              <span>Create New Problem Sheet (Codeforces Linked)</span>
+              <span>Add Sheet from Codeforces</span>
             </span>
             <button
               type="button"
@@ -258,7 +290,7 @@ export function AdminCodeforcesSheetsManager({
               <input
                 type="text"
                 required
-                placeholder="e.g. Sheet 1: C++ Basics & Loops"
+                placeholder="e.g. Sheet #1 (Data types - Conditions)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-medium"
@@ -306,92 +338,120 @@ export function AdminCodeforcesSheetsManager({
             </div>
           </div>
 
+          {/* Primary Field: Link for Sheet from Codeforces */}
+          <div className="space-y-1 text-xs p-3 rounded-md bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800/60">
+            <label className="font-bold text-purple-900 dark:text-purple-300 flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5 text-purple-600" />
+              <span>Link for Sheet from Codeforces (Contest / Group Mashup / Gym)</span>
+            </label>
+            <input
+              type="url"
+              required
+              placeholder="https://codeforces.com/group/MWSDmqGsZm/contest/219158"
+              value={sheetUrl}
+              onChange={(e) => setSheetUrl(e.target.value)}
+              className="w-full px-2.5 py-1.5 rounded border border-purple-300 dark:border-purple-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-xs"
+            />
+            <p className="text-[11px] text-purple-700 dark:text-purple-400 mt-1">
+              Paste the Codeforces link directly (e.g. Assiut Sheet, Gym contest, or group problemset mashup). Trainees will open and solve the entire sheet on Codeforces.
+            </p>
+          </div>
+
           <div className="space-y-1 text-xs">
             <label className="font-semibold text-gray-700 dark:text-gray-300">
-              Description (Optional)
+              Description / Instructions (Optional)
             </label>
             <input
               type="text"
-              placeholder="e.g. Solve weekly problems on Codeforces to earn XP"
+              placeholder="e.g. Mandatory weekly practice. Solve all A-E problems on Codeforces."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
             />
           </div>
 
-          {/* Problem Items List */}
-          <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-blue-600" />
-                <span>Codeforces Problems in this Sheet ({problems.length})</span>
-              </span>
-              <button
-                type="button"
-                onClick={handleAddProblemRow}
-                className="text-[11px] font-bold text-blue-600 dark:text-sky-400 hover:underline cursor-pointer"
-              >
-                + Add Another Problem
-              </button>
-            </div>
-
-            <div className="space-y-2 max-h-60 overflow-y-auto p-1">
-              {problems.map((p, idx) => (
-                <div
-                  key={idx}
-                  className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
-                >
-                  <div className="sm:col-span-1 text-center font-mono text-gray-400 font-bold">
-                    #{idx + 1}
-                  </div>
-
-                  <div className="sm:col-span-4">
-                    <input
-                      type="text"
-                      required
-                      placeholder="Problem Title (e.g. Watermelon)"
-                      value={p.title}
-                      onChange={(e) => handleProblemChange(idx, "title", e.target.value)}
-                      className="w-full px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-5">
-                    <input
-                      type="url"
-                      required
-                      placeholder="https://codeforces.com/problemset/problem/..."
-                      value={p.problemUrl}
-                      onChange={(e) => handleProblemChange(idx, "problemUrl", e.target.value)}
-                      className="w-full px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-[11px]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-1">
-                    <input
-                      type="number"
-                      placeholder="Rating"
-                      value={p.rating || ""}
-                      onChange={(e) => handleProblemChange(idx, "rating", Number(e.target.value))}
-                      className="w-full px-1.5 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-[11px] text-center"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-1 text-center">
-                    {problems.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveProblemRow(idx)}
-                        className="text-gray-400 hover:text-red-600 p-1 rounded"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* Toggle for optional individual problem breakdown */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setShowOptionalProblems(!showOptionalProblems)}
+              className="text-xs text-blue-600 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+            >
+              <span>{showOptionalProblems ? "▼ Hide problem breakdown" : "▶ Add optional individual problem breakdown"}</span>
+            </button>
           </div>
+
+          {showOptionalProblems && (
+            <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-gray-800 dark:text-gray-200">
+                  Problems in this Sheet ({problems.length}):
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddProblemRow}
+                  className="text-[11px] font-bold text-blue-600 dark:text-sky-400 hover:underline cursor-pointer"
+                >
+                  + Add Row
+                </button>
+              </div>
+
+              <div className="space-y-2 max-h-48 overflow-y-auto p-1">
+                {problems.map((p, idx) => (
+                  <div
+                    key={idx}
+                    className="p-2 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
+                  >
+                    <div className="sm:col-span-1 text-center font-mono text-gray-400 font-bold">
+                      #{idx + 1}
+                    </div>
+
+                    <div className="sm:col-span-4">
+                      <input
+                        type="text"
+                        placeholder="Problem Title (e.g. Watermelon)"
+                        value={p.title}
+                        onChange={(e) => handleProblemChange(idx, "title", e.target.value)}
+                        className="w-full px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-5">
+                      <input
+                        type="url"
+                        placeholder="https://codeforces.com/problemset/problem/..."
+                        value={p.problemUrl}
+                        onChange={(e) => handleProblemChange(idx, "problemUrl", e.target.value)}
+                        className="w-full px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-[11px]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-1">
+                      <input
+                        type="number"
+                        placeholder="Rating"
+                        value={p.rating || ""}
+                        onChange={(e) => handleProblemChange(idx, "rating", Number(e.target.value))}
+                        className="w-full px-1.5 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-900 dark:text-gray-100 font-mono text-[11px] text-center"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-1 text-center">
+                      {problems.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveProblemRow(idx)}
+                          className="text-gray-400 hover:text-red-600 p-1 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
             <button
@@ -406,23 +466,24 @@ export function AdminCodeforcesSheetsManager({
               disabled={isSubmitting}
               className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs"
             >
-              {isSubmitting ? "Creating Sheet..." : "Create Sheet"}
+              {isSubmitting ? "Creating Sheet..." : "Save Sheet from Codeforces"}
             </button>
           </div>
         </form>
       )}
 
       {/* Sheets List with Accordion */}
-      <div className="space-y-2">
+      <div className="space-y-3">
         {sheets.length === 0 ? (
           <div className="p-8 text-center rounded border border-dashed border-gray-300 dark:border-zinc-800 text-gray-400 text-xs">
-            No curriculum sheets created yet. Click &quot;Add Sheet (Codeforces Links)&quot; to create your first sheet!
+            No curriculum sheets created yet. Click &quot;Add Sheet (Codeforces Link)&quot; to add your first Codeforces sheet!
           </div>
         ) : (
           sheets.map((sheet) => {
             const isExpanded = expandedSheetId === sheet.id;
             const taskCount = sheet.tasks?.length || 0;
             const isGlobal = sheet.visibility === "GLOBAL";
+            const cfSheetUrl = extractCodeforcesSheetUrl(sheet);
 
             return (
               <div
@@ -430,75 +491,130 @@ export function AdminCodeforcesSheetsManager({
                 className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden"
               >
                 {/* Header row */}
-                <div
-                  onClick={() => toggleExpand(sheet.id)}
-                  className="p-3.5 flex items-center justify-between gap-3 cursor-pointer hover:bg-gray-50/70 dark:hover:bg-zinc-800/40 transition-colors"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
-                    <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
-                      {sheet.title}
-                    </span>
-                    {isGlobal ? (
-                      <Badge variant="outline" className="text-[10px] font-mono border-purple-300 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 shrink-0">
-                        Level {sheet.level ?? 0}
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" className="text-[10px] font-mono border-amber-300 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 shrink-0">
-                        {sheet.squad?.name || "Group Sheet"}
-                      </Badge>
-                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
+                          {sheet.title}
+                        </span>
+                        {isGlobal ? (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono border-purple-300 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 shrink-0"
+                          >
+                            Level {sheet.level ?? 0}
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-mono border-amber-300 text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 shrink-0"
+                          >
+                            {sheet.squad?.name || "Group Sheet"}
+                          </Badge>
+                        )}
+                      </div>
+
+                      {sheet.description && (
+                        <p className="text-[11px] text-gray-500 line-clamp-1 mt-0.5">
+                          {sheet.description.replace(/Codeforces Sheet:\s*https?:\/\/[^\s]+/gi, "").trim() ||
+                            sheet.description}
+                        </p>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs shrink-0 font-mono text-gray-500">
-                    <span>{taskCount} CF Problems</span>
-                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  {/* Actions & Codeforces Sheet Link Button */}
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
+                    {cfSheetUrl && (
+                      <a
+                        href={cfSheetUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs transition-colors"
+                        title="Open this sheet on Codeforces"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Open Sheet on Codeforces ↗</span>
+                      </a>
+                    )}
+
+                    {taskCount > 0 && (
+                      <button
+                        onClick={() => toggleExpand(sheet.id)}
+                        className="p-1.5 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
+                        title={isExpanded ? "Collapse problems" : "Expand problems"}
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="w-4 h-4" />
+                        ) : (
+                          <ChevronDown className="w-4 h-4" />
+                        )}
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Expanded Problems */}
-                {isExpanded && (
-                  <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
-                    {taskCount === 0 ? (
-                      <p className="text-xs text-muted-foreground italic py-1">
-                        No Codeforces problems assigned to this sheet yet.
-                      </p>
-                    ) : (
-                      <div className="grid gap-1.5">
-                        {sheet.tasks?.map((task, idx) => (
-                          <div
-                            key={task.id || idx}
-                            className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-mono text-gray-400 text-[11px] w-4">
-                                {idx + 1}.
-                              </span>
-                              <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
-                                {task.title}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              {task.rating && (
-                                <Badge variant="secondary" className="text-[10px] font-mono font-bold">
-                                  ★ {task.rating}
-                                </Badge>
-                              )}
-                              <a
-                                href={task.problemUrl}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-blue-200 dark:border-blue-900/60 font-bold"
-                              >
-                                <span>Codeforces</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                {/* Display Codeforces Sheet URL bar */}
+                {cfSheetUrl && (
+                  <div className="px-3.5 py-1.5 bg-gray-50 dark:bg-zinc-800/60 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-[11px] font-mono text-gray-600 dark:text-gray-400">
+                    <div className="flex items-center gap-1.5 truncate">
+                      <span className="text-gray-400 shrink-0 font-bold">CF Sheet Link:</span>
+                      <a
+                        href={cfSheetUrl}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="text-purple-600 dark:text-purple-400 hover:underline truncate"
+                      >
+                        {cfSheetUrl}
+                      </a>
+                    </div>
+                    {taskCount > 0 && (
+                      <span className="text-gray-400 shrink-0 ml-2">
+                        {taskCount} problems tracked
+                      </span>
                     )}
+                  </div>
+                )}
+
+                {/* Expanded Problems */}
+                {isExpanded && taskCount > 0 && (
+                  <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
+                    <div className="grid gap-1.5">
+                      {sheet.tasks?.map((task, idx) => (
+                        <div
+                          key={task.id || idx}
+                          className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-gray-400 text-[11px] w-4">
+                              {idx + 1}.
+                            </span>
+                            <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                              {task.title}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {task.rating && (
+                              <Badge variant="secondary" className="text-[10px] font-mono font-bold">
+                                ★ {task.rating}
+                              </Badge>
+                            )}
+                            <a
+                              href={task.problemUrl}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-blue-200 dark:border-blue-900/60 font-bold"
+                            >
+                              <span>Codeforces</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

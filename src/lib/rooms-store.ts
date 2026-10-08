@@ -3,9 +3,9 @@
 
 export interface TrainingRoomRecord {
   id: string;
-  name: string; // e.g. "Room 101 (Lab A)"
-  roomNumber: string; // "101"
-  building: string; // e.g. "Main Building - Floor 1"
+  name: string; // e.g. "Room 101 (Lab A)" or "Online Lab - Google Meet"
+  roomNumber: string; // "101" or "Online"
+  building: string; // e.g. "Main Building - Floor 1" or "Online (Google Meet / Discord)"
   days: string; // e.g. "Sun & Tue"
   hours: string; // e.g. "4:00 PM - 6:00 PM"
   assignedGroupId: string; // Squad ID or name
@@ -13,6 +13,9 @@ export interface TrainingRoomRecord {
   coachName: string; // e.g. "Eng. Ahmed Maher"
   capacity: number; // e.g. 40
   notes?: string;
+  isOnline?: boolean;
+  meetingUrl?: string; // e.g. "https://meet.google.com/xyz"
+  meetingPlatform?: string; // "Google Meet", "Discord", "Zoom"
   createdAt: string;
 }
 
@@ -28,7 +31,25 @@ export const DEFAULT_TRAINING_ROOMS: TrainingRoomRecord[] = [
     assignedGroupName: "Beginners (Level 0)",
     coachName: "Eng. Ahmed Maher",
     capacity: 40,
+    isOnline: false,
     notes: "C++ Syntax, Fast I/O, Basic Math & Problem Solving Fundamentals.",
+    createdAt: "2026-10-01T10:00:00Z",
+  },
+  {
+    id: "room_online_1",
+    name: "Online Session (Google Meet)",
+    roomNumber: "Online",
+    building: "🌐 Virtual Lab (Google Meet)",
+    days: "Friday & Saturday",
+    hours: "8:00 PM - 10:00 PM",
+    assignedGroupId: "squad_all",
+    assignedGroupName: "All Levels (Online Mashup)",
+    coachName: "Eng. Ahmed Maher & Team Coaches",
+    capacity: 100,
+    isOnline: true,
+    meetingUrl: "https://meet.google.com/icpc-aswan-live",
+    meetingPlatform: "Google Meet",
+    notes: "Weekly Online Problem Solving & Mashup Contest Discussion.",
     createdAt: "2026-10-01T10:00:00Z",
   },
   {
@@ -42,6 +63,7 @@ export const DEFAULT_TRAINING_ROOMS: TrainingRoomRecord[] = [
     assignedGroupName: "Level 0.5 (Accelerated)",
     coachName: "Eng. Omar Taha & Amr Aswan",
     capacity: 35,
+    isOnline: false,
     notes: "STL Sets, Maps, Frequency Counting, Prefix Sums & Number Theory.",
     createdAt: "2026-10-01T10:00:00Z",
   },
@@ -56,6 +78,7 @@ export const DEFAULT_TRAINING_ROOMS: TrainingRoomRecord[] = [
     assignedGroupName: "Intermediate (Level 1)",
     coachName: "Eng. Sarah Nabil & Ziad El-Sayed",
     capacity: 35,
+    isOnline: false,
     notes: "Binary Search on Answer, Monotonicity, Two Pointers & Graph BFS/DFS.",
     createdAt: "2026-10-01T10:00:00Z",
   },
