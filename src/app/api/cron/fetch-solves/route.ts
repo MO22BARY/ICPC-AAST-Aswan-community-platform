@@ -64,14 +64,26 @@ export async function GET(request: NextRequest) {
           const match = cfHandles.find((h) => h.handle.toLowerCase() === info.handle.toLowerCase());
           if (!match) return Promise.resolve();
           summary.ratingsUpdated++;
-          return prisma.platformHandle.update({
-            where: { id: match.id },
-            data: {
-              currentRating: info.rating ?? null,
-              maxRating: info.maxRating ?? null,
-              lastSyncedAt: new Date(),
-            },
-          });
+          return Promise.all([
+            prisma.platformHandle.update({
+              where: { id: match.id },
+              data: {
+                currentRating: info.rating ?? null,
+                maxRating: info.maxRating ?? null,
+                lastSyncedAt: new Date(),
+              },
+            }),
+            prisma.user.update({
+              where: { id: match.userId },
+              data: {
+                cfRating: info.rating ?? null,
+                cfRank: info.rank ?? null,
+                ...(info.avatar || info.titlePhoto
+                  ? { cfAvatar: info.avatar || info.titlePhoto }
+                  : {}),
+              },
+            }),
+          ]);
         })
       );
     } catch (err) {

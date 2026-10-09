@@ -1,7 +1,7 @@
 # ICPC AAST Aswan Community Platform
 
 <p align="center">
-  <img src="/images/221.png" alt="ICPC AAST Aswan Logo" width="130" height="130" />
+  <img src="/images/221.jpeg" alt="ICPC AAST Aswan Logo" width="130" height="130" />
 </p>
 
 <p align="center">

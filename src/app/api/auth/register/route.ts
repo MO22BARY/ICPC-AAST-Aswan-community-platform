@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
         role: "TRAINEE",
         ...(handle
           ? {
+              cfHandle: handle,
               platformHandles: {
                 create: {
                   platform: "CODEFORCES",

@@ -11,7 +11,8 @@
     "postinstall": "prisma generate",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "prisma db seed",
+    "db:check": "node --env-file=.env scripts/verify-neon.js",
     "db:studio": "prisma studio"
   },
   "dependencies": {

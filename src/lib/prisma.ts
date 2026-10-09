@@ -969,6 +969,10 @@ function createModelHandler(modelName: string) {
   };
 }
 
+const globalForPrisma = globalThis as unknown as {
+  prismaClient: PrismaClient | undefined;
+};
+
 let realPrismaClient: PrismaClient | null = null;
 let prismaInitError: unknown = null;
 
@@ -984,9 +988,12 @@ const isLocalhostDummyUrl = Boolean(
 
 if (process.env.DATABASE_URL && !isLocalhostDummyUrl) {
   try {
-    realPrismaClient = new PrismaClient({
-      log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-    });
+    if (!globalForPrisma.prismaClient) {
+      globalForPrisma.prismaClient = new PrismaClient({
+        log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+      });
+    }
+    realPrismaClient = globalForPrisma.prismaClient;
   } catch (e) {
     // A configured-but-broken database must NOT silently degrade into the mock
     // store — every subsequent operation would report fake success.

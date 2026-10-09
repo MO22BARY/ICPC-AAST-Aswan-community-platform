@@ -67,6 +67,20 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    const avatar =
+      info.avatar ||
+      info.titlePhoto ||
+      `https://api.dicebear.com/7.x/bottts/svg?seed=${parsed.data.handle}`;
+    await prisma.user.update({
+      where: { id: session.user.id },
+      data: {
+        cfHandle: parsed.data.handle,
+        cfRating: info.rating ?? null,
+        cfRank: info.rank ?? null,
+        cfAvatar: avatar,
+      },
+    });
+
     // Immediately backfill this user's solved-problem history so the dashboard
     // (Rating Chart / Total Solved / Consistency Heatmap) isn't empty until the
     // next daily cron run (up to 24h later on the Hobby plan). Best-effort: if
