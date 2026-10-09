@@ -390,7 +390,10 @@ export function AdminLearningHubManager() {
               Back to Edit Mode
             </button>
           </div>
-          <LearningHubCard />
+          <LearningHubCard
+            currentLevel={selectedLevel === "all" ? 0 : selectedLevel}
+            showLevelSelector={true}
+          />
         </div>
       ) : (
         /* Management Cards List */

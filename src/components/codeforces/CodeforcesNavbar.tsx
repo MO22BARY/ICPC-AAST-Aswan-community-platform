@@ -109,19 +109,14 @@ export function CodeforcesNavbar({
           {/* Theme switcher */}
           <button
             onClick={toggleTheme}
-            className="flex items-center gap-1 px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 hover:border-blue-500 transition-colors cursor-pointer"
+            className="p-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 hover:border-blue-500 transition-colors cursor-pointer flex items-center justify-center"
             title="Toggle between Classic Light & Dark Edition"
+            aria-label="Toggle theme"
           >
             {theme === "classic" ? (
-              <>
-                <Moon className="w-3.5 h-3.5 text-blue-600" />
-                <span className="font-medium">Dark Mode</span>
-              </>
+              <Moon className="w-3.5 h-3.5 text-blue-600" />
             ) : (
-              <>
-                <Sun className="w-3.5 h-3.5 text-amber-500" />
-                <span className="font-medium">Classic CF</span>
-              </>
+              <Sun className="w-3.5 h-3.5 text-amber-500" />
             )}
           </button>
 

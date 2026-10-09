@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
+import { INITIAL_MASTER_TRAINEES } from "@/lib/master-plan-data";
 
 export default async function TraineeDashboardPage() {
   const session = await getServerSession(authOptions);
@@ -55,6 +56,25 @@ export default async function TraineeDashboardPage() {
   for (const s of submissions) {
     const key = s.solvedAt.toISOString().slice(0, 10);
     activityByDate[key] = (activityByDate[key] ?? 0) + 1;
+  }
+
+  const traineeRecord = INITIAL_MASTER_TRAINEES.find(
+    (t) =>
+      t.id === userId ||
+      (user?.email && t.email.toLowerCase() === user.email.toLowerCase()) ||
+      (handle?.handle && t.cfHandle.toLowerCase() === handle.handle.toLowerCase())
+  );
+
+  let traineeLevel = traineeRecord?.level ?? 0;
+  const groupName = user?.squad?.name || traineeRecord?.group || "Beginners (Level 0)";
+  if (user?.squad?.name) {
+    if (user.squad.name.includes("0.5")) {
+      traineeLevel = 0.5;
+    } else if (user.squad.name.includes("Level 1") || user.squad.name.toLowerCase().includes("intermediate")) {
+      traineeLevel = 1;
+    } else if (user.squad.name.includes("Level 0") || user.squad.name.toLowerCase().includes("beginner")) {
+      traineeLevel = 0;
+    }
   }
 
   return (
@@ -171,6 +191,8 @@ export default async function TraineeDashboardPage() {
         activityByDate={activityByDate}
         recentSolves={submissions}
         initialTab="activity"
+        currentLevel={traineeLevel}
+        groupName={groupName}
       />
     </div>
   );
