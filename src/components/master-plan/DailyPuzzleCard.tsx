@@ -10,6 +10,7 @@ import {
 } from "@/lib/master-plan-data";
 import {
   getTodayDailyPuzzle,
+  useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
 import {
   Sparkles,
@@ -23,6 +24,7 @@ import {
   ShieldAlert,
   ExternalLink,
   Settings,
+  Radio,
 } from "lucide-react";
 
 interface DailyPuzzleCardProps {
@@ -37,18 +39,10 @@ export function DailyPuzzleCard({
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
 
-  const [puzzle, setPuzzle] = useState<MasterDailyPuzzle>(getTodayDailyPuzzle);
+  const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
   const [cairoTimeRemaining, setCairoTimeRemaining] = useState<string>("");
-
-  useEffect(() => {
-    const handleUpdate = () => {
-      setPuzzle(getTodayDailyPuzzle());
-    };
-    window.addEventListener("aswan_puzzle_changed", handleUpdate);
-    return () => window.removeEventListener("aswan_puzzle_changed", handleUpdate);
-  }, []);
 
   const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
 

@@ -20,7 +20,14 @@ import {
   Search,
   Filter,
   CheckCheck,
+  Radio,
 } from "lucide-react";
+import {
+  subscribeSquads,
+  subscribeAttendanceSession,
+  saveAttendanceRealtime,
+  RealtimeSquad,
+} from "@/lib/realtime-service";
 
 export interface TraineeAttendanceStatus {
   present: boolean;
@@ -59,6 +66,19 @@ export function InstructorAttendance({
   const [dbSquads, setDbSquads] = useState<{ id: string; name: string }[]>([]);
   const [dbTrainees, setDbTrainees] = useState<DisplayTrainee[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isFirestoreConnected, setIsFirestoreConnected] = useState(true);
+
+  // Subscribe to live Firestore squads
+  useEffect(() => {
+    const unsubSquads = subscribeSquads((liveSquads) => {
+      if (liveSquads && liveSquads.length > 0) {
+        setDbSquads(liveSquads.map((s) => ({ id: s.id, name: s.name })));
+      }
+      setIsFirestoreConnected(true);
+    });
+
+    return () => unsubSquads();
+  }, []);
 
   // Fetch real squads and users from API
   useEffect(() => {
@@ -158,6 +178,23 @@ export function InstructorAttendance({
 
   // 3. Trainee Status Map (traineeId -> { present, activeInSession })
   const [statusMap, setStatusMap] = useState<Record<string, TraineeAttendanceStatus>>({});
+
+  const sessionId = sessions[0]?.id || `session_${new Date().toISOString().split("T")[0]}`;
+  const sessionTitle = sessions[0]?.title || `Training Session - ${new Date().toLocaleDateString("en-GB")}`;
+
+  // Subscribe to live Firestore attendance document
+  useEffect(() => {
+    const unsubAttendance = subscribeAttendanceSession(sessionId, (liveSession) => {
+      if (liveSession && liveSession.statusMap) {
+        setStatusMap((prev) => ({
+          ...prev,
+          ...liveSession.statusMap,
+        }));
+      }
+    });
+
+    return () => unsubAttendance();
+  }, [sessionId]);
 
   // Initialize status map when active trainees change
   useEffect(() => {
@@ -313,6 +350,23 @@ export function InstructorAttendance({
 
       await Promise.all(promises);
 
+      // Realtime sync session to Firestore database
+      saveAttendanceRealtime({
+        id: sessionId,
+        sessionId,
+        sessionTitle,
+        groupId: selectedGroupId,
+        date: new Date().toISOString().split("T")[0],
+        statusMap,
+        metrics: {
+          present: presentCount,
+          active: activeCount,
+          absent: absentCount,
+        },
+      }).catch((err) => {
+        console.warn("Firestore realtime sync note for attendance:", err);
+      });
+
       // Notify parent if provided
       if (onUpdateAttendance) {
         const newTransactions: MasterXpTransaction[] = [];
@@ -367,6 +421,10 @@ export function InstructorAttendance({
               <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100">
                 كشف حضور وتفاعل الجلسة (Session Attendance)
               </h1>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Live Sync
+              </span>
             </div>
             <p className="text-gray-500 dark:text-gray-400 text-xs">
               حدد حضور المتدرب للجلسة (<strong>✓ حضر +30 XP</strong>) وتفاعله أثناء الشرح (<strong>⚡ متفاعل +5 XP</strong>).

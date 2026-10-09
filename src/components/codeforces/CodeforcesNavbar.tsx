@@ -107,6 +107,15 @@ export function CodeforcesNavbar({
             <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "12:00:00 UTC"}</span>
           </div>
 
+          {/* Live Real-time Database Sync Badge */}
+          <div
+            className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
+            title="Real-time synchronized with Firestore live database"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="font-semibold">Live DB Sync</span>
+          </div>
+
           {/* Theme switcher */}
           <button
             onClick={toggleTheme}

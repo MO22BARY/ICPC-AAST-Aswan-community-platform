@@ -1,6 +1,13 @@
 // src/lib/announcements-store.ts
 "use client";
 
+import { useEffect, useState } from "react";
+import {
+  subscribeAnnouncements,
+  publishAnnouncementRealtime,
+  deleteAnnouncementRealtime,
+} from "./realtime-service";
+
 export interface CommunityAnnouncement {
   id: string;
   title: string;
@@ -69,10 +76,10 @@ export function getStoredAnnouncements(): CommunityAnnouncement[] {
   }
 }
 
-export function saveStoredAnnouncements(announcements: CommunityAnnouncement[]): void {
+export function saveStoredAnnouncements(list: CommunityAnnouncement[]): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(announcements));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
     window.dispatchEvent(new Event("aswan_announcements_changed"));
   } catch (err) {
     console.error("Failed to save announcements:", err);
@@ -80,16 +87,23 @@ export function saveStoredAnnouncements(announcements: CommunityAnnouncement[]):
 }
 
 export function addStoredAnnouncement(
-  data: Omit<CommunityAnnouncement, "id" | "date">
+  announcement: Omit<CommunityAnnouncement, "id" | "date">
 ): CommunityAnnouncement {
   const current = getStoredAnnouncements();
   const newAnn: CommunityAnnouncement = {
-    ...data,
+    ...announcement,
     id: `ann_${Date.now()}`,
-    date: new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" }),
+    date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
   };
-  const updated = [newAnn, ...current];
-  saveStoredAnnouncements(updated);
+  saveStoredAnnouncements([newAnn, ...current]);
+  publishAnnouncementRealtime({
+    id: newAnn.id,
+    title: newAnn.title,
+    content: newAnn.content,
+    author: newAnn.author,
+    priority: newAnn.isPinned ? "URGENT" : "NORMAL",
+    createdAt: new Date().toISOString(),
+  }).catch(() => {});
   return newAnn;
 }
 
@@ -100,10 +114,58 @@ export function updateStoredAnnouncement(
   const current = getStoredAnnouncements();
   const updated = current.map((a) => (a.id === id ? { ...a, ...updates } : a));
   saveStoredAnnouncements(updated);
+  const target = updated.find((a) => a.id === id);
+  if (target) {
+    publishAnnouncementRealtime({
+      id: target.id,
+      title: target.title,
+      content: target.content,
+      author: target.author,
+      priority: target.isPinned ? "URGENT" : "NORMAL",
+      createdAt: new Date().toISOString(),
+    }).catch(() => {});
+  }
 }
 
 export function deleteStoredAnnouncement(id: string): void {
   const current = getStoredAnnouncements();
   const updated = current.filter((a) => a.id !== id);
   saveStoredAnnouncements(updated);
+  deleteAnnouncementRealtime(id).catch(() => {});
+}
+
+export function useRealtimeAnnouncements() {
+  const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>(getStoredAnnouncements);
+  const [isSyncing, setIsSyncing] = useState(true);
+
+  useEffect(() => {
+    const unsub = subscribeAnnouncements((live) => {
+      if (live && live.length > 0) {
+        const mapped: CommunityAnnouncement[] = live.map((a) => ({
+          id: a.id,
+          title: a.title,
+          content: a.content,
+          author: a.author,
+          category: "ANNOUNCEMENT",
+          date: new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          isPinned: a.priority === "URGENT",
+        }));
+        setAnnouncements(mapped);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+        } catch {}
+      }
+      setIsSyncing(false);
+    }, () => setIsSyncing(false));
+
+    const handleLocal = () => setAnnouncements(getStoredAnnouncements());
+    window.addEventListener("aswan_announcements_changed", handleLocal);
+
+    return () => {
+      unsub();
+      window.removeEventListener("aswan_announcements_changed", handleLocal);
+    };
+  }, []);
+
+  return { announcements, isSyncing };
 }

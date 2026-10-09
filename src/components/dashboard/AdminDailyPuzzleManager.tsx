@@ -9,6 +9,7 @@ import {
 import {
   getTodayDailyPuzzle,
   saveTodayDailyPuzzle,
+  useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
 import {
   Sparkles,
@@ -22,10 +23,11 @@ import {
   BookOpen,
   HelpCircle,
   Eye,
+  Radio,
 } from "lucide-react";
 
 export function AdminDailyPuzzleManager() {
-  const [puzzle, setPuzzle] = useState<MasterDailyPuzzle>(getTodayDailyPuzzle);
+  const { puzzle, isRealtimeSyncing, savePuzzle } = useRealtimeDailyPuzzle();
   const [isEditing, setIsEditing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -40,13 +42,17 @@ export function AdminDailyPuzzleManager() {
   const [xpReward, setXpReward] = useState(puzzle.xpReward || 15);
 
   useEffect(() => {
-    const handleUpdate = () => {
-      const updated = getTodayDailyPuzzle();
-      setPuzzle(updated);
-    };
-    window.addEventListener("aswan_puzzle_changed", handleUpdate);
-    return () => window.removeEventListener("aswan_puzzle_changed", handleUpdate);
-  }, []);
+    if (!isEditing) {
+      setTitle(puzzle.title);
+      setCategory(puzzle.category);
+      setQuestion(puzzle.question);
+      setCodeSnippet(puzzle.codeSnippet || "");
+      setOptions(puzzle.options);
+      setCorrectAnswer(puzzle.correctAnswer);
+      setExplanation(puzzle.explanation);
+      setXpReward(puzzle.xpReward || 15);
+    }
+  }, [puzzle, isEditing]);
 
   const handleOpenEdit = () => {
     setTitle(puzzle.title);
@@ -60,7 +66,7 @@ export function AdminDailyPuzzleManager() {
     setIsEditing(true);
   };
 
-  const handleSavePuzzle = (e: React.FormEvent) => {
+  const handleSavePuzzle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !question.trim()) return;
 
@@ -77,20 +83,18 @@ export function AdminDailyPuzzleManager() {
       xpReward: Number(xpReward) || 15,
     };
 
-    saveTodayDailyPuzzle(updatedPuzzle);
-    setPuzzle(updatedPuzzle);
+    await savePuzzle(updatedPuzzle);
     setIsEditing(false);
-    setFeedback("Today's Daily Puzzle updated successfully! Trainees can now solve it on the platform.");
+    setFeedback("Today's Daily Challenge synced live to Firestore! Trainees can now solve it in real-time.");
     setTimeout(() => setFeedback(null), 4000);
   };
 
-  const handleResetDefault = () => {
+  const handleResetDefault = async () => {
     if (confirm("Reset Today's Daily Puzzle to the standard ICPC bug-hunt challenge?")) {
       const defaultPuz = INITIAL_MASTER_PUZZLES[0];
-      saveTodayDailyPuzzle(defaultPuz);
-      setPuzzle(defaultPuz);
+      await savePuzzle(defaultPuz);
       setIsEditing(false);
-      setFeedback("Daily Puzzle reset to standard challenge.");
+      setFeedback("Daily Puzzle reset to standard challenge and synced live.");
       setTimeout(() => setFeedback(null), 3000);
     }
   };
