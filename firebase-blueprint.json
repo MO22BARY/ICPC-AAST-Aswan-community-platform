@@ -274,6 +274,74 @@
         }
       },
       "required": ["id", "title", "content"]
+    },
+    "trainingRoom": {
+      "title": "Training Room",
+      "description": "Physical lab or virtual room schedule and capacity",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "roomNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "building": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "days": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "hours": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "assignedGroupId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedGroupName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "coachName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "capacity": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "isOnline": {
+          "type": "boolean"
+        },
+        "meetingUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "meetingPlatform": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "name"]
     }
   },
   "firestore": {
@@ -304,6 +372,10 @@
     "/announcements/{announcementId}": {
       "schema": "announcement",
       "description": "Live community announcements"
+    },
+    "/training_rooms/{roomId}": {
+      "schema": "trainingRoom",
+      "description": "Training lab rooms and virtual session links"
     }
   }
 }

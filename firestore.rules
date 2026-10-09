@@ -82,6 +82,14 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isValidId(announcementId);
     }
 
+    // Training Rooms & Lab Sessions
+    match /training_rooms/{roomId} {
+      allow read: if true;
+      allow create: if isSignedIn() && isValidId(roomId);
+      allow update: if isSignedIn() && isValidId(roomId);
+      allow delete: if isSignedIn() && isValidId(roomId);
+    }
+
     // Admins list
     match /admins/{adminId} {
       allow read: if isSignedIn();
