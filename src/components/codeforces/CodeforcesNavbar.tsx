@@ -48,7 +48,7 @@ export function CodeforcesNavbar({
       case "MY_DASHBOARD":
         return "/trainee";
       case "ATTENDANCE":
-        return "/?tab=attendance";
+        return "/admin/attendance";
       case "DAILY_PUZZLE":
         return "/?tab=daily_puzzle";
       case "SETTINGS":
@@ -74,7 +74,7 @@ export function CodeforcesNavbar({
           { id: "HOME", label: "HOME" },
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "COMMUNITY_SETTINGS", label: "COMMUNITY SETTINGS", href: "/admin" },
-          { id: "ATTENDANCE", label: "ATTENDANCE" },
+          { id: "ATTENDANCE", label: "ATTENDANCE", href: "/admin/attendance" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]
       : [

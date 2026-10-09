@@ -59,8 +59,10 @@ export function CodeforcesApp() {
       window.location.href = "/settings";
       return;
     }
-    if (tab === "ATTENDANCE" && session?.user?.role !== "ADMIN") {
-      // Trainees and guests cannot access attendance
+    if (tab === "ATTENDANCE") {
+      if (session?.user?.role === "ADMIN") {
+        window.location.href = "/admin/attendance";
+      }
       return;
     }
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {

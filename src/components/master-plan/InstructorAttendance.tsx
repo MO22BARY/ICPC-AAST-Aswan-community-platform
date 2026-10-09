@@ -19,10 +19,8 @@ import {
   X,
   Search,
   Filter,
-  CheckCheck,
   RotateCcw,
   Plus,
-  Radio,
   Clock,
 } from "lucide-react";
 import {
@@ -32,7 +30,7 @@ import {
   saveSquadRealtime,
   RealtimeSquad,
 } from "@/lib/realtime-service";
-import { formatServerTime, getServerTimeDate } from "@/lib/server-time";
+import { getServerTimeDate } from "@/lib/server-time";
 
 export interface TraineeAttendanceStatus {
   present: boolean;
@@ -192,7 +190,7 @@ export function InstructorAttendance({
 
   const [sessionDate, setSessionDate] = useState<string>(todayUtc3Date);
   const [sessionTitle, setSessionTitle] = useState<string>(
-    sessions[0]?.title || `الجلسة التدريبية - Training Session (${todayUtc3Date})`
+    sessions[0]?.title || `Training Session (${todayUtc3Date})`
   );
 
   const sessionId = useMemo(() => {
@@ -238,7 +236,6 @@ export function InstructorAttendance({
         ...prev,
         [traineeId]: {
           present: nextPresent,
-          // If turning off presence, active is also turned off
           activeInSession: nextPresent ? current.activeInSession : false,
         },
       };
@@ -253,7 +250,6 @@ export function InstructorAttendance({
       return {
         ...prev,
         [traineeId]: {
-          // If activating, trainee must also be marked present
           present: nextActive ? true : current.present,
           activeInSession: nextActive,
         },
@@ -338,7 +334,7 @@ export function InstructorAttendance({
       const newSquad: RealtimeSquad = {
         id,
         name: trimmed,
-        description: `Group created by admin`,
+        description: `Training cohort created by instructor`,
         level: trimmed,
         sessionMode: "PHYSICAL",
         memberCount: 0,
@@ -452,11 +448,11 @@ export function InstructorAttendance({
       }
 
       setSavedNotification(
-        `✓ تم حفظ كشف الحضور بنجاح! (${presentCount} حضروا • ${activeCount} متفاعلين). تم تسجيل وتحديث نقاط الـ XP مباشرة في قاعدة البيانات.`
+        `Attendance saved successfully! (${presentCount} Present • ${activeCount} Active). XP rewards recorded directly to the database.`
       );
     } catch (err) {
       console.error("Save attendance error:", err);
-      setSavedNotification("✓ تم حفظ الحضور محلياً وقاعدة البيانات بنجاح!");
+      setSavedNotification("Attendance saved locally and synchronized with database.");
     } finally {
       setIsSaving(false);
     }
@@ -471,18 +467,18 @@ export function InstructorAttendance({
             <div className="flex flex-wrap items-center gap-2">
               <Calendar className="w-5 h-5 text-blue-600 dark:text-sky-400" />
               <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100">
-                كشف الحضور والتفاعل (Attendance &amp; Participation)
+                Attendance &amp; Participation Manager
               </h2>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Live Cloud Sync (Firestore)
+                Live Cloud Sync
               </span>
             </div>
 
             {/* Inline editable session title and date */}
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-1.5">
-                <span className="text-gray-500 font-medium">اسم الجلسة:</span>
+                <span className="text-gray-500 font-medium">Session Title:</span>
                 <input
                   type="text"
                   value={sessionTitle}
@@ -494,7 +490,7 @@ export function InstructorAttendance({
               <div className="flex items-center gap-1.5">
                 <span className="text-gray-500 font-medium flex items-center gap-1">
                   <Clock className="w-3.5 h-3.5 text-blue-500" />
-                  التاريخ (UTC+3):
+                  Date (UTC+3):
                 </span>
                 <input
                   type="date"
@@ -510,22 +506,22 @@ export function InstructorAttendance({
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 font-mono text-xs">
               <div className="text-center px-1">
-                <div className="text-[10px] text-gray-400 font-sans">الإجمالي</div>
+                <div className="text-[10px] text-gray-400 font-sans">Total</div>
                 <div className="font-bold text-gray-700 dark:text-gray-300">{activeTraineesList.length}</div>
               </div>
               <span className="text-gray-300 dark:text-zinc-600">|</span>
               <div className="text-center px-1">
-                <div className="text-[10px] text-emerald-600 font-sans">حضر</div>
+                <div className="text-[10px] text-emerald-600 font-sans">Present</div>
                 <div className="font-bold text-emerald-600 dark:text-emerald-400">{presentCount}</div>
               </div>
               <span className="text-gray-300 dark:text-zinc-600">|</span>
               <div className="text-center px-1">
-                <div className="text-[10px] text-amber-600 font-sans">متفاعل</div>
+                <div className="text-[10px] text-amber-600 font-sans">Active</div>
                 <div className="font-bold text-amber-600 dark:text-amber-400">{activeCount}</div>
               </div>
               <span className="text-gray-300 dark:text-zinc-600">|</span>
               <div className="text-center px-1">
-                <div className="text-[10px] text-gray-400 font-sans">غائب</div>
+                <div className="text-[10px] text-gray-400 font-sans">Absent</div>
                 <div className="font-bold text-gray-500">{absentCount}</div>
               </div>
             </div>
@@ -540,7 +536,7 @@ export function InstructorAttendance({
               ) : (
                 <Save className="w-4 h-4" />
               )}
-              <span>حفظ كشف الحضور (Save)</span>
+              <span>Save Attendance</span>
             </button>
           </div>
         </div>
@@ -564,12 +560,12 @@ export function InstructorAttendance({
 
       {/* 2. Simplified Controls: Only Custom Groups & Search & Fast Bulk Actions */}
       <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-3.5 space-y-3">
-        {/* Row 1: Groups Filter Pills (Custom Admin Groups Only: Level 1, Level 2, etc.) */}
+        {/* Row 1: Groups Filter Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5 text-xs mr-1">
               <Filter className="w-3.5 h-3.5 text-blue-600" />
-              <span>فلترة الجروبات:</span>
+              <span>Filter by Group:</span>
             </span>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -582,7 +578,7 @@ export function InstructorAttendance({
                     : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700"
                 }`}
               >
-                كل المتدربين ({activeTraineesList.length})
+                All Trainees ({activeTraineesList.length})
               </button>
 
               {availableGroups.map((g) => (
@@ -618,7 +614,7 @@ export function InstructorAttendance({
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-blue-600 dark:text-sky-400 border border-gray-200 dark:border-zinc-700 text-xs font-bold cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ أضف جروب جديد</span>
+            <span>+ Add New Group</span>
           </button>
         </div>
 
@@ -629,7 +625,7 @@ export function InstructorAttendance({
             <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5 pointer-events-none" />
             <input
               type="text"
-              placeholder="ابحث بالاسم أو هاندل Codeforces..."
+              placeholder="Search trainee by name, handle, or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-1 focus:ring-blue-500"
@@ -644,7 +640,7 @@ export function InstructorAttendance({
               className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer shadow-2xs flex items-center gap-1"
             >
               <Check className="w-3.5 h-3.5 stroke-[3]" />
-              <span>✓ تحضير الكل (+30 XP)</span>
+              <span>✓ Mark All Present (+30 XP)</span>
             </button>
 
             <button
@@ -653,7 +649,7 @@ export function InstructorAttendance({
               className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs cursor-pointer shadow-2xs flex items-center gap-1"
             >
               <Zap className="w-3.5 h-3.5 fill-slate-950" />
-              <span>⚡ تفاعل وحضور الكل (+35 XP)</span>
+              <span>⚡ Mark All Active (+35 XP)</span>
             </button>
 
             <button
@@ -662,7 +658,7 @@ export function InstructorAttendance({
               className="px-2.5 py-1.5 rounded-lg bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 border border-gray-200 dark:border-zinc-700 text-gray-600 dark:text-gray-400 text-xs font-semibold cursor-pointer flex items-center gap-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>إلغاء التحديد</span>
+              <span>Reset Selection</span>
             </button>
           </div>
         </div>
@@ -675,11 +671,11 @@ export function InstructorAttendance({
             <thead>
               <tr className="bg-gray-50 dark:bg-zinc-800/80 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-zinc-800 font-bold">
                 <th className="py-3 px-3 w-10 text-center font-mono">#</th>
-                <th className="py-3 px-4">المتدرب (Trainee)</th>
-                <th className="py-3 px-3">الجروب (Group)</th>
-                <th className="py-3 px-3 text-center w-40">حضور الجلسة (Attendance)</th>
-                <th className="py-3 px-3 text-center w-40">تفاعل في الجلسة (Active)</th>
-                <th className="py-3 px-4 text-center w-52">الحالة والنقاط (Status &amp; XP)</th>
+                <th className="py-3 px-4">Trainee</th>
+                <th className="py-3 px-3">Group</th>
+                <th className="py-3 px-3 text-center w-44">Session Attendance (+30 XP)</th>
+                <th className="py-3 px-3 text-center w-44">Active Engagement (+5 XP)</th>
+                <th className="py-3 px-4 text-center w-52">Status &amp; Earned XP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
@@ -687,8 +683,8 @@ export function InstructorAttendance({
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-gray-400 dark:text-gray-500 text-xs">
                     {isLoadingData
-                      ? "جاري تحميل قائمة المتدربين..."
-                      : "لا يوجد متدربين مطابقين للبحث أو للجروب المختار."}
+                      ? "Loading trainees list..."
+                      : "No trainees found matching the search or selected group filter."}
                   </td>
                 </tr>
               ) : (
@@ -733,7 +729,7 @@ export function InstructorAttendance({
                         </span>
                       </td>
 
-                      {/* Attendance Toggle Button (✓ حضر) */}
+                      {/* Attendance Toggle Button */}
                       <td className="py-3.5 px-3 text-center">
                         <button
                           type="button"
@@ -743,14 +739,14 @@ export function InstructorAttendance({
                               ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold"
                               : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-emerald-400"
                           }`}
-                          title="انقر لتسجيل حضور المتدرب (+30 XP)"
+                          title="Click to toggle session attendance (+30 XP)"
                         >
                           <Check className={`w-4 h-4 ${isPresent ? "stroke-[3]" : "opacity-40"}`} />
-                          <span>{isPresent ? "✓ حضر (+30 XP)" : "حضر"}</span>
+                          <span>{isPresent ? "✓ Present (+30 XP)" : "Mark Present"}</span>
                         </button>
                       </td>
 
-                      {/* Active in Session Toggle Button (⚡ متفاعل) */}
+                      {/* Active in Session Toggle Button */}
                       <td className="py-3.5 px-3 text-center">
                         <button
                           type="button"
@@ -760,10 +756,10 @@ export function InstructorAttendance({
                               ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs font-extrabold"
                               : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"
                           }`}
-                          title="انقر لتسجيل تفاعل ومشاركة المتدرب (+5 XP)"
+                          title="Click to toggle active participation (+5 XP)"
                         >
                           <Zap className={`w-4 h-4 ${isActive ? "fill-slate-950" : "text-amber-500 opacity-50"}`} />
-                          <span>{isActive ? "⚡ متفاعل (+5 XP)" : "متفاعل"}</span>
+                          <span>{isActive ? "⚡ Active (+5 XP)" : "Mark Active"}</span>
                         </button>
                       </td>
 
@@ -772,16 +768,16 @@ export function InstructorAttendance({
                         {isBoth ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-bold text-[11px] bg-gradient-to-r from-emerald-100 to-amber-100 dark:from-emerald-950/60 dark:to-amber-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800 shadow-2xs">
                             <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
-                            <span>حضر + متفاعل (+35 XP)</span>
+                            <span>Present + Active (+35 XP)</span>
                           </span>
                         ) : isPresent ? (
                           <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full font-bold text-[11px] bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            <span>حضر (+30 XP)</span>
+                            <span>Present (+30 XP)</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center px-3 py-1 rounded-full text-[11px] text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-zinc-800/40 border border-gray-200 dark:border-zinc-700/60 font-medium">
-                            غائب (0 XP)
+                            Absent (0 XP)
                           </span>
                         )}
                       </td>
@@ -796,10 +792,10 @@ export function InstructorAttendance({
         {/* Footer Summary with Action */}
         <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 border-t border-gray-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="text-gray-600 dark:text-gray-300 font-medium">
-            عرض {filteredTrainees.length} متدرب •{" "}
-            <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} حاضر</strong> •{" "}
-            <strong className="text-amber-600 dark:text-amber-400">{activeCount} متفاعل</strong> •{" "}
-            <span className="text-gray-400">{absentCount} غائب</span>
+            Showing {filteredTrainees.length} trainees •{" "}
+            <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
+            <strong className="text-amber-600 dark:text-amber-400">{activeCount} Active</strong> •{" "}
+            <span className="text-gray-400">{absentCount} Absent</span>
           </div>
 
           <button
@@ -808,7 +804,7 @@ export function InstructorAttendance({
             className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>حفظ كشف الحضور الآن</span>
+            <span>Save Attendance Now</span>
           </button>
         </div>
       </div>
@@ -820,7 +816,7 @@ export function InstructorAttendance({
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
                 <Users className="w-4 h-4 text-blue-600" />
-                <span>إضافة جروب تدريبي جديد</span>
+                <span>Add New Training Group</span>
               </h3>
               <button
                 type="button"
@@ -834,12 +830,12 @@ export function InstructorAttendance({
             <form onSubmit={handleQuickCreateGroup} className="space-y-3">
               <div>
                 <label className="block text-[11px] font-semibold text-gray-700 dark:text-gray-300 mb-1">
-                  اسم الجروب (مثال: Level 1، Level 2، Level 3):
+                  Group Name (e.g., Level 1, Level 2, Level 3):
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="مثال: Level 1"
+                  placeholder="e.g., Level 1"
                   value={newGroupNameInput}
                   onChange={(e) => setNewGroupNameInput(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
@@ -853,7 +849,7 @@ export function InstructorAttendance({
                   onClick={() => setIsAddGroupModalOpen(false)}
                   className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 text-xs font-semibold cursor-pointer"
                 >
-                  إلغاء
+                  Cancel
                 </button>
                 <button
                   type="submit"
@@ -861,7 +857,7 @@ export function InstructorAttendance({
                   className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-2xs"
                 >
                   {isCreatingGroupLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>إنشاء الجروب</span>
+                  <span>Create Group</span>
                 </button>
               </div>
             </form>

@@ -19,6 +19,7 @@ export function DashboardShell({
   const { theme } = useCFTheme();
 
   const getActiveTab = (): NavTab => {
+    if (pathname.startsWith("/admin/attendance")) return "ATTENDANCE";
     if (pathname.startsWith("/admin")) return "COMMUNITY_SETTINGS";
     if (pathname.startsWith("/trainee")) return "MY_DASHBOARD";
     if (pathname.startsWith("/settings")) return "SETTINGS";
