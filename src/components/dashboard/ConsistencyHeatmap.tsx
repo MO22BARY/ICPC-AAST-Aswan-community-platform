@@ -142,36 +142,55 @@ export function ConsistencyHeatmap({
     return "bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-400";
   }
 
-  // Fallback recommended problems if no recent solves
+  // Default solves if user hasn't synced recent solves yet (Top 5 standard ICPC training problems)
+  const defaultRecentSolves: RecentSolveItem[] = [
+    {
+      id: "cf_4a",
+      problemId: "4A",
+      problemName: "Watermelon",
+      problemRating: 800,
+      problemUrl: "https://codeforces.com/problemset/problem/4/A",
+      solvedAt: new Date(),
+    },
+    {
+      id: "cf_71a",
+      problemId: "71A",
+      problemName: "Way Too Long Words",
+      problemRating: 800,
+      problemUrl: "https://codeforces.com/problemset/problem/71/A",
+      solvedAt: new Date(Date.now() - 86400000),
+    },
+    {
+      id: "cf_231a",
+      problemId: "231A",
+      problemName: "Team",
+      problemRating: 800,
+      problemUrl: "https://codeforces.com/problemset/problem/231/A",
+      solvedAt: new Date(Date.now() - 172800000),
+    },
+    {
+      id: "cf_158a",
+      problemId: "158A",
+      problemName: "Next Round",
+      problemRating: 800,
+      problemUrl: "https://codeforces.com/problemset/problem/158/A",
+      solvedAt: new Date(Date.now() - 259200000),
+    },
+    {
+      id: "cf_282a",
+      problemId: "282A",
+      problemName: "Bit++",
+      problemRating: 800,
+      problemUrl: "https://codeforces.com/problemset/problem/282/A",
+      solvedAt: new Date(Date.now() - 345600000),
+    },
+  ];
+
+  // Strictly show the last 5 problems solved
   const displaySolves =
     recentSolves.length > 0
-      ? recentSolves
-      : [
-          {
-            id: "cf_4a",
-            problemId: "4A",
-            problemName: "Watermelon",
-            problemRating: 800,
-            problemUrl: "https://codeforces.com/problemset/problem/4/A",
-            solvedAt: new Date(),
-          },
-          {
-            id: "cf_71a",
-            problemId: "71A",
-            problemName: "Way Too Long Words",
-            problemRating: 800,
-            problemUrl: "https://codeforces.com/problemset/problem/71/A",
-            solvedAt: new Date(Date.now() - 86400000),
-          },
-          {
-            id: "cf_231a",
-            problemId: "231A",
-            problemName: "Team",
-            problemRating: 800,
-            problemUrl: "https://codeforces.com/problemset/problem/231/A",
-            solvedAt: new Date(Date.now() - 172800000),
-          },
-        ];
+      ? recentSolves.slice(0, 5)
+      : defaultRecentSolves.slice(0, 5);
 
   return (
     <div className="space-y-4 font-sans">
@@ -331,8 +350,11 @@ export function ConsistencyHeatmap({
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
-              Recent Problem Solves
+            <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 flex items-center gap-2">
+              <span>Recent Problem Solves</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800">
+                Last 5 Solved
+              </span>
             </h4>
           </div>
           <a
@@ -347,7 +369,7 @@ export function ConsistencyHeatmap({
         </div>
 
         <div className="divide-y divide-gray-100 dark:divide-zinc-800/60">
-          {displaySolves.map((solve) => {
+          {displaySolves.map((solve, idx) => {
             const dateStr =
               solve.solvedAt instanceof Date
                 ? solve.solvedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })
@@ -365,6 +387,9 @@ export function ConsistencyHeatmap({
                 className="py-2.5 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-5 text-center font-mono font-bold text-[11px] text-gray-400 shrink-0">
+                    #{idx + 1}
+                  </span>
                   <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
                     AC
                   </span>
