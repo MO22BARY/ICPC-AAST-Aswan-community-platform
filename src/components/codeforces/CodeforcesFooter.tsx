@@ -34,7 +34,7 @@ export function CodeforcesFooter() {
             &copy; 2026 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
           <div className="text-gray-400 text-[10px] font-mono">
-            Server time: UTC+2 (Cairo Time) &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
+            Server time: UTC+3 &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
           </div>
         </div>
 

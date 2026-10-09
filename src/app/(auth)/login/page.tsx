@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn, useSession } from "next-auth/react";
+import { formatServerTime } from "@/lib/server-time";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
@@ -34,8 +35,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      setServerTime(now.toISOString().substring(11, 19) + " UTC");
+      setServerTime(formatServerTime(new Date()));
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
@@ -158,7 +158,7 @@ export default function LoginPage() {
             <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 font-mono">
               <span>Server time:</span>
               <span className="font-semibold text-gray-700 dark:text-gray-300">
-                {serverTime || "12:00:00 UTC"}
+                {serverTime || "12:00:00 UTC+3"}
               </span>
             </div>
 

@@ -133,7 +133,7 @@ export default async function AdminCommunitySettingsPage() {
           </Button>
 
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
-            <Link href="/?tab=attendance" className="flex items-center gap-1.5">
+            <Link href="/admin?tab=attendance" className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
               <span>Attendance (الحضور)</span>
             </Link>

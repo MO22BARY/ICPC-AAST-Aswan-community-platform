@@ -12,6 +12,7 @@ import {
   getTodayDailyPuzzle,
   useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
+import { getTimeUntilUtc3Midnight } from "@/lib/server-time";
 import {
   Sparkles,
   Clock,
@@ -42,33 +43,19 @@ export function DailyPuzzleCard({
   const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
-  const [cairoTimeRemaining, setCairoTimeRemaining] = useState<string>("");
+  const [utc3TimeRemaining, setUtc3TimeRemaining] = useState<string>("");
 
   const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
 
-  // Cairo midnight countdown calculation
+  // UTC+3 midnight countdown calculation
   useEffect(() => {
-    const calculateCairoCountdown = () => {
-      const now = new Date();
-      // Cairo standard UTC+2
-      const cairoOffsetMs = 2 * 60 * 60 * 1000;
-      const cairoTime = new Date(now.getTime() + cairoOffsetMs);
-
-      // Next Cairo midnight
-      const nextCairoMidnight = new Date(cairoTime);
-      nextCairoMidnight.setUTCHours(24, 0, 0, 0);
-
-      const diffMs = nextCairoMidnight.getTime() - cairoTime.getTime();
-      const hours = Math.floor(diffMs / (1000 * 60 * 60));
-      const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-      const seconds = Math.floor((diffMs % (1000 * 60)) / 1000);
-
-      const pad = (n: number) => n.toString().padStart(2, "0");
-      setCairoTimeRemaining(`${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`);
+    const calculateCountdown = () => {
+      const { formatted } = getTimeUntilUtc3Midnight(new Date());
+      setUtc3TimeRemaining(formatted);
     };
 
-    calculateCairoCountdown();
-    const interval = setInterval(calculateCairoCountdown, 1000);
+    calculateCountdown();
+    const interval = setInterval(calculateCountdown, 1000);
     return () => clearInterval(interval);
   }, []);
 
@@ -167,11 +154,11 @@ export function DailyPuzzleCard({
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
-            {/* Countdown to Cairo midnight */}
+            {/* Countdown to UTC+3 midnight */}
             <div className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
               <Clock className="w-3.5 h-3.5 text-blue-600" />
-              <span>Resets in:</span>
-              <strong className="text-gray-800 dark:text-gray-200">{cairoTimeRemaining}</strong>
+              <span>Resets in (UTC+3):</span>
+              <strong className="text-gray-800 dark:text-gray-200">{utc3TimeRemaining}</strong>
             </div>
 
             <span className="font-extrabold text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded border border-green-500/20">

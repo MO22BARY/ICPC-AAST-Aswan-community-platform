@@ -18,6 +18,8 @@ export type NavTab =
   | "SETTINGS"
   | "VERIFY_HANDLE";
 
+import { formatServerTime } from "@/lib/server-time";
+
 interface CodeforcesNavbarProps {
   activeTab: NavTab;
   onTabChange?: (tab: NavTab) => void;
@@ -58,10 +60,7 @@ export function CodeforcesNavbar({
 
   useEffect(() => {
     const updateTime = () => {
-      const now = new Date();
-      setServerTime(
-        now.toISOString().substring(11, 19) + " UTC"
-      );
+      setServerTime(formatServerTime(new Date()));
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
@@ -104,7 +103,7 @@ export function CodeforcesNavbar({
           {/* Server Time Display (Authentic CF style) */}
           <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
             <span>Server time:</span>
-            <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "12:00:00 UTC"}</span>
+            <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "12:00:00 UTC+3"}</span>
           </div>
 
           {/* Theme switcher */}
