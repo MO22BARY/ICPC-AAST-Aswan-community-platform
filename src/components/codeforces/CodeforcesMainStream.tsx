@@ -292,7 +292,9 @@ export function CodeforcesMainStream({
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
                 Community Training Groups & Labs
               </h3>
-              <span className="text-[11px] font-mono text-gray-400">3 Active Rooms</span>
+              <span className="text-[11px] font-mono text-gray-400">
+                3 Active Rooms
+              </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">

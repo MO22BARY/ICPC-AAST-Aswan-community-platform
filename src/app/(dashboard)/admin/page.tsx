@@ -62,9 +62,11 @@ export default async function AdminCommunitySettingsPage() {
     memberCount: s._count.members,
   }));
 
-  // Prepare trainees list for attendance and group assignments
+  // Prepare trainees list for attendance and group assignments (excluding admins)
   const defaultGroupName = squads.length > 0 ? squads[0].name : "General";
-  const dbTrainees: TraineeMasterRecord[] = users.map((u) => {
+  const dbTrainees: TraineeMasterRecord[] = users
+    .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
+    .map((u) => {
     const groupName = u.squad?.name || defaultGroupName;
     return {
       id: u.id,

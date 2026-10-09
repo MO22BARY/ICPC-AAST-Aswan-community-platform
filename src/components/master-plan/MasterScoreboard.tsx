@@ -27,9 +27,16 @@ export function MasterScoreboard({
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
 
-  // Filter and sort trainees strictly by XP — nothing else
+  // Filter and sort trainees strictly by XP — exclude admins
   const sortedTrainees = useMemo(() => {
-    let list = [...trainees];
+    // Strictly exclude any admin or super admin from the scoreboard
+    let list = trainees.filter((t) => {
+      const roleStr = String(t.role || "").toUpperCase();
+      if (roleStr === "ADMIN" || roleStr === "SUPER_ADMIN") return false;
+      if (t.email?.toLowerCase().includes("admin")) return false;
+      if (t.cfHandle?.toLowerCase().includes("admin")) return false;
+      return true;
+    });
 
     // Filter by group if selected
     if (groupFilter !== "all") {
@@ -70,13 +77,13 @@ export function MasterScoreboard({
           </div>
           <div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              Scoreboard
+              Community Standings
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono font-medium">
                 Ranked by XP
               </span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Community standings calculated purely by XP earned
+              Live standings based purely on completed tasks, consistency streaks, and verified solves.
             </p>
           </div>
         </div>
@@ -185,7 +192,7 @@ export function MasterScoreboard({
           <div className="relative flex-1 max-w-sm">
             <input
               type="text"
-              placeholder="Search by name or handle..."
+              placeholder="Search by name or CF handle..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-amber-500 focus:border-amber-500 font-mono placeholder:text-slate-400"
@@ -202,9 +209,9 @@ export function MasterScoreboard({
               className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-medium focus:outline-hidden focus:ring-1 focus:ring-amber-500"
             >
               <option value="all">All Groups</option>
-              <option value="Beginners">Beginners (Level 0)</option>
+              <option value="Beginners">Beginners</option>
               <option value="0.5">Level 0.5 (Accelerated)</option>
-              <option value="Intermediate">Intermediate (Level 1)</option>
+              <option value="Intermediate">Intermediate</option>
             </select>
           </div>
         </div>

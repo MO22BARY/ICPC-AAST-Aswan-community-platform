@@ -1,6 +1,14 @@
 // src/lib/rooms-store.ts
 "use client";
 
+import { useEffect, useState } from "react";
+import {
+  subscribeTrainingRooms,
+  saveTrainingRoomRealtime,
+  deleteTrainingRoomRealtime,
+  RealtimeTrainingRoom,
+} from "./realtime-service";
+
 export interface TrainingRoomRecord {
   id: string;
   name: string; // e.g. "Room 101 (Lab A)" or "Online Lab - Google Meet"
@@ -122,6 +130,23 @@ export function addStoredTrainingRoom(
   };
   const updated = [...current, newRoom];
   saveStoredTrainingRooms(updated);
+  saveTrainingRoomRealtime({
+    id: newRoom.id,
+    name: newRoom.name,
+    roomNumber: newRoom.roomNumber,
+    building: newRoom.building,
+    days: newRoom.days,
+    hours: newRoom.hours,
+    assignedGroupId: newRoom.assignedGroupId,
+    assignedGroupName: newRoom.assignedGroupName,
+    coachName: newRoom.coachName,
+    capacity: newRoom.capacity,
+    notes: newRoom.notes,
+    isOnline: newRoom.isOnline,
+    meetingUrl: newRoom.meetingUrl,
+    meetingPlatform: newRoom.meetingPlatform,
+    createdAt: newRoom.createdAt,
+  }).catch(() => {});
   return newRoom;
 }
 
@@ -132,10 +157,79 @@ export function updateStoredTrainingRoom(
   const current = getStoredTrainingRooms();
   const updated = current.map((r) => (r.id === id ? { ...r, ...updates } : r));
   saveStoredTrainingRooms(updated);
+  const target = updated.find((r) => r.id === id);
+  if (target) {
+    saveTrainingRoomRealtime({
+      id: target.id,
+      name: target.name,
+      roomNumber: target.roomNumber,
+      building: target.building,
+      days: target.days,
+      hours: target.hours,
+      assignedGroupId: target.assignedGroupId,
+      assignedGroupName: target.assignedGroupName,
+      coachName: target.coachName,
+      capacity: target.capacity,
+      notes: target.notes,
+      isOnline: target.isOnline,
+      meetingUrl: target.meetingUrl,
+      meetingPlatform: target.meetingPlatform,
+      createdAt: target.createdAt,
+    }).catch(() => {});
+  }
 }
 
 export function deleteStoredTrainingRoom(id: string): void {
   const current = getStoredTrainingRooms();
   const updated = current.filter((r) => r.id !== id);
   saveStoredTrainingRooms(updated);
+  deleteTrainingRoomRealtime(id).catch(() => {});
 }
+
+export function useRealtimeTrainingRooms() {
+  const [rooms, setRooms] = useState<TrainingRoomRecord[]>(getStoredTrainingRooms);
+  const [isSyncing, setIsSyncing] = useState(true);
+
+  useEffect(() => {
+    const unsub = subscribeTrainingRooms(
+      (live) => {
+        if (live && live.length > 0) {
+          const mapped: TrainingRoomRecord[] = live.map((r) => ({
+            id: r.id,
+            name: r.name,
+            roomNumber: r.roomNumber || r.name.split(" ")[1] || "Lab",
+            building: r.building || "AASTMT Aswan Campus",
+            days: r.days || "Sun & Tue",
+            hours: r.hours || "4:00 PM - 6:00 PM",
+            assignedGroupId: r.assignedGroupId || "squad",
+            assignedGroupName: r.assignedGroupName || "All Levels",
+            coachName: r.coachName || "Coach",
+            capacity: r.capacity || 30,
+            notes: r.notes,
+            isOnline: r.isOnline,
+            meetingUrl: r.meetingUrl,
+            meetingPlatform: r.meetingPlatform,
+            createdAt: r.createdAt || new Date().toISOString(),
+          }));
+          setRooms(mapped);
+          try {
+            localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(mapped));
+          } catch {}
+        }
+        setIsSyncing(false);
+      },
+      () => setIsSyncing(false)
+    );
+
+    const handleLocal = () => setRooms(getStoredTrainingRooms());
+    window.addEventListener("aswan_rooms_changed", handleLocal);
+
+    return () => {
+      unsub();
+      window.removeEventListener("aswan_rooms_changed", handleLocal);
+    };
+  }, []);
+
+  return { rooms, isSyncing };
+}
+

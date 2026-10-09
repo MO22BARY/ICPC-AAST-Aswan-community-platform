@@ -1,10 +1,10 @@
 // src/components/dashboard/AdminAnnouncementsManager.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   CommunityAnnouncement,
-  getStoredAnnouncements,
+  useRealtimeAnnouncements,
   addStoredAnnouncement,
   updateStoredAnnouncement,
   deleteStoredAnnouncement,
@@ -17,10 +17,11 @@ import {
   Edit2,
   CheckCircle2,
   X,
+  Radio,
 } from "lucide-react";
 
 export function AdminAnnouncementsManager() {
-  const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
+  const { announcements, isSyncing } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -33,17 +34,6 @@ export function AdminAnnouncementsManager() {
   const [isPinned, setIsPinned] = useState(false);
   const [actionLabel, setActionLabel] = useState("");
   const [actionTab, setActionTab] = useState("");
-
-  const refresh = () => {
-    setAnnouncements(getStoredAnnouncements());
-  };
-
-  useEffect(() => {
-    refresh();
-    const handleUpdate = () => refresh();
-    window.addEventListener("aswan_announcements_changed", handleUpdate);
-    return () => window.removeEventListener("aswan_announcements_changed", handleUpdate);
-  }, []);
 
   const handleStartCreate = () => {
     setEditingId(null);
@@ -99,21 +89,18 @@ export function AdminAnnouncementsManager() {
 
     setIsCreating(false);
     setEditingId(null);
-    refresh();
     setTimeout(() => setFeedback(null), 3000);
   };
 
   const handleDelete = (id: string, annTitle: string) => {
     if (!confirm(`Delete announcement "${annTitle}"?`)) return;
     deleteStoredAnnouncement(id);
-    refresh();
     setFeedback("Announcement removed.");
     setTimeout(() => setFeedback(null), 2500);
   };
 
   const handleTogglePin = (ann: CommunityAnnouncement) => {
     updateStoredAnnouncement(ann.id, { isPinned: !ann.isPinned });
-    refresh();
   };
 
   return (
@@ -125,6 +112,10 @@ export function AdminAnnouncementsManager() {
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
             Announcements ({announcements.length})
           </h2>
+          <span className="flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+            <Radio className="w-2.5 h-2.5 animate-pulse" />
+            <span>Live DB Sync</span>
+          </span>
         </div>
 
         {!isCreating && (

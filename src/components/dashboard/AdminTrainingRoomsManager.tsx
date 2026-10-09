@@ -1,10 +1,10 @@
 // src/components/dashboard/AdminTrainingRoomsManager.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   TrainingRoomRecord,
-  getStoredTrainingRooms,
+  useRealtimeTrainingRooms,
   addStoredTrainingRoom,
   deleteStoredTrainingRoom,
   updateStoredTrainingRoom,
@@ -28,6 +28,7 @@ import {
   Globe,
   Video,
   ExternalLink,
+  Radio,
 } from "lucide-react";
 
 interface AdminTrainingRoomsManagerProps {
@@ -39,7 +40,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const [rooms, setRooms] = useState<TrainingRoomRecord[]>([]);
+  const { rooms, isSyncing } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
@@ -63,17 +64,6 @@ export function AdminTrainingRoomsManager({
   const [attendeeMap, setAttendeeMap] = useState<Record<string, { present: boolean; active: boolean }>>({});
   const [feedback, setFeedback] = useState<string | null>(null);
   const [isCommitting, setIsCommitting] = useState(false);
-
-  const refreshRooms = () => {
-    setRooms(getStoredTrainingRooms());
-  };
-
-  useEffect(() => {
-    refreshRooms();
-    const handleUpdate = () => refreshRooms();
-    window.addEventListener("aswan_rooms_changed", handleUpdate);
-    return () => window.removeEventListener("aswan_rooms_changed", handleUpdate);
-  }, []);
 
   // Set default group when opening create form
   const handleOpenCreate = () => {
@@ -149,14 +139,12 @@ export function AdminTrainingRoomsManager({
 
     setIsCreatingRoom(false);
     setEditingRoomId(null);
-    refreshRooms();
     setTimeout(() => setFeedback(null), 3500);
   };
 
   const handleDeleteRoom = (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
     deleteStoredTrainingRoom(id);
-    refreshRooms();
     setFeedback(`Room "${name}" removed.`);
     setTimeout(() => setFeedback(null), 2500);
   };
@@ -262,6 +250,10 @@ export function AdminTrainingRoomsManager({
           <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
             Training Rooms &amp; Lab Sessions ({rooms.length})
           </h2>
+          <span className="flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+            <Radio className="w-2.5 h-2.5 animate-pulse" />
+            <span>Live DB Sync</span>
+          </span>
         </div>
 
         {!isCreatingRoom && !activeSessionRoom && (

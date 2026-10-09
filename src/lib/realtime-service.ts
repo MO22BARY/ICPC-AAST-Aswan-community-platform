@@ -439,3 +439,151 @@ export async function deleteAnnouncementRealtime(id: string): Promise<void> {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
+
+// ----------------------------------------------------
+// 6. TRAINING ROOMS & SESSIONS (Realtime Sync)
+// ----------------------------------------------------
+const ROOMS_COLLECTION = "training_rooms";
+
+export interface RealtimeTrainingRoom {
+  id: string;
+  name: string;
+  roomNumber: string;
+  building: string;
+  days: string;
+  hours: string;
+  assignedGroupId: string;
+  assignedGroupName: string;
+  coachName: string;
+  capacity: number;
+  notes?: string;
+  isOnline?: boolean;
+  meetingUrl?: string;
+  meetingPlatform?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const DEFAULT_ROOMS: RealtimeTrainingRoom[] = [
+  {
+    id: "room_101",
+    name: "Room 101 (Lab A)",
+    roomNumber: "101",
+    building: "AASTMT Aswan - Engineering Wing",
+    days: "Sun & Tue",
+    hours: "4:00 PM - 6:00 PM",
+    assignedGroupId: "squad_beg",
+    assignedGroupName: "Beginners (Level 0)",
+    coachName: "Eng. Ahmed Maher",
+    capacity: 40,
+    isOnline: false,
+    notes: "C++ Syntax, Fast I/O, Basic Math & Problem Solving Fundamentals.",
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "room_online_1",
+    name: "Online Session (Google Meet)",
+    roomNumber: "Online",
+    building: "🌐 Virtual Lab (Google Meet)",
+    days: "Friday & Saturday",
+    hours: "8:00 PM - 10:00 PM",
+    assignedGroupId: "squad_all",
+    assignedGroupName: "All Levels (Online Mashup)",
+    coachName: "Eng. Ahmed Maher & Team Coaches",
+    capacity: 100,
+    isOnline: true,
+    meetingUrl: "https://meet.google.com/icpc-aswan-live",
+    meetingPlatform: "Google Meet",
+    notes: "Weekly Online Problem Solving & Mashup Contest Discussion.",
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "room_102",
+    name: "Room 102 (Lab B)",
+    roomNumber: "102",
+    building: "AASTMT Aswan - Engineering Wing",
+    days: "Mon & Wed",
+    hours: "4:00 PM - 6:00 PM",
+    assignedGroupId: "squad_acc",
+    assignedGroupName: "Level 0.5 (Accelerated)",
+    coachName: "Eng. Ziad El-Sayed",
+    capacity: 35,
+    isOnline: false,
+    notes: "STL, Frequency Arrays, Number Theory & Sorting Techniques.",
+    createdAt: new Date().toISOString(),
+  },
+  {
+    id: "room_201",
+    name: "Room 201 (Lab C)",
+    roomNumber: "201",
+    building: "AASTMT Aswan - Main Building",
+    days: "Mon & Thu",
+    hours: "6:00 PM - 8:30 PM",
+    assignedGroupId: "squad_int",
+    assignedGroupName: "Intermediate (Level 1)",
+    coachName: "Eng. Sarah Nabil",
+    capacity: 25,
+    isOnline: false,
+    notes: "Binary Search on Answer, Two Pointers, Graph Theory (BFS/DFS).",
+    createdAt: new Date().toISOString(),
+  },
+];
+
+export function subscribeTrainingRooms(
+  onUpdate: (rooms: RealtimeTrainingRoom[]) => void,
+  onError?: (err: any) => void
+) {
+  const colRef = collection(db, ROOMS_COLLECTION);
+  return onSnapshot(
+    colRef,
+    async (snapshot) => {
+      if (snapshot.empty) {
+        try {
+          for (const room of DEFAULT_ROOMS) {
+            await setDoc(doc(db, ROOMS_COLLECTION, room.id), room);
+          }
+        } catch {
+          // Ignore
+        }
+        onUpdate(DEFAULT_ROOMS);
+        return;
+      }
+      const list: RealtimeTrainingRoom[] = [];
+      snapshot.forEach((d) => {
+        list.push({ id: d.id, ...(d.data() as Omit<RealtimeTrainingRoom, "id">) });
+      });
+      onUpdate(list);
+    },
+    (err) => {
+      console.error("Firestore onSnapshot error for training rooms:", err);
+      onError?.(err);
+      handleFirestoreError(err, OperationType.GET, ROOMS_COLLECTION);
+    }
+  );
+}
+
+export async function saveTrainingRoomRealtime(room: RealtimeTrainingRoom): Promise<void> {
+  const path = `${ROOMS_COLLECTION}/${room.id}`;
+  try {
+    await setDoc(
+      doc(db, ROOMS_COLLECTION, room.id),
+      {
+        ...room,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteTrainingRoomRealtime(roomId: string): Promise<void> {
+  const path = `${ROOMS_COLLECTION}/${roomId}`;
+  try {
+    await deleteDoc(doc(db, ROOMS_COLLECTION, roomId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+

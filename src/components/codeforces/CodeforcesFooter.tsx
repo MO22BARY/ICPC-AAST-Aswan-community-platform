@@ -1,4 +1,6 @@
 // src/components/codeforces/CodeforcesFooter.tsx
+"use client";
+
 import React from "react";
 import Link from "next/link";
 import { AswanEmblem } from "@/components/common/AswanEmblem";

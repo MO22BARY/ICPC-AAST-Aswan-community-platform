@@ -99,21 +99,12 @@ export function CodeforcesNavbar({
           <CodeforcesBarsLogo />
         </div>
 
-        {/* Right: Controls (Language flags, Theme toggle, Search, Enter | Register) */}
+        {/* Right: Controls (Theme toggle, Search, Enter | Register) */}
         <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
           {/* Server Time Display (Authentic CF style) */}
           <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
             <span>Server time:</span>
             <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "12:00:00 UTC"}</span>
-          </div>
-
-          {/* Live Real-time Database Sync Badge */}
-          <div
-            className="hidden md:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300"
-            title="Real-time synchronized with Firestore live database"
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="font-semibold">Live DB Sync</span>
           </div>
 
           {/* Theme switcher */}
@@ -134,12 +125,6 @@ export function CodeforcesNavbar({
               </>
             )}
           </button>
-
-          {/* Language Flag Icons (CF signature) */}
-          <div className="hidden sm:flex items-center gap-1.5 text-base cursor-pointer" title="Switch Language">
-            <span title="English" className="opacity-90 hover:opacity-100 transition-opacity">🇬🇧</span>
-            <span title="Arabic (AAST Aswan)" className="opacity-90 hover:opacity-100 transition-opacity">🇪🇬</span>
-          </div>
 
           {/* Top Search Input */}
           <div className="relative w-32 sm:w-44">
@@ -178,17 +163,17 @@ export function CodeforcesNavbar({
                 </button>
               </div>
             ) : (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 font-bold">
                 <Link
                   href="/login"
-                  className="font-medium text-[#0000ee] dark:text-[#38bdf8] hover:underline"
+                  className="text-[#0000ee] dark:text-[#38bdf8] hover:underline"
                 >
                   Enter
                 </Link>
-                <span className="text-gray-400">|</span>
+                <span className="text-gray-400 font-normal">|</span>
                 <Link
                   href="/register"
-                  className="font-medium text-[#0000ee] dark:text-[#38bdf8] hover:underline"
+                  className="text-[#0000ee] dark:text-[#38bdf8] hover:underline"
                 >
                   Register
                 </Link>

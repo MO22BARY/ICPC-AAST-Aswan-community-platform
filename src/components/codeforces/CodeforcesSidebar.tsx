@@ -16,8 +16,12 @@ export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
   const { data: session } = useSession();
-  // Sort trainees strictly by XP descending (NO CF rating)
-  const topTrainees = [...INITIAL_MASTER_TRAINEES]
+  // Sort trainees strictly by XP descending (excluding admins)
+  const topTrainees = INITIAL_MASTER_TRAINEES
+    .filter((t) => {
+      const roleStr = String(t.role || "").toUpperCase();
+      return roleStr !== "ADMIN" && roleStr !== "SUPER_ADMIN" && !t.email?.toLowerCase().includes("admin");
+    })
     .sort((a, b) => b.totalXp - a.totalXp)
     .slice(0, 5);
 

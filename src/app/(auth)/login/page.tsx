@@ -203,7 +203,7 @@ export default function LoginPage() {
               SCOREBOARD
             </Link>
             <span className="text-blue-700 dark:text-sky-400 font-extrabold border-b-2 border-blue-600 py-1">
-              LOGIN INTO CODEFORCES
+              ENTER
             </span>
             <Link href="/register" className="hover:text-blue-600">
               REGISTRATION
@@ -220,7 +220,7 @@ export default function LoginPage() {
             <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-colors duration-300 ease-in-out">
               {/* Iconic Codeforces Header */}
               <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight flex items-center justify-between transition-colors duration-300 ease-in-out">
-                <span>→ Fill in the form to login into Codeforces</span>
+                <span>Login to Codeforces / ICPC Community</span>
                 <span className="text-[11px] font-mono text-gray-500">ICPC AAST Aswan</span>
               </div>
 
@@ -237,7 +237,7 @@ export default function LoginPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
                       <Sparkles className="w-3.5 h-3.5" />
-                      <span>Instant 1-Click Demo Login</span>
+                      <span>Quick Demo Accounts</span>
                     </div>
                     <span className="text-[10px] text-amber-700 dark:text-amber-400 font-mono">
                       Click any role to enter instantly
@@ -323,7 +323,7 @@ export default function LoginPage() {
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Handle / Email:
+                      Handle or Email:
                     </label>
                     <div className="sm:col-span-2">
                       <input
@@ -400,7 +400,7 @@ export default function LoginPage() {
                         href="/register"
                         className="text-[11px] text-blue-600 dark:text-sky-400 hover:underline"
                       >
-                        Register on Codeforces »
+                        Register now »
                       </Link>
                     </div>
                   </div>

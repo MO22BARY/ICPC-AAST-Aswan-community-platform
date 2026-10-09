@@ -22,8 +22,15 @@ export default async function TraineeDashboardPage() {
     }),
     prisma.submission.findMany({
       where: { userId },
-      orderBy: { solvedAt: "asc" },
-      select: { solvedAt: true, problemRating: true },
+      orderBy: { solvedAt: "desc" },
+      select: {
+        id: true,
+        problemId: true,
+        problemName: true,
+        problemUrl: true,
+        problemRating: true,
+        solvedAt: true,
+      },
     }),
     prisma.user
       .findMany({
@@ -159,10 +166,11 @@ export default async function TraineeDashboardPage() {
         </Card>
       </div>
 
-      {/* Trainee Interactive Workspace Tabs (Roadmap Sheets, Daily Challenge, Activity, Learning Hub) */}
+      {/* Trainee Interactive Workspace Tabs (Solve Activity, Learning Hub) */}
       <TraineeDashboardClient
         activityByDate={activityByDate}
-        initialTab="tasks"
+        recentSolves={submissions}
+        initialTab="activity"
       />
     </div>
   );
