@@ -3,9 +3,9 @@
 
 import React, { useState } from "react";
 import {
-  INITIAL_MASTER_MATERIALS,
+  useLearningMaterials,
   MasterMaterialWeek,
-} from "@/lib/master-plan-data";
+} from "@/lib/learning-materials-store";
 import {
   BookOpen,
   Video,
@@ -15,23 +15,88 @@ import {
   Code2,
   Sparkles,
   Layers,
+  CheckCircle2,
+  HelpCircle,
+  Check,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 export function LearningHubCard() {
-  const [selectedMaterialId, setSelectedMaterialId] = useState<string>(
-    INITIAL_MASTER_MATERIALS[0]?.id || "mat_l0_w1"
-  );
+  const { materials, isLoaded } = useLearningMaterials();
+
+  const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
   const [selectedLevel, setSelectedLevel] = useState<number | "all">("all");
 
-  const filteredMaterials = INITIAL_MASTER_MATERIALS.filter((m) => {
+  // MCQ state
+  const [selectedOption, setSelectedOption] = useState<string>("");
+  const [isSubmittingMcq, setIsSubmittingMcq] = useState(false);
+  const [mcqFeedback, setMcqFeedback] = useState<{
+    success: boolean;
+    message: string;
+  } | null>(null);
+
+  const filteredMaterials = materials.filter((m) => {
     if (selectedLevel === "all") return true;
     return m.level === selectedLevel;
   });
 
   const material: MasterMaterialWeek =
-    INITIAL_MASTER_MATERIALS.find((m) => m.id === selectedMaterialId) ||
+    materials.find((m) => m.id === selectedMaterialId) ||
     filteredMaterials[0] ||
-    INITIAL_MASTER_MATERIALS[0];
+    materials[0];
+
+  const handleSelectTopic = (id: string) => {
+    setSelectedMaterialId(id);
+    setSelectedOption("");
+    setMcqFeedback(null);
+  };
+
+  const handleCheckInSubmit = async () => {
+    if (!selectedOption || !material) return;
+    setIsSubmittingMcq(true);
+    setMcqFeedback(null);
+
+    try {
+      const res = await fetch("/api/material", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          materialId: material.id,
+          selectedOption,
+          fallbackMaterial: material,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMcqFeedback({
+          success: false,
+          message: data.error || "Failed to submit check-in.",
+        });
+      } else {
+        setMcqFeedback({
+          success: data.isCorrect,
+          message: data.message,
+        });
+      }
+    } catch (err: any) {
+      setMcqFeedback({
+        success: false,
+        message: err.message || "Network error submitting check-in.",
+      });
+    } finally {
+      setIsSubmittingMcq(false);
+    }
+  };
+
+  if (!material) {
+    return (
+      <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-xs text-gray-500">
+        No learning materials found.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 font-sans">
@@ -46,7 +111,7 @@ export function LearningHubCard() {
           </div>
           <div className="flex items-center gap-1.5 text-xs text-gray-500 font-mono">
             <Layers className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-            <span>{INITIAL_MASTER_MATERIALS.length} Topics Available</span>
+            <span>{materials.length} Topics Available</span>
           </div>
         </div>
 
@@ -58,7 +123,7 @@ export function LearningHubCard() {
               onClick={() => setSelectedLevel("all")}
               className={`px-2.5 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
                 selectedLevel === "all"
-                  ? "bg-blue-600 text-white"
+                  ? "bg-blue-600 text-white shadow-2xs"
                   : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-blue-500"
               }`}
             >
@@ -68,7 +133,7 @@ export function LearningHubCard() {
               onClick={() => setSelectedLevel(0)}
               className={`px-2.5 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
                 selectedLevel === 0
-                  ? "bg-blue-600 text-white"
+                  ? "bg-blue-600 text-white shadow-2xs"
                   : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-blue-500"
               }`}
             >
@@ -78,7 +143,7 @@ export function LearningHubCard() {
               onClick={() => setSelectedLevel(0.5)}
               className={`px-2.5 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
                 selectedLevel === 0.5
-                  ? "bg-blue-600 text-white"
+                  ? "bg-blue-600 text-white shadow-2xs"
                   : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-blue-500"
               }`}
             >
@@ -88,7 +153,7 @@ export function LearningHubCard() {
               onClick={() => setSelectedLevel(1)}
               className={`px-2.5 py-1 rounded text-xs font-bold transition-colors cursor-pointer ${
                 selectedLevel === 1
-                  ? "bg-blue-600 text-white"
+                  ? "bg-blue-600 text-white shadow-2xs"
                   : "bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-300 border border-gray-300 dark:border-zinc-700 hover:border-blue-500"
               }`}
             >
@@ -104,7 +169,7 @@ export function LearningHubCard() {
             return (
               <button
                 key={m.id}
-                onClick={() => setSelectedMaterialId(m.id)}
+                onClick={() => handleSelectTopic(m.id)}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium shrink-0 cursor-pointer transition-colors ${
                   isSelected
                     ? "bg-blue-600 text-white font-bold shadow-2xs"
@@ -127,6 +192,11 @@ export function LearningHubCard() {
               <span className="text-xs text-gray-500 font-mono">
                 Week {material.week} Training
               </span>
+              {material.xpReward && (
+                <span className="px-2 py-0.5 bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 rounded text-[10px] font-mono font-bold">
+                  +{material.xpReward} XP Check-in
+                </span>
+              )}
             </div>
             <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100">
               {material.topic}
@@ -142,7 +212,7 @@ export function LearningHubCard() {
               Learning Resources
             </h5>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {material.slidesUrl && (
+              {material.slidesUrl ? (
                 <a
                   href={material.slidesUrl}
                   target="_blank"
@@ -164,9 +234,14 @@ export function LearningHubCard() {
                   </div>
                   <ExternalLink className="w-4 h-4 text-amber-500 shrink-0" />
                 </a>
+              ) : (
+                <div className="p-3 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-gray-400" />
+                  <span>No lecture slides linked for this week yet.</span>
+                </div>
               )}
 
-              {material.recordUrl && (
+              {material.recordUrl ? (
                 <a
                   href={material.recordUrl}
                   target="_blank"
@@ -188,6 +263,11 @@ export function LearningHubCard() {
                   </div>
                   <ExternalLink className="w-4 h-4 text-red-500 shrink-0" />
                 </a>
+              ) : (
+                <div className="p-3 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-2">
+                  <Video className="w-4 h-4 text-gray-400" />
+                  <span>No video recording uploaded for this week yet.</span>
+                </div>
               )}
             </div>
           </div>
@@ -218,6 +298,89 @@ export function LearningHubCard() {
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {/* Interactive Weekly Check-in MCQ & XP */}
+          {material.mcqQuestion && (
+            <div className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/30 dark:bg-emerald-950/20 p-4 space-y-3.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Weekly Check-in Challenge (+{material.xpReward || 15} XP)</span>
+                </div>
+                <span className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-900/40 px-2 py-0.5 rounded">
+                  Verify Comprehension
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200">
+                {material.mcqQuestion}
+              </p>
+
+              {/* Options */}
+              <div className="space-y-2">
+                {material.mcqOptions?.map((opt, idx) => (
+                  <label
+                    key={idx}
+                    className={`flex items-start gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                      selectedOption === opt
+                        ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-900 dark:text-blue-100 font-semibold"
+                        : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-gray-300 hover:border-gray-400"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`mcq_${material.id}`}
+                      value={opt}
+                      checked={selectedOption === opt}
+                      onChange={() => setSelectedOption(opt)}
+                      className="mt-0.5 accent-blue-600"
+                    />
+                    <span className="leading-snug">{opt}</span>
+                  </label>
+                ))}
+              </div>
+
+              {/* Feedback Alert */}
+              {mcqFeedback && (
+                <div
+                  className={`p-3 rounded-lg border text-xs flex items-center gap-2 ${
+                    mcqFeedback.success
+                      ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-400 text-emerald-800 dark:text-emerald-200"
+                      : "bg-red-50 dark:bg-red-950/60 border-red-300 text-red-800 dark:text-red-200"
+                  }`}
+                >
+                  {mcqFeedback.success ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+                  )}
+                  <span>{mcqFeedback.message}</span>
+                </div>
+              )}
+
+              {/* Submit Button */}
+              <div className="flex items-center justify-end">
+                <Button
+                  onClick={handleCheckInSubmit}
+                  disabled={!selectedOption || isSubmittingMcq}
+                  size="sm"
+                  className="text-xs h-8 cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5"
+                >
+                  {isSubmittingMcq ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Checking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Verify &amp; Claim +{material.xpReward || 15} XP</span>
+                    </>
+                  )}
+                </Button>
               </div>
             </div>
           )}

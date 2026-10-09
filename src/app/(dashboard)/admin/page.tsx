@@ -4,12 +4,13 @@ import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
-import { Globe, Trophy, Calendar } from "lucide-react";
+import { Globe, Trophy, Calendar, BookOpen } from "lucide-react";
 import Link from "next/link";
 import {
   TraineeMasterRecord,
   INITIAL_MASTER_TRAINEES,
   INITIAL_TRAINING_GROUPS,
+  INITIAL_MASTER_MATERIALS,
   getRoomForGroup,
 } from "@/lib/master-plan-data";
 
@@ -120,6 +121,9 @@ export default async function AdminCommunitySettingsPage() {
             </Badge>
             <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
               {totalSheets} Sheets
+            </Badge>
+            <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
+              {INITIAL_MASTER_MATERIALS.length} Topics
             </Badge>
           </div>
         </div>

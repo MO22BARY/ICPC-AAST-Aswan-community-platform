@@ -29,8 +29,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Resolve the material (and its authoritative MCQ answer) server-side.
-    const material = INITIAL_MASTER_MATERIALS.find((m) => m.id === materialId);
+    // Resolve the material (and its authoritative MCQ answer) server-side or fallback.
+    let material = INITIAL_MASTER_MATERIALS.find((m) => m.id === materialId);
+    if (!material && body.fallbackMaterial && body.fallbackMaterial.id === materialId) {
+      material = body.fallbackMaterial;
+    }
     if (!material) {
       return NextResponse.json({ error: "Unknown learning material." }, { status: 404 });
     }
