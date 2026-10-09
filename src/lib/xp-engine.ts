@@ -147,9 +147,9 @@ export async function processSessionAttendance({
     ? XP_CONFIG.ATTENDANCE_BOOTCAMP
     : XP_CONFIG.ATTENDANCE_SESSION;
   const activeAmount = activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0;
-  const totalAmount = baseAmount + activeAmount;
+  const totalAmount = (present ? baseAmount : 0) + activeAmount;
 
-  if (present) {
+  if (present || activeInSession) {
     const alreadyAwarded = await findExistingAward(
       userId,
       isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
@@ -162,17 +162,17 @@ export async function processSessionAttendance({
       userId,
       amount: totalAmount,
       type: isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
-      reason: `Attendance: ${sessionTitle} [${sessionId}] (+${baseAmount} XP${
-        activeInSession ? " +5 XP Active" : ""
-      })`,
+      reason: `Attendance: ${sessionTitle} [${sessionId}] (${
+        present ? `+${baseAmount} XP Present` : ""
+      }${activeInSession ? `${present ? " " : ""}+5 XP Active` : ""})`,
     });
   } else {
     // Rollback
     return await executeXpTransaction({
       userId,
-      amount: -totalAmount,
+      amount: -baseAmount,
       type: "MANUAL_ADJUSTMENT",
-      reason: `Rollback: Marked absent for ${sessionTitle} [${sessionId}] (-${totalAmount} XP)`,
+      reason: `Rollback: Marked absent for ${sessionTitle} [${sessionId}] (-${baseAmount} XP)`,
     });
   }
 }

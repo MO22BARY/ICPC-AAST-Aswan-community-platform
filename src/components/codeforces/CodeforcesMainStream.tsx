@@ -75,6 +75,64 @@ export function CodeforcesMainStream({
     return () => window.removeEventListener("aswan_announcements_changed", handleUpdate);
   }, []);
 
+  // Synchronize real squads and trainees from database
+  useEffect(() => {
+    async function loadRealData() {
+      try {
+        const [squadsRes, usersRes] = await Promise.all([
+          fetch("/api/squads").then((r) => r.json()).catch(() => ({ squads: [] })),
+          fetch("/api/users").then((r) => r.json()).catch(() => ({ users: [] })),
+        ]);
+        if (squadsRes.squads && squadsRes.squads.length > 0) {
+          setGroups(
+            squadsRes.squads.map((s: any) => ({
+              id: s.id,
+              name: s.name,
+              room: "Main Lab",
+              description: s.description || "Training squad",
+              targetLevel: 0,
+            }))
+          );
+        }
+        if (usersRes.users && usersRes.users.length > 0) {
+          const mapped: TraineeMasterRecord[] = usersRes.users.map((u: any, idx: number) => {
+            const squadName = u.squad?.name || (squadsRes.squads?.[0]?.name || "General");
+            return {
+              id: u.id,
+              name: u.name || "Trainee",
+              email: u.email,
+              role: "TRAINEE",
+              squad: squadName,
+              group: squadName,
+              room: "Main Lab",
+              level: 0,
+              cfHandle: u.cfHandle || u.email?.split("@")[0] || `user_${idx}`,
+              cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
+              cfRating: 1200,
+              cfRank: "Newbie",
+              isVerified: true,
+              attendanceXp: 30,
+              sheetsXp: 20,
+              contestsXp: 10,
+              dailyPuzzleXp: 15,
+              learningHubXp: 10,
+              totalXp: 85,
+              sessionsAttended: 1,
+              sheetsCompleted: 1,
+              contestsJoined: 1,
+              puzzlesSolved: 1,
+              materialsChecked: 1,
+            };
+          });
+          setTrainees(mapped);
+        }
+      } catch (e) {
+        console.error("Failed to load real squads/users in MainStream", e);
+      }
+    }
+    loadRealData();
+  }, []);
+
   // Blog votes simulation
   const [blogVotes, setBlogVotes] = useState<Record<string, number>>({
     "blog-1": 94,

@@ -4,7 +4,7 @@ import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
-import { Globe, Trophy } from "lucide-react";
+import { Globe, Trophy, Calendar } from "lucide-react";
 import Link from "next/link";
 import {
   TraineeMasterRecord,
@@ -63,8 +63,9 @@ export default async function AdminCommunitySettingsPage() {
   }));
 
   // Prepare trainees list for attendance and group assignments
+  const defaultGroupName = squads.length > 0 ? squads[0].name : "General";
   const dbTrainees: TraineeMasterRecord[] = users.map((u) => {
-    const groupName = u.squad?.name || "Beginners (Level 0)";
+    const groupName = u.squad?.name || defaultGroupName;
     return {
       id: u.id,
       name: u.name,
@@ -92,10 +93,13 @@ export default async function AdminCommunitySettingsPage() {
     };
   });
 
-  const combinedTrainees = [
-    ...dbTrainees,
-    ...INITIAL_MASTER_TRAINEES.filter((mt) => !dbTrainees.some((dt) => dt.id === mt.id)),
-  ];
+  const customGroupsList = squads.map((s) => ({
+    id: s.id,
+    name: s.name,
+    room: "Main Lab",
+    description: s.description || "Training squad",
+    targetLevel: 0,
+  }));
 
   return (
     <div className="space-y-4 font-sans">
@@ -127,6 +131,13 @@ export default async function AdminCommunitySettingsPage() {
           </Button>
 
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+            <Link href="/?tab=attendance" className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <span>Attendance (الحضور)</span>
+            </Link>
+          </Button>
+
+          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
             <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
               <span>Scoreboard</span>
@@ -140,8 +151,8 @@ export default async function AdminCommunitySettingsPage() {
         users={users}
         squads={squads}
         squadOptions={squadOptions}
-        trainees={combinedTrainees}
-        groups={INITIAL_TRAINING_GROUPS}
+        trainees={dbTrainees}
+        groups={customGroupsList}
         sheets={sheets}
       />
     </div>
