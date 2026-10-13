@@ -973,6 +973,10 @@ const globalForPrisma = globalThis as unknown as {
   prismaClient: PrismaClient | undefined;
 };
 
+if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL) {
+  throw new Error("[prisma] DATABASE_URL is required in production.");
+}
+
 let realPrismaClient: PrismaClient | null = null;
 let prismaInitError: unknown = null;
 
@@ -981,6 +985,7 @@ let prismaInitError: unknown = null;
 // When this is detected, we gracefully use the in-memory store so authentication,
 // trainees, squads, sheets, and live tracking function out of the box.
 const isLocalhostDummyUrl = Boolean(
+  process.env.NODE_ENV !== "production" &&
   process.env.DATABASE_URL &&
     (process.env.DATABASE_URL.includes("localhost:5432") ||
       process.env.DATABASE_URL.includes("127.0.0.1:5432"))
@@ -1042,4 +1047,3 @@ const mockPrisma = new Proxy({} as PrismaClient, {
 // No database configured / sandbox environment -> in-memory store so the app runs smoothly.
 export const prisma: PrismaClient =
   realPrismaClient ?? (process.env.DATABASE_URL && !isLocalhostDummyUrl ? brokenPrisma : mockPrisma);
-

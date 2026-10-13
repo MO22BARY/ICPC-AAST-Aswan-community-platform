@@ -30,61 +30,29 @@ export const authOptions: NextAuthOptions = {
         let user: any = null;
 
         // 1. Direct email lookup
-        try {
-          user = await prisma.user.findUnique({
-            where: { email: identifier },
-          });
-        } catch {
-          // ignore
-        }
+        user = await prisma.user.findUnique({
+          where: { email: identifier },
+        });
 
         // 2. Lookup by username prefix (e.g. "admin" for admin@icpc-aast.com) or direct cfHandle
         if (!user && !identifier.includes("@")) {
-          try {
-            user = await prisma.user.findFirst({
-              where: {
-                OR: [
-                  { email: { startsWith: `${identifier}@`, mode: "insensitive" } },
-                  { cfHandle: { equals: rawQuery, mode: "insensitive" } },
-                ],
-              },
-            });
-          } catch {
-            try {
-              user = await prisma.user.findFirst({
-                where: {
-                  OR: [
-                    { email: { startsWith: `${identifier}@` } },
-                    { cfHandle: rawQuery },
-                  ],
-                },
-              });
-            } catch {
-              // ignore
-            }
-          }
+          user = await prisma.user.findFirst({
+            where: {
+              OR: [
+                { email: { startsWith: `${identifier}@`, mode: "insensitive" } },
+                { cfHandle: { equals: rawQuery, mode: "insensitive" } },
+              ],
+            },
+          });
         }
 
         // 3. Platform handle lookup (e.g. Codeforces handle "tourist", "mona_cp")
         if (!user) {
-          try {
-            const ph = await prisma.platformHandle.findFirst({
-              where: { handle: { equals: rawQuery, mode: "insensitive" } },
-            });
-            if (ph?.userId) {
-              user = await prisma.user.findUnique({ where: { id: ph.userId } });
-            }
-          } catch {
-            try {
-              const ph = await prisma.platformHandle.findFirst({
-                where: { handle: rawQuery },
-              });
-              if (ph?.userId) {
-                user = await prisma.user.findUnique({ where: { id: ph.userId } });
-              }
-            } catch {
-              // ignore
-            }
+          const ph = await prisma.platformHandle.findFirst({
+            where: { handle: { equals: rawQuery, mode: "insensitive" } },
+          });
+          if (ph?.userId) {
+            user = await prisma.user.findUnique({ where: { id: ph.userId } });
           }
         }
 

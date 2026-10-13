@@ -112,14 +112,24 @@ export function resetStoredMaterials(): MasterMaterialWeek[] {
  * React hook to access and synchronize learning materials across components.
  */
 export function useLearningMaterials() {
-  const [materials, setMaterials] = useState<MasterMaterialWeek[]>(INITIAL_MASTER_MATERIALS);
+  const [materials, setMaterials] = useState<MasterMaterialWeek[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    // Initial hydration
-    const loaded = getStoredMaterials();
-    setMaterials(loaded);
-    setIsLoaded(true);
+    let cancelled = false;
+    fetch("/api/materials")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Failed to load materials");
+        const data = await response.json();
+        if (!cancelled) setMaterials(Array.isArray(data.materials) ? data.materials : []);
+      })
+      .catch((error) => {
+        console.error("Failed to load learning materials from the database:", error);
+        if (!cancelled) setMaterials([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoaded(true);
+      });
 
     const handleSync = () => {
       setMaterials(getStoredMaterials());
@@ -128,6 +138,7 @@ export function useLearningMaterials() {
     window.addEventListener(EVENT_NAME, handleSync);
     window.addEventListener("storage", handleSync);
     return () => {
+      cancelled = true;
       window.removeEventListener(EVENT_NAME, handleSync);
       window.removeEventListener("storage", handleSync);
     };
@@ -135,24 +146,54 @@ export function useLearningMaterials() {
 
   const addMaterial = useCallback(
     (material: Omit<MasterMaterialWeek, "id"> & { id?: string }) => {
-      return addStoredMaterial(material);
+      const optimistic = addStoredMaterial(material);
+      setMaterials((current) => [optimistic, ...current]);
+      void fetch("/api/materials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(optimistic),
+      }).then(async (response) => {
+        if (!response.ok) throw new Error("Failed to save material");
+        const data = await response.json();
+        if (data.material) {
+          setMaterials((current) => current.map((item) => item.id === optimistic.id ? data.material : item));
+        }
+      }).catch((error) => console.error("Failed to persist material:", error));
+      return optimistic;
     },
     []
   );
 
   const updateMaterial = useCallback(
     (id: string, changes: Partial<MasterMaterialWeek>) => {
-      return updateStoredMaterial(id, changes);
+      const updated = updateStoredMaterial(id, changes);
+      if (updated) {
+        setMaterials((current) => current.map((item) => item.id === id ? updated : item));
+        void fetch("/api/materials", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id, ...changes }),
+        }).catch((error) => console.error("Failed to persist material update:", error));
+      }
+      return updated;
     },
     []
   );
 
   const deleteMaterial = useCallback((id: string) => {
-    return deleteStoredMaterial(id);
+    const deleted = deleteStoredMaterial(id);
+    if (deleted) {
+      setMaterials((current) => current.filter((item) => item.id !== id));
+      void fetch(`/api/materials?id=${encodeURIComponent(id)}`, { method: "DELETE" })
+        .catch((error) => console.error("Failed to persist material deletion:", error));
+    }
+    return deleted;
   }, []);
 
   const resetMaterials = useCallback(() => {
-    return resetStoredMaterials();
+    const reset = resetStoredMaterials();
+    setMaterials(reset);
+    return reset;
   }, []);
 
   return {

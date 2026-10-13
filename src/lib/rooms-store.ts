@@ -187,49 +187,32 @@ export function deleteStoredTrainingRoom(id: string): void {
 }
 
 export function useRealtimeTrainingRooms() {
-  const [rooms, setRooms] = useState<TrainingRoomRecord[]>(getStoredTrainingRooms);
+  const [rooms, setRooms] = useState<TrainingRoomRecord[]>([]);
   const [isSyncing, setIsSyncing] = useState(true);
 
   useEffect(() => {
-    const unsub = subscribeTrainingRooms(
-      (live) => {
-        if (live && live.length > 0) {
-          const mapped: TrainingRoomRecord[] = live.map((r) => ({
-            id: r.id,
-            name: r.name,
-            roomNumber: r.roomNumber || r.name.split(" ")[1] || "Lab",
-            building: r.building || "AASTMT Aswan Campus",
-            days: r.days || "Sun & Tue",
-            hours: r.hours || "4:00 PM - 6:00 PM",
-            assignedGroupId: r.assignedGroupId || "squad",
-            assignedGroupName: r.assignedGroupName || "All Levels",
-            coachName: r.coachName || "Coach",
-            capacity: r.capacity || 30,
-            notes: r.notes,
-            isOnline: r.isOnline,
-            meetingUrl: r.meetingUrl,
-            meetingPlatform: r.meetingPlatform,
-            createdAt: r.createdAt || new Date().toISOString(),
-          }));
-          setRooms(mapped);
-          try {
-            localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(mapped));
-          } catch {}
+    let cancelled = false;
+    fetch("/api/rooms")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Failed to load training rooms");
+        const data = await response.json();
+        if (!cancelled && Array.isArray(data.rooms)) {
+          setRooms(data.rooms);
+          localStorage.setItem(ROOMS_STORAGE_KEY, JSON.stringify(data.rooms));
         }
-        setIsSyncing(false);
-      },
-      () => setIsSyncing(false)
-    );
-
-    const handleLocal = () => setRooms(getStoredTrainingRooms());
-    window.addEventListener("aswan_rooms_changed", handleLocal);
+      })
+      .catch((error) => {
+        console.error("Failed to load training rooms from the database:", error);
+        if (!cancelled) setRooms([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsSyncing(false);
+      });
 
     return () => {
-      unsub();
-      window.removeEventListener("aswan_rooms_changed", handleLocal);
+      cancelled = true;
     };
   }, []);
 
   return { rooms, isSyncing };
 }
-

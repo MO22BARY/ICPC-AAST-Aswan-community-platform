@@ -4,7 +4,10 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+
+export const dynamic = "force-dynamic";
 
 const trainingRoomSchema = z.object({
   id: z.string().optional(),
@@ -23,12 +26,15 @@ const trainingRoomSchema = z.object({
   meetingPlatform: z.string().optional(),
 });
 
-// GET /api/rooms -> returns confirmation / metadata
+// GET /api/rooms -> durable rooms visible to authenticated users
 export async function GET() {
-  return NextResponse.json({
-    status: "ok",
-    message: "Training rooms live service ready",
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const rooms = await prisma.trainingRoom.findMany({
+    orderBy: { createdAt: "asc" },
   });
+  return NextResponse.json({ rooms });
 }
 
 // POST /api/rooms -> create / sync a room and invalidate caches immediately
@@ -44,11 +50,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const room = {
-    ...parsed.data,
-    id: parsed.data.id || `room_${Date.now()}`,
-    createdAt: new Date().toISOString(),
-  };
+  const { id: _id, ...data } = parsed.data;
+  const room = await prisma.trainingRoom.create({ data });
 
   // Invalidate server cache across both admin and trainee views immediately
   revalidatePath("/", "layout");

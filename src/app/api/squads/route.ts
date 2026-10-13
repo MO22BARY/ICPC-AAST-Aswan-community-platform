@@ -10,11 +10,11 @@ import { Role } from "@prisma/client";
 // GET /api/squads -> list squads (Admin: all, Trainee: own squad only)
 export async function GET() {
   const session = await getServerSession(authOptions);
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-  const { role, squadId } = session.user;
-
-  const where = role === Role.ADMIN ? {} : { id: squadId ?? "__none__" };
+  const where = !session
+    ? {}
+    : session.user.role === Role.ADMIN
+      ? {}
+      : { id: session.user.squadId ?? "__none__" };
 
   const squads = await prisma.squad.findMany({
     where,

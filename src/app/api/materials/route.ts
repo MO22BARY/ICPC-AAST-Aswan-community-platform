@@ -1,189 +1,154 @@
-// src/app/api/materials/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { INITIAL_MASTER_MATERIALS, MasterMaterialWeek } from "@/lib/master-plan-data";
 
-// In-memory runtime storage fallback for server sessions
-let serverMaterialsCache: MasterMaterialWeek[] = [...INITIAL_MASTER_MATERIALS];
+export const dynamic = "force-dynamic";
+
+const materialSchema = z.object({
+  group: z.string().min(2).max(120),
+  level: z.number(),
+  week: z.number().int().positive(),
+  topic: z.string().min(2).max(200),
+  description: z.string().max(5000).optional(),
+  slidesUrl: z.string().max(1000).optional(),
+  recordUrl: z.string().max(1000).optional(),
+  tips: z.array(z.object({
+    title: z.string(),
+    codeSnippet: z.string().optional(),
+    notes: z.string(),
+  })).default([]),
+  mcqQuestion: z.string().default(""),
+  mcqOptions: z.array(z.string()).default([]),
+  mcqAnswer: z.string().default(""),
+  xpReward: z.number().int().min(1).max(100).default(15),
+});
+
+function serialize(material: {
+  id: string;
+  group: string;
+  level: number;
+  week: number;
+  title: string;
+  description: string | null;
+  slidesUrl: string | null;
+  recordUrl: string | null;
+  tips: string | null;
+  mcqQuestion: string;
+  mcqOptions: string[];
+  mcqAnswer: string;
+  xpReward: number;
+}) {
+  let tips: unknown[] = [];
+  try {
+    tips = material.tips ? JSON.parse(material.tips) : [];
+  } catch {
+    tips = [];
+  }
+  return {
+    id: material.id,
+    group: material.group,
+    level: material.level,
+    week: material.week,
+    topic: material.title,
+    description: material.description || "",
+    slidesUrl: material.slidesUrl || "",
+    recordUrl: material.recordUrl || "",
+    tips,
+    mcqQuestion: material.mcqQuestion,
+    mcqOptions: material.mcqOptions,
+    mcqAnswer: material.mcqAnswer,
+    xpReward: material.xpReward,
+  };
+}
+
+async function requireAdmin() {
+  const session = await getServerSession(authOptions);
+  return session?.user.role === Role.ADMIN ? session : null;
+}
 
 export async function GET() {
-  return NextResponse.json({
-    materials: serverMaterialsCache,
-    total: serverMaterialsCache.length,
+  const materials = await prisma.material.findMany({
+    orderBy: [{ level: "asc" }, { week: "asc" }],
   });
+  return NextResponse.json({ materials: materials.map(serialize), total: materials.length });
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user || session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Unauthorized. Admin privileges required." }, { status: 403 });
-    }
-
-    const body = await req.json();
-    const {
-      level,
-      week,
-      topic,
-      description = "",
-      slidesUrl = "",
-      recordUrl = "",
-      tips = [],
-      mcqQuestion = "",
-      mcqOptions = [],
-      mcqAnswer = "",
-      xpReward = 15,
-      group,
-    } = body;
-
-    if (!topic || week === undefined || level === undefined) {
-      return NextResponse.json(
-        { error: "Missing required fields: topic, week, and level." },
-        { status: 400 }
-      );
-    }
-
-    const defaultGroup =
-      group ||
-      (Number(level) === 0
-        ? "Beginners (Level 0)"
-        : Number(level) === 0.5
-        ? "Level 0.5 (Accelerated)"
-        : "Intermediate (Level 1)");
-
-    const newMaterial: MasterMaterialWeek = {
-      id: `mat_l${String(level).replace(".", "")}_w${week}_${Date.now()}`,
-      group: defaultGroup,
-      level: Number(level),
-      week: Number(week),
-      topic: String(topic).trim(),
-      description: String(description || "").trim(),
-      slidesUrl: String(slidesUrl || "").trim(),
-      recordUrl: String(recordUrl || "").trim(),
-      tips: Array.isArray(tips) ? tips : [],
-      mcqQuestion: String(mcqQuestion || "").trim(),
-      mcqOptions: Array.isArray(mcqOptions) && mcqOptions.length > 0 ? mcqOptions : ["Option A", "Option B", "Option C", "Option D"],
-      mcqAnswer: String(mcqAnswer || "").trim(),
-      xpReward: Number(xpReward) || 15,
-    };
-
-    serverMaterialsCache = [newMaterial, ...serverMaterialsCache];
-
-    revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
-    revalidatePath("/dashboard/admin");
-    revalidatePath("/trainee");
-    revalidatePath("/admin");
-
-    return NextResponse.json({
-      success: true,
-      material: newMaterial,
-      message: `Topic for Week ${week} successfully created.`,
-    });
-  } catch (error: any) {
-    console.error("POST /api/materials error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to create material topic." },
-      { status: 500 }
-    );
+export async function POST(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
+  const parsed = materialSchema.safeParse(await request.json());
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  const data = parsed.data;
+  const material = await prisma.material.create({
+    data: {
+      group: data.group,
+      level: data.level,
+      week: data.week,
+      title: data.topic,
+      description: data.description,
+      slidesUrl: data.slidesUrl,
+      recordUrl: data.recordUrl,
+      tips: JSON.stringify(data.tips),
+      mcqQuestion: data.mcqQuestion,
+      mcqOptions: data.mcqOptions,
+      mcqAnswer: data.mcqAnswer,
+      xpReward: data.xpReward,
+    },
+  });
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+  return NextResponse.json({ success: true, material: serialize(material) }, { status: 201 });
 }
 
-export async function PUT(req: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user || session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Unauthorized. Admin privileges required." }, { status: 403 });
-    }
-
-    const body = await req.json();
-    const { id, ...changes } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: "Material id is required for updating." }, { status: 400 });
-    }
-
-    const index = serverMaterialsCache.findIndex((m) => m.id === id);
-    if (index === -1) {
-      // If not found in server cache, add it
-      const updated: MasterMaterialWeek = {
-        id,
-        group: changes.group || "Training Group",
-        level: Number(changes.level ?? 0),
-        week: Number(changes.week ?? 1),
-        topic: String(changes.topic ?? "Topic"),
-        description: String(changes.description ?? ""),
-        slidesUrl: String(changes.slidesUrl ?? ""),
-        recordUrl: String(changes.recordUrl ?? ""),
-        tips: changes.tips || [],
-        mcqQuestion: String(changes.mcqQuestion ?? ""),
-        mcqOptions: changes.mcqOptions || [],
-        mcqAnswer: String(changes.mcqAnswer ?? ""),
-        xpReward: Number(changes.xpReward ?? 15),
-      };
-      serverMaterialsCache.push(updated);
-      return NextResponse.json({ success: true, material: updated });
-    }
-
-    serverMaterialsCache[index] = {
-      ...serverMaterialsCache[index],
-      ...changes,
-    };
-
-    revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
-    revalidatePath("/dashboard/admin");
-    revalidatePath("/trainee");
-    revalidatePath("/admin");
-
-    return NextResponse.json({
-      success: true,
-      material: serverMaterialsCache[index],
-      message: "Material updated successfully.",
-    });
-  } catch (error: any) {
-    console.error("PUT /api/materials error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to update material topic." },
-      { status: 500 }
-    );
+export async function PUT(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
+  const body = await request.json();
+  const id = typeof body.id === "string" ? body.id : "";
+  const parsed = materialSchema.partial().safeParse(body);
+  if (!id || !parsed.success) {
+    return NextResponse.json({ error: parsed.success ? "Material id is required" : parsed.error.flatten() }, { status: 400 });
+  }
+  const data = parsed.data;
+  const material = await prisma.material.update({
+    where: { id },
+    data: {
+      ...(data.group !== undefined ? { group: data.group } : {}),
+      ...(data.level !== undefined ? { level: data.level } : {}),
+      ...(data.week !== undefined ? { week: data.week } : {}),
+      ...(data.topic !== undefined ? { title: data.topic } : {}),
+      ...(data.description !== undefined ? { description: data.description } : {}),
+      ...(data.slidesUrl !== undefined ? { slidesUrl: data.slidesUrl } : {}),
+      ...(data.recordUrl !== undefined ? { recordUrl: data.recordUrl } : {}),
+      ...(data.tips !== undefined ? { tips: JSON.stringify(data.tips) } : {}),
+      ...(data.mcqQuestion !== undefined ? { mcqQuestion: data.mcqQuestion } : {}),
+      ...(data.mcqOptions !== undefined ? { mcqOptions: data.mcqOptions } : {}),
+      ...(data.mcqAnswer !== undefined ? { mcqAnswer: data.mcqAnswer } : {}),
+      ...(data.xpReward !== undefined ? { xpReward: data.xpReward } : {}),
+    },
+  });
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+  return NextResponse.json({ success: true, material: serialize(material) });
 }
 
-export async function DELETE(req: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user || session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Unauthorized. Admin privileges required." }, { status: 403 });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json({ error: "Material id is required." }, { status: 400 });
-    }
-
-    serverMaterialsCache = serverMaterialsCache.filter((m) => m.id !== id);
-
-    revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
-    revalidatePath("/dashboard/admin");
-    revalidatePath("/trainee");
-    revalidatePath("/admin");
-
-    return NextResponse.json({
-      success: true,
-      message: "Material deleted successfully.",
-    });
-  } catch (error: any) {
-    console.error("DELETE /api/materials error:", error);
-    return NextResponse.json(
-      { error: error?.message || "Failed to delete material topic." },
-      { status: 500 }
-    );
+export async function DELETE(request: NextRequest) {
+  if (!(await requireAdmin())) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
+  const id = new URL(request.url).searchParams.get("id");
+  if (!id) return NextResponse.json({ error: "Material id is required" }, { status: 400 });
+  await prisma.material.delete({ where: { id } });
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+  return NextResponse.json({ success: true });
 }

@@ -357,6 +357,7 @@ model PuzzleSolve {
 
 model Material {
   id          String   @id @default(cuid())
+  group       String
   level       Int      // 0, 1, 2
   week        Int      // 1, 2, 3...
   title       String
@@ -386,4 +387,41 @@ model MaterialSolve {
 
   @@unique([materialId, userId])
   @@index([userId])
+}
+
+model TrainingRoom {
+  id              String   @id @default(cuid())
+  name            String
+  roomNumber      String
+  building        String
+  days            String
+  hours           String
+  assignedGroupId String
+  assignedGroupName String
+  coachName       String
+  capacity        Int      @default(35)
+  notes           String?
+  isOnline        Boolean  @default(false)
+  meetingUrl      String?
+  meetingPlatform String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([assignedGroupId])
+}
+
+model Announcement {
+  id         String   @id @default(cuid())
+  title      String
+  category   String
+  author     String
+  content    String
+  location   String?
+  isPinned   Boolean  @default(false)
+  actionLabel String?
+  actionTab   String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isPinned, createdAt])
 }

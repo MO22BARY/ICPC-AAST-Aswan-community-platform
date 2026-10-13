@@ -53,7 +53,7 @@ export function useRealtimeDailyPuzzle(): {
   const [isRealtimeSyncing, setIsRealtimeSyncing] = useState(true);
 
   useEffect(() => {
-    // 1. Subscribe to real-time Firestore database updates
+    let cancelled = false;
     const unsubscribe = subscribeDailyChallenge(
       (liveChallenge) => {
         if (liveChallenge && liveChallenge.title) {
@@ -71,6 +71,19 @@ export function useRealtimeDailyPuzzle(): {
       }
     );
 
+    fetch("/api/puzzle")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!cancelled && data.puzzle) {
+          setPuzzle(data.puzzle);
+          setIsRealtimeSyncing(false);
+        }
+      })
+      .catch(() => {
+        // Firestore subscription remains as a compatibility fallback.
+      });
+
     // 2. Also listen for local window events
     const handleLocal = () => {
       setPuzzle(getTodayDailyPuzzle());
@@ -78,15 +91,25 @@ export function useRealtimeDailyPuzzle(): {
     window.addEventListener("aswan_puzzle_changed", handleLocal);
 
     return () => {
+      cancelled = true;
       unsubscribe();
       window.removeEventListener("aswan_puzzle_changed", handleLocal);
     };
   }, []);
 
   const savePuzzle = async (newPuzzle: MasterDailyPuzzle) => {
-    saveTodayDailyPuzzle(newPuzzle);
-    setPuzzle(newPuzzle);
-    await saveDailyChallengeRealtime(newPuzzle);
+    const response = await fetch("/api/puzzle", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newPuzzle),
+    });
+    if (!response.ok) {
+      throw new Error("Failed to save the daily puzzle to the database.");
+    }
+    const data = await response.json();
+    const savedPuzzle = data.puzzle || newPuzzle;
+    setPuzzle(savedPuzzle);
+    saveTodayDailyPuzzle(savedPuzzle);
   };
 
   return { puzzle, isRealtimeSyncing, savePuzzle };

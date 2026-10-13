@@ -18,10 +18,7 @@ import {
   MasterXpTransaction,
   TrainingGroup,
 } from "@/lib/master-plan-data";
-import {
-  CommunityAnnouncement,
-  getStoredAnnouncements,
-} from "@/lib/announcements-store";
+import { CommunityAnnouncement } from "@/lib/announcements-store";
 import { NavTab } from "./CodeforcesNavbar";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
@@ -59,20 +56,29 @@ export function CodeforcesMainStream({
 }: CodeforcesMainStreamProps) {
   const { data: session } = useSession();
   // Master Plan State
-  const [trainees, setTrainees] = useState<TraineeMasterRecord[]>(INITIAL_MASTER_TRAINEES);
-  const [groups, setGroups] = useState<TrainingGroup[]>(INITIAL_TRAINING_GROUPS);
-  const [sessions, setSessions] = useState<MasterPlanSession[]>(INITIAL_MASTER_SESSIONS);
-  const [transactions, setTransactions] = useState<MasterXpTransaction[]>(INITIAL_MASTER_TRANSACTIONS);
-  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>(["puz_trace"]);
+  const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
+  const [groups, setGroups] = useState<TrainingGroup[]>([]);
+  const [sessions, setSessions] = useState<MasterPlanSession[]>([]);
+  const [transactions, setTransactions] = useState<MasterXpTransaction[]>([]);
+  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
 
   useEffect(() => {
-    setAnnouncements(getStoredAnnouncements());
-    const handleUpdate = () => {
-      setAnnouncements(getStoredAnnouncements());
-    };
-    window.addEventListener("aswan_announcements_changed", handleUpdate);
-    return () => window.removeEventListener("aswan_announcements_changed", handleUpdate);
+    fetch("/api/announcements")
+      .then((response) => response.json())
+      .then((data) => {
+        if (Array.isArray(data.announcements)) {
+          setAnnouncements(data.announcements.map((announcement: CommunityAnnouncement & { createdAt: string }) => ({
+            ...announcement,
+            date: new Date(announcement.createdAt).toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+              year: "numeric",
+            }),
+          })));
+        }
+      })
+      .catch((error) => console.error("Failed to load announcements:", error));
   }, []);
 
   // Synchronize real squads and trainees from database
@@ -81,7 +87,7 @@ export function CodeforcesMainStream({
       try {
         const [squadsRes, usersRes] = await Promise.all([
           fetch("/api/squads").then((r) => r.json()).catch(() => ({ squads: [] })),
-          fetch("/api/users").then((r) => r.json()).catch(() => ({ users: [] })),
+          fetch("/api/scoreboard").then((r) => r.json()).catch(() => ({ trainees: [] })),
         ]);
         if (squadsRes.squads && squadsRes.squads.length > 0) {
           setGroups(
@@ -94,8 +100,8 @@ export function CodeforcesMainStream({
             }))
           );
         }
-        if (usersRes.users && usersRes.users.length > 0) {
-          const mapped: TraineeMasterRecord[] = usersRes.users.map((u: any, idx: number) => {
+        if (usersRes.trainees && usersRes.trainees.length > 0) {
+          const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             const squadName = u.squad?.name || (squadsRes.squads?.[0]?.name || "General");
             return {
               id: u.id,
@@ -106,22 +112,22 @@ export function CodeforcesMainStream({
               group: squadName,
               room: "Main Lab",
               level: 0,
-              cfHandle: u.cfHandle || u.email?.split("@")[0] || `user_${idx}`,
-              cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
-              cfRating: 1200,
-              cfRank: "Newbie",
-              isVerified: true,
-              attendanceXp: 30,
-              sheetsXp: 20,
-              contestsXp: 10,
-              dailyPuzzleXp: 15,
-              learningHubXp: 10,
-              totalXp: 85,
-              sessionsAttended: 1,
-              sheetsCompleted: 1,
-              contestsJoined: 1,
-              puzzlesSolved: 1,
-              materialsChecked: 1,
+              cfHandle: u.cfHandle || u.email?.split("@")[0] || "",
+              cfAvatar: u.cfAvatar || "",
+              cfRating: u.cfRating || 0,
+              cfRank: u.cfRank || "Unrated",
+              isVerified: Boolean(u.isVerified),
+              attendanceXp: u.attendanceXp || 0,
+              sheetsXp: u.sheetsXp || 0,
+              contestsXp: u.contestsXp || 0,
+              dailyPuzzleXp: u.dailyPuzzleXp || 0,
+              learningHubXp: u.learningHubXp || 0,
+              totalXp: u.totalXp || 0,
+              sessionsAttended: u.sessionsAttended || 0,
+              sheetsCompleted: u.sheetsCompleted || 0,
+              contestsJoined: u.contestsJoined || 0,
+              puzzlesSolved: u.puzzlesSolved || 0,
+              materialsChecked: u.materialsChecked || 0,
             };
           });
           setTrainees(mapped);
@@ -237,31 +243,6 @@ export function CodeforcesMainStream({
   const handleSolvePuzzle = (puzzleId: string) => {
     if (solvedPuzzleIds.includes(puzzleId)) return;
     setSolvedPuzzleIds((prev) => [...prev, puzzleId]);
-
-    const newTx: MasterXpTransaction = {
-      id: `tx_${Date.now()}_puzzle`,
-      traineeId: "usr_1",
-      traineeName: "Ziad El-Sayed",
-      traineeHandle: "ziad_mentor",
-      amount: 15,
-      type: "DAILY_PUZZLE",
-      reason: "Solved Daily Codeforces Challenge Puzzle (+15 XP)",
-      createdAt: new Date().toISOString(),
-    };
-    setTransactions((prev) => [newTx, ...prev]);
-
-    setTrainees((prev) =>
-      prev.map((t) =>
-        t.id === "usr_1"
-          ? {
-              ...t,
-              dailyPuzzleXp: t.dailyPuzzleXp + 15,
-              totalXp: t.totalXp + 15,
-              puzzlesSolved: t.puzzlesSolved + 1,
-            }
-          : t
-      )
-    );
   };
 
   // Handler: Handle Verification Complete

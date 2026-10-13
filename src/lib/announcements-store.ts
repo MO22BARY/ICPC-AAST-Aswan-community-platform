@@ -96,6 +96,11 @@ export function addStoredAnnouncement(
     date: new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
   };
   saveStoredAnnouncements([newAnn, ...current]);
+  void fetch("/api/announcements", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(newAnn),
+  }).catch((error) => console.error("Failed to persist announcement:", error));
   publishAnnouncementRealtime({
     id: newAnn.id,
     title: newAnn.title,
@@ -114,6 +119,11 @@ export function updateStoredAnnouncement(
   const current = getStoredAnnouncements();
   const updated = current.map((a) => (a.id === id ? { ...a, ...updates } : a));
   saveStoredAnnouncements(updated);
+  void fetch("/api/announcements", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, ...updates }),
+  }).catch((error) => console.error("Failed to persist announcement update:", error));
   const target = updated.find((a) => a.id === id);
   if (target) {
     publishAnnouncementRealtime({
@@ -131,6 +141,8 @@ export function deleteStoredAnnouncement(id: string): void {
   const current = getStoredAnnouncements();
   const updated = current.filter((a) => a.id !== id);
   saveStoredAnnouncements(updated);
+  void fetch(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" })
+    .catch((error) => console.error("Failed to persist announcement deletion:", error));
   deleteAnnouncementRealtime(id).catch(() => {});
 }
 
@@ -139,31 +151,30 @@ export function useRealtimeAnnouncements() {
   const [isSyncing, setIsSyncing] = useState(true);
 
   useEffect(() => {
-    const unsub = subscribeAnnouncements((live) => {
-      if (live && live.length > 0) {
-        const mapped: CommunityAnnouncement[] = live.map((a) => ({
-          id: a.id,
-          title: a.title,
-          content: a.content,
-          author: a.author,
-          category: "ANNOUNCEMENT",
-          date: new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-          isPinned: a.priority === "URGENT",
-        }));
-        setAnnouncements(mapped);
-        try {
+    let cancelled = false;
+    fetch("/api/announcements")
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Failed to load announcements");
+        const data = await response.json();
+        if (!cancelled && Array.isArray(data.announcements)) {
+          const mapped = data.announcements.map((a: CommunityAnnouncement & { createdAt: string }) => ({
+            ...a,
+            date: new Date(a.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+          }));
+          setAnnouncements(mapped);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
-        } catch {}
-      }
-      setIsSyncing(false);
-    }, () => setIsSyncing(false));
-
-    const handleLocal = () => setAnnouncements(getStoredAnnouncements());
-    window.addEventListener("aswan_announcements_changed", handleLocal);
+        }
+      })
+      .catch((error) => {
+        console.error("Failed to load announcements from the database:", error);
+        if (!cancelled) setAnnouncements([]);
+      })
+      .finally(() => {
+        if (!cancelled) setIsSyncing(false);
+      });
 
     return () => {
-      unsub();
-      window.removeEventListener("aswan_announcements_changed", handleLocal);
+      cancelled = true;
     };
   }, []);
 

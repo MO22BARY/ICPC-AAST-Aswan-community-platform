@@ -10,7 +10,9 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
-import { INITIAL_MASTER_MATERIALS } from "@/lib/master-plan-data";
+import { prisma } from "@/lib/prisma";
+
+export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
@@ -30,11 +32,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Resolve the material (and its authoritative MCQ answer) server-side or fallback.
-    let material = INITIAL_MASTER_MATERIALS.find((m) => m.id === materialId);
-    if (!material && body.fallbackMaterial && body.fallbackMaterial.id === materialId) {
-      material = body.fallbackMaterial;
-    }
+    // Resolve the material and authoritative answer from PostgreSQL.
+    const stored = await prisma.material.findUnique({ where: { id: materialId } });
+    const material = stored
+      ? {
+          id: stored.id,
+          level: stored.level,
+          week: stored.week,
+          topic: stored.title,
+          mcqAnswer: stored.mcqAnswer,
+          xpReward: stored.xpReward,
+        }
+      : null;
     if (!material) {
       return NextResponse.json({ error: "Unknown learning material." }, { status: 404 });
     }

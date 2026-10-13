@@ -99,7 +99,7 @@ export function AdminTrainingRoomsManager({
     setIsCreatingRoom(true);
   };
 
-  const handleSaveRoom = (e: React.FormEvent) => {
+  const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!roomName.trim() || !days.trim() || !hours.trim()) return;
 
@@ -120,20 +120,29 @@ export function AdminTrainingRoomsManager({
     };
 
     if (editingRoomId) {
-      updateStoredTrainingRoom(editingRoomId, roomPayload);
-      fetch(`/api/rooms/${editingRoomId}`, {
+      const response = await fetch(`/api/rooms/${editingRoomId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(roomPayload),
-      }).catch(() => {});
+      });
+      if (!response.ok) {
+        setFeedback("Room update failed. The database was not changed.");
+        return;
+      }
+      updateStoredTrainingRoom(editingRoomId, roomPayload);
       setFeedback(`Training session room "${roomName}" updated!`);
     } else {
-      addStoredTrainingRoom(roomPayload);
-      fetch("/api/rooms", {
+      const response = await fetch("/api/rooms", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(roomPayload),
-      }).catch(() => {});
+      });
+      if (!response.ok) {
+        setFeedback("Room creation failed. The database was not changed.");
+        return;
+      }
+      const data = await response.json();
+      addStoredTrainingRoom(data.room || roomPayload);
       setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
 
@@ -145,10 +154,14 @@ export function AdminTrainingRoomsManager({
     setTimeout(() => setFeedback(null), 3500);
   };
 
-  const handleDeleteRoom = (id: string, name: string) => {
+  const handleDeleteRoom = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
+    const response = await fetch(`/api/rooms/${id}`, { method: "DELETE" });
+    if (!response.ok) {
+      setFeedback("Room deletion failed. The database was not changed.");
+      return;
+    }
     deleteStoredTrainingRoom(id);
-    fetch(`/api/rooms/${id}`, { method: "DELETE" }).catch(() => {});
     router.refresh();
     setFeedback(`Room "${name}" removed.`);
     setTimeout(() => setFeedback(null), 2500);
