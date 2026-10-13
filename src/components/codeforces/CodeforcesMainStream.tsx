@@ -4,15 +4,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { getRankTier } from "@/lib/codeforces-data";
 import {
-  SAMPLE_BLOGS,
-  getRankTier,
-} from "@/lib/codeforces-data";
-import {
-  INITIAL_MASTER_TRAINEES,
-  INITIAL_MASTER_SESSIONS,
-  INITIAL_MASTER_TRANSACTIONS,
-  INITIAL_TRAINING_GROUPS,
   TraineeMasterRecord,
   MasterPlanSession,
   MasterXpTransaction,
@@ -94,15 +87,15 @@ export function CodeforcesMainStream({
             squadsRes.squads.map((s: any) => ({
               id: s.id,
               name: s.name,
-              room: "Main Lab",
-              description: s.description || "Training squad",
-              targetLevel: 0,
+              room: "",
+              description: s.description || "",
+              level: undefined,
             }))
           );
         }
         if (usersRes.trainees && usersRes.trainees.length > 0) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
-            const squadName = u.squad?.name || (squadsRes.squads?.[0]?.name || "General");
+            const squadName = u.squad?.name || "Unassigned";
             return {
               id: u.id,
               name: u.name || "Trainee",
@@ -203,17 +196,17 @@ export function CodeforcesMainStream({
     const id = `usr_${Date.now()}`;
     const newTrainee: TraineeMasterRecord = {
       id,
-      name: newTraineeData.name || "New Trainee",
-      email: newTraineeData.email || `${newTraineeData.cfHandle || "trainee"}@aastmt.edu`,
+      name: newTraineeData.name || "",
+      email: newTraineeData.email || "",
       role: "TRAINEE",
-      squad: newTraineeData.squad || newTraineeData.group || "Beginners (Level 0)",
-      group: newTraineeData.group || "Beginners (Level 0)",
-      room: newTraineeData.room || "Room 101 (Lab A)",
+      squad: newTraineeData.squad || newTraineeData.group || "Unassigned",
+      group: newTraineeData.group || "Unassigned",
+      room: newTraineeData.room || "",
       level: newTraineeData.level ?? 0,
-      cfHandle: newTraineeData.cfHandle || `user_${id}`,
-      cfAvatar: newTraineeData.cfAvatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${id}`,
-      cfRating: newTraineeData.cfRating ?? 1200,
-      cfRank: newTraineeData.cfRank || "Pupil",
+      cfHandle: newTraineeData.cfHandle || "",
+      cfAvatar: newTraineeData.cfAvatar || "",
+      cfRating: newTraineeData.cfRating ?? 0,
+      cfRank: newTraineeData.cfRank || "Unrated",
       isVerified: false,
       attendanceXp: 0,
       sheetsXp: 0,
@@ -267,68 +260,23 @@ export function CodeforcesMainStream({
        * ======================================================== */}
       {activeTab === "HOME" && (
         <div className="space-y-5">
-          {/* The 3 Community Levels & Rooms Cards */}
+          {/* Database-backed training groups */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
                 Community Training Groups & Labs
               </h3>
-              <span className="text-[11px] font-mono text-gray-400">
-                3 Active Rooms
-              </span>
+              <span className="text-[11px] font-mono text-gray-400">{groups.length} Active Groups</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              {/* Level 0: Beginners */}
-              <div className="p-3.5 rounded border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    Beginners (Level 0)
-                  </span>
-                  <span className="font-mono text-[10px] text-emerald-700 font-bold">Room 101</span>
+              {groups.map((group) => (
+                <div key={group.id} className="p-3.5 rounded border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-2">
+                  <div className="font-bold text-gray-900 dark:text-gray-100">{group.name}</div>
+                  <p className="text-[11px] text-gray-600 dark:text-gray-400">{group.description || "No description published."}</p>
                 </div>
-                <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                  C++ Syntax, Fast I/O, Basic Math & Problem Solving Fundamentals.
-                </p>
-                <div className="text-[10px] text-gray-500 font-mono pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
-                  Coach: Eng. Ahmed Maher • Lab A
-                </div>
-              </div>
-
-              {/* Level 0.5: Accelerated */}
-              <div className="p-3.5 rounded border border-amber-200 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20 shadow-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-500" />
-                    Level 0.5 (Accelerated)
-                  </span>
-                  <span className="font-mono text-[10px] text-amber-700 font-bold">Room 102</span>
-                </div>
-                <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                  STL Sets, Maps, Frequency Counting, Prefix Sums & Number Theory.
-                </p>
-                <div className="text-[10px] text-gray-500 font-mono pt-1 border-t border-amber-100 dark:border-amber-900/40">
-                  Coaches: Eng. Omar Taha & Amr Aswan • Lab B
-                </div>
-              </div>
-
-              {/* Level 1: Intermediate */}
-              <div className="p-3.5 rounded border border-sky-200 dark:border-sky-900/60 bg-sky-50/40 dark:bg-sky-950/20 shadow-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sky-800 dark:text-sky-300 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-sky-500" />
-                    Intermediate (Level 1)
-                  </span>
-                  <span className="font-mono text-[10px] text-sky-700 font-bold">Room 201</span>
-                </div>
-                <p className="text-[11px] text-gray-600 dark:text-gray-400">
-                  Binary Search on Answer, Monotonicity, Two Pointers & Graph BFS/DFS.
-                </p>
-                <div className="text-[10px] text-gray-500 font-mono pt-1 border-t border-sky-100 dark:border-sky-900/40">
-                  Coaches: Eng. Sarah Nabil & Ziad El-Sayed • Lab C
-                </div>
-              </div>
+              ))}
+              {groups.length === 0 && <p className="text-muted-foreground">No training groups published yet.</p>}
             </div>
           </div>
 

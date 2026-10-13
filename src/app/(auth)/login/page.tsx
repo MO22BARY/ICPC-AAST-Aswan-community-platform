@@ -134,12 +134,6 @@ export default function LoginPage() {
     await handleLogin(email, password);
   }
 
-  // Quick 1-click login helper
-  async function quickLogin(email: string, pass: string, key: string) {
-    setValue("email", email);
-    setValue("password", pass);
-    await handleLogin(email, pass, key);
-  }
 
   return (
     <div
@@ -231,93 +225,6 @@ export default function LoginPage() {
                     <span>{error}</span>
                   </div>
                 )}
-
-                {/* Quick 1-Click Access Bar */}
-                <div className="p-3.5 rounded border border-amber-300 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/30 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wider">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>Quick Demo Accounts</span>
-                    </div>
-                    <span className="text-[10px] text-amber-700 dark:text-amber-400 font-mono">
-                      Click any role to enter instantly
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono text-[11px]">
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => quickLogin("admin@icpc-aast.com", "Password123!", "admin")}
-                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
-                        activeAccountKey === "admin"
-                          ? "border-purple-600 ring-2 ring-purple-500/20"
-                          : "border-amber-200 dark:border-zinc-700 hover:border-purple-500"
-                      }`}
-                    >
-                      <div className="font-bold text-purple-700 dark:text-purple-400 flex items-center justify-between">
-                        <span>Admin</span>
-                        {loading && activeAccountKey === "admin" ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-purple-600" />
-                        ) : (
-                          <Zap className="w-3.5 h-3.5 text-purple-500" />
-                        )}
-                      </div>
-                      <div className="text-[10px] text-gray-500 truncate mt-0.5">admin@icpc-aast.com</div>
-                      <div className="text-[9px] text-purple-600 font-sans mt-1">
-                        {loading && activeAccountKey === "admin" ? "Signing in..." : "Enter as Admin »"}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => quickLogin("trainee1@icpc-aast.com", "Password123!", "trainee1")}
-                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
-                        activeAccountKey === "trainee1"
-                          ? "border-emerald-600 ring-2 ring-emerald-500/20"
-                          : "border-amber-200 dark:border-zinc-700 hover:border-emerald-500"
-                      }`}
-                    >
-                      <div className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center justify-between">
-                        <span>Trainee 1</span>
-                        {loading && activeAccountKey === "trainee1" ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
-                        ) : (
-                          <Zap className="w-3.5 h-3.5 text-emerald-500" />
-                        )}
-                      </div>
-                      <div className="text-[10px] text-gray-500 truncate mt-0.5">trainee1 (tourist)</div>
-                      <div className="text-[9px] text-emerald-600 font-sans mt-1">
-                        {loading && activeAccountKey === "trainee1" ? "Signing in..." : "Enter as Trainee 1 »"}
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => quickLogin("trainee2@icpc-aast.com", "Password123!", "trainee2")}
-                      className={`p-2.5 bg-white dark:bg-zinc-900 border rounded text-left transition-all hover:-translate-y-0.5 shadow-2xs cursor-pointer ${
-                        activeAccountKey === "trainee2"
-                          ? "border-sky-600 ring-2 ring-sky-500/20"
-                          : "border-amber-200 dark:border-zinc-700 hover:border-sky-500"
-                      }`}
-                    >
-                      <div className="font-bold text-sky-700 dark:text-sky-400 flex items-center justify-between">
-                        <span>Trainee 2</span>
-                        {loading && activeAccountKey === "trainee2" ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-600" />
-                        ) : (
-                          <Zap className="w-3.5 h-3.5 text-sky-500" />
-                        )}
-                      </div>
-                      <div className="text-[10px] text-gray-500 truncate mt-0.5">trainee2 (mona_cp)</div>
-                      <div className="text-[9px] text-sky-600 font-sans mt-1">
-                        {loading && activeAccountKey === "trainee2" ? "Signing in..." : "Enter as Trainee 2 »"}
-                      </div>
-                    </button>
-                  </div>
-                </div>
 
                 {/* Login Form */}
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -419,9 +326,6 @@ export default function LoginPage() {
                 <p>
                   You can log in using either your <strong>registered email</strong> or your <strong>Codeforces handle</strong> (e.g. <code>admin</code>, <code>tourist</code>).
                 </p>
-                <div className="pt-2 border-t border-gray-200 dark:border-zinc-800 text-[10px] text-gray-500">
-                  Default testing password for all demo accounts: <code className="font-bold text-blue-600">Password123!</code>
-                </div>
               </div>
             </div>
 

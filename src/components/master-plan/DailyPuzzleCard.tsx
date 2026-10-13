@@ -6,10 +6,8 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   MasterDailyPuzzle,
-  INITIAL_MASTER_PUZZLES,
 } from "@/lib/master-plan-data";
 import {
-  getTodayDailyPuzzle,
   useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
 import { getTimeUntilUtc3Midnight } from "@/lib/server-time";
@@ -45,8 +43,6 @@ export function DailyPuzzleCard({
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
   const [utc3TimeRemaining, setUtc3TimeRemaining] = useState<string>("");
 
-  const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
-
   // UTC+3 midnight countdown calculation
   useEffect(() => {
     const calculateCountdown = () => {
@@ -61,6 +57,16 @@ export function DailyPuzzleCard({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiFeedback, setApiFeedback] = useState<string | null>(null);
+
+  if (!puzzle) {
+    return (
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-sm text-muted-foreground">
+        {isRealtimeSyncing ? "Loading today&apos;s puzzle..." : "No daily puzzle has been published yet."}
+      </div>
+    );
+  }
+
+  const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
 
   const handleSubmitAnswer = async () => {
     if (isAdmin) {

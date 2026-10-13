@@ -34,7 +34,6 @@ import {
   ArrowUpDown,
   Building2,
 } from "lucide-react";
-import { getRoomForGroup } from "@/lib/master-plan-data";
 
 export interface UserRow {
   id: string;
@@ -407,7 +406,7 @@ export function UsersTable({
             <tbody className="divide-y text-xs">
               {filteredUsers.map((user) => {
                 const isSaving = savingId === user.id;
-                const room = user.squad?.name ? getRoomForGroup(user.squad.name) : null;
+                const room = null;
                 const cfDisplay = user.cfHandle || user.email.split("@")[0];
 
                 return (

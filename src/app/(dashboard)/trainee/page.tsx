@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
-import { INITIAL_MASTER_TRAINEES } from "@/lib/master-plan-data";
 
 export const dynamic = "force-dynamic";
 
@@ -19,15 +18,12 @@ export default async function TraineeDashboardPage() {
   const { user, handle, submissions, allUsers } = await getTraineeDashboardData(userId);
 
   const solvesCount = submissions.length || 0;
-  const totalXp =
-    user?.totalXp && user.totalXp > 0
-      ? user.totalXp
-      : Math.max(120, solvesCount * 15 + 60);
+  const totalXp = user?.totalXp ?? 0;
 
   // Compute ranking strictly by XP
   const sortedUsers = [...allUsers].sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0));
   const userRankIndex = sortedUsers.findIndex((u) => u.id === userId);
-  const communityRank = userRankIndex !== -1 ? userRankIndex + 1 : 2;
+  const communityRank = userRankIndex !== -1 ? userRankIndex + 1 : null;
 
   const activityByDate: Record<string, number> = {};
   for (const s of submissions) {
@@ -35,15 +31,8 @@ export default async function TraineeDashboardPage() {
     activityByDate[key] = (activityByDate[key] ?? 0) + 1;
   }
 
-  const traineeRecord = INITIAL_MASTER_TRAINEES.find(
-    (t) =>
-      t.id === userId ||
-      (user?.email && t.email.toLowerCase() === user.email.toLowerCase()) ||
-      (handle?.handle && t.cfHandle.toLowerCase() === handle.handle.toLowerCase())
-  );
-
-  let traineeLevel = traineeRecord?.level ?? 0;
-  const groupName = user?.squad?.name || traineeRecord?.group || "Beginners (Level 0)";
+  let traineeLevel = 0;
+  const groupName = user?.squad?.name || "Unassigned";
   if (user?.squad?.name) {
     if (user.squad.name.includes("0.5")) {
       traineeLevel = 0.5;
@@ -71,7 +60,7 @@ export default async function TraineeDashboardPage() {
           <Button asChild size="sm" variant="outline" className="border-amber-300 dark:border-amber-700/60 hover:bg-amber-50 dark:hover:bg-amber-950/20">
             <Link href="/scoreboard" className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-400">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
-              <span>Scoreboard (Rank #{communityRank})</span>
+              <span>{communityRank ? `Scoreboard (Rank #${communityRank})` : "Scoreboard"}</span>
             </Link>
           </Button>
         </div>
@@ -154,10 +143,10 @@ export default async function TraineeDashboardPage() {
           </CardHeader>
           <CardContent>
             <p className="text-base font-bold text-gray-900 dark:text-gray-100 truncate">
-              {user?.squad?.name || "Beginners (Level 0)"}
+              {user?.squad?.name || "Unassigned"}
             </p>
             <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5 text-sky-500" /> Room 101 • Lab A
+              <Building2 className="w-3.5 h-3.5 text-sky-500" /> Room not assigned
             </p>
           </CardContent>
         </Card>

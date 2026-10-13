@@ -5,11 +5,8 @@ import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   MasterDailyPuzzle,
-  INITIAL_MASTER_PUZZLES,
 } from "@/lib/master-plan-data";
 import {
-  getTodayDailyPuzzle,
-  saveTodayDailyPuzzle,
   useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
 import {
@@ -20,7 +17,6 @@ import {
   Zap,
   Edit2,
   Check,
-  RotateCcw,
   BookOpen,
   HelpCircle,
   Eye,
@@ -34,17 +30,17 @@ export function AdminDailyPuzzleManager() {
   const [feedback, setFeedback] = useState<string | null>(null);
 
   // Edit form state
-  const [title, setTitle] = useState(puzzle.title);
-  const [category, setCategory] = useState(puzzle.category);
-  const [question, setQuestion] = useState(puzzle.question);
-  const [codeSnippet, setCodeSnippet] = useState(puzzle.codeSnippet || "");
-  const [options, setOptions] = useState<string[]>(puzzle.options);
-  const [correctAnswer, setCorrectAnswer] = useState(puzzle.correctAnswer);
-  const [explanation, setExplanation] = useState(puzzle.explanation);
-  const [xpReward, setXpReward] = useState(puzzle.xpReward || 15);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<MasterDailyPuzzle["category"]>("BUG_HUNT");
+  const [question, setQuestion] = useState("");
+  const [codeSnippet, setCodeSnippet] = useState("");
+  const [options, setOptions] = useState<string[]>([]);
+  const [correctAnswer, setCorrectAnswer] = useState("");
+  const [explanation, setExplanation] = useState("");
+  const [xpReward, setXpReward] = useState(0);
 
   useEffect(() => {
-    if (!isEditing) {
+    if (!isEditing && puzzle) {
       setTitle(puzzle.title);
       setCategory(puzzle.category);
       setQuestion(puzzle.question);
@@ -57,6 +53,7 @@ export function AdminDailyPuzzleManager() {
   }, [puzzle, isEditing]);
 
   const handleOpenEdit = () => {
+    if (!puzzle) return;
     setTitle(puzzle.title);
     setCategory(puzzle.category);
     setQuestion(puzzle.question);
@@ -90,17 +87,6 @@ export function AdminDailyPuzzleManager() {
     setIsEditing(false);
     setFeedback("Today's Daily Challenge synced live to Firestore! Trainees can now solve it in real-time.");
     setTimeout(() => setFeedback(null), 4000);
-  };
-
-  const handleResetDefault = async () => {
-    if (confirm("Reset Today's Daily Puzzle to the standard ICPC bug-hunt challenge?")) {
-      const defaultPuz = INITIAL_MASTER_PUZZLES[0];
-      await savePuzzle(defaultPuz);
-      router.refresh();
-      setIsEditing(false);
-      setFeedback("Daily Puzzle reset to standard challenge and synced live.");
-      setTimeout(() => setFeedback(null), 3000);
-    }
   };
 
   const handleOptionChange = (idx: number, val: string) => {
@@ -143,13 +129,6 @@ export function AdminDailyPuzzleManager() {
             </button>
           )}
 
-          <button
-            onClick={handleResetDefault}
-            className="p-1.5 rounded text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer"
-            title="Reset to default puzzle"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-          </button>
         </div>
       </div>
 
@@ -157,6 +136,12 @@ export function AdminDailyPuzzleManager() {
         <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-mono">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{feedback}</span>
+        </div>
+      )}
+
+      {!puzzle && (
+        <div className="rounded-md border border-gray-200 dark:border-zinc-800 p-4 text-muted-foreground">
+          {isRealtimeSyncing ? "Loading today&apos;s puzzle..." : "No daily puzzle has been published yet."}
         </div>
       )}
 
@@ -315,7 +300,7 @@ export function AdminDailyPuzzleManager() {
         </form>
       ) : (
         /* Preview Card */
-        <div className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden space-y-4 p-4">
+        puzzle ? <div className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-gray-100 dark:border-zinc-800">
             <div className="flex items-center gap-2">
               <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60 font-mono text-[10px] font-bold">
@@ -383,7 +368,7 @@ export function AdminDailyPuzzleManager() {
           <div className="p-3 rounded-md bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-sky-300">
             <strong>Explanation:</strong> {puzzle.explanation}
           </div>
-        </div>
+        </div> : null
       )}
     </div>
   );

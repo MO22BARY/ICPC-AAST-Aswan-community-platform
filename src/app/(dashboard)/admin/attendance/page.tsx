@@ -16,16 +16,6 @@ export const metadata = {
   description: "Official Admin Attendance & Active Participation Manager for instructors.",
 };
 
-function getRoomForGroup(groupName: string): string {
-  if (groupName.includes("0.5") || groupName.toLowerCase().includes("accelerated")) {
-    return "Room 102 (Lab B)";
-  }
-  if (groupName.includes("1") || groupName.toLowerCase().includes("intermediate")) {
-    return "Room 201 (Lab C)";
-  }
-  return "Room 101 (Lab A)";
-}
-
 export default async function AdminAttendancePage() {
   const session = await getServerSession(authOptions);
   if (!session || session.user.role !== "ADMIN") {
@@ -41,6 +31,7 @@ export default async function AdminAttendancePage() {
         role: true,
         squadId: true,
         cfHandle: true,
+        isVerified: true,
         createdAt: true,
         squad: { select: { id: true, name: true } },
       },
@@ -57,7 +48,7 @@ export default async function AdminAttendancePage() {
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
   const totalGroups = squads.length;
 
-  const defaultGroupName = squads.length > 0 ? squads[0].name : "Level 1";
+  const defaultGroupName = squads.length > 0 ? squads[0].name : "Unassigned";
 
   const dbTrainees: TraineeMasterRecord[] = users
     .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
@@ -69,25 +60,25 @@ export default async function AdminAttendancePage() {
         email: u.email,
         role: u.role as any,
         group: groupName,
-        room: getRoomForGroup(groupName),
+        room: "",
         level: groupName.includes("0.5") ? 0.5 : groupName.includes("1") ? 1 : 0,
         cfHandle: u.cfHandle || u.email.split("@")[0],
         cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
-        cfRating: 1200,
-        cfRank: "Newbie",
-        isVerified: true,
-        attendanceXp: 90,
-        sheetsXp: 50,
-        contestsXp: 40,
-        dailyPuzzleXp: 15,
-        learningHubXp: 15,
-        totalXp: 210,
-        sessionsAttended: 3,
-        sheetsCompleted: 1,
-        contestsJoined: 1,
-        puzzlesSolved: 1,
-        materialsChecked: 1,
-        currentStreak: 2,
+        cfRating: 0,
+        cfRank: "Unrated",
+        isVerified: u.isVerified,
+        attendanceXp: 0,
+        sheetsXp: 0,
+        contestsXp: 0,
+        dailyPuzzleXp: 0,
+        learningHubXp: 0,
+        totalXp: 0,
+        sessionsAttended: 0,
+        sheetsCompleted: 0,
+        contestsJoined: 0,
+        puzzlesSolved: 0,
+        materialsChecked: 0,
+        currentStreak: 0,
         lastActive: "Today",
       };
     });
@@ -95,9 +86,9 @@ export default async function AdminAttendancePage() {
   const customGroupsList: TrainingGroup[] = squads.map((s) => ({
     id: s.id,
     name: s.name,
-    room: getRoomForGroup(s.name),
-    instructor: "Staff Instructor",
-    description: s.description || "Training squad",
+    room: "",
+    instructor: "",
+    description: s.description || "",
     level: 0,
   }));
 

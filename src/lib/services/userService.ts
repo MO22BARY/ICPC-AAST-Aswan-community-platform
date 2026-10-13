@@ -22,6 +22,7 @@ export async function getAllUsers(roleFilter?: Role) {
       cfRank: true,
       cfAvatar: true,
       totalXp: true,
+      isVerified: true,
       createdAt: true,
       squad: { select: { id: true, name: true } },
     },

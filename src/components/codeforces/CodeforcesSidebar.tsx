@@ -1,9 +1,7 @@
 // src/components/codeforces/CodeforcesSidebar.tsx
 "use client";
 
-import React from "react";
-import { useSession } from "next-auth/react";
-import { INITIAL_MASTER_TRAINEES } from "@/lib/master-plan-data";
+import React, { useEffect, useState } from "react";
 import { NavTab } from "./CodeforcesNavbar";
 import { Trophy, AlertCircle, Clock, Zap, MapPin } from "lucide-react";
 
@@ -15,15 +13,20 @@ interface CodeforcesSidebarProps {
 export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
-  const { data: session } = useSession();
-  // Sort trainees strictly by XP descending (excluding admins)
-  const topTrainees = INITIAL_MASTER_TRAINEES
-    .filter((t) => {
-      const roleStr = String(t.role || "").toUpperCase();
-      return roleStr !== "ADMIN" && roleStr !== "SUPER_ADMIN" && !t.email?.toLowerCase().includes("admin");
-    })
-    .sort((a, b) => b.totalXp - a.totalXp)
-    .slice(0, 5);
+  const [topTrainees, setTopTrainees] = useState<Array<{ id: string; name: string; cfHandle: string; totalXp: number }>>([]);
+  const [rooms, setRooms] = useState<Array<{ id: string; assignedGroupName: string; roomNumber: string; days: string; hours: string }>>([]);
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/scoreboard").then((response) => response.json()),
+      fetch("/api/rooms").then((response) => response.json()),
+    ])
+      .then(([scoreboard, roomData]) => {
+        setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, 5) : []);
+        setRooms(Array.isArray(roomData.rooms) ? roomData.rooms.slice(0, 3) : []);
+      })
+      .catch((error) => console.error("Failed to load community sidebar data:", error));
+  }, []);
 
   return (
     <aside className="w-full space-y-4 font-sans text-xs">
@@ -36,9 +39,7 @@ export function CodeforcesSidebar({
             <Trophy className="w-3.5 h-3.5 text-amber-500" />
             <span>Top Trainees (XP Ranked)</span>
           </span>
-          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-semibold">
-            XP
-          </span>
+          <span className="text-[10px] text-amber-600 dark:text-amber-400 font-mono font-semibold">XP</span>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -113,32 +114,19 @@ export function CodeforcesSidebar({
             <MapPin className="w-3.5 h-3.5 text-blue-600" />
             <span>Training Labs</span>
           </span>
-          <span className="text-[10px] text-gray-500 font-mono">3 Labs</span>
+          <span className="text-[10px] text-gray-500 font-mono">{rooms.length} Labs</span>
         </div>
         <div className="p-3 space-y-2.5 text-[11px]">
-          <div className="p-2 rounded bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-900/40">
-            <div className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
-              <span>Beginners (Level 0)</span>
-              <span className="font-mono text-[10px]">Room 101</span>
+          {rooms.map((room) => (
+            <div key={room.id} className="p-2 rounded bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-900/40">
+              <div className="font-bold text-sky-800 dark:text-sky-300 flex items-center justify-between">
+                <span>{room.assignedGroupName}</span>
+                <span className="font-mono text-[10px]">{room.roomNumber}</span>
+              </div>
+              <div className="text-[10px] text-gray-500 mt-0.5">{room.days} {room.hours}</div>
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">Sun & Tue 4:00 PM</div>
-          </div>
-
-          <div className="p-2 rounded bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/40">
-            <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center justify-between">
-              <span>Accelerated (Level 0.5)</span>
-              <span className="font-mono text-[10px]">Room 102</span>
-            </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">Mon & Wed 4:00 PM</div>
-          </div>
-
-          <div className="p-2 rounded bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-900/40">
-            <div className="font-bold text-sky-800 dark:text-sky-300 flex items-center justify-between">
-              <span>Intermediate (Level 1)</span>
-              <span className="font-mono text-[10px]">Room 201</span>
-            </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">Sun & Thu 5:30 PM</div>
-          </div>
+          ))}
+          {rooms.length === 0 && <p className="text-gray-500">No training rooms published.</p>}
         </div>
       </div>
 

@@ -9,10 +9,6 @@ import { Globe, Trophy, Calendar, BookOpen } from "lucide-react";
 import Link from "next/link";
 import {
   TraineeMasterRecord,
-  INITIAL_MASTER_TRAINEES,
-  INITIAL_TRAINING_GROUPS,
-  INITIAL_MASTER_MATERIALS,
-  getRoomForGroup,
 } from "@/lib/master-plan-data";
 
 import { getAllUsers } from "@/lib/services/userService";
@@ -46,7 +42,7 @@ export default async function AdminCommunitySettingsPage() {
   }));
 
   // Prepare trainees list for attendance and group assignments (excluding admins)
-  const defaultGroupName = squads.length > 0 ? squads[0].name : "General";
+  const defaultGroupName = squads.length > 0 ? squads[0].name : "Unassigned";
   const dbTrainees: TraineeMasterRecord[] = users
     .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
     .map((u) => {
@@ -57,33 +53,33 @@ export default async function AdminCommunitySettingsPage() {
       email: u.email,
       role: u.role as any,
       group: groupName,
-      room: getRoomForGroup(groupName),
+      room: "",
       level: groupName.includes("0.5") ? 0.5 : groupName.includes("1") ? 1 : 0,
       cfHandle: u.cfHandle || u.email.split("@")[0],
       cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
-      cfRating: 1200,
-      cfRank: "Newbie",
-      isVerified: true,
-      attendanceXp: 90,
-      sheetsXp: 50,
-      contestsXp: 40,
-      dailyPuzzleXp: 15,
-      learningHubXp: 15,
-      totalXp: 210,
-      sessionsAttended: 3,
-      sheetsCompleted: 1,
-      contestsJoined: 1,
-      puzzlesSolved: 1,
-      materialsChecked: 1,
+      cfRating: u.cfRating || 0,
+      cfRank: u.cfRank || "Unrated",
+      isVerified: u.isVerified,
+      attendanceXp: 0,
+      sheetsXp: 0,
+      contestsXp: 0,
+      dailyPuzzleXp: 0,
+      learningHubXp: 0,
+      totalXp: u.totalXp || 0,
+      sessionsAttended: 0,
+      sheetsCompleted: 0,
+      contestsJoined: 0,
+      puzzlesSolved: 0,
+      materialsChecked: 0,
     };
   });
 
   const customGroupsList = squads.map((s) => ({
     id: s.id,
     name: s.name,
-    room: "Main Lab",
-    description: s.description || "Training squad",
-    targetLevel: 0,
+    room: "",
+    description: s.description || "",
+    level: undefined,
   }));
 
   return (
@@ -105,7 +101,7 @@ export default async function AdminCommunitySettingsPage() {
               {totalSheets} Sheets
             </Badge>
             <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {INITIAL_MASTER_MATERIALS.length} Topics
+              {totalSheets} Topics
             </Badge>
           </div>
         </div>

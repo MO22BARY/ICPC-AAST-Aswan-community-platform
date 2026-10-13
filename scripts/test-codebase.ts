@@ -89,25 +89,24 @@ async function runTests() {
   // 3. Database Layer & Mock Store Suite
   console.log("\nSuite 3: Database Models & In-Memory Store Integration");
   {
-    // Test finding default users
+    // The mock store must start empty; production data is created through
+    // registration, admin CRUD, and the deployment seed command.
     const admin = await prisma.user.findUnique({ where: { email: "admin@icpc-aast.com" } });
-    assert(admin !== null && admin.role === Role.ADMIN, "Prisma Store", "Resolves admin user with correct role");
+    assert(admin === null, "Prisma Store", "Does not contain hardcoded admin users");
 
     const trainee = await prisma.user.findUnique({ where: { email: "trainee1@icpc-aast.com" } });
-    assert(trainee !== null && trainee.role === Role.TRAINEE, "Prisma Store", "Resolves trainee user");
+    assert(trainee === null, "Prisma Store", "Does not contain hardcoded trainee users");
 
     // Test squads querying
-    // NOTE: prisma/seed.ts seeds exactly one squad — assert against the
-    // documented fixture.
     const squads = await prisma.squad.findMany();
-    assert(squads.length >= 1, "Prisma Store", "Fetches initial community squads");
+    assert(squads.length === 0, "Prisma Store", "Does not contain hardcoded squads");
 
     // Test Dual-Task System Sheets (Global vs Squad)
     const globalSheets = await prisma.sheet.findMany({ where: { visibility: "GLOBAL" }, include: { tasks: true } });
-    assert(globalSheets.length > 0, "Prisma Store", "Retrieves Global Roadmap sheets");
+    assert(globalSheets.length === 0, "Prisma Store", "Does not contain hardcoded global sheets");
 
     const squadSheets = await prisma.sheet.findMany({ where: { visibility: "SQUAD" }, include: { tasks: true } });
-    assert(squadSheets.length > 0, "Prisma Store", "Retrieves Squad-specific training sheets");
+    assert(squadSheets.length === 0, "Prisma Store", "Does not contain hardcoded squad sheets");
 
     // Test creating a new user
     const testEmail = `test_runner_${Date.now()}@icpc-aast.com`;

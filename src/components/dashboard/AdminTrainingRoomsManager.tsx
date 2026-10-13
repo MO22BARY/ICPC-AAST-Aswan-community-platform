@@ -1,13 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   TrainingRoomRecord,
   useRealtimeTrainingRooms,
-  addStoredTrainingRoom,
-  deleteStoredTrainingRoom,
-  updateStoredTrainingRoom,
 } from "@/lib/rooms-store";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import {
@@ -40,7 +36,6 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const router = useRouter();
   const { rooms, isSyncing } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
@@ -129,7 +124,6 @@ export function AdminTrainingRoomsManager({
         setFeedback("Room update failed. The database was not changed.");
         return;
       }
-      updateStoredTrainingRoom(editingRoomId, roomPayload);
       setFeedback(`Training session room "${roomName}" updated!`);
     } else {
       const response = await fetch("/api/rooms", {
@@ -142,12 +136,10 @@ export function AdminTrainingRoomsManager({
         return;
       }
       const data = await response.json();
-      addStoredTrainingRoom(data.room || roomPayload);
       setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
 
     // Force browser and Next.js to fetch the freshly updated server data immediately
-    router.refresh();
 
     setIsCreatingRoom(false);
     setEditingRoomId(null);
@@ -161,8 +153,6 @@ export function AdminTrainingRoomsManager({
       setFeedback("Room deletion failed. The database was not changed.");
       return;
     }
-    deleteStoredTrainingRoom(id);
-    router.refresh();
     setFeedback(`Room "${name}" removed.`);
     setTimeout(() => setFeedback(null), 2500);
   };

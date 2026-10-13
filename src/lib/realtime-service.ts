@@ -11,7 +11,7 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
-import { MasterDailyPuzzle, INITIAL_MASTER_PUZZLES } from "./master-plan-data";
+import { MasterDailyPuzzle } from "./master-plan-data";
 
 export interface RealtimeSquad {
   id: string;
@@ -84,29 +84,6 @@ export interface RealtimeAnnouncement {
 // ----------------------------------------------------
 const SQUADS_COLLECTION = "squads";
 
-const DEFAULT_SQUADS: RealtimeSquad[] = [
-  {
-    id: "sq_level_1",
-    name: "Level 1",
-    description: "Training Cohort - Level 1 Problem Solving",
-    level: "Level 1",
-    roomName: "Lab 1",
-    sessionMode: "PHYSICAL",
-    memberCount: 12,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "sq_level_2",
-    name: "Level 2",
-    description: "Training Cohort - Level 2 Intermediate Algorithms",
-    level: "Level 2",
-    roomName: "Lab 2",
-    sessionMode: "PHYSICAL",
-    memberCount: 10,
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export function subscribeSquads(
   onUpdate: (squads: RealtimeSquad[]) => void,
   onError?: (err: any) => void
@@ -114,17 +91,9 @@ export function subscribeSquads(
   const colRef = collection(db, SQUADS_COLLECTION);
   return onSnapshot(
     colRef,
-    async (snapshot) => {
+    (snapshot) => {
       if (snapshot.empty) {
-        // Seed initial default squads to Firestore
-        try {
-          for (const sq of DEFAULT_SQUADS) {
-            await setDoc(doc(db, SQUADS_COLLECTION, sq.id), sq);
-          }
-        } catch {
-          // Ignore seeding failure if client lacks permission
-        }
-        onUpdate(DEFAULT_SQUADS);
+        onUpdate([]);
         return;
       }
       const list: RealtimeSquad[] = [];
@@ -171,33 +140,6 @@ export async function deleteSquadRealtime(squadId: string): Promise<void> {
 // ----------------------------------------------------
 const SHEETS_COLLECTION = "sheets";
 
-const DEFAULT_SHEETS: RealtimeSheet[] = [
-  {
-    id: "sh_global_1",
-    title: "Level 1: Beginner Foundations",
-    description: "Core problem-solving fundamentals every trainee must complete.",
-    cfSheetUrl: "https://codeforces.com/group/MWSDmqGsZm/contest/219158",
-    visibility: "GLOBAL",
-    level: 1,
-    squadId: null,
-    createdById: "usr_admin",
-    tasksCount: 26,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "sh_squad_1",
-    title: "Graph Theory Bootcamp",
-    description: "Targeted sheet for the squad's identified graph theory weakness.",
-    cfSheetUrl: "https://codeforces.com/problemset?tags=graphs",
-    visibility: "SQUAD",
-    level: null,
-    squadId: "sq_intermediate",
-    createdById: "usr_admin",
-    tasksCount: 15,
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export function subscribeSheets(
   onUpdate: (sheets: RealtimeSheet[]) => void,
   onError?: (err: any) => void
@@ -205,17 +147,9 @@ export function subscribeSheets(
   const colRef = collection(db, SHEETS_COLLECTION);
   return onSnapshot(
     colRef,
-    async (snapshot) => {
+    (snapshot) => {
       if (snapshot.empty) {
-        // Seed default sheets
-        try {
-          for (const sh of DEFAULT_SHEETS) {
-            await setDoc(doc(db, SHEETS_COLLECTION, sh.id), sh);
-          }
-        } catch {
-          // Ignore
-        }
-        onUpdate(DEFAULT_SHEETS);
+        onUpdate([]);
         return;
       }
       const list: RealtimeSheet[] = [];
@@ -270,18 +204,8 @@ export function subscribeDailyChallenge(
   const docRef = doc(db, DAILY_CHALLENGES_COLLECTION, ACTIVE_CHALLENGE_DOC_ID);
   return onSnapshot(
     docRef,
-    async (snapshot) => {
+    (snapshot) => {
       if (!snapshot.exists()) {
-        const defaultToday = INITIAL_MASTER_PUZZLES[0];
-        try {
-          await setDoc(docRef, {
-            ...defaultToday,
-            updatedAt: new Date().toISOString(),
-          });
-        } catch {
-          // Ignore
-        }
-        onUpdate(defaultToday);
         return;
       }
       const data = snapshot.data() as MasterDailyPuzzle;
@@ -357,25 +281,6 @@ export async function saveAttendanceRealtime(session: RealtimeAttendanceSession)
 // ----------------------------------------------------
 const ANNOUNCEMENTS_COLLECTION = "announcements";
 
-const DEFAULT_ANNOUNCEMENTS: RealtimeAnnouncement[] = [
-  {
-    id: "ann_1",
-    title: "ECPC Qualifications Round 1 Registration Open",
-    content: "Make sure all team members have completed their handle verification with token before Thursday midnight.",
-    priority: "URGENT",
-    author: "Head Coach",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "ann_2",
-    title: "Weekly Practice Contest this Friday at 4:00 PM",
-    content: "5 Div2 problems covering Two Pointers and Binary Search on Answer in Lab B & Online Discord.",
-    priority: "NORMAL",
-    author: "Technical Committee",
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export function subscribeAnnouncements(
   onUpdate: (announcements: RealtimeAnnouncement[]) => void,
   onError?: (err: any) => void
@@ -383,16 +288,9 @@ export function subscribeAnnouncements(
   const colRef = collection(db, ANNOUNCEMENTS_COLLECTION);
   return onSnapshot(
     colRef,
-    async (snapshot) => {
+    (snapshot) => {
       if (snapshot.empty) {
-        try {
-          for (const ann of DEFAULT_ANNOUNCEMENTS) {
-            await setDoc(doc(db, ANNOUNCEMENTS_COLLECTION, ann.id), ann);
-          }
-        } catch {
-          // Ignore
-        }
-        onUpdate(DEFAULT_ANNOUNCEMENTS);
+        onUpdate([]);
         return;
       }
       const list: RealtimeAnnouncement[] = [];
@@ -454,71 +352,6 @@ export interface RealtimeTrainingRoom {
   updatedAt?: string;
 }
 
-const DEFAULT_ROOMS: RealtimeTrainingRoom[] = [
-  {
-    id: "room_101",
-    name: "Room 101 (Lab A)",
-    roomNumber: "101",
-    building: "AASTMT Aswan - Engineering Wing",
-    days: "Sun & Tue",
-    hours: "4:00 PM - 6:00 PM",
-    assignedGroupId: "squad_beg",
-    assignedGroupName: "Beginners (Level 0)",
-    coachName: "Eng. Ahmed Maher",
-    capacity: 40,
-    isOnline: false,
-    notes: "C++ Syntax, Fast I/O, Basic Math & Problem Solving Fundamentals.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "room_online_1",
-    name: "Online Session (Google Meet)",
-    roomNumber: "Online",
-    building: "🌐 Virtual Lab (Google Meet)",
-    days: "Friday & Saturday",
-    hours: "8:00 PM - 10:00 PM",
-    assignedGroupId: "squad_all",
-    assignedGroupName: "All Levels (Online Mashup)",
-    coachName: "Eng. Ahmed Maher & Team Coaches",
-    capacity: 100,
-    isOnline: true,
-    meetingUrl: "https://meet.google.com/icpc-aswan-live",
-    meetingPlatform: "Google Meet",
-    notes: "Weekly Online Problem Solving & Mashup Contest Discussion.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "room_102",
-    name: "Room 102 (Lab B)",
-    roomNumber: "102",
-    building: "AASTMT Aswan - Engineering Wing",
-    days: "Mon & Wed",
-    hours: "4:00 PM - 6:00 PM",
-    assignedGroupId: "squad_acc",
-    assignedGroupName: "Level 0.5 (Accelerated)",
-    coachName: "Eng. Ziad El-Sayed",
-    capacity: 35,
-    isOnline: false,
-    notes: "STL, Frequency Arrays, Number Theory & Sorting Techniques.",
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "room_201",
-    name: "Room 201 (Lab C)",
-    roomNumber: "201",
-    building: "AASTMT Aswan - Main Building",
-    days: "Mon & Thu",
-    hours: "6:00 PM - 8:30 PM",
-    assignedGroupId: "squad_int",
-    assignedGroupName: "Intermediate (Level 1)",
-    coachName: "Eng. Sarah Nabil",
-    capacity: 25,
-    isOnline: false,
-    notes: "Binary Search on Answer, Two Pointers, Graph Theory (BFS/DFS).",
-    createdAt: new Date().toISOString(),
-  },
-];
-
 export function subscribeTrainingRooms(
   onUpdate: (rooms: RealtimeTrainingRoom[]) => void,
   onError?: (err: any) => void
@@ -526,16 +359,9 @@ export function subscribeTrainingRooms(
   const colRef = collection(db, ROOMS_COLLECTION);
   return onSnapshot(
     colRef,
-    async (snapshot) => {
+    (snapshot) => {
       if (snapshot.empty) {
-        try {
-          for (const room of DEFAULT_ROOMS) {
-            await setDoc(doc(db, ROOMS_COLLECTION, room.id), room);
-          }
-        } catch {
-          // Ignore
-        }
-        onUpdate(DEFAULT_ROOMS);
+        onUpdate([]);
         return;
       }
       const list: RealtimeTrainingRoom[] = [];
@@ -576,4 +402,3 @@ export async function deleteTrainingRoomRealtime(roomId: string): Promise<void> 
     handleFirestoreError(err, OperationType.DELETE, path);
   }
 }
-

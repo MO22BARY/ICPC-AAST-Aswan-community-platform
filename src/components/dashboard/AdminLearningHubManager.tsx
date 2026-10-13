@@ -19,7 +19,6 @@ import {
   Lightbulb,
   Code2,
   CheckCircle2,
-  RotateCcw,
   Search,
   Eye,
   Layers,
@@ -75,7 +74,6 @@ export function AdminLearningHubManager() {
     addMaterial,
     updateMaterial,
     deleteMaterial,
-    resetMaterials,
   } = useLearningMaterials();
 
   const [selectedLevel, setSelectedLevel] = useState<number | "all">("all");
@@ -220,18 +218,6 @@ export function AdminLearningHubManager() {
     }
   };
 
-  const handleReset = () => {
-    if (
-      confirm(
-        "Reset all learning materials back to standard ICPC curriculum? Any custom additions will be reverted."
-      )
-    ) {
-      resetMaterials();
-      router.refresh();
-      showFeedback("Learning Hub curriculum restored to default ICPC roadmap.");
-    }
-  };
-
   return (
     <div className="space-y-4 font-sans">
       {/* Toast Feedback */}
@@ -281,17 +267,6 @@ export function AdminLearningHubManager() {
             >
               <Eye className="w-3.5 h-3.5" />
               <span>{isPreviewMode ? "Exit Preview" : "Preview Trainee View"}</span>
-            </Button>
-
-            <Button
-              onClick={handleReset}
-              variant="outline"
-              size="sm"
-              className="text-xs h-8.5 gap-1.5 cursor-pointer text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
-              title="Reset to default ICPC curriculum"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Reset Defaults</span>
             </Button>
 
             <Button

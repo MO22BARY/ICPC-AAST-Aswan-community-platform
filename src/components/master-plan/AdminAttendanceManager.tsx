@@ -7,8 +7,6 @@ import {
   MasterPlanSession,
   MasterXpTransaction,
   TrainingGroup,
-  INITIAL_MASTER_SESSIONS,
-  INITIAL_TRAINING_GROUPS,
 } from "@/lib/master-plan-data";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
 import { CheckCircle2, AlertCircle } from "lucide-react";
@@ -20,9 +18,9 @@ interface AdminAttendanceManagerProps {
 }
 
 export function AdminAttendanceManager({
-  initialSessions = INITIAL_MASTER_SESSIONS,
+  initialSessions = [],
   trainees,
-  groups = INITIAL_TRAINING_GROUPS,
+  groups = [],
 }: AdminAttendanceManagerProps) {
   const [sessions, setSessions] = useState<MasterPlanSession[]>(initialSessions);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);

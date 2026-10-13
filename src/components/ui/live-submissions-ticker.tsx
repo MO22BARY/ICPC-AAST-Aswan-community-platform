@@ -17,93 +17,17 @@ interface LiveSubmission {
   squad: string;
 }
 
-const INITIAL_SUBMISSIONS: LiveSubmission[] = [
-  {
-    id: "sub-1",
-    handle: "omar_nile",
-    problem: "1850A",
-    title: "To My Critics",
-    rating: 800,
-    timeMs: 15,
-    memoryKb: 256,
-    language: "GNU C++20",
-    timestamp: "1m ago",
-    squad: "Squad Pharaoh",
-  },
-  {
-    id: "sub-2",
-    handle: "aswan_coder",
-    problem: "1914C",
-    title: "Quests",
-    rating: 1100,
-    timeMs: 46,
-    memoryKb: 512,
-    language: "GNU C++20",
-    timestamp: "3m ago",
-    squad: "Squad Horus",
-  },
-  {
-    id: "sub-3",
-    handle: "ziad_aast",
-    problem: "1846D",
-    title: "Rudolph and Christmas Tree",
-    rating: 1300,
-    timeMs: 62,
-    memoryKb: 1024,
-    language: "GNU C++20",
-    timestamp: "7m ago",
-    squad: "Squad Sobek",
-  },
-  {
-    id: "sub-4",
-    handle: "nour_matrix",
-    problem: "1872E",
-    title: "Data Structures Fan",
-    rating: 1500,
-    timeMs: 124,
-    memoryKb: 2048,
-    language: "GNU C++20",
-    timestamp: "12m ago",
-    squad: "Squad Pharaoh",
-  },
-];
-
 export function LiveSubmissionsTicker() {
-  const [submissions, setSubmissions] = useState<LiveSubmission[]>(INITIAL_SUBMISSIONS);
+  const [submissions, setSubmissions] = useState<LiveSubmission[]>([]);
   const [activeTab, setActiveTab] = useState<"live" | "squads">("live");
 
   useEffect(() => {
-    // Gentle ticker interval to simulate live community solves
-    const interval = setInterval(() => {
-      const handles = ["mariam_cf", "hassan_dev", "youssef_algo", "kareem_aast"];
-      const problems = [
-        { code: "1907B", title: "YetnotherrokenKeoard", rating: 1000 },
-        { code: "1873C", title: "Target Practice", rating: 800 },
-        { code: "1843C", title: "Sum in Binary Tree", rating: 800 },
-        { code: "1915E", title: "Romantic Glasses", rating: 1300 },
-      ];
-      const squads = ["Squad Pharaoh", "Squad Horus", "Squad Sobek"];
-
-      const randomHandle = handles[Math.floor(Math.random() * handles.length)];
-      const randomProblem = problems[Math.floor(Math.random() * problems.length)];
-      const randomSquad = squads[Math.floor(Math.random() * squads.length)];
-
-      const newSub: LiveSubmission = {
-        id: `sub-${Date.now()}`,
-        handle: randomHandle,
-        problem: randomProblem.code,
-        title: randomProblem.title,
-        rating: randomProblem.rating,
-        timeMs: Math.floor(Math.random() * 50) + 15,
-        memoryKb: 512,
-        language: "GNU C++20",
-        timestamp: "Just now",
-        squad: randomSquad,
-      };
-
-      setSubmissions((prev) => [newSub, ...prev.slice(0, 4)]);
-    }, 14000);
-
+    const load = () => fetch("/api/submissions")
+      .then((response) => response.json())
+      .then((data) => setSubmissions(Array.isArray(data.submissions) ? data.submissions : []))
+      .catch((error) => console.error("Failed to load live submissions:", error));
+    load();
+    const interval = setInterval(load, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -167,11 +91,14 @@ export function LiveSubmissionsTicker() {
               <span className="text-emerald-400 font-bold">AC</span>
               <span className="text-slate-500 text-[10px] flex items-center gap-1">
                 <Clock className="h-2.5 w-2.5" />
-                {sub.timestamp}
+                {new Date(sub.timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
               </span>
             </div>
           </div>
         ))}
+        {submissions.length === 0 && (
+          <p className="py-8 text-center text-slate-500">No accepted submissions have been synchronized yet.</p>
+        )}
       </div>
 
       {/* Footer info bar */}
@@ -180,7 +107,9 @@ export function LiveSubmissionsTicker() {
           <Flame className="h-3.5 w-3.5 text-amber-500" />
           <span>Synchronized with official Codeforces API</span>
         </div>
-        <div className="hidden sm:block">2,410+ verified solves this semester</div>
+        <div className="hidden sm:block">
+          {submissions.length > 0 ? `${submissions.length}+ synchronized solves` : "No synchronized solves yet"}
+        </div>
       </div>
     </div>
   );

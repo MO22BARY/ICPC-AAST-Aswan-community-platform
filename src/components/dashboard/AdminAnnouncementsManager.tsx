@@ -3,13 +3,7 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  CommunityAnnouncement,
-  useRealtimeAnnouncements,
-  addStoredAnnouncement,
-  updateStoredAnnouncement,
-  deleteStoredAnnouncement,
-} from "@/lib/announcements-store";
+import { CommunityAnnouncement, useRealtimeAnnouncements } from "@/lib/announcements-store";
 import {
   Megaphone,
   Plus,
@@ -31,7 +25,7 @@ export function AdminAnnouncementsManager() {
   // Form fields
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<CommunityAnnouncement["category"]>("ANNOUNCEMENT");
-  const [author, setAuthor] = useState("Eng. Ziad El-Sayed");
+  const [author, setAuthor] = useState("");
   const [content, setContent] = useState("");
   const [isPinned, setIsPinned] = useState(false);
   const [actionLabel, setActionLabel] = useState("");
@@ -41,7 +35,7 @@ export function AdminAnnouncementsManager() {
     setEditingId(null);
     setTitle("");
     setCategory("ANNOUNCEMENT");
-    setAuthor("Eng. Ziad El-Sayed");
+    setAuthor("");
     setContent("");
     setIsPinned(false);
     setActionLabel("");
@@ -61,12 +55,15 @@ export function AdminAnnouncementsManager() {
     setIsCreating(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return;
 
     if (editingId) {
-      updateStoredAnnouncement(editingId, {
+      const response = await fetch("/api/announcements", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingId,
         title: title.trim(),
         category,
         author: author.trim(),
@@ -74,10 +71,18 @@ export function AdminAnnouncementsManager() {
         isPinned,
         actionLabel: actionLabel.trim() || undefined,
         actionTab: actionTab.trim() || undefined,
+        }),
       });
+      if (!response.ok) {
+        setFeedback("Announcement update failed. The database was not changed.");
+        return;
+      }
       setFeedback("Announcement updated and live on Feed!");
     } else {
-      addStoredAnnouncement({
+      const response = await fetch("/api/announcements", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
         title: title.trim(),
         category,
         author: author.trim(),
@@ -85,7 +90,12 @@ export function AdminAnnouncementsManager() {
         isPinned,
         actionLabel: actionLabel.trim() || undefined,
         actionTab: actionTab.trim() || undefined,
+        }),
       });
+      if (!response.ok) {
+        setFeedback("Announcement publish failed. The database was not changed.");
+        return;
+      }
       setFeedback("Announcement published live to Feed!");
     }
 
@@ -95,16 +105,28 @@ export function AdminAnnouncementsManager() {
     setTimeout(() => setFeedback(null), 3000);
   };
 
-  const handleDelete = (id: string, annTitle: string) => {
+  const handleDelete = async (id: string, annTitle: string) => {
     if (!confirm(`Delete announcement "${annTitle}"?`)) return;
-    deleteStoredAnnouncement(id);
+    const response = await fetch(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    if (!response.ok) {
+      setFeedback("Announcement deletion failed. The database was not changed.");
+      return;
+    }
     router.refresh();
     setFeedback("Announcement removed.");
     setTimeout(() => setFeedback(null), 2500);
   };
 
-  const handleTogglePin = (ann: CommunityAnnouncement) => {
-    updateStoredAnnouncement(ann.id, { isPinned: !ann.isPinned });
+  const handleTogglePin = async (ann: CommunityAnnouncement) => {
+    const response = await fetch("/api/announcements", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: ann.id, isPinned: !ann.isPinned }),
+    });
+    if (!response.ok) {
+      setFeedback("Announcement update failed. The database was not changed.");
+      return;
+    }
     router.refresh();
   };
 

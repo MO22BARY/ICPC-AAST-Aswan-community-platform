@@ -7,7 +7,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CreateSquadForm } from "@/components/dashboard/CreateSquadForm";
 import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
-import { getRoomForGroup } from "@/lib/master-plan-data";
 import {
   Building2,
   Users,
@@ -119,7 +118,7 @@ export function SquadsTable({
             </thead>
             <tbody className="divide-y text-xs">
               {filteredSquads.map((squad) => {
-                const room = getRoomForGroup(squad.name);
+                const room = null;
 
                 return (
                   <tr key={squad.id} className="hover:bg-muted/30 transition-colors">
