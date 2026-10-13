@@ -8,7 +8,10 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "test": "tsx scripts/test-codebase.ts",
+    "test:rules": "vitest run firestore.rules.test.ts",
+    "typecheck": "tsc --noEmit",
     "postinstall": "prisma generate",
+    "db:validate": "prisma validate",
     "db:migrate:dev": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
@@ -58,7 +61,8 @@
     "postcss": "^8.4.41",
     "prisma": "^5.18.0",
     "tailwindcss": "^3.4.9",
-    "tsx": "^4.17.0"
+    "tsx": "^4.17.0",
+    "vitest": "^2.1.9"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

@@ -161,7 +161,7 @@ Unified and easy to manage across 6 dedicated sections:
 ```bash
 git clone https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform.git
 cd ICPC-AAST-Aswan-community-platform
-npm install
+bun install
 ```
 
 ### 3. Environment Variables
@@ -189,6 +189,21 @@ npm run db:seed
 npm run dev
 ```
 Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+### 6. Validation and deployment
+The repository CI workflow runs the same checks used before deployment:
+
+```bash
+bun run db:validate
+bun run typecheck
+bun run lint
+bun run test
+bun run test:rules
+bun run build
+```
+
+For production schema changes, apply committed migrations with `npx prisma migrate deploy`.
+Do not use `prisma migrate reset` against a shared or production database.
 
 ---
 

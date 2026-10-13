@@ -42,7 +42,7 @@ export default async function AdminCommunitySettingsPage() {
     id: s.id,
     name: s.name,
     description: s.description,
-    memberCount: s._count.members,
+    memberCount: s.memberCount,
   }));
 
   // Prepare trainees list for attendance and group assignments (excluding admins)

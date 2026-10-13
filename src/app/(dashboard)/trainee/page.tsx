@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
+import { INITIAL_MASTER_TRAINEES } from "@/lib/master-plan-data";
 
 export const dynamic = "force-dynamic";
 

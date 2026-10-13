@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
+import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 
 const registerSchema = z.object({
@@ -70,6 +71,9 @@ export async function POST(request: NextRequest) {
       select: { id: true, name: true, email: true, role: true },
     });
 
+    revalidatePath("/", "layout");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
     return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
     // Race with a concurrent identical signup (email or handle unique index).

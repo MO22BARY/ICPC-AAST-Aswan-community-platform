@@ -6,6 +6,7 @@
 // the canonical puzzle catalog — never from the request body — and the award
 // is idempotent per (user, puzzle, day).
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
@@ -65,6 +66,10 @@ export async function POST(req: NextRequest) {
     });
 
     if ((result as { alreadyAwarded?: boolean }).alreadyAwarded) {
+      revalidatePath("/", "layout");
+      revalidatePath("/dashboard/trainee");
+      revalidatePath("/trainee");
+      revalidatePath("/scoreboard");
       return NextResponse.json({
         success: true,
         isCorrect: true,
@@ -74,6 +79,10 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/trainee");
+    revalidatePath("/scoreboard");
     return NextResponse.json({
       success: true,
       isCorrect: true,

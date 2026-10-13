@@ -2,6 +2,7 @@
 // Self-service password change for the currently signed-in user.
 // Requires the current password to be supplied and verified before updating.
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -38,5 +39,7 @@ export async function PATCH(request: NextRequest) {
     data: { passwordHash: newPasswordHash },
   });
 
+  revalidatePath("/", "layout");
+  revalidatePath("/settings");
   return NextResponse.json({ success: true });
 }

@@ -1,5 +1,6 @@
 // src/app/api/users/[userId]/reset-password/route.ts
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
@@ -41,6 +42,9 @@ export async function POST(
     data: { passwordHash },
   });
 
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/dashboard/admin");
   // Return the plaintext temp password ONCE — it is never stored or logged.
   return NextResponse.json({ success: true, tempPassword });
 }

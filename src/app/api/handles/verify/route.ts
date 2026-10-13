@@ -13,6 +13,7 @@
 //   - The DB writes must succeed before we report success or award XP.
 //   - The +20 XP verification bonus is awarded at most once per account.
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
 import crypto from "crypto";
 import { Prisma } from "@prisma/client";
@@ -101,6 +102,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      revalidatePath("/", "layout");
+      revalidatePath("/settings");
+      revalidatePath("/dashboard/trainee");
+      revalidatePath("/trainee");
+      revalidatePath("/admin");
+      revalidatePath("/scoreboard");
       return NextResponse.json({
         success: true,
         code,

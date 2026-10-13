@@ -68,6 +68,7 @@ const DEFAULT_FORM: TopicFormData = {
 };
 
 export function AdminLearningHubManager() {
+  const router = useRouter();
   const {
     materials,
     isLoaded,
