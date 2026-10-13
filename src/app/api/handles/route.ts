@@ -1,6 +1,7 @@
 // src/app/api/handles/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -94,6 +95,14 @@ export async function POST(request: NextRequest) {
       console.error("[LINK_HANDLE_SYNC_ERROR]", syncErr);
     }
 
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/settings");
+    revalidatePath("/trainee");
+    revalidatePath("/admin");
+    revalidatePath("/scoreboard");
+
     return NextResponse.json({ platformHandle, syncedNewSubmissions }, { status: 201 });
   } catch (err) {
     // @@unique([platform, handle]) — this CF handle is already linked to a different account.
@@ -126,6 +135,14 @@ export async function DELETE(request: NextRequest) {
   await prisma.platformHandle.deleteMany({
     where: { userId: session.user.id, platform: parsed.data.platform },
   });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/dashboard/admin");
+  revalidatePath("/settings");
+  revalidatePath("/trainee");
+  revalidatePath("/admin");
+  revalidatePath("/scoreboard");
 
   return NextResponse.json({ success: true });
 }

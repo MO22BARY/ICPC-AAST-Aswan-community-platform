@@ -7,39 +7,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
-import { INITIAL_MASTER_TRAINEES } from "@/lib/master-plan-data";
+import { getTraineeDashboardData } from "@/lib/services/userService";
+
+export const dynamic = "force-dynamic";
 
 export default async function TraineeDashboardPage() {
   const session = await getServerSession(authOptions);
   const userId = session!.user.id;
 
-  const [user, handle, submissions, allUsers] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      include: { squad: true },
-    }),
-    prisma.platformHandle.findUnique({
-      where: { userId_platform: { userId, platform: "CODEFORCES" } },
-    }),
-    prisma.submission.findMany({
-      where: { userId },
-      orderBy: { solvedAt: "desc" },
-      select: {
-        id: true,
-        problemId: true,
-        problemName: true,
-        problemUrl: true,
-        problemRating: true,
-        solvedAt: true,
-      },
-    }),
-    prisma.user
-      .findMany({
-        select: { id: true, totalXp: true },
-        orderBy: { totalXp: "desc" },
-      })
-      .catch(() => []),
-  ]);
+  const { user, handle, submissions, allUsers } = await getTraineeDashboardData(userId);
 
   const solvesCount = submissions.length || 0;
   const totalXp =

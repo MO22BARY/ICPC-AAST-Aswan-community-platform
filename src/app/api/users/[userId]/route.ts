@@ -2,6 +2,7 @@
 // Admin-only: change a user's role and/or squad assignment.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -51,6 +52,13 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   if (!user) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
+
+  revalidatePath("/", "layout");
+  revalidatePath("/dashboard/admin");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+  revalidatePath("/scoreboard");
 
   return NextResponse.json({ user });
 }

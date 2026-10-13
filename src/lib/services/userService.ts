@@ -1,0 +1,100 @@
+// src/lib/services/userService.ts
+// Unified Users & Trainee Data Access Service
+// Single Source of Truth for Admin member management and Trainee dashboards.
+
+import { prisma } from "@/lib/prisma";
+import { Role } from "@prisma/client";
+
+/**
+ * Fetch all users for Admin management.
+ */
+export async function getAllUsers(roleFilter?: Role) {
+  return prisma.user.findMany({
+    where: roleFilter ? { role: roleFilter } : undefined,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      squadId: true,
+      cfHandle: true,
+      cfRating: true,
+      cfRank: true,
+      cfAvatar: true,
+      totalXp: true,
+      createdAt: true,
+      squad: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Fetch a single user by ID.
+ */
+export async function getUserById(id: string) {
+  return prisma.user.findUnique({
+    where: { id },
+    include: {
+      squad: true,
+      platformHandles: true,
+    },
+  });
+}
+
+/**
+ * Fetch complete dashboard data for a trainee.
+ */
+export async function getTraineeDashboardData(userId: string) {
+  const [user, handle, submissions, allUsers] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: { squad: true },
+    }),
+    prisma.platformHandle.findUnique({
+      where: { userId_platform: { userId, platform: "CODEFORCES" } },
+    }),
+    prisma.submission.findMany({
+      where: { userId },
+      orderBy: { solvedAt: "desc" },
+      select: {
+        id: true,
+        problemId: true,
+        problemName: true,
+        problemUrl: true,
+        problemRating: true,
+        solvedAt: true,
+      },
+    }),
+    prisma.user.findMany({
+      select: { id: true, totalXp: true },
+      orderBy: { totalXp: "desc" },
+    }),
+  ]);
+
+  return { user, handle, submissions, allUsers };
+}
+
+/**
+ * Update user role or squad assignment.
+ */
+export async function updateUser(
+  id: string,
+  data: {
+    role?: Role;
+    squadId?: string | null;
+  }
+) {
+  return prisma.user.update({
+    where: { id },
+    data,
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      squadId: true,
+      squad: { select: { id: true, name: true } },
+    },
+  });
+}

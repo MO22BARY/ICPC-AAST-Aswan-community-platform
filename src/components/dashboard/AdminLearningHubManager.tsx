@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   useLearningMaterials,
   MasterMaterialWeek,
@@ -202,6 +203,7 @@ export function AdminLearningHubManager() {
       showFeedback(`Added new topic for Week ${formData.week}: "${formData.topic}"`);
     }
 
+    router.refresh();
     setIsFormOpen(false);
   };
 
@@ -212,6 +214,7 @@ export function AdminLearningHubManager() {
       )
     ) {
       deleteMaterial(m.id);
+      router.refresh();
       showFeedback(`Deleted Week ${m.week} topic.`);
     }
   };
@@ -223,6 +226,7 @@ export function AdminLearningHubManager() {
       )
     ) {
       resetMaterials();
+      router.refresh();
       showFeedback("Learning Hub curriculum restored to default ICPC roadmap.");
     }
   };

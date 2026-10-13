@@ -1,6 +1,7 @@
 // src/app/api/materials/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { Role } from "@prisma/client";
 import { INITIAL_MASTER_MATERIALS, MasterMaterialWeek } from "@/lib/master-plan-data";
@@ -71,6 +72,12 @@ export async function POST(req: NextRequest) {
 
     serverMaterialsCache = [newMaterial, ...serverMaterialsCache];
 
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/admin");
+
     return NextResponse.json({
       success: true,
       material: newMaterial,
@@ -126,6 +133,12 @@ export async function PUT(req: NextRequest) {
       ...changes,
     };
 
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/admin");
+
     return NextResponse.json({
       success: true,
       material: serverMaterialsCache[index],
@@ -155,6 +168,12 @@ export async function DELETE(req: NextRequest) {
     }
 
     serverMaterialsCache = serverMaterialsCache.filter((m) => m.id !== id);
+
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/admin");
 
     return NextResponse.json({
       success: true,

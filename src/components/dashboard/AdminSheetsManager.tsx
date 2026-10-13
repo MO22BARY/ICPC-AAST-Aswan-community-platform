@@ -1,16 +1,19 @@
 // src/components/dashboard/AdminSheetsManager.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   FileSpreadsheet,
   ExternalLink,
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Trash2,
 } from "lucide-react";
 
 export interface SheetTask {
@@ -39,13 +42,39 @@ interface AdminSheetsManagerProps {
 }
 
 export function AdminSheetsManager({ initialSheets, squadOptions }: AdminSheetsManagerProps) {
-  const [sheets] = useState<SheetRecord[]>(initialSheets);
+  const router = useRouter();
+  const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(
     initialSheets.length > 0 ? initialSheets[0].id : null
   );
 
+  useEffect(() => {
+    setSheets(initialSheets);
+  }, [initialSheets]);
+
   const toggleExpand = (id: string) => {
     setExpandedSheetId((prev) => (prev === id ? null : id));
+  };
+
+  const handleDeleteSheet = async (id: string, title: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!confirm(`Are you sure you want to delete the sheet "${title}"?`)) return;
+
+    setDeletingId(id);
+    try {
+      const res = await fetch(`/api/sheets/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setSheets((prev) => prev.filter((s) => s.id !== id));
+        router.refresh();
+      } else {
+        alert("Failed to delete sheet.");
+      }
+    } catch {
+      alert("Network error deleting sheet.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -111,6 +140,14 @@ export function AdminSheetsManager({ initialSheets, squadOptions }: AdminSheetsM
 
                   <div className="flex items-center gap-3 text-xs shrink-0 font-mono text-gray-500">
                     <span>{taskCount} problems</span>
+                    <button
+                      onClick={(e) => handleDeleteSheet(sheet.id, sheet.title, e)}
+                      disabled={deletingId === sheet.id}
+                      title="Delete Sheet"
+                      className="p-1 text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                     {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </div>
                 </div>

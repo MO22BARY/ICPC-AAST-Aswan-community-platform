@@ -182,6 +182,7 @@ export async function POST(request: NextRequest) {
     include: { tasks: true },
   });
 
+  revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin/squads");
   revalidatePath("/dashboard/trainee");
   revalidatePath("/admin/roadmap");
@@ -189,6 +190,7 @@ export async function POST(request: NextRequest) {
   revalidatePath("/trainee/squad-tasks");
   revalidatePath("/admin");
   revalidatePath("/trainee");
+  revalidatePath("/scoreboard");
 
   return NextResponse.json({ sheet }, { status: 201 });
 }

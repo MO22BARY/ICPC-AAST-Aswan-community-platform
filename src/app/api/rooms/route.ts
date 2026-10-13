@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
   };
 
   // Invalidate server cache across both admin and trainee views immediately
+  revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin/squads");
   revalidatePath("/dashboard/admin/rooms");
   revalidatePath("/dashboard/trainee");

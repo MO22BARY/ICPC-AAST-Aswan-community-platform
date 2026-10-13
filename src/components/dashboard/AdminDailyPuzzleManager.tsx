@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   MasterDailyPuzzle,
   INITIAL_MASTER_PUZZLES,
@@ -27,6 +28,7 @@ import {
 } from "lucide-react";
 
 export function AdminDailyPuzzleManager() {
+  const router = useRouter();
   const { puzzle, isRealtimeSyncing, savePuzzle } = useRealtimeDailyPuzzle();
   const [isEditing, setIsEditing] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -84,6 +86,7 @@ export function AdminDailyPuzzleManager() {
     };
 
     await savePuzzle(updatedPuzzle);
+    router.refresh();
     setIsEditing(false);
     setFeedback("Today's Daily Challenge synced live to Firestore! Trainees can now solve it in real-time.");
     setTimeout(() => setFeedback(null), 4000);
@@ -93,6 +96,7 @@ export function AdminDailyPuzzleManager() {
     if (confirm("Reset Today's Daily Puzzle to the standard ICPC bug-hunt challenge?")) {
       const defaultPuz = INITIAL_MASTER_PUZZLES[0];
       await savePuzzle(defaultPuz);
+      router.refresh();
       setIsEditing(false);
       setFeedback("Daily Puzzle reset to standard challenge and synced live.");
       setTimeout(() => setFeedback(null), 3000);

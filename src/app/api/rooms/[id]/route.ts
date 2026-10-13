@@ -18,6 +18,7 @@ export async function PATCH(
   const { id } = await params;
   const body = await request.json();
 
+  revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin/squads");
   revalidatePath("/dashboard/admin/rooms");
   revalidatePath("/dashboard/trainee");
@@ -39,6 +40,7 @@ export async function DELETE(
 
   const { id } = await params;
 
+  revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin/squads");
   revalidatePath("/dashboard/admin/rooms");
   revalidatePath("/dashboard/trainee");

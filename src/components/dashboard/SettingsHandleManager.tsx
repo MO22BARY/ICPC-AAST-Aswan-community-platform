@@ -1,7 +1,5 @@
-// src/components/dashboard/SettingsHandleManager.tsx
-"use client";
-
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
 import { ShieldCheck, Sparkles, CheckCircle2 } from "lucide-react";
 
@@ -19,6 +17,7 @@ export function SettingsHandleManager({
   initialHandle,
   isVerified = false,
 }: SettingsHandleManagerProps) {
+  const router = useRouter();
   const [verified, setVerified] = useState(isVerified);
 
   return (
@@ -50,6 +49,7 @@ export function SettingsHandleManager({
         <HandleVerificationWizard
           onVerificationComplete={() => {
             setVerified(true);
+            router.refresh();
           }}
         />
       </div>

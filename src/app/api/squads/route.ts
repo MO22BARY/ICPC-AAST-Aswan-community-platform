@@ -55,11 +55,13 @@ export async function POST(request: NextRequest) {
   const squad = await prisma.squad.create({ data: parsed.data });
 
   // Invalidate server cache so admin and trainee views immediately reflect the new group
+  revalidatePath("/", "layout");
   revalidatePath("/dashboard/admin/squads");
   revalidatePath("/dashboard/trainee");
   revalidatePath("/admin/squads");
   revalidatePath("/admin");
   revalidatePath("/trainee");
+  revalidatePath("/scoreboard");
 
   return NextResponse.json({ squad }, { status: 201 });
 }

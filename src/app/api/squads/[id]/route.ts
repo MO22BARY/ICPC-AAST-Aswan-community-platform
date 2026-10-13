@@ -38,11 +38,13 @@ export async function PATCH(
       },
     });
 
+    revalidatePath("/", "layout");
     revalidatePath("/dashboard/admin/squads");
     revalidatePath("/dashboard/trainee");
     revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");
+    revalidatePath("/scoreboard");
 
     return NextResponse.json({ squad: updated });
   } catch (error: any) {
@@ -77,11 +79,13 @@ export async function DELETE(
       where: { id },
     });
 
+    revalidatePath("/", "layout");
     revalidatePath("/dashboard/admin/squads");
     revalidatePath("/dashboard/trainee");
     revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");
+    revalidatePath("/scoreboard");
 
     return NextResponse.json({ success: true, message: "Group deleted successfully" });
   } catch (error: any) {

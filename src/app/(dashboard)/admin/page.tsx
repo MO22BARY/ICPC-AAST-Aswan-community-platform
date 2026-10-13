@@ -15,6 +15,10 @@ import {
   getRoomForGroup,
 } from "@/lib/master-plan-data";
 
+import { getAllUsers } from "@/lib/services/userService";
+import { getAllSquads } from "@/lib/services/squadService";
+import { getAllSheets } from "@/lib/services/sheetService";
+
 export const dynamic = "force-dynamic";
 
 export const metadata = {
@@ -24,32 +28,9 @@ export const metadata = {
 
 export default async function AdminCommunitySettingsPage() {
   const [users, squads, sheets] = await Promise.all([
-    prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        squadId: true,
-        cfHandle: true,
-        createdAt: true,
-        squad: { select: { id: true, name: true } },
-      },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.squad.findMany({
-      include: {
-        _count: { select: { members: true } },
-      },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.sheet.findMany({
-      include: {
-        tasks: { orderBy: { order: "asc" } },
-        squad: { select: { id: true, name: true } },
-      },
-      orderBy: [{ level: "asc" }, { createdAt: "desc" }],
-    }),
+    getAllUsers(),
+    getAllSquads(),
+    getAllSheets(),
   ]);
 
   const totalUsers = users.length;

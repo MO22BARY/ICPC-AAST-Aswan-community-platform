@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -71,6 +72,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
       completedAt: parsed.data.isCompleted ? new Date() : null,
     },
   });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/trainee");
+  revalidatePath("/scoreboard");
 
   return NextResponse.json({ progress });
 }

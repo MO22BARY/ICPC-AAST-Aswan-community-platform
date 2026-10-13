@@ -1,6 +1,7 @@
 // src/app/api/sheets/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
@@ -39,6 +40,16 @@ export async function DELETE(
     await prisma.sheet.delete({
       where: { id },
     });
+
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/admin/squads");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/admin/roadmap");
+    revalidatePath("/trainee/roadmap");
+    revalidatePath("/trainee/squad-tasks");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/scoreboard");
 
     return NextResponse.json({ success: true, removedId: id });
   } catch (error: any) {

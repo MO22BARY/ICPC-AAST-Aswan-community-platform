@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CommunityAnnouncement,
   useRealtimeAnnouncements,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 
 export function AdminAnnouncementsManager() {
+  const router = useRouter();
   const { announcements, isSyncing } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -87,6 +89,7 @@ export function AdminAnnouncementsManager() {
       setFeedback("Announcement published live to Feed!");
     }
 
+    router.refresh();
     setIsCreating(false);
     setEditingId(null);
     setTimeout(() => setFeedback(null), 3000);
@@ -95,12 +98,14 @@ export function AdminAnnouncementsManager() {
   const handleDelete = (id: string, annTitle: string) => {
     if (!confirm(`Delete announcement "${annTitle}"?`)) return;
     deleteStoredAnnouncement(id);
+    router.refresh();
     setFeedback("Announcement removed.");
     setTimeout(() => setFeedback(null), 2500);
   };
 
   const handleTogglePin = (ann: CommunityAnnouncement) => {
     updateStoredAnnouncement(ann.id, { isPinned: !ann.isPinned });
+    router.refresh();
   };
 
   return (

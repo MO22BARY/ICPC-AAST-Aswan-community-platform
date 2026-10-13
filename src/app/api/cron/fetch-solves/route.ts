@@ -17,6 +17,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
@@ -121,6 +122,14 @@ async function executeSolveSync(request: NextRequest) {
         summary.failures.push({ handle: handleRecord.handle, error: (err as Error).message });
       }
     }
+
+    // Invalidate caches so scoreboard, trainee dashboards, and stats immediately update
+    revalidatePath("/", "layout");
+    revalidatePath("/scoreboard");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
 
     return NextResponse.json({ ok: true, summary });
   } catch (err) {

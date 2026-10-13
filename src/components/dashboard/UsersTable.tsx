@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,7 @@ export function UsersTable({
   squads,
   initialSquadFilter = "all",
 }: UsersTableProps) {
+  const router = useRouter();
   const [users, setUsers] = useState<UserRow[]>(initialUsers);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -121,6 +123,9 @@ export function UsersTable({
           };
         })
       );
+
+      // Force Next.js server components to re-fetch freshly updated data
+      router.refresh();
 
       if (patch.role) {
         showFeedback(`Role updated to ${patch.role} successfully.`);

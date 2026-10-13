@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
   Plus,
@@ -76,6 +77,7 @@ export function AdminCodeforcesSheetsManager({
   initialSheets,
   squadOptions,
 }: AdminCodeforcesSheetsManagerProps) {
+  const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
   const [isRealtimeActive, setIsRealtimeActive] = useState(true);
   const [isCreatingSheet, setIsCreatingSheet] = useState(false);
@@ -275,6 +277,10 @@ export function AdminCodeforcesSheetsManager({
       setSheetUrl("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
       setDescription("");
       setShowOptionalProblems(false);
+
+      // Force Next.js server components to re-fetch freshly updated data
+      router.refresh();
+
       setFeedback(`Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`);
       setTimeout(() => setFeedback(null), 3500);
     } catch {
@@ -310,6 +316,10 @@ export function AdminCodeforcesSheetsManager({
       if (expandedSheetId === sheetId) {
         setExpandedSheetId(null);
       }
+
+      // Force Next.js server components to re-fetch freshly updated data
+      router.refresh();
+
       setFeedback(`Sheet "${sheetTitle}" has been removed and database synced.`);
       setTimeout(() => setFeedback(null), 3500);
     } catch {

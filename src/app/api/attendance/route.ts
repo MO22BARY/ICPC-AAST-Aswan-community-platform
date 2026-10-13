@@ -1,6 +1,7 @@
 // src/app/api/attendance/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { processSessionAttendance } from "@/lib/xp-engine";
 
@@ -52,6 +53,13 @@ export async function POST(req: NextRequest) {
       activeInSession,
       isBootcamp,
     });
+
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/scoreboard");
 
     return NextResponse.json({
       success: true,

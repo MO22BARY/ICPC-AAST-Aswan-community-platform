@@ -7,6 +7,7 @@
 // is idempotent per (user, material).
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
 import { INITIAL_MASTER_MATERIALS } from "@/lib/master-plan-data";
@@ -71,6 +72,13 @@ export async function POST(req: NextRequest) {
         data: result,
       });
     }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/dashboard/admin");
+    revalidatePath("/trainee");
+    revalidatePath("/admin");
+    revalidatePath("/scoreboard");
 
     return NextResponse.json({
       success: true,
