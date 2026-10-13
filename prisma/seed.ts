@@ -21,6 +21,7 @@ async function main() {
     where: { email: adminEmail },
     update: {
       role: Role.ADMIN,
+      passwordHash,
     },
     create: {
       name: "ICPC AAST Admin",
