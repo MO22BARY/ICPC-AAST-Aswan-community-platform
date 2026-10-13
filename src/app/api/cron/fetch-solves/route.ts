@@ -16,6 +16,8 @@
 // so it can be shared with the immediate on-link sync in `/api/handles` (POST).
 
 import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
@@ -26,24 +28,36 @@ export const maxDuration = 60; // Vercel function budget for the whole batch
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function GET(request: NextRequest) {
-  // 1. Secure the endpoint. If CRON_SECRET was never configured, refuse to run
-  //    — otherwise `Bearer undefined` would be a valid credential.
+async function executeSolveSync(request: NextRequest) {
+  // 1. Secure the endpoint:
+  //    - Scheduled Vercel Cron invocations send `Authorization: Bearer $CRON_SECRET`
+  //    - Logged-in Admins can trigger manual runs directly from the dashboard
   const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return NextResponse.json(
-      { error: "Server configuration error: CRON_SECRET is not set." },
-      { status: 500 }
-    );
-  }
   const authHeader = request.headers.get("authorization");
   const xCronHeader = request.headers.get("x-cron-secret");
-  const isValidAuth =
-    authHeader === `Bearer ${cronSecret}` ||
-    authHeader === cronSecret ||
-    xCronHeader === cronSecret;
+  const hasCronSecretAuth =
+    Boolean(cronSecret) &&
+    (authHeader === `Bearer ${cronSecret}` ||
+      authHeader === cronSecret ||
+      xCronHeader === cronSecret);
 
-  if (!isValidAuth) {
+  let isAdmin = false;
+  if (!hasCronSecretAuth) {
+    try {
+      const session = await getServerSession(authOptions);
+      isAdmin = session?.user?.role === "ADMIN";
+    } catch {
+      isAdmin = false;
+    }
+  }
+
+  if (!hasCronSecretAuth && !isAdmin) {
+    if (!cronSecret) {
+      return NextResponse.json(
+        { error: "Server configuration error: CRON_SECRET is not set." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -112,4 +126,12 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });
   }
+}
+
+export async function GET(request: NextRequest) {
+  return executeSolveSync(request);
+}
+
+export async function POST(request: NextRequest) {
+  return executeSolveSync(request);
 }

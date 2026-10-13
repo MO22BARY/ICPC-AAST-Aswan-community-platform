@@ -1,6 +1,7 @@
 // src/app/(dashboard)/admin/page.tsx
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
+import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
@@ -129,6 +130,8 @@ export default async function AdminCommunitySettingsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <AdminSyncSolvesButton />
+
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
