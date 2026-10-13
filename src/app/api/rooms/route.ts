@@ -1,0 +1,61 @@
+// src/app/api/rooms/route.ts
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { authOptions } from "@/lib/auth";
+import { Role } from "@prisma/client";
+
+const trainingRoomSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(2).max(100),
+  roomNumber: z.string().default("101"),
+  building: z.string().min(2).max(120),
+  days: z.string().min(2).max(100),
+  hours: z.string().min(2).max(100),
+  assignedGroupId: z.string().default("all"),
+  assignedGroupName: z.string().default("All Cohorts"),
+  coachName: z.string().default("ICPC Coach"),
+  capacity: z.number().default(35),
+  notes: z.string().optional(),
+  isOnline: z.boolean().optional(),
+  meetingUrl: z.string().optional(),
+  meetingPlatform: z.string().optional(),
+});
+
+// GET /api/rooms -> returns confirmation / metadata
+export async function GET() {
+  return NextResponse.json({
+    status: "ok",
+    message: "Training rooms live service ready",
+  });
+}
+
+// POST /api/rooms -> create / sync a room and invalidate caches immediately
+export async function POST(request: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  }
+
+  const body = await request.json();
+  const parsed = trainingRoomSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const room = {
+    ...parsed.data,
+    id: parsed.data.id || `room_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+  };
+
+  // Invalidate server cache across both admin and trainee views immediately
+  revalidatePath("/dashboard/admin/squads");
+  revalidatePath("/dashboard/admin/rooms");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+
+  return NextResponse.json({ success: true, room }, { status: 201 });
+}

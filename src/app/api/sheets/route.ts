@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -180,6 +181,14 @@ export async function POST(request: NextRequest) {
     },
     include: { tasks: true },
   });
+
+  revalidatePath("/dashboard/admin/squads");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/admin/roadmap");
+  revalidatePath("/trainee/roadmap");
+  revalidatePath("/trainee/squad-tasks");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
 
   return NextResponse.json({ sheet }, { status: 201 });
 }

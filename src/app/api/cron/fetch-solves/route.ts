@@ -37,7 +37,13 @@ export async function GET(request: NextRequest) {
     );
   }
   const authHeader = request.headers.get("authorization");
-  if (authHeader !== `Bearer ${cronSecret}`) {
+  const xCronHeader = request.headers.get("x-cron-secret");
+  const isValidAuth =
+    authHeader === `Bearer ${cronSecret}` ||
+    authHeader === cronSecret ||
+    xCronHeader === cronSecret;
+
+  if (!isValidAuth) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

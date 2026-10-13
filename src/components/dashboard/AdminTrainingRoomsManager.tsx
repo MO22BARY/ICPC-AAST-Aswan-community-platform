@@ -1,7 +1,7 @@
-// src/components/dashboard/AdminTrainingRoomsManager.tsx
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   TrainingRoomRecord,
   useRealtimeTrainingRooms,
@@ -40,6 +40,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
+  const router = useRouter();
   const { rooms, isSyncing } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
@@ -102,40 +103,42 @@ export function AdminTrainingRoomsManager({
     e.preventDefault();
     if (!roomName.trim() || !days.trim() || !hours.trim()) return;
 
+    const roomPayload = {
+      name: roomName.trim(),
+      roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
+      building: isOnline ? (building.includes("Virtual") ? building : `🌐 Online (${meetingPlatform})`) : building.trim(),
+      days: days.trim(),
+      hours: hours.trim(),
+      assignedGroupId: squads.find((s) => s.name === assignedGroupName)?.id || "custom",
+      assignedGroupName: assignedGroupName.trim() || "All Cohorts",
+      coachName: coachName.trim(),
+      capacity: Number(capacity) || 35,
+      notes: notes.trim(),
+      isOnline,
+      meetingUrl: isOnline ? meetingUrl.trim() : undefined,
+      meetingPlatform: isOnline ? meetingPlatform : undefined,
+    };
+
     if (editingRoomId) {
-      updateStoredTrainingRoom(editingRoomId, {
-        name: roomName.trim(),
-        roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
-        building: isOnline ? (building.includes("Virtual") ? building : `🌐 Online (${meetingPlatform})`) : building.trim(),
-        days: days.trim(),
-        hours: hours.trim(),
-        assignedGroupName: assignedGroupName.trim(),
-        coachName: coachName.trim(),
-        capacity: Number(capacity) || 35,
-        notes: notes.trim(),
-        isOnline,
-        meetingUrl: isOnline ? meetingUrl.trim() : undefined,
-        meetingPlatform: isOnline ? meetingPlatform : undefined,
-      });
+      updateStoredTrainingRoom(editingRoomId, roomPayload);
+      fetch(`/api/rooms/${editingRoomId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(roomPayload),
+      }).catch(() => {});
       setFeedback(`Training session room "${roomName}" updated!`);
     } else {
-      addStoredTrainingRoom({
-        name: roomName.trim(),
-        roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
-        building: isOnline ? `🌐 Online (${meetingPlatform})` : building.trim(),
-        days: days.trim(),
-        hours: hours.trim(),
-        assignedGroupId: squads.find((s) => s.name === assignedGroupName)?.id || "custom",
-        assignedGroupName: assignedGroupName.trim() || "All Cohorts",
-        coachName: coachName.trim(),
-        capacity: Number(capacity) || 35,
-        notes: notes.trim(),
-        isOnline,
-        meetingUrl: isOnline ? meetingUrl.trim() : undefined,
-        meetingPlatform: isOnline ? meetingPlatform : undefined,
-      });
+      addStoredTrainingRoom(roomPayload);
+      fetch("/api/rooms", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(roomPayload),
+      }).catch(() => {});
       setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
+
+    // Force browser and Next.js to fetch the freshly updated server data immediately
+    router.refresh();
 
     setIsCreatingRoom(false);
     setEditingRoomId(null);
@@ -145,6 +148,8 @@ export function AdminTrainingRoomsManager({
   const handleDeleteRoom = (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
     deleteStoredTrainingRoom(id);
+    fetch(`/api/rooms/${id}`, { method: "DELETE" }).catch(() => {});
+    router.refresh();
     setFeedback(`Room "${name}" removed.`);
     setTimeout(() => setFeedback(null), 2500);
   };

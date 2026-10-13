@@ -1,6 +1,7 @@
 // src/app/api/squads/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -52,5 +53,13 @@ export async function POST(request: NextRequest) {
   }
 
   const squad = await prisma.squad.create({ data: parsed.data });
+
+  // Invalidate server cache so admin and trainee views immediately reflect the new group
+  revalidatePath("/dashboard/admin/squads");
+  revalidatePath("/dashboard/trainee");
+  revalidatePath("/admin/squads");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+
   return NextResponse.json({ squad }, { status: 201 });
 }

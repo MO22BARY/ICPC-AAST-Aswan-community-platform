@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   Users,
   Plus,
@@ -43,6 +44,7 @@ export function AdminGroupsManager({
   allUsers,
   trainees,
 }: AdminGroupsManagerProps) {
+  const router = useRouter();
   const [squads, setSquads] = useState<SquadRecord[]>(initialSquads);
   const [isRealtimeActive, setIsRealtimeActive] = useState(true);
 
@@ -133,6 +135,7 @@ export function AdminGroupsManager({
       setIsCreatingGroup(false);
       setNewGroupName("");
       setNewGroupDescription("");
+      router.refresh();
       setFeedback(`Group "${created.name}" created and synced live!`);
       setTimeout(() => setFeedback(null), 3000);
     } catch {
@@ -196,6 +199,7 @@ export function AdminGroupsManager({
         )
       );
 
+      router.refresh();
       setFeedback(`Group "${updatedName}" updated and synced live!`);
       setEditingSquad(null);
       setTimeout(() => setFeedback(null), 3500);
@@ -239,6 +243,7 @@ export function AdminGroupsManager({
         )
       );
 
+      router.refresh();
       setFeedback(`Group "${squad.name}" removed and synced live.`);
       setTimeout(() => setFeedback(null), 3500);
     } catch {
@@ -284,6 +289,7 @@ export function AdminGroupsManager({
       );
 
       const assignedUser = userList.find((u) => u.id === selectedUserId);
+      router.refresh();
       setFeedback(
         `Added ${assignedUser?.name || "Trainee"} to "${targetSquad.name}" successfully!`
       );
@@ -318,6 +324,7 @@ export function AdminGroupsManager({
         setSquads((prev) =>
           prev.map((s) => (s.id === squadId ? { ...s, memberCount: Math.max(0, s.memberCount - 1) } : s))
         );
+        router.refresh();
         setFeedback(`Removed ${userName} from group.`);
         setTimeout(() => setFeedback(null), 2500);
       }

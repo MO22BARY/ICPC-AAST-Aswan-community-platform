@@ -1,6 +1,7 @@
 // src/app/api/squads/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -37,6 +38,12 @@ export async function PATCH(
       },
     });
 
+    revalidatePath("/dashboard/admin/squads");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/admin/squads");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
+
     return NextResponse.json({ squad: updated });
   } catch (error: any) {
     return NextResponse.json(
@@ -69,6 +76,12 @@ export async function DELETE(
     await prisma.squad.delete({
       where: { id },
     });
+
+    revalidatePath("/dashboard/admin/squads");
+    revalidatePath("/dashboard/trainee");
+    revalidatePath("/admin/squads");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
 
     return NextResponse.json({ success: true, message: "Group deleted successfully" });
   } catch (error: any) {
