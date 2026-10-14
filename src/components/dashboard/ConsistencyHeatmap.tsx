@@ -7,10 +7,10 @@ import {
   Flame,
   Trophy,
   CheckCircle2,
-  Calendar,
   ExternalLink,
-  Zap,
-  Sparkles,
+  TrendingUp,
+  Target,
+  ArrowUpRight,
 } from "lucide-react";
 
 export interface RecentSolveItem {
@@ -26,6 +26,13 @@ interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
   weeks?: number;
   recentSolves?: RecentSolveItem[];
+}
+
+function toLocalDateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 export function ConsistencyHeatmap({
@@ -52,7 +59,7 @@ export function ConsistencyHeatmap({
     for (let i = totalDays - 1; i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const key = d.toISOString().slice(0, 10);
+      const key = toLocalDateKey(d);
       const count = activityByDate[key] ?? 0;
       totalSolves += count;
       if (count > 0) activeDays++;
@@ -80,7 +87,7 @@ export function ConsistencyHeatmap({
     let checkingCurrent = true;
 
     while (checkingCurrent) {
-      const key = checkDate.toISOString().slice(0, 10);
+      const key = toLocalDateKey(checkDate);
       const count = activityByDate[key] ?? 0;
       if (count > 0) {
         currentStreak++;
@@ -89,7 +96,7 @@ export function ConsistencyHeatmap({
         // Allow today to not be solved yet if yesterday was solved
         if (currentStreak === 0 && checkDate.toDateString() === today.toDateString()) {
           checkDate.setDate(checkDate.getDate() - 1);
-          const yestKey = checkDate.toISOString().slice(0, 10);
+          const yestKey = toLocalDateKey(checkDate);
           if ((activityByDate[yestKey] ?? 0) > 0) {
             checkDate.setDate(checkDate.getDate() - 1);
             currentStreak = 1;
@@ -131,107 +138,97 @@ export function ConsistencyHeatmap({
         activeDays,
         currentStreak,
         longestStreak: Math.max(longestStreak, currentStreak),
+        averagePerActiveDay: activeDays ? Math.round((totalSolves / activeDays) * 10) / 10 : 0,
       },
     };
   }, [activityByDate, weeks]);
 
   function getIntensityColor(count: number) {
-    if (count === 0) return "bg-gray-100 dark:bg-zinc-800/80 hover:border-gray-400";
-    if (count === 1) return "bg-emerald-300 dark:bg-emerald-800 hover:bg-emerald-400";
-    if (count <= 3) return "bg-emerald-500 dark:bg-emerald-600 hover:bg-emerald-400";
-    return "bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-400";
+    if (count === 0) return "bg-slate-100 dark:bg-slate-800/80 hover:border-slate-400";
+    if (count === 1) return "bg-teal-200 dark:bg-teal-900 hover:bg-teal-300";
+    if (count <= 3) return "bg-teal-400 dark:bg-teal-700 hover:bg-teal-300";
+    return "bg-cyan-600 dark:bg-cyan-500 hover:bg-cyan-400";
   }
 
   // Only display solves returned by the database/Codeforces sync.
   const displaySolves = recentSolves.slice(0, 5);
 
   return (
-    <div className="space-y-4 font-sans">
-      {/* 1. Quick Stats Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-lg border border-amber-200/80 dark:border-amber-900/40 bg-white dark:bg-zinc-900 shadow-xs flex items-center gap-3">
-          <div className="p-2 rounded-md bg-amber-100 dark:bg-amber-900/50 text-amber-600 dark:text-amber-400">
-            <Flame className="w-5 h-5 fill-amber-500 text-amber-500" />
+    <div className="space-y-5 font-sans">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="group rounded-2xl border border-amber-200/70 bg-gradient-to-br from-white to-amber-50/70 p-4 shadow-sm dark:border-amber-900/40 dark:from-slate-900 dark:to-amber-950/20">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Current streak</span>
+            <Flame className="h-4 w-4 fill-amber-500 text-amber-500" />
           </div>
-          <div>
-            <div className="text-lg font-bold font-mono text-gray-900 dark:text-gray-100">
-              {stats.currentStreak} {stats.currentStreak === 1 ? "day" : "days"}
-            </div>
-            <div className="text-[11px] text-gray-500 font-medium">Current Streak</div>
+          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">
+            {stats.currentStreak}<span className="ml-1 text-sm font-bold text-slate-500">days</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center gap-3">
-          <div className="p-2 rounded-md bg-purple-100 dark:bg-purple-900/50 text-purple-600 dark:text-purple-400">
-            <Trophy className="w-5 h-5" />
+        <div className="group rounded-2xl border border-violet-200/70 bg-gradient-to-br from-white to-violet-50/70 p-4 shadow-sm dark:border-violet-900/40 dark:from-slate-900 dark:to-violet-950/20">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Best streak</span>
+            <Trophy className="h-4 w-4 text-violet-500" />
           </div>
-          <div>
-            <div className="text-lg font-bold font-mono text-gray-900 dark:text-gray-100">
-              {stats.longestStreak} {stats.longestStreak === 1 ? "day" : "days"}
-            </div>
-            <div className="text-[11px] text-gray-500 font-medium">Best Streak</div>
+          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">
+            {stats.longestStreak}<span className="ml-1 text-sm font-bold text-slate-500">days</span>
           </div>
         </div>
 
-        <div className="p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center gap-3">
-          <div className="p-2 rounded-md bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="w-5 h-5" />
+        <div className="group rounded-2xl border border-teal-200/70 bg-gradient-to-br from-white to-teal-50/70 p-4 shadow-sm dark:border-teal-900/40 dark:from-slate-900 dark:to-teal-950/20">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Solved</span>
+            <CheckCircle2 className="h-4 w-4 text-teal-500" />
           </div>
-          <div>
-            <div className="text-lg font-bold font-mono text-gray-900 dark:text-gray-100">
-              {stats.totalSolves}
-            </div>
-            <div className="text-[11px] text-gray-500 font-medium">Total Solves</div>
-          </div>
+          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">{stats.totalSolves}</div>
+          <p className="mt-1 text-[11px] text-slate-500">in the last {weeks} weeks</p>
         </div>
 
-        <div className="p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs flex items-center gap-3">
-          <div className="p-2 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-600 dark:text-sky-400">
-            <Calendar className="w-5 h-5" />
+        <div className="group rounded-2xl border border-sky-200/70 bg-gradient-to-br from-white to-sky-50/70 p-4 shadow-sm dark:border-sky-900/40 dark:from-slate-900 dark:to-sky-950/20">
+          <div className="mb-3 flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active days</span>
+            <Target className="h-4 w-4 text-sky-500" />
           </div>
-          <div>
-            <div className="text-lg font-bold font-mono text-gray-900 dark:text-gray-100">
-              {stats.activeDays}
-            </div>
-            <div className="text-[11px] text-gray-500 font-medium">Active Days</div>
-          </div>
+          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">{stats.activeDays}</div>
+          <p className="mt-1 text-[11px] text-slate-500">{stats.averagePerActiveDay} solves / active day</p>
         </div>
       </div>
 
-      {/* 2. Heatmap Card */}
-      <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-3">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-emerald-600" />
-              <span>Solving Activity &amp; Consistency</span>
-            </h3>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Daily accepted Codeforces problem solves over the past {weeks} weeks
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-teal-100 p-2 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
+                <TrendingUp className="h-4 w-4" />
+              </div>
+              <h3 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
+                Solving Activity &amp; Consistency
+              </h3>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              Your accepted Codeforces solutions over the last {weeks} weeks.
             </p>
           </div>
 
-          {/* Hover tooltip readout */}
-          <div className="text-xs font-mono text-gray-600 dark:text-gray-300 min-h-5 flex items-center">
+          <div className="flex min-h-7 items-center text-xs font-mono text-slate-600 dark:text-slate-300">
             {hoveredDay ? (
-              <span className="px-2.5 py-0.5 rounded bg-gray-100 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700">
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+              <span className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 dark:border-teal-900/60 dark:bg-teal-950/40">
+                <span className="font-bold text-teal-700 dark:text-teal-300">
                   {hoveredDay.count} solve{hoveredDay.count !== 1 ? "s" : ""}
                 </span>{" "}
                 on {hoveredDay.formattedDate}
               </span>
             ) : (
-              <span className="text-[11px] text-gray-400">Hover over any day for details</span>
+              <span className="text-[11px] text-slate-400">Select a day to see details</span>
             )}
           </div>
         </div>
 
-        {/* Heatmap Grid */}
-        <div className="overflow-x-auto pb-2">
+        <div className="overflow-x-auto pb-1 pt-5">
           <div className="inline-block min-w-[680px]">
-            {/* Month Header row */}
             <div
-              className="grid text-[10px] text-gray-400 font-mono mb-1.5 pl-6"
+              className="mb-2 grid pl-8 text-[10px] font-mono font-semibold text-slate-400"
               style={{
                 gridTemplateColumns: `repeat(${weeks}, 13px)`,
                 columnGap: "4px",
@@ -247,10 +244,8 @@ export function ConsistencyHeatmap({
               })}
             </div>
 
-            {/* Grid with Day of Week labels on left */}
             <div className="flex items-start gap-2">
-              {/* Day Labels */}
-              <div className="flex flex-col justify-between text-[9px] text-gray-400 font-mono h-[115px] pt-1">
+              <div className="flex h-[115px] flex-col justify-between pt-1 text-[9px] font-mono text-slate-400">
                 <span>Sun</span>
                 <span>Tue</span>
                 <span>Thu</span>
@@ -276,8 +271,15 @@ export function ConsistencyHeatmap({
                       })
                     }
                     onMouseLeave={() => setHoveredDay(null)}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${d.count} solve${d.count !== 1 ? "s" : ""} on ${d.formattedDate}`}
+                    onFocus={() =>
+                      setHoveredDay({ date: d.date, count: d.count, formattedDate: d.formattedDate })
+                    }
+                    onBlur={() => setHoveredDay(null)}
                     className={cn(
-                      "w-[13px] h-[13px] rounded-xs cursor-pointer transition-colors border border-transparent",
+                      "h-[13px] w-[13px] cursor-pointer rounded-[3px] border border-transparent transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/30",
                       getIntensityColor(d.count)
                     )}
                   />
@@ -285,28 +287,26 @@ export function ConsistencyHeatmap({
               </div>
             </div>
 
-            {/* Legend footer */}
-            <div className="flex items-center justify-end gap-1.5 pt-3 text-[11px] text-gray-500 font-mono">
+            <div className="flex items-center justify-end gap-1.5 pt-4 text-[11px] font-mono text-slate-500">
               <span>Less</span>
-              <div className="w-3 h-3 rounded-xs bg-gray-100 dark:bg-zinc-800" />
-              <div className="w-3 h-3 rounded-xs bg-emerald-300 dark:bg-emerald-800" />
-              <div className="w-3 h-3 rounded-xs bg-emerald-500 dark:bg-emerald-600" />
-              <div className="w-3 h-3 rounded-xs bg-emerald-600 dark:bg-emerald-500" />
+              <div className="h-3 w-3 rounded-[3px] bg-slate-100 dark:bg-slate-800" />
+              <div className="h-3 w-3 rounded-[3px] bg-teal-200 dark:bg-teal-900" />
+              <div className="h-3 w-3 rounded-[3px] bg-teal-400 dark:bg-teal-700" />
+              <div className="h-3 w-3 rounded-[3px] bg-cyan-600 dark:bg-cyan-500" />
               <span>More</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. Recent Solves Feed */}
-      <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-xs space-y-3">
-        <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            <h4 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 flex items-center gap-2">
-              <span>Recent Problem Solves</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-800">
-                Last 5 Solved
+            <CheckCircle2 className="h-4 w-4 text-teal-600" />
+            <h4 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
+              <span>Recent solves</span>
+              <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-mono font-bold text-teal-700 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300">
+                {displaySolves.length} of 5
               </span>
             </h4>
           </div>
@@ -314,7 +314,7 @@ export function ConsistencyHeatmap({
             href="https://codeforces.com/problemset"
             target="_blank"
             rel="noreferrer"
-            className="text-[11px] font-bold text-blue-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+            className="flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:underline dark:text-sky-400"
           >
             <span>Codeforces Problemset</span>
             <ExternalLink className="w-3 h-3" />
@@ -323,9 +323,15 @@ export function ConsistencyHeatmap({
 
         <div className="divide-y divide-gray-100 dark:divide-zinc-800/60">
           {displaySolves.length === 0 ? (
-            <p className="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-              No Codeforces solves have been synced yet.
-            </p>
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <div className="mb-3 rounded-full bg-slate-100 p-3 text-slate-400 dark:bg-slate-800">
+                <Target className="h-5 w-5" />
+              </div>
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">No synced solves yet</p>
+              <p className="mt-1 max-w-sm text-xs text-slate-500">
+                Link your Codeforces handle in Settings, then sync your accepted submissions to start your activity history.
+              </p>
+            </div>
           ) : displaySolves.map((solve, idx) => {
             const dateStr =
               solve.solvedAt instanceof Date
@@ -341,20 +347,20 @@ export function ConsistencyHeatmap({
             return (
               <div
                 key={solve.id}
-                className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                className="group flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-xs last:border-0 dark:border-slate-800"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-5 text-center font-mono font-bold text-[11px] text-gray-400 shrink-0">
+                  <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-slate-400">
                     #{idx + 1}
                   </span>
-                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="shrink-0 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
                     AC
                   </span>
                   <div className="min-w-0">
-                    <span className="font-bold text-gray-900 dark:text-gray-100 truncate block">
+                    <span className="block truncate font-bold text-slate-900 dark:text-slate-100">
                       {solve.problemName || `Problem ${solve.problemId}`}
                     </span>
-                    <span className="text-[10px] text-gray-400 font-mono block">
+                    <span className="block text-[10px] font-mono text-slate-400">
                       Solved on {dateStr}
                     </span>
                   </div>
@@ -362,7 +368,7 @@ export function ConsistencyHeatmap({
 
                 <div className="flex items-center gap-2 shrink-0">
                   {solve.problemRating && (
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-slate-300">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                       ★ {solve.problemRating}
                     </span>
                   )}
@@ -370,11 +376,12 @@ export function ConsistencyHeatmap({
                     href={problemUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="p-1 rounded text-gray-400 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-gray-100 dark:hover:bg-zinc-800 transition-colors"
+                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-sky-400"
                     title="View Problem on Codeforces"
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-slate-600" />
                 </div>
               </div>
             );
