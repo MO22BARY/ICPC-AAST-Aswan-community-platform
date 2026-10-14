@@ -143,38 +143,97 @@ export async function processSessionAttendance({
   activeInSession?: boolean;
   isBootcamp?: boolean;
 }) {
+  return processSessionAttendanceBatch({
+    sessionId,
+    sessionTitle,
+    isBootcamp,
+    records: [{ userId, present, activeInSession }],
+  }).then((result) => result[0]);
+}
+
+type AttendanceRecordInput = {
+  userId: string;
+  present: boolean;
+  activeInSession?: boolean;
+};
+
+/**
+ * Persist a complete attendance update in one transaction. The XP delta is
+ * derived from the previous attendance row, so retries and toggles are safe:
+ * the same state produces a zero delta and never creates another award.
+ */
+export async function processSessionAttendanceBatch({
+  sessionId,
+  sessionTitle,
+  records,
+  isBootcamp = false,
+}: {
+  sessionId: string;
+  sessionTitle: string;
+  records: AttendanceRecordInput[];
+  isBootcamp?: boolean;
+}) {
   const baseAmount = isBootcamp
     ? XP_CONFIG.ATTENDANCE_BOOTCAMP
     : XP_CONFIG.ATTENDANCE_SESSION;
-  const activeAmount = activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0;
-  const totalAmount = (present ? baseAmount : 0) + activeAmount;
 
-  if (present || activeInSession) {
-    const alreadyAwarded = await findExistingAward(
-      userId,
-      isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
-      `[${sessionId}]`
-    );
-    if (alreadyAwarded) {
-      return { alreadyAwarded: true, transaction: alreadyAwarded };
-    }
-    return await executeXpTransaction({
-      userId,
-      amount: totalAmount,
-      type: isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
-      reason: `Attendance: ${sessionTitle} [${sessionId}] (${
-        present ? `+${baseAmount} XP Present` : ""
-      }${activeInSession ? `${present ? " " : ""}+5 XP Active` : ""})`,
-    });
-  } else {
-    // Rollback
-    return await executeXpTransaction({
-      userId,
-      amount: -baseAmount,
-      type: "MANUAL_ADJUSTMENT",
-      reason: `Rollback: Marked absent for ${sessionTitle} [${sessionId}] (-${baseAmount} XP)`,
-    });
-  }
+  return prisma.$transaction(
+    async (tx) => {
+      const results = [];
+      for (const record of records) {
+        const activeInSession = record.activeInSession === true && record.present;
+        const previous = await tx.attendance.findUnique({
+          where: { sessionId_userId: { sessionId, userId: record.userId } },
+        });
+        const previousReward =
+          (previous?.present ? baseAmount : 0) +
+          (previous?.activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0);
+        const nextReward =
+          (record.present ? baseAmount : 0) +
+          (activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0);
+        const delta = nextReward - previousReward;
+
+        const attendance = await tx.attendance.upsert({
+          where: { sessionId_userId: { sessionId, userId: record.userId } },
+          create: {
+            sessionId,
+            userId: record.userId,
+            present: record.present,
+            activeInSession,
+          },
+          update: { present: record.present, activeInSession },
+        });
+
+        let transaction = null;
+        if (delta !== 0) {
+          const type = delta > 0
+            ? (isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION")
+            : "MANUAL_ADJUSTMENT";
+          const direction = delta > 0 ? "Awarded" : "Reversed";
+          transaction = await tx.xpTransaction.create({
+            data: {
+              userId: record.userId,
+              amount: delta,
+              type,
+              reason: `${direction} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
+            },
+          });
+          const user = await tx.user.findUnique({
+            where: { id: record.userId },
+            select: { totalXp: true },
+          });
+          if (!user) throw new Error(`User not found: ${record.userId}`);
+          await tx.user.update({
+            where: { id: record.userId },
+            data: { totalXp: Math.max(0, (user.totalXp ?? 0) + delta) },
+          });
+        }
+        results.push({ attendance, transaction, delta });
+      }
+      return results;
+    },
+    { isolationLevel: "Serializable" }
+  );
 }
 
 /**

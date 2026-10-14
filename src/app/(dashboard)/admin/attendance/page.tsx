@@ -5,8 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
-import { TraineeMasterRecord, TrainingGroup } from "@/lib/master-plan-data";
+import { AttendanceTrainee, InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Globe, Settings, Users } from "lucide-react";
@@ -48,48 +47,36 @@ export default async function AdminAttendancePage() {
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
   const totalGroups = squads.length;
 
-  const defaultGroupName = squads.length > 0 ? squads[0].name : "Unassigned";
-
-  const dbTrainees: TraineeMasterRecord[] = users
+  const dbTrainees: AttendanceTrainee[] = users
     .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
     .map((u) => {
-      const groupName = u.squad?.name || defaultGroupName;
       return {
         id: u.id,
         name: u.name,
         email: u.email,
-        role: u.role as any,
-        group: groupName,
-        room: "",
-        level: groupName.includes("0.5") ? 0.5 : groupName.includes("1") ? 1 : 0,
-        cfHandle: u.cfHandle || u.email.split("@")[0],
-        cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
-        cfRating: 0,
-        cfRank: "Unrated",
-        isVerified: u.isVerified,
-        attendanceXp: 0,
-        sheetsXp: 0,
-        contestsXp: 0,
-        dailyPuzzleXp: 0,
-        learningHubXp: 0,
-        totalXp: 0,
-        sessionsAttended: 0,
-        sheetsCompleted: 0,
-        contestsJoined: 0,
-        puzzlesSolved: 0,
-        materialsChecked: 0,
-        currentStreak: 0,
-        lastActive: "Today",
+        group: u.squad?.name || "Unassigned",
+        cfHandle: u.cfHandle || "",
       };
     });
 
-  const customGroupsList: TrainingGroup[] = squads.map((s) => ({
-    id: s.id,
-    name: s.name,
-    room: "",
-    instructor: "",
-    description: s.description || "",
-    level: 0,
+  const communitySessions = await prisma.communitySession.findMany({
+    include: { attendances: true },
+    orderBy: { date: "desc" },
+  });
+  const persistedSessions = communitySessions.map((communitySession) => ({
+    id: communitySession.id,
+    title: communitySession.title,
+    date: communitySession.date.toISOString().slice(0, 10),
+    group: "",
+    level: communitySession.level,
+    instructor: communitySession.instructorId,
+    description: communitySession.description || "",
+    attendees: communitySession.attendances.map((attendance) => ({
+      traineeId: attendance.userId,
+      present: attendance.present,
+      activeInSession: attendance.activeInSession,
+      markedAt: attendance.markedAt.toISOString(),
+    })),
   }));
 
   return (
@@ -134,7 +121,10 @@ export default async function AdminAttendancePage() {
       </div>
 
       {/* Official English Attendance Component */}
-      <InstructorAttendance trainees={dbTrainees} groups={customGroupsList} />
+      <InstructorAttendance
+        sessions={persistedSessions}
+        trainees={dbTrainees}
+      />
     </div>
   );
 }

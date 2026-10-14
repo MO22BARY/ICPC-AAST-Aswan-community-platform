@@ -3,13 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
-import { processSessionAttendance } from "@/lib/xp-engine";
+import { prisma } from "@/lib/prisma";
+import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 
 export async function GET() {
-  return NextResponse.json({
-    status: "ok",
-    message: "Attendance API is online. Use POST to record attendance with session and trainee IDs.",
-  });
+  return NextResponse.json({ error: "Use the admin attendance page to load sessions." }, { status: 405 });
 }
 
 export async function POST(req: NextRequest) {
@@ -29,33 +27,61 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const {
-      sessionId,
-      sessionTitle = "Community Training Session",
-      userId,
-      present,
-      activeInSession = false,
-      isBootcamp = false,
-    } = body;
+    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+    const records = Array.isArray(body.records)
+      ? body.records
+      : [{ userId: body.userId, present: body.present, activeInSession: body.activeInSession }];
+    const isBootcamp = body.isBootcamp === true;
 
-    if (!sessionId || !userId || typeof present !== "boolean") {
+    if (
+      !sessionId ||
+      records.length === 0 ||
+      records.some(
+        (record: any) =>
+          typeof record?.userId !== "string" || typeof record?.present !== "boolean"
+      )
+    ) {
       return NextResponse.json(
-        { error: "Missing required fields: sessionId, userId, present." },
+        { error: "Missing required fields: sessionId and attendance records." },
         { status: 400 }
       );
     }
+    const recordUserIds = records.map((record: any) => record.userId as string);
+    if (new Set(recordUserIds).size !== recordUserIds.length) {
+      return NextResponse.json({ error: "Each trainee may appear only once per update." }, { status: 400 });
+    }
 
-    const result = await processSessionAttendance({
+    const communitySession = await prisma.communitySession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, title: true },
+    });
+    if (!communitySession) {
+      return NextResponse.json({ error: "Community session not found." }, { status: 404 });
+    }
+
+    const userIds: string[] = recordUserIds;
+    const trainees = await prisma.user.findMany({
+      where: { id: { in: userIds }, role: "TRAINEE" },
+      select: { id: true },
+    });
+    if (trainees.length !== userIds.length) {
+      return NextResponse.json({ error: "Attendance can only be recorded for existing trainees." }, { status: 400 });
+    }
+
+    const result = await processSessionAttendanceBatch({
       sessionId,
-      sessionTitle,
-      userId,
-      present,
-      activeInSession,
+      sessionTitle: communitySession.title,
+      records: records.map((record: any) => ({
+        userId: record.userId,
+        present: record.present,
+        activeInSession: record.activeInSession === true,
+      })),
       isBootcamp,
     });
 
     revalidatePath("/", "layout");
     revalidatePath("/dashboard/admin");
+    revalidatePath("/admin/attendance");
     revalidatePath("/dashboard/trainee");
     revalidatePath("/admin");
     revalidatePath("/trainee");
@@ -63,11 +89,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: present
-        ? `Recorded attendance for user: +${isBootcamp ? 50 : 30}${
-            activeInSession ? " +5 (Active)" : ""
-          } XP awarded.`
-        : "Updated to absent: Points deducted atomically.",
+      message: `Updated attendance for ${result.length} trainee${result.length === 1 ? "" : "s"}.`,
       data: result,
     });
   } catch (error: any) {

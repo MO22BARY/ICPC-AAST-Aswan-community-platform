@@ -35,25 +35,22 @@ export function AdminAttendanceManager({
     setIsSuccess(true);
 
     try {
-      const session = sessions.find((s) => s.id === sessionId);
-      const sessionTitle = session?.title || "Community Training Session";
-
-      // Call API for each attendee to record in database / XP engine
-      const promises = updatedAttendees.map((att) =>
-        fetch("/api/attendance", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sessionId,
-            sessionTitle,
+      const response = await fetch("/api/attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          records: updatedAttendees.map((att) => ({
             userId: att.traineeId,
             present: att.present,
             activeInSession: att.activeInSession,
-          }),
-        }).then((res) => res.json().catch(() => ({})))
-      );
-
-      await Promise.all(promises);
+          })),
+        }),
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(responseBody.error || "Attendance request failed.");
+      }
 
       // Update local sessions state
       setSessions((prev) =>

@@ -2,11 +2,12 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useRouter } from "next/navigation";
 import {
-  TraineeMasterRecord,
   MasterPlanSession,
   MasterXpTransaction,
   TrainingGroup,
+  TraineeMasterRecord,
 } from "@/lib/master-plan-data";
 import {
   CheckCircle2,
@@ -39,7 +40,7 @@ export interface TraineeAttendanceStatus {
 
 interface InstructorAttendanceProps {
   sessions?: MasterPlanSession[];
-  trainees?: TraineeMasterRecord[];
+  trainees?: AttendanceTrainee[];
   groups?: TrainingGroup[];
   onUpdateAttendance?: (
     sessionId: string,
@@ -49,6 +50,14 @@ interface InstructorAttendanceProps {
   onCreateGroup?: (newGroup: TrainingGroup, initialTraineeIds?: string[]) => void;
   onAddTrainee?: (newTrainee: Partial<TraineeMasterRecord>) => void;
   onUpdateTraineeGroup?: (traineeId: string, groupName: string, roomName: string) => void;
+}
+
+export interface AttendanceTrainee {
+  id: string;
+  name: string;
+  email: string;
+  cfHandle?: string | null;
+  group: string;
 }
 
 interface DisplayTrainee {
@@ -107,8 +116,8 @@ export function InstructorAttendance({
           const formatted: DisplayTrainee[] = usersList.map((u) => ({
             id: u.id,
             name: u.name || "Trainee",
-            cfHandle: u.cfHandle || u.email?.split("@")[0] || "user",
-            group: u.squad?.name || (squadsList.length > 0 ? squadsList[0].name : "Level 1"),
+            cfHandle: u.cfHandle || "",
+            group: u.squad?.name || "Unassigned",
             email: u.email,
           }));
           setDbTrainees(formatted);
@@ -116,8 +125,8 @@ export function InstructorAttendance({
           const formatted: DisplayTrainee[] = initialTrainees.map((t) => ({
             id: t.id,
             name: t.name,
-            cfHandle: t.cfHandle,
-            group: t.group || t.squad || "Level 1",
+            cfHandle: t.cfHandle || "",
+            group: t.group || "Unassigned",
             email: t.email,
           }));
           setDbTrainees(formatted);
@@ -142,8 +151,8 @@ export function InstructorAttendance({
       return initialTrainees.map((t) => ({
         id: t.id,
         name: t.name,
-        cfHandle: t.cfHandle,
-        group: t.group || t.squad || "Level 1",
+        cfHandle: t.cfHandle || "",
+        group: t.group || "Unassigned",
         email: t.email,
       }));
     }
@@ -188,20 +197,34 @@ export function InstructorAttendance({
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }, []);
 
-  const [sessionDate, setSessionDate] = useState<string>(todayUtc3Date);
-  const [sessionTitle, setSessionTitle] = useState<string>(
-    sessions[0]?.title || `Training Session (${todayUtc3Date})`
-  );
+  const sessionDate = sessions[0]?.date || todayUtc3Date;
+  const sessionTitle = sessions[0]?.title || "";
+  const router = useRouter();
 
   const sessionId = useMemo(() => {
-    return sessions[0]?.id || `session_${sessionDate.replace(/-/g, "_")}`;
-  }, [sessions, sessionDate]);
+    return sessions[0]?.id || "";
+  }, [sessions]);
 
   // 4. Trainee Status Map (traineeId -> { present, activeInSession })
   const [statusMap, setStatusMap] = useState<Record<string, TraineeAttendanceStatus>>({});
 
   // Subscribe to live Firestore attendance document
   useEffect(() => {
+    const persisted = sessions[0]?.attendees ?? [];
+    if (persisted.length > 0) {
+      setStatusMap(
+        Object.fromEntries(
+          persisted.map((attendee) => [
+            attendee.traineeId,
+            { present: attendee.present, activeInSession: attendee.activeInSession },
+          ])
+        )
+      );
+    }
+  }, [sessions]);
+
+  useEffect(() => {
+    if (!sessionId) return;
     const unsubAttendance = subscribeAttendanceSession(sessionId, (liveSession) => {
       if (liveSession && liveSession.statusMap) {
         setStatusMap((prev) => ({
@@ -381,22 +404,22 @@ export function InstructorAttendance({
         };
       });
 
-      // API sync to /api/attendance
-      const promises = payloadAttendees.map((att) =>
-        fetch("/api/attendance", {
+      const response = await fetch("/api/attendance", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sessionId,
-            sessionTitle,
-            userId: att.traineeId,
-            present: att.present,
-            activeInSession: att.activeInSession,
+            records: payloadAttendees.map((att) => ({
+              userId: att.traineeId,
+              present: att.present,
+              activeInSession: att.activeInSession,
+            })),
           }),
-        }).then((res) => res.json().catch(() => ({})))
-      );
-
-      await Promise.all(promises);
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(responseBody.error || "Attendance request failed.");
+      }
 
       // Realtime sync session to Firestore database
       await saveAttendanceRealtime({
@@ -447,16 +470,23 @@ export function InstructorAttendance({
         onUpdateAttendance(sessionId, payloadAttendees, newTransactions);
       }
 
-      setSavedNotification(
-        `Attendance saved successfully! (${presentCount} Present • ${activeCount} Active). XP rewards recorded directly to the database.`
-      );
+      router.refresh();
+      setSavedNotification(`Attendance saved successfully! (${presentCount} Present • ${activeCount} Active).`);
     } catch (err) {
       console.error("Save attendance error:", err);
-      setSavedNotification("Attendance saved locally and synchronized with database.");
+      setSavedNotification(`Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`);
     } finally {
       setIsSaving(false);
     }
   };
+
+  if (!sessionId) {
+    return (
+      <div className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700 p-8 text-center text-sm text-muted-foreground">
+        No community sessions are available for attendance.
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 font-sans text-xs">
@@ -482,7 +512,7 @@ export function InstructorAttendance({
                 <input
                   type="text"
                   value={sessionTitle}
-                  onChange={(e) => setSessionTitle(e.target.value)}
+                  readOnly
                   className="px-2.5 py-1 text-xs rounded-md border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-semibold focus:outline-hidden focus:ring-1 focus:ring-blue-500 w-64 sm:w-72"
                 />
               </div>
@@ -495,7 +525,7 @@ export function InstructorAttendance({
                 <input
                   type="date"
                   value={sessionDate}
-                  onChange={(e) => setSessionDate(e.target.value)}
+                  readOnly
                   className="px-2 py-1 text-xs rounded-md border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-mono focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
               </div>
