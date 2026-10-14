@@ -64,10 +64,14 @@ export default function LoginPage() {
   // Read URL query parameters for next-auth redirect errors
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const verificationSent = params.get("verificationSent");
+    if (verificationSent) {
+      setError(`Verification email sent to ${verificationSent}. Open the link before signing in.`);
+    }
     const err = params.get("error");
     if (err) {
       if (err === "CredentialsSignin") {
-        setError("Invalid credentials. Please verify your handle or email and password.");
+        setError("Invalid credentials, or your email has not been verified yet. Check your email before signing in.");
       } else if (err === "SessionRequired") {
         setError("Please enter your account to access that page.");
       } else {

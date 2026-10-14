@@ -1,5 +1,9 @@
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
+export function isEmailVerificationConfigured() {
+  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM && process.env.NEXTAUTH_URL);
+}
+
 export async function sendVerificationEmail(email: string, name: string, token: string) {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
@@ -22,7 +26,9 @@ export async function sendVerificationEmail(email: string, name: string, token: 
   });
 
   if (!response.ok) {
-    throw new Error(`Verification email provider returned ${response.status}.`);
+    const providerMessage = await response.text().catch(() => "");
+    console.error("[EMAIL_PROVIDER_ERROR]", response.status, providerMessage);
+    throw new Error("The verification email could not be sent. Check the Resend sender configuration.");
   }
 }
 

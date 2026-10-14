@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { randomBytes } from "crypto";
-import { sendVerificationEmail } from "@/lib/email";
+import { isEmailVerificationConfigured, sendVerificationEmail } from "@/lib/email";
 
 const registerSchema = z.object({
   name: z.string().min(2).max(80),
@@ -27,6 +27,13 @@ export async function POST(request: NextRequest) {
 
     const { name, email, password } = parsed.data;
     const normalizedEmail = email.toLowerCase();
+
+    if (!isEmailVerificationConfigured()) {
+      return NextResponse.json(
+        { error: "Registration is temporarily unavailable: email verification is not configured." },
+        { status: 503 }
+      );
+    }
 
     const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
@@ -72,6 +79,9 @@ export async function POST(request: NextRequest) {
         { error: "An account with this email already exists." },
         { status: 409 }
       );
+    }
+    if (err instanceof Error && err.message.includes("verification email")) {
+      return NextResponse.json({ error: err.message }, { status: 502 });
     }
     console.error("[REGISTER_ERROR]", err);
     return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
