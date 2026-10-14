@@ -62,21 +62,16 @@ async function runTests() {
   {
     const validLogin = loginSchema.safeParse({
       email: "trainee1@icpc-aast.com",
-      password: "Password123!",
     });
     assert(validLogin.success, "Auth Validation", "Validates proper login credentials");
 
     const invalidEmail = loginSchema.safeParse({
       email: "not-an-email",
-      password: "Password123!",
     });
     assert(!invalidEmail.success, "Auth Validation", "Rejects malformed email");
 
-    const shortPassword = loginSchema.safeParse({
-      email: "trainee1@icpc-aast.com",
-      password: "123",
-    });
-    assert(!shortPassword.success, "Auth Validation", "Enforces minimum password length");
+    const missingEmail = loginSchema.safeParse({});
+    assert(!missingEmail.success, "Auth Validation", "Requires an email for magic-link login");
 
     // Test password hashing and verification
     const passwordMatches = await bcrypt.compare("Password123!", testHash);

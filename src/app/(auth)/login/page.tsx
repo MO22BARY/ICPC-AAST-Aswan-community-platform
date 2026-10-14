@@ -89,7 +89,7 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  async function handleLogin(emailValue: string, passwordValue: string, accountKey?: string) {
+  async function handleLogin(emailValue: string, accountKey?: string) {
     setError(null);
     setLoading(true);
     if (accountKey) setActiveAccountKey(accountKey);
@@ -97,16 +97,15 @@ export default function LoginPage() {
     const cleanInput = emailValue.trim();
 
     try {
-      const res = await signIn("credentials", {
+      const res = await signIn("magic-link", {
         redirect: false,
-        email: cleanInput,
-        password: passwordValue,
+        token: cleanInput,
       });
 
       if (res?.error) {
         setLoading(false);
         setActiveAccountKey(null);
-        setError("Invalid handle/email or password. Please verify your credentials.");
+        setError("This sign-in link is invalid or expired. Request a new one.");
         return;
       }
 
@@ -134,9 +133,29 @@ export default function LoginPage() {
     }
   }
 
-  async function onSubmit({ email, password }: LoginFormValues) {
-    await handleLogin(email, password);
+  async function onSubmit({ email }: LoginFormValues) {
+    setError(null);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/auth/magic-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Unable to send sign-in email.");
+      setError(`A secure sign-in link was sent to ${data.email}.`);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Unable to send sign-in email.");
+    } finally {
+      setLoading(false);
+    }
   }
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (token) void handleLogin(token);
+  }, []);
 
 
   return (
@@ -234,37 +253,18 @@ export default function LoginPage() {
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Handle or Email:
+                      Email:
                     </label>
                     <div className="sm:col-span-2">
                       <input
-                        type="text"
-                        placeholder="e.g. admin, tourist, mona_cp, or email"
+                        type="email"
+                        placeholder="you@example.com"
                         {...register("email")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
                       {errors.email && (
                         <p className="text-[11px] text-red-600 mt-1 font-mono">
                           {errors.email.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Password:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="password"
-                        placeholder="••••••••••••"
-                        {...register("password")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.password && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.password.message}
                         </p>
                       )}
                     </div>
@@ -282,7 +282,7 @@ export default function LoginPage() {
                         htmlFor="rememberMe"
                         className="text-[11px] text-gray-600 dark:text-gray-400 cursor-pointer select-none"
                       >
-                        Remember me for a month
+                        Sign-in links expire after 15 minutes
                       </label>
                     </div>
                   </div>
@@ -301,7 +301,7 @@ export default function LoginPage() {
                           </>
                         ) : (
                           <>
-                            <span>Enter</span>
+                            <span>Send sign-in link</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </>
                         )}

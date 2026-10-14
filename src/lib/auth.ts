@@ -16,6 +16,39 @@ export const authOptions: NextAuthOptions = {
   },
   providers: [
     CredentialsProvider({
+      id: "magic-link",
+      name: "Magic Link",
+      credentials: { token: { label: "Token", type: "text" } },
+      async authorize(credentials) {
+        const token = credentials?.token;
+        if (!token) return null;
+        const record = await prisma.verificationToken.findFirst({
+          where: {
+            token,
+            identifier: { startsWith: "magic:" },
+            expires: { gt: new Date() },
+          },
+        });
+        if (!record) return null;
+        const email = record.identifier.slice("magic:".length);
+        const user = await prisma.$transaction(async (tx) => {
+          const current = await tx.user.update({
+            where: { email },
+            data: { emailVerified: true },
+          });
+          await tx.verificationToken.delete({ where: { token } });
+          return current;
+        });
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+          squadId: user.squadId,
+        };
+      },
+    }),
+    CredentialsProvider({
       name: "Credentials",
       credentials: {
         email: { label: "Email", type: "email" },

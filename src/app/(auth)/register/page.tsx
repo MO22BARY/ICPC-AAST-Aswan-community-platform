@@ -46,7 +46,7 @@ export default function RegisterPage() {
     defaultValues: { agreed: true },
   });
 
-  async function onSubmit({ name, email, password }: RegisterFormValues) {
+  async function onSubmit({ name, email }: RegisterFormValues) {
     setError(null);
 
     const res = await fetch("/api/auth/register", {
@@ -55,7 +55,6 @@ export default function RegisterPage() {
       body: JSON.stringify({
         name,
         email,
-        password,
       }),
     });
 
@@ -209,46 +208,6 @@ export default function RegisterPage() {
                       {errors.email && (
                         <p className="text-[11px] text-red-600 mt-1 font-mono">
                           {errors.email.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Password */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Password:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="password"
-                        placeholder="At least 8 characters"
-                        {...register("password")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.password && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.password.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Confirm Password:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="password"
-                        placeholder="Repeat your password"
-                        {...register("confirmPassword")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.confirmPassword && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.confirmPassword.message}
                         </p>
                       )}
                     </div>

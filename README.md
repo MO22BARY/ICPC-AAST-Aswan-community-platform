@@ -212,8 +212,9 @@ Do not use `prisma migrate reset` against a shared or production database.
 ## 👤 Account setup
 
 The seed creates only the administrator configured by `ADMIN_NAME`, `ADMIN_EMAIL`, and
-`ADMIN_PASSWORD`. New trainee accounts remain locked until the verification link sent by
-Resend is opened. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `NEXTAUTH_URL` before
+`ADMIN_PASSWORD`. Trainee registration and login are passwordless: the user enters an
+email address, receives a one-time Resend magic link valid for 15 minutes, and is signed
+in after opening it. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `NEXTAUTH_URL` before
 enabling registration in a deployed environment.
 | **Trainee (Accelerated)** | `mona_cp` / `trainee2@icpc-aast.com` | `Password123!` | Level 0.5 Trainee in Room 102 tracking solves and attendance |
 
