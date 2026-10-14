@@ -142,55 +142,8 @@ export function ConsistencyHeatmap({
     return "bg-emerald-600 dark:bg-emerald-500 hover:bg-emerald-400";
   }
 
-  // Default solves if user hasn't synced recent solves yet (Top 5 standard ICPC training problems)
-  const defaultRecentSolves: RecentSolveItem[] = [
-    {
-      id: "cf_4a",
-      problemId: "4A",
-      problemName: "Watermelon",
-      problemRating: 800,
-      problemUrl: "https://codeforces.com/problemset/problem/4/A",
-      solvedAt: new Date(),
-    },
-    {
-      id: "cf_71a",
-      problemId: "71A",
-      problemName: "Way Too Long Words",
-      problemRating: 800,
-      problemUrl: "https://codeforces.com/problemset/problem/71/A",
-      solvedAt: new Date(Date.now() - 86400000),
-    },
-    {
-      id: "cf_231a",
-      problemId: "231A",
-      problemName: "Team",
-      problemRating: 800,
-      problemUrl: "https://codeforces.com/problemset/problem/231/A",
-      solvedAt: new Date(Date.now() - 172800000),
-    },
-    {
-      id: "cf_158a",
-      problemId: "158A",
-      problemName: "Next Round",
-      problemRating: 800,
-      problemUrl: "https://codeforces.com/problemset/problem/158/A",
-      solvedAt: new Date(Date.now() - 259200000),
-    },
-    {
-      id: "cf_282a",
-      problemId: "282A",
-      problemName: "Bit++",
-      problemRating: 800,
-      problemUrl: "https://codeforces.com/problemset/problem/282/A",
-      solvedAt: new Date(Date.now() - 345600000),
-    },
-  ];
-
-  // Strictly show the last 5 problems solved
-  const displaySolves =
-    recentSolves.length > 0
-      ? recentSolves.slice(0, 5)
-      : defaultRecentSolves.slice(0, 5);
+  // Only display solves returned by the database/Codeforces sync.
+  const displaySolves = recentSolves.slice(0, 5);
 
   return (
     <div className="space-y-4 font-sans">
@@ -369,7 +322,11 @@ export function ConsistencyHeatmap({
         </div>
 
         <div className="divide-y divide-gray-100 dark:divide-zinc-800/60">
-          {displaySolves.map((solve, idx) => {
+          {displaySolves.length === 0 ? (
+            <p className="py-6 text-center text-xs text-gray-500 dark:text-gray-400">
+              No Codeforces solves have been synced yet.
+            </p>
+          ) : displaySolves.map((solve, idx) => {
             const dateStr =
               solve.solvedAt instanceof Date
                 ? solve.solvedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })
