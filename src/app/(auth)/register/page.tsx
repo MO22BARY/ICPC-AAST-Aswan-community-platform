@@ -307,7 +307,7 @@ export default function RegisterPage() {
                 href="/login"
                 className="block w-full py-1.5 px-3 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 text-gray-800 dark:text-gray-200 rounded font-bold text-xs transition-colors"
               >
-                Login into Codeforces »
+                Login to ICPC Community »
               </Link>
             </div>
           </aside>
