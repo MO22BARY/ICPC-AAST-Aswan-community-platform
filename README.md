@@ -207,6 +207,20 @@ bun run build
 For production schema changes, apply committed migrations with `npx prisma migrate deploy`.
 Do not use `prisma migrate reset` against a shared or production database.
 
+### Production data cleanup
+
+To start with a clean production dataset while preserving administrator accounts and
+the schema, first create a Neon backup/branch, review `scripts/clean-production.sql`,
+then run it against the `production` branch:
+
+```bash
+psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/clean-production.sql
+```
+
+This removes non-admin users, squads, submissions, XP, attendance, sessions, puzzles,
+materials, rooms, announcements, and related records. It does not drop tables or run
+`prisma migrate reset`.
+
 ---
 
 ## 👤 Account setup
