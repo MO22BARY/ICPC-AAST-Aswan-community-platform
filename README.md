@@ -176,6 +176,8 @@ DATABASE_URL="postgresql://user:password@localhost:5432/icpc_aast?schema=public"
 NEXTAUTH_URL="http://localhost:3000"
 NEXTAUTH_SECRET="your-generated-nextauth-secret-key"
 CRON_SECRET="your-cron-security-token"
+RESEND_API_KEY="re_xxxxxxxxx"
+EMAIL_FROM="ICPC AAST Aswan <noreply@example.com>"
 ```
 
 ### 4. Database Setup & Seeding
@@ -207,12 +209,12 @@ Do not use `prisma migrate reset` against a shared or production database.
 
 ---
 
-## 👤 Demo Accounts
+## 👤 Account setup
 
-| Role | Identifier / Email | Password | Access Level |
-|---|---|---|---|
-| **Admin** | `admin` / `admin@icpc-aast.com` | `Password123!` | Full control of announcements, members, attendance, cohorts, sheets & config |
-| **Trainee (Intermediate)** | `tourist` / `trainee1@icpc-aast.com` | `Password123!` | Level 1 Trainee in Room 201 with linked Codeforces handle |
+The seed creates only the administrator configured by `ADMIN_NAME`, `ADMIN_EMAIL`, and
+`ADMIN_PASSWORD`. New trainee accounts remain locked until the verification link sent by
+Resend is opened. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `NEXTAUTH_URL` before
+enabling registration in a deployed environment.
 | **Trainee (Accelerated)** | `mona_cp` / `trainee2@icpc-aast.com` | `Password123!` | Level 0.5 Trainee in Room 102 tracking solves and attendance |
 
 ---
