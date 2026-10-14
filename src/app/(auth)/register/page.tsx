@@ -5,21 +5,18 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
 import { formatServerTime } from "@/lib/server-time";
 import Link from "next/link";
 import { registerSchema, RegisterFormValues } from "@/lib/validations/auth";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
 import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
-import { getRankTier } from "@/lib/codeforces-data";
 import {
   Sun,
   Moon,
   AlertCircle,
   ShieldCheck,
   CheckCircle2,
-  Sparkles,
   User,
   Mail,
   Lock,
@@ -30,7 +27,6 @@ export default function RegisterPage() {
   const { theme, toggleTheme } = useCFTheme();
   const [error, setError] = useState<string | null>(null);
   const [serverTime, setServerTime] = useState("");
-  const [cfPreview, setCfPreview] = useState<{ handle: string; rating?: number; rank?: string } | null>(null);
 
   useEffect(() => {
     const updateTime = () => {
@@ -44,28 +40,13 @@ export default function RegisterPage() {
   const {
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: { agreed: true },
   });
 
-  const watchedHandle = watch("cfHandle");
-
-  useEffect(() => {
-    if (watchedHandle && watchedHandle.trim().length >= 3) {
-      setCfPreview({
-        handle: watchedHandle.trim(),
-        rating: 1400,
-        rank: "Specialist",
-      });
-    } else {
-      setCfPreview(null);
-    }
-  }, [watchedHandle]);
-
-  async function onSubmit({ name, email, password, cfHandle }: RegisterFormValues) {
+  async function onSubmit({ name, email, password }: RegisterFormValues) {
     setError(null);
 
     const res = await fetch("/api/auth/register", {
@@ -75,7 +56,6 @@ export default function RegisterPage() {
         name,
         email,
         password,
-        cfHandle: cfHandle?.trim() || undefined,
       }),
     });
 
@@ -101,13 +81,7 @@ export default function RegisterPage() {
     }
 
     const cleanEmail = email.trim();
-    const signInRes = await signIn("credentials", { redirect: false, email: cleanEmail, password });
-
-    if (signInRes?.error) {
-      window.location.href = "/login";
-      return;
-    }
-    window.location.href = "/trainee";
+    router.push(`/login?verificationSent=${encodeURIComponent(cleanEmail)}`);
   }
 
   return (
@@ -240,37 +214,6 @@ export default function RegisterPage() {
                     </div>
                   </div>
 
-                  {/* Codeforces Handle */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Codeforces Handle:
-                    </label>
-                    <div className="sm:col-span-2 space-y-1.5">
-                      <input
-                        type="text"
-                        placeholder="e.g. tourist, ahmed_cp"
-                        {...register("cfHandle")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {cfPreview && (
-                        <div className="p-2 rounded bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 flex items-center justify-between text-[11px] font-mono">
-                          <span>
-                            CF Preview:{" "}
-                            <strong className="text-teal-600 dark:text-teal-400">
-                              {cfPreview.handle}
-                            </strong>
-                          </span>
-                          <span className="text-green-600 font-bold">+20 XP upon Verification</span>
-                        </div>
-                      )}
-                      {errors.cfHandle && (
-                        <p className="text-[11px] text-red-600 mt-0.5 font-mono">
-                          {errors.cfHandle.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
                   {/* Password */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
@@ -366,11 +309,10 @@ export default function RegisterPage() {
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
-                  Connecting your real Codeforces handle allows automatic synchronization of your
-                  Accepted submissions into your group problem sheets with zero manual logging.
+                  Verify your email address to activate your account and receive platform updates.
                 </p>
                 <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-500">
-                  You can verify ownership after sign-up via the Handle Verification Wizard.
+                  You can connect and verify your Codeforces handle later from Settings.
                 </div>
               </div>
             </div>

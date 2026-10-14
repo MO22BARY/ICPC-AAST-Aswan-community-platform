@@ -25,12 +25,14 @@ async function main() {
     update: {
       role: Role.ADMIN,
       passwordHash,
+      emailVerified: true,
     },
     create: {
       name: adminName,
       email: adminEmail,
       passwordHash,
       role: Role.ADMIN,
+      emailVerified: true,
     },
   });
 

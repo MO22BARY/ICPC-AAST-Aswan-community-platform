@@ -124,6 +124,7 @@ model User {
   cfRating         Int?
   totalXp          Int     @default(0)
   isVerified       Boolean @default(false)
+  emailVerified    Boolean @default(false)
   verificationCode String? // temporary random code for CF first-name verification
 
   // Trainee -> belongs to ONE squad
