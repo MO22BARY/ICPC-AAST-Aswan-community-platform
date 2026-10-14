@@ -211,15 +211,25 @@ export default function RegisterPage() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                      <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                        Confirm Password:
-                      </label>
-                      <div className="sm:col-span-2">
-                        <input type="password" placeholder="Repeat your password" {...register("confirmPassword")}
-                          className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600" />
-                        {errors.confirmPassword && <p className="text-[11px] text-red-600 mt-1 font-mono">{errors.confirmPassword.message}</p>}
-                      </div>
+                  </div>
+
+                  {/* Confirm Password */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
+                      Confirm Password:
+                    </label>
+                    <div className="sm:col-span-2">
+                      <input
+                        type="password"
+                        placeholder="Repeat your password"
+                        {...register("confirmPassword")}
+                        className="w-full min-w-0 text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
+                      />
+                      {errors.confirmPassword && (
+                        <p className="text-[11px] text-red-600 mt-1 font-mono">
+                          {errors.confirmPassword.message}
+                        </p>
+                      )}
                     </div>
                   </div>
 
@@ -278,10 +288,10 @@ export default function RegisterPage() {
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
-                  Verify your email address to activate your account and receive platform updates.
+                  Choose a unique username and strong password to create your account.
                 </p>
                 <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-500">
-                  You can connect and verify your Codeforces handle later from Settings.
+                  You can connect your Codeforces handle later from Settings.
                 </div>
               </div>
             </div>
