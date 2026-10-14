@@ -764,7 +764,7 @@ export function InstructorAttendance({
                         <button
                           type="button"
                           onClick={() => togglePresent(trainee.id)}
-                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5 ${
                             isPresent
                               ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold"
                               : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-emerald-400"
@@ -781,7 +781,7 @@ export function InstructorAttendance({
                         <button
                           type="button"
                           onClick={() => toggleActive(trainee.id)}
-                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5 ${
                             isActive
                               ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs font-extrabold"
                               : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"

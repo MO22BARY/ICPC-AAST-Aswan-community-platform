@@ -198,7 +198,7 @@ export function LearningHubCard({
                         href={selectedMaterial.slidesUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-between p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400 hover:shadow-xs transition-all group cursor-pointer"
+                        className="flex items-center justify-between p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400 hover:shadow-xs transition-[color,background-color,border-color,box-shadow,transform] group cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
                           <div className="p-2.5 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
@@ -231,7 +231,7 @@ export function LearningHubCard({
                         href={selectedMaterial.recordUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-between p-3.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:border-red-400 hover:shadow-xs transition-all group cursor-pointer"
+                        className="flex items-center justify-between p-3.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:border-red-400 hover:shadow-xs transition-[color,background-color,border-color,box-shadow,transform] group cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
                           <div className="p-2.5 rounded-md bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-300 shrink-0">

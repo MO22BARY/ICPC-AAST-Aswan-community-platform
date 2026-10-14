@@ -196,7 +196,7 @@ export function CodeforcesNavbar({
                   <button
                     key={tab.id}
                     onClick={() => onTabChange?.(tab.id)}
-                    className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all cursor-pointer ${
+                    className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer ${
                       isActive
                         ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
                         : "border-transparent text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
@@ -211,7 +211,7 @@ export function CodeforcesNavbar({
                 <Link
                   key={tab.id}
                   href={tab.href || getTabHref(tab.id)}
-                  className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-all cursor-pointer ${
+                  className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer ${
                     isActive
                       ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
                       : "border-transparent text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"

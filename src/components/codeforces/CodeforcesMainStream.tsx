@@ -292,7 +292,7 @@ export function CodeforcesMainStream({
             {announcements.map((ann) => (
               <article
                 key={ann.id}
-                className={`rounded border bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-all ${
+                className={`rounded border bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-[color,background-color,border-color,box-shadow,transform] ${
                   ann.isPinned
                     ? "border-amber-300 dark:border-amber-800/80"
                     : "border-gray-300 dark:border-zinc-700"

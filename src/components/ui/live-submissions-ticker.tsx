@@ -62,7 +62,7 @@ export function LiveSubmissionsTicker() {
         {submissions.map((sub, idx) => (
           <div
             key={sub.id}
-            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border transition-all ${
+            className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border transition-[color,background-color,border-color,box-shadow,transform] ${
               idx === 0
                 ? "bg-slate-900/90 border-sky-500/40 text-slate-100 shadow-md shadow-sky-500/10"
                 : "bg-slate-900/40 border-slate-800/60 text-slate-300 hover:border-slate-700"

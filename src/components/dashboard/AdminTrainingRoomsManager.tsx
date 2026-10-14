@@ -313,7 +313,7 @@ export function AdminTrainingRoomsManager({
                   setBuilding("AASTMT Aswan Campus");
                 }
               }}
-              className={`px-3 py-1 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1 rounded text-xs font-bold transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
                 !isOnline
                   ? "bg-amber-500 text-slate-950 shadow-xs"
                   : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-zinc-700"
@@ -334,7 +334,7 @@ export function AdminTrainingRoomsManager({
                   setRoomName("Online Session (Google Meet)");
                 }
               }}
-              className={`px-3 py-1 rounded text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              className={`px-3 py-1 rounded text-xs font-bold transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
                 isOnline
                   ? "bg-sky-600 text-white shadow-xs"
                   : "bg-white dark:bg-zinc-800 text-gray-600 dark:text-gray-400 border border-gray-300 dark:border-zinc-700"
@@ -618,7 +618,7 @@ export function AdminTrainingRoomsManager({
                       <button
                         type="button"
                         onClick={() => toggleActive(trainee.id)}
-                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-all cursor-pointer ${
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer ${
                           status.active
                             ? "bg-amber-400 text-amber-950 shadow-xs"
                             : "bg-gray-100 dark:bg-zinc-800 text-gray-500 hover:text-gray-700"
@@ -679,7 +679,7 @@ export function AdminTrainingRoomsManager({
           return (
             <div
               key={room.id}
-              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs space-y-3 hover:border-amber-400/60 transition-all flex flex-col justify-between"
+              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs space-y-3 hover:border-amber-400/60 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between"
             >
               <div className="space-y-2">
                 {/* Header row */}

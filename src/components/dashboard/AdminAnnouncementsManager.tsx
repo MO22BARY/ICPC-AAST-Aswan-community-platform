@@ -264,7 +264,7 @@ export function AdminAnnouncementsManager() {
           announcements.map((ann) => (
             <div
               key={ann.id}
-              className={`p-3.5 rounded-lg border bg-white dark:bg-zinc-900 shadow-2xs transition-all ${
+              className={`p-3.5 rounded-lg border bg-white dark:bg-zinc-900 shadow-2xs transition-[color,background-color,border-color,box-shadow,transform] ${
                 ann.isPinned
                   ? "border-amber-300 dark:border-amber-800/80 bg-amber-50/15 dark:bg-amber-950/10"
                   : "border-gray-200 dark:border-zinc-800"

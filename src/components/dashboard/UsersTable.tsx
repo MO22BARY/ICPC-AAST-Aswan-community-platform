@@ -262,7 +262,7 @@ export function UsersTable({
             setRoleFilter("all");
             setGroupFilter("all");
           }}
-          className={`px-3 py-1.5 rounded-md border transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
             roleFilter === "all" && groupFilter === "all"
               ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
               : "bg-card hover:bg-muted text-muted-foreground border-border"
@@ -279,7 +279,7 @@ export function UsersTable({
             setRoleFilter("TRAINEE");
             setGroupFilter("all");
           }}
-          className={`px-3 py-1.5 rounded-md border transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
             roleFilter === "TRAINEE" && groupFilter === "all"
               ? "bg-emerald-600 text-white border-emerald-600 font-bold shadow-xs"
               : "bg-card hover:bg-muted text-muted-foreground border-border"
@@ -297,7 +297,7 @@ export function UsersTable({
             setRoleFilter("ADMIN");
             setGroupFilter("all");
           }}
-          className={`px-3 py-1.5 rounded-md border transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
             roleFilter === "ADMIN" && groupFilter === "all"
               ? "bg-purple-600 text-white border-purple-600 font-bold shadow-xs"
               : "bg-card hover:bg-muted text-muted-foreground border-border"
@@ -315,7 +315,7 @@ export function UsersTable({
             setRoleFilter("all");
             setGroupFilter("unassigned");
           }}
-          className={`px-3 py-1.5 rounded-md border transition-all cursor-pointer flex items-center gap-1.5 ${
+          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
             groupFilter === "unassigned"
               ? "bg-amber-600 text-white border-amber-600 font-bold shadow-xs"
               : "bg-card hover:bg-muted text-muted-foreground border-border"
