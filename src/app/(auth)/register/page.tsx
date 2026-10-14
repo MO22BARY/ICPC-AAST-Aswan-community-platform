@@ -46,15 +46,15 @@ export default function RegisterPage() {
     defaultValues: { agreed: true },
   });
 
-  async function onSubmit({ name, email }: RegisterFormValues) {
+  async function onSubmit({ username, password }: RegisterFormValues) {
     setError(null);
 
     const res = await fetch("/api/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name,
-        email,
+        username,
+        password,
       }),
     });
 
@@ -79,8 +79,7 @@ export default function RegisterPage() {
       return;
     }
 
-    const cleanEmail = email.trim();
-    router.push(`/login?verificationSent=${encodeURIComponent(cleanEmail)}`);
+    router.push("/login?registered=true");
   }
 
   return (
@@ -173,43 +172,54 @@ export default function RegisterPage() {
                 )}
 
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                  {/* Full Name */}
+                  {/* Username */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Full Name:
+                      Username:
                     </label>
                     <div className="sm:col-span-2">
                       <input
                         type="text"
-                        placeholder="e.g. Ahmed Mahmoud"
-                        {...register("name")}
+                        placeholder="e.g. Ahmed_123"
+                        {...register("username")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
-                      {errors.name && (
+                      {errors.username && (
                         <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.name.message}
+                          {errors.username.message}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Email */}
+                  {/* Password */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Email Address:
+                      Password:
                     </label>
                     <div className="sm:col-span-2">
                       <input
-                        type="email"
-                        placeholder="e.g. ahmed@aastmt.edu"
-                        {...register("email")}
+                        type="password"
+                        placeholder="At least 8 characters"
+                        {...register("password")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
-                      {errors.email && (
+                      {errors.password && (
                         <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.email.message}
+                          {errors.password.message}
                         </p>
                       )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                      <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
+                        Confirm Password:
+                      </label>
+                      <div className="sm:col-span-2">
+                        <input type="password" placeholder="Repeat your password" {...register("confirmPassword")}
+                          className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600" />
+                        {errors.confirmPassword && <p className="text-[11px] text-red-600 mt-1 font-mono">{errors.confirmPassword.message}</p>}
+                      </div>
                     </div>
                   </div>
 

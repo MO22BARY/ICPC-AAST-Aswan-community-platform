@@ -212,10 +212,9 @@ Do not use `prisma migrate reset` against a shared or production database.
 ## 👤 Account setup
 
 The seed creates only the administrator configured by `ADMIN_NAME`, `ADMIN_EMAIL`, and
-`ADMIN_PASSWORD`. Trainee registration and login are passwordless: the user enters an
-email address, receives a one-time Resend magic link valid for 15 minutes, and is signed
-in after opening it. Configure `RESEND_API_KEY`, `EMAIL_FROM`, and `NEXTAUTH_URL` before
-enabling registration in a deployed environment.
+`ADMIN_PASSWORD`. Trainees register and log in with a unique username and password.
+Email delivery is not required for account access; Codeforces handles can be linked
+later from Settings.
 | **Trainee (Accelerated)** | `mona_cp` / `trainee2@icpc-aast.com` | `Password123!` | Level 0.5 Trainee in Room 102 tracking solves and attendance |
 
 ---

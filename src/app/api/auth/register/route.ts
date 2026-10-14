@@ -1,11 +1,13 @@
 // src/app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { issueMagicLink } from "@/lib/magic-link";
+import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
 const registerSchema = z.object({
-  name: z.string().min(2).max(80),
-  email: z.string().email(),
+  username: z.string().min(3).max(30).regex(/^[A-Za-z0-9_]+$/),
+  password: z.string().min(8).max(100),
 });
 
 export async function POST(request: NextRequest) {
@@ -17,10 +19,24 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const result = await issueMagicLink(parsed.data.email, parsed.data.name);
-    return NextResponse.json({ ...result, verificationRequired: true }, { status: 201 });
+    const username = parsed.data.username.trim();
+    const user = await prisma.user.create({
+      data: {
+        username,
+        name: username,
+        email: `${username.toLowerCase()}@local.icpc-aast.invalid`,
+        passwordHash: await bcrypt.hash(parsed.data.password, 12),
+        role: "TRAINEE",
+        emailVerified: true,
+      },
+      select: { id: true, username: true, name: true, role: true },
+    });
+    return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
     console.error("[REGISTER_ERROR]", err);
-    return NextResponse.json({ error: err instanceof Error ? err.message : "Unable to send sign-in email." }, { status: 503 });
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
+    }
+    return NextResponse.json({ error: "Unable to create account. Please try again." }, { status: 500 });
   }
 }

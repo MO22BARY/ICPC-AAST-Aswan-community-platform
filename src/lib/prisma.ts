@@ -14,6 +14,7 @@ import { Prisma, PrismaClient, Role, Visibility, Platform, SubmissionVerdict } f
 
 interface MockUser {
   id: string;
+  username?: string;
   name: string;
   email: string;
   passwordHash: string;

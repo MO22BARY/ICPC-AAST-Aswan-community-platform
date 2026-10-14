@@ -64,9 +64,8 @@ export default function LoginPage() {
   // Read URL query parameters for next-auth redirect errors
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const verificationSent = params.get("verificationSent");
-    if (verificationSent) {
-      setError(`Verification email sent to ${verificationSent}. Open the link before signing in.`);
+    if (params.get("registered") === "true") {
+      setError("Account created. Sign in with your username and password.");
     }
     const err = params.get("error");
     if (err) {
@@ -89,23 +88,24 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  async function handleLogin(emailValue: string, accountKey?: string) {
+  async function handleLogin(usernameValue: string, passwordValue: string, accountKey?: string) {
     setError(null);
     setLoading(true);
     if (accountKey) setActiveAccountKey(accountKey);
 
-    const cleanInput = emailValue.trim();
+    const cleanInput = usernameValue.trim();
 
     try {
-      const res = await signIn("magic-link", {
+      const res = await signIn("credentials", {
         redirect: false,
-        token: cleanInput,
+        username: cleanInput,
+        password: passwordValue,
       });
 
       if (res?.error) {
         setLoading(false);
         setActiveAccountKey(null);
-        setError("This sign-in link is invalid or expired. Request a new one.");
+        setError("Invalid username or password.");
         return;
       }
 
@@ -133,28 +133,13 @@ export default function LoginPage() {
     }
   }
 
-  async function onSubmit({ email }: LoginFormValues) {
-    setError(null);
-    setLoading(true);
-    try {
-      const response = await fetch("/api/auth/magic-link", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Unable to send sign-in email.");
-      setError(`A secure sign-in link was sent to ${data.email}.`);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Unable to send sign-in email.");
-    } finally {
-      setLoading(false);
-    }
+  async function onSubmit({ username, password }: LoginFormValues) {
+    await handleLogin(username, password);
   }
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get("token");
-    if (token) void handleLogin(token);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("registered") === "true") setError("Account created. Sign in with your username and password.");
   }, []);
 
 
@@ -253,20 +238,29 @@ export default function LoginPage() {
                 <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
                     <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Email:
+                      Username:
                     </label>
                     <div className="sm:col-span-2">
                       <input
-                        type="email"
-                        placeholder="you@example.com"
-                        {...register("email")}
+                        type="text"
+                        placeholder="your_username"
+                        {...register("username")}
                         className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
                       />
-                      {errors.email && (
+                      {errors.username && (
                         <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.email.message}
+                          {errors.username.message}
                         </p>
                       )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
+                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">Password:</label>
+                    <div className="sm:col-span-2">
+                      <input type="password" placeholder="Your password" {...register("password")}
+                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600" />
+                      {errors.password && <p className="text-[11px] text-red-600 mt-1 font-mono">{errors.password.message}</p>}
                     </div>
                   </div>
 
@@ -282,7 +276,7 @@ export default function LoginPage() {
                         htmlFor="rememberMe"
                         className="text-[11px] text-gray-600 dark:text-gray-400 cursor-pointer select-none"
                       >
-                        Sign-in links expire after 15 minutes
+                        Use your unique username and password
                       </label>
                     </div>
                   </div>
@@ -301,7 +295,7 @@ export default function LoginPage() {
                           </>
                         ) : (
                           <>
-                            <span>Send sign-in link</span>
+                            <span>Enter</span>
                             <ArrowRight className="w-3.5 h-3.5" />
                           </>
                         )}
@@ -328,7 +322,7 @@ export default function LoginPage() {
               </div>
               <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
                 <p>
-                  You can log in using either your <strong>registered email</strong> or your <strong>Codeforces handle</strong> (e.g. <code>admin</code>, <code>tourist</code>).
+                  Use the unique username and password you chose during registration.
                 </p>
               </div>
             </div>

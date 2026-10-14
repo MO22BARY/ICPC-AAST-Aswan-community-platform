@@ -61,17 +61,19 @@ async function runTests() {
   const testHash = await bcrypt.hash("Password123!", 10);
   {
     const validLogin = loginSchema.safeParse({
-      email: "trainee1@icpc-aast.com",
+      username: "trainee1",
+      password: "Password123!",
     });
     assert(validLogin.success, "Auth Validation", "Validates proper login credentials");
 
     const invalidEmail = loginSchema.safeParse({
-      email: "not-an-email",
+      username: "not valid",
+      password: "Password123!",
     });
-    assert(!invalidEmail.success, "Auth Validation", "Rejects malformed email");
+    assert(!invalidEmail.success, "Auth Validation", "Rejects malformed username");
 
     const missingEmail = loginSchema.safeParse({});
-    assert(!missingEmail.success, "Auth Validation", "Requires an email for magic-link login");
+    assert(!missingEmail.success, "Auth Validation", "Requires username and password login credentials");
 
     // Test password hashing and verification
     const passwordMatches = await bcrypt.compare("Password123!", testHash);
@@ -107,6 +109,7 @@ async function runTests() {
     const testEmail = `test_runner_${Date.now()}@icpc-aast.com`;
     const createdUser = await prisma.user.create({
       data: {
+        username: `test_runner_${Date.now()}`,
         name: "Test Runner Trainee",
         email: testEmail,
         passwordHash: testHash,

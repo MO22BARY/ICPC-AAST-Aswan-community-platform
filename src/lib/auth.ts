@@ -16,81 +16,17 @@ export const authOptions: NextAuthOptions = {
   },
   providers: [
     CredentialsProvider({
-      id: "magic-link",
-      name: "Magic Link",
-      credentials: { token: { label: "Token", type: "text" } },
-      async authorize(credentials) {
-        const token = credentials?.token;
-        if (!token) return null;
-        const record = await prisma.verificationToken.findFirst({
-          where: {
-            token,
-            identifier: { startsWith: "magic:" },
-            expires: { gt: new Date() },
-          },
-        });
-        if (!record) return null;
-        const email = record.identifier.slice("magic:".length);
-        const user = await prisma.$transaction(async (tx) => {
-          const current = await tx.user.update({
-            where: { email },
-            data: { emailVerified: true },
-          });
-          await tx.verificationToken.delete({ where: { token } });
-          return current;
-        });
-        return {
-          id: user.id,
-          name: user.name,
-          email: user.email,
-          role: user.role,
-          squadId: user.squadId,
-        };
-      },
-    }),
-    CredentialsProvider({
       name: "Credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-
-        const rawQuery = credentials.email.trim();
-        const identifier = rawQuery.toLowerCase();
-
-        let user: any = null;
-
-        // 1. Direct email lookup
-        user = await prisma.user.findUnique({
-          where: { email: identifier },
+        if (!credentials?.username || !credentials?.password) return null;
+        const user = await prisma.user.findUnique({
+          where: { username: credentials.username.trim() },
         });
-
-        // 2. Lookup by username prefix (e.g. "admin" for admin@icpc-aast.com) or direct cfHandle
-        if (!user && !identifier.includes("@")) {
-          user = await prisma.user.findFirst({
-            where: {
-              OR: [
-                { email: { startsWith: `${identifier}@`, mode: "insensitive" } },
-                { cfHandle: { equals: rawQuery, mode: "insensitive" } },
-              ],
-            },
-          });
-        }
-
-        // 3. Platform handle lookup (e.g. Codeforces handle "tourist", "mona_cp")
-        if (!user) {
-          const ph = await prisma.platformHandle.findFirst({
-            where: { handle: { equals: rawQuery, mode: "insensitive" } },
-          });
-          if (ph?.userId) {
-            user = await prisma.user.findUnique({ where: { id: ph.userId } });
-          }
-        }
-
         if (!user || !user.passwordHash) return null;
-        if (!user.emailVerified) return null;
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash);
         if (!isValid) return null;

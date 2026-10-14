@@ -28,6 +28,7 @@ async function main() {
       emailVerified: true,
     },
     create: {
+      username: adminEmail.split("@")[0].replace(/[^A-Za-z0-9_]/g, "_").slice(0, 30),
       name: adminName,
       email: adminEmail,
       passwordHash,
