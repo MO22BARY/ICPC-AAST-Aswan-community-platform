@@ -29,6 +29,7 @@ interface MockUser {
   totalXp?: number;
   isVerified?: boolean;
   verificationCode?: string | null;
+  verificationHandle?: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -430,6 +431,7 @@ function createModelHandler(modelName: string) {
           totalXp: data.totalXp ?? 0,
           isVerified: data.isVerified ?? false,
           verificationCode: data.verificationCode ?? null,
+          verificationHandle: data.verificationHandle ?? null,
           createdAt: now,
           updatedAt: now,
         };

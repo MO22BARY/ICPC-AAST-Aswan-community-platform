@@ -92,7 +92,10 @@ export async function POST(req: NextRequest) {
       try {
         await prisma.user.update({
           where: { id: session.user.id },
-          data: { verificationCode: code },
+          data: {
+            verificationCode: code,
+            verificationHandle: cleanHandle,
+          },
         });
       } catch (err) {
         console.error("[VERIFY_GENERATE_ERROR]", err);
@@ -122,7 +125,12 @@ export async function POST(req: NextRequest) {
     if (action === "confirm") {
       const user = await prisma.user.findUnique({
         where: { id: session.user.id },
-        select: { verificationCode: true, cfHandle: true, isVerified: true },
+        select: {
+          verificationCode: true,
+          verificationHandle: true,
+          cfHandle: true,
+          isVerified: true,
+        },
       });
 
       // The expected code must come from OUR database. Request-supplied codes
@@ -133,6 +141,14 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           { error: "No active verification code found. Please generate a code first." },
           { status: 400 }
+        );
+      }
+
+      const expectedHandle = user?.verificationHandle;
+      if (!expectedHandle || expectedHandle.toLowerCase() !== cleanHandle.toLowerCase()) {
+        return NextResponse.json(
+          { error: "This token belongs to a different Codeforces handle. Generate a new token for this handle." },
+          { status: 409 }
         );
       }
 
@@ -194,6 +210,7 @@ export async function POST(req: NextRequest) {
             cfRank: rank,
             isVerified: true,
             verificationCode: null,
+            verificationHandle: null,
           },
         });
 
