@@ -101,7 +101,7 @@ export function InstructorAttendance({
       try {
         const [squadsRes, usersRes] = await Promise.all([
           fetch("/api/squads").then((r) => r.json()).catch(() => ({ squads: [] })),
-          fetch("/api/users").then((r) => r.json()).catch(() => ({ users: [] })),
+          fetch("/api/users?role=TRAINEE").then((r) => r.json()).catch(() => ({ users: [] })),
         ]);
 
         if (!isMounted) return;
@@ -111,7 +111,9 @@ export function InstructorAttendance({
           setDbSquads(squadsList);
         }
 
-        const usersList = (usersRes.users || []) as any[];
+        const usersList = (usersRes.users || []).filter(
+          (user: any) => user.role === "TRAINEE"
+        ) as any[];
         if (usersList.length > 0) {
           const formatted: DisplayTrainee[] = usersList.map((u) => ({
             id: u.id,

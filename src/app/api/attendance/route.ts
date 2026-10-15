@@ -70,7 +70,15 @@ export async function POST(req: NextRequest) {
       select: { id: true },
     });
     if (trainees.length !== userIds.length) {
-      return NextResponse.json({ error: "Attendance can only be recorded for existing trainees." }, { status: 400 });
+      const traineeIds = new Set(trainees.map((trainee) => trainee.id));
+      const invalidUserIds = userIds.filter((userId) => !traineeIds.has(userId));
+      return NextResponse.json(
+        {
+          error: "Attendance can only be recorded for existing trainees.",
+          invalidUserIds,
+        },
+        { status: 400 }
+      );
     }
 
     const result = await processSessionAttendanceBatch({
