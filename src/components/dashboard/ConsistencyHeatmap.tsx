@@ -226,12 +226,11 @@ export function ConsistencyHeatmap({
         </div>
 
         <div className="overflow-x-auto pb-1 pt-5">
-          <div className="inline-block min-w-[680px]">
+          <div className="w-full min-w-[620px]">
             <div
-              className="mb-2 grid pl-8 text-[10px] font-mono font-semibold text-slate-400"
+              className="mb-2 grid gap-1.5 pl-8 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400"
               style={{
-                gridTemplateColumns: `repeat(${weeks}, 13px)`,
-                columnGap: "4px",
+                gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`,
               }}
             >
               {Array.from({ length: weeks }).map((_, col) => {
@@ -245,7 +244,7 @@ export function ConsistencyHeatmap({
             </div>
 
             <div className="flex items-start gap-2">
-              <div className="flex h-[115px] flex-col justify-between pt-1 text-[9px] font-mono text-slate-400">
+              <div className="flex h-[132px] w-6 shrink-0 flex-col justify-between pt-1 text-[9px] font-mono text-slate-400">
                 <span>Sun</span>
                 <span>Tue</span>
                 <span>Thu</span>
@@ -254,10 +253,10 @@ export function ConsistencyHeatmap({
 
               {/* Day blocks grid: 7 rows x weeks columns */}
               <div
-                className="grid grid-flow-col gap-1"
+                className="grid min-w-0 flex-1 grid-flow-col gap-1.5"
                 style={{
-                  gridTemplateRows: "repeat(7, 13px)",
-                  gridAutoColumns: "13px",
+                  gridTemplateRows: "repeat(7, minmax(0, 1fr))",
+                  gridAutoColumns: "minmax(0, 1fr)",
                 }}
               >
                 {days.map((d) => (
@@ -279,7 +278,7 @@ export function ConsistencyHeatmap({
                     }
                     onBlur={() => setHoveredDay(null)}
                     className={cn(
-                      "h-[13px] w-[13px] cursor-pointer rounded-[3px] border border-transparent transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/30",
+                      "aspect-square w-full max-w-7 cursor-pointer rounded-[4px] border border-transparent transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/30",
                       getIntensityColor(d.count)
                     )}
                   />
@@ -287,13 +286,18 @@ export function ConsistencyHeatmap({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-1.5 pt-4 text-[11px] font-mono text-slate-500">
-              <span>Less</span>
+            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-mono text-slate-500 dark:border-slate-800">
+              <span className="hidden text-[10px] uppercase tracking-wider text-slate-400 sm:inline">
+                Daily accepted solutions
+              </span>
+              <div className="flex items-center gap-1.5">
+                <span>Less</span>
               <div className="h-3 w-3 rounded-[3px] bg-slate-100 dark:bg-slate-800" />
               <div className="h-3 w-3 rounded-[3px] bg-teal-200 dark:bg-teal-900" />
               <div className="h-3 w-3 rounded-[3px] bg-teal-400 dark:bg-teal-700" />
               <div className="h-3 w-3 rounded-[3px] bg-cyan-600 dark:bg-cyan-500" />
-              <span>More</span>
+                <span>More</span>
+              </div>
             </div>
           </div>
         </div>
