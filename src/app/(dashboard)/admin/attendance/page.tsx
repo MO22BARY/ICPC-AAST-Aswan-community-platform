@@ -9,6 +9,7 @@ import { AttendanceTrainee, InstructorAttendance } from "@/components/master-pla
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Globe, Settings, Users } from "lucide-react";
+import { getServerTimeDate, SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 
 export const metadata = {
   title: "Admin Attendance Panel | ICPC AAST Aswan",
@@ -59,9 +60,35 @@ export default async function AdminAttendancePage() {
       };
     });
 
+  const serverNow = getServerTimeDate();
+  const todayStart = new Date(
+    Date.UTC(
+      serverNow.getFullYear(),
+      serverNow.getMonth(),
+      serverNow.getDate()
+    ) - SERVER_UTC_OFFSET_MS
+  );
+  const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+
+  const todaySession = await prisma.communitySession.findFirst({
+    where: { date: { gte: todayStart, lt: tomorrowStart } },
+    orderBy: { date: "asc" },
+  });
+
+  const todayCommunitySession =
+    todaySession ||
+    (await prisma.communitySession.create({
+      data: {
+        title: "Today's Training Session",
+        date: todayStart,
+        description: "Daily attendance session",
+        instructorId: session.user.id,
+      },
+    }));
+
   const communitySessions = await prisma.communitySession.findMany({
+    where: { id: todayCommunitySession.id },
     include: { attendances: true },
-    orderBy: { date: "desc" },
   });
   const persistedSessions = communitySessions.map((communitySession) => ({
     id: communitySession.id,
