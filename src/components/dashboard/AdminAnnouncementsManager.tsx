@@ -37,7 +37,18 @@ export function AdminAnnouncementsManager() {
     if (Array.isArray(formErrors) && formErrors.length > 0) return formErrors.join(" ");
     const fieldErrors = data?.error?.fieldErrors;
     if (fieldErrors && typeof fieldErrors === "object") {
-      return Object.values(fieldErrors).flat().join(" ");
+      const labels: Record<string, string> = {
+        title: "Title",
+        category: "Category",
+        author: "Author",
+        content: "Message",
+      };
+      const [field, messages] = Object.entries(fieldErrors).find(
+        ([, value]) => Array.isArray(value) && value.length > 0
+      ) ?? [];
+      if (field && Array.isArray(messages)) {
+        return `${labels[field] ?? field}: ${messages.join(" ")}`;
+      }
     }
     return "The announcement could not be saved.";
   };
@@ -77,7 +88,7 @@ export function AdminAnnouncementsManager() {
         body: JSON.stringify({ id: editingId,
         title: title.trim(),
         category,
-        author: author.trim(),
+        author: author.trim() || undefined,
         content: content.trim(),
         isPinned,
         actionLabel: actionLabel.trim() || undefined,
@@ -96,7 +107,7 @@ export function AdminAnnouncementsManager() {
         body: JSON.stringify({
         title: title.trim(),
         category,
-        author: author.trim(),
+        author: author.trim() || undefined,
         content: content.trim(),
         isPinned,
         actionLabel: actionLabel.trim() || undefined,

@@ -9,11 +9,17 @@ import { Role } from "@prisma/client";
 export const dynamic = "force-dynamic";
 
 const announcementSchema = z.object({
-  title: z.string().min(2).max(160),
-  category: z.string().min(2).max(40),
-  author: z.string().trim().min(2).max(120).optional(),
-  content: z.string().min(1).max(10000),
-  location: z.string().max(200).optional(),
+  title: z.string().trim().min(2, "Title must contain at least 2 characters").max(160),
+  category: z.string().trim().min(2, "Category must contain at least 2 characters").max(40),
+  author: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().min(2, "Author must contain at least 2 characters").max(120).optional()
+  ),
+  content: z.string().trim().min(1, "Message is required").max(10000),
+  location: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().max(200).optional()
+  ),
   isPinned: z.boolean().optional(),
   actionLabel: z.string().max(120).optional(),
   actionTab: z.string().max(80).optional(),
