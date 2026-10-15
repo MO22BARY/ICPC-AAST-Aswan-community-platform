@@ -13,8 +13,23 @@ import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
 import { PuzzleCategory, Role } from "@prisma/client";
 import { getServerTimeDate } from "@/lib/server-time";
+import { z } from "zod";
 
 export const dynamic = "force-dynamic";
+
+const puzzlePayloadSchema = z.object({
+  title: z.string().trim().min(2, "Title must contain at least 2 characters").max(160),
+  category: z.nativeEnum(PuzzleCategory),
+  question: z.string().trim().min(2, "Question must contain at least 2 characters").max(10000),
+  codeSnippet: z.string().trim().max(20000).optional(),
+  options: z
+    .array(z.string().trim().min(1, "Options cannot be empty").max(500))
+    .min(2, "Add at least two answer options")
+    .max(6, "Use no more than six answer options"),
+  correctAnswer: z.string().trim().min(1, "Select a correct answer"),
+  explanation: z.string().trim().min(1, "Explanation is required").max(10000),
+  xpReward: z.coerce.number().int().min(10).max(20),
+});
 
 function todayKey() {
   return getServerTimeDate().toISOString().slice(0, 10);
@@ -48,34 +63,51 @@ export async function PUT(req: NextRequest) {
   if (!session?.user || session.user.role !== Role.ADMIN) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
-  const body = await req.json();
-  if (!body.title || !body.question || !Array.isArray(body.options) || !body.correctAnswer) {
-    return NextResponse.json({ error: "Invalid puzzle payload" }, { status: 400 });
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
+
+  const parsed = puzzlePayloadSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Invalid puzzle payload" },
+      { status: 400 }
+    );
+  }
+
+  const payload = parsed.data;
+  if (!payload.options.includes(payload.correctAnswer)) {
+    return NextResponse.json(
+      { error: "Correct answer must match one of the options" },
+      { status: 400 }
+    );
   }
   const date = todayKey();
   const puzzle = await prisma.dailyPuzzle.upsert({
     where: { date },
     update: {
-      title: String(body.title),
-      category: body.category as PuzzleCategory,
-      question: String(body.question),
-      codeSnippet: body.codeSnippet ? String(body.codeSnippet) : null,
-      options: body.options.map(String),
-      correctAnswer: String(body.correctAnswer),
-      explanation: String(body.explanation || ""),
-      xpReward: Math.min(20, Math.max(10, Number(body.xpReward) || 15)),
+      title: payload.title,
+      category: payload.category,
+      question: payload.question,
+      codeSnippet: payload.codeSnippet || null,
+      options: payload.options,
+      correctAnswer: payload.correctAnswer,
+      explanation: payload.explanation,
+      xpReward: payload.xpReward,
     },
     create: {
-      id: typeof body.id === "string" ? body.id : undefined,
       date,
-      title: String(body.title),
-      category: body.category as PuzzleCategory,
-      question: String(body.question),
-      codeSnippet: body.codeSnippet ? String(body.codeSnippet) : null,
-      options: body.options.map(String),
-      correctAnswer: String(body.correctAnswer),
-      explanation: String(body.explanation || ""),
-      xpReward: Math.min(20, Math.max(10, Number(body.xpReward) || 15)),
+      title: payload.title,
+      category: payload.category,
+      question: payload.question,
+      codeSnippet: payload.codeSnippet || null,
+      options: payload.options,
+      correctAnswer: payload.correctAnswer,
+      explanation: payload.explanation,
+      xpReward: payload.xpReward,
     },
   });
   revalidatePath("/", "layout");

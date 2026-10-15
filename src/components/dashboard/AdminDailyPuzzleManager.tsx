@@ -53,46 +53,73 @@ export function AdminDailyPuzzleManager() {
   }, [puzzle, isEditing]);
 
   const handleOpenEdit = () => {
-    if (!puzzle) return;
-    setTitle(puzzle.title);
-    setCategory(puzzle.category);
-    setQuestion(puzzle.question);
-    setCodeSnippet(puzzle.codeSnippet || "");
-    setOptions([...puzzle.options]);
-    setCorrectAnswer(puzzle.correctAnswer);
-    setExplanation(puzzle.explanation);
-    setXpReward(puzzle.xpReward || 15);
+    if (puzzle) {
+      setTitle(puzzle.title);
+      setCategory(puzzle.category);
+      setQuestion(puzzle.question);
+      setCodeSnippet(puzzle.codeSnippet || "");
+      setOptions([...puzzle.options]);
+      setCorrectAnswer(puzzle.correctAnswer);
+      setExplanation(puzzle.explanation);
+      setXpReward(puzzle.xpReward || 15);
+    } else {
+      setTitle("");
+      setCategory("BUG_HUNT");
+      setQuestion("");
+      setCodeSnippet("");
+      setOptions(["", "", "", ""]);
+      setCorrectAnswer("");
+      setExplanation("");
+      setXpReward(15);
+    }
     setIsEditing(true);
   };
 
   const handleSavePuzzle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !question.trim()) return;
+    setFeedback(null);
+    const cleanedOptions = options.map((option) => option.trim()).filter(Boolean);
+    if (!title.trim() || !question.trim() || cleanedOptions.length < 2) {
+      setFeedback("Add a title, question, and at least two answer options.");
+      return;
+    }
+    if (!correctAnswer.trim() || !cleanedOptions.includes(correctAnswer.trim())) {
+      setFeedback("Select one of the answer options as the correct answer.");
+      return;
+    }
 
     const updatedPuzzle: MasterDailyPuzzle = {
-      id: "puz_today",
-      date: new Date().toISOString().split("T")[0],
+      id: puzzle?.id || "puz_today",
+      date: puzzle?.date || "",
       title: title.trim(),
       category,
       question: question.trim(),
       codeSnippet: codeSnippet.trim() || undefined,
-      options: options.map((o) => o.trim()).filter(Boolean),
+      options: cleanedOptions,
       correctAnswer: correctAnswer.trim(),
       explanation: explanation.trim(),
       xpReward: Number(xpReward) || 15,
     };
 
-    await savePuzzle(updatedPuzzle);
-    router.refresh();
-    setIsEditing(false);
-    setFeedback("Today's Daily Challenge synced live to Firestore! Trainees can now solve it in real-time.");
-    setTimeout(() => setFeedback(null), 4000);
+    try {
+      await savePuzzle(updatedPuzzle);
+      router.refresh();
+      setIsEditing(false);
+      setFeedback("Today's puzzle was saved. Trainees will see the updated challenge now.");
+      setTimeout(() => setFeedback(null), 4000);
+    } catch (error) {
+      setFeedback(error instanceof Error ? error.message : "Failed to save today's puzzle.");
+    }
   };
 
   const handleOptionChange = (idx: number, val: string) => {
     const next = [...options];
+    const previousValue = next[idx];
     next[idx] = val;
     setOptions(next);
+    if (correctAnswer === previousValue) {
+      setCorrectAnswer(val);
+    }
   };
 
   return (
@@ -118,7 +145,7 @@ export function AdminDailyPuzzleManager() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
             >
               <Edit2 className="w-3.5 h-3.5" />
-              <span>Edit Today&apos;s Puzzle</span>
+              <span>{puzzle ? "Edit Today&apos;s Puzzle" : "Publish Today&apos;s Puzzle"}</span>
             </button>
           ) : (
             <button
@@ -156,7 +183,9 @@ export function AdminDailyPuzzleManager() {
               <Sparkles className="w-4 h-4 text-amber-500" />
               <span>Edit Today&apos;s Challenge Parameters</span>
             </span>
-            <span className="text-[10px] font-mono text-gray-400">Date: Today</span>
+            <span className="text-[10px] font-mono text-gray-400">
+              {puzzle ? `Date: ${puzzle.date}` : "Date: Server today"}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

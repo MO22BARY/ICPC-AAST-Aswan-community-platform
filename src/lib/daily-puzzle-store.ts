@@ -38,8 +38,10 @@ export function useRealtimeDailyPuzzle(): {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newPuzzle),
     });
-    if (!response.ok) throw new Error("Failed to save the daily puzzle to the database.");
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error || "Failed to save today's puzzle.");
+    }
     setPuzzle(data.puzzle || newPuzzle);
   };
 
