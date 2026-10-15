@@ -2,10 +2,9 @@
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Role } from "@prisma/client";
-import { Globe, Trophy, Calendar, BookOpen } from "lucide-react";
+import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
 import Link from "next/link";
 import {
   TraineeMasterRecord,
@@ -29,7 +28,6 @@ export default async function AdminCommunitySettingsPage() {
     getAllSheets(),
   ]);
 
-  const totalUsers = users.length;
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
   const totalGroups = squads.length;
   const totalSheets = sheets.length;
@@ -83,47 +81,38 @@ export default async function AdminCommunitySettingsPage() {
   }));
 
   return (
-    <div className="space-y-4 font-sans">
-      {/* Sleek, Minimal Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-zinc-800 pb-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Community Settings
+    <div className="space-y-6 font-sans">
+      <div className="flex flex-col gap-5 border-b border-slate-200 pb-5 dark:border-slate-800 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600 dark:text-sky-400">
+            Admin workspace
+          </p>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+            Community settings
           </h1>
-          <div className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
-            <Badge variant="secondary" className="text-[11px] font-mono px-2 py-0.5">
-              {totalUsers} Members ({totalTrainees} Trainees)
-            </Badge>
-            <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {totalGroups} Cohorts
-            </Badge>
-            <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {totalSheets} Sheets
-            </Badge>
-            <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {totalSheets} Topics
-            </Badge>
-          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage the essentials your community sees every day.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <AdminSyncSolvesButton />
 
-          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
               <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
               <span>Feed</span>
             </Link>
           </Button>
 
-          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/admin/attendance" className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Admin Attendance</span>
             </Link>
           </Button>
 
-          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
               <Trophy className="w-3.5 h-3.5 text-amber-500" />
               <span>Scoreboard</span>
@@ -132,7 +121,24 @@ export default async function AdminCommunitySettingsPage() {
         </div>
       </div>
 
-      {/* Main Easy-Manage Tabbed Workspace */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <Users className="mb-2 h-4 w-4 text-sky-600 dark:text-sky-400" />
+          <p className="text-xl font-black text-slate-900 dark:text-white">{totalTrainees}</p>
+          <p className="text-[11px] text-slate-500">Trainees</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <Layers className="mb-2 h-4 w-4 text-teal-600 dark:text-teal-400" />
+          <p className="text-xl font-black text-slate-900 dark:text-white">{totalGroups}</p>
+          <p className="text-[11px] text-slate-500">Groups</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <FileText className="mb-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
+          <p className="text-xl font-black text-slate-900 dark:text-white">{totalSheets}</p>
+          <p className="text-[11px] text-slate-500">Sheets</p>
+        </div>
+      </div>
+
       <AdminDashboardTabs
         users={users}
         squads={squads}
