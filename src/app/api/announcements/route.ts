@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const announcementSchema = z.object({
   title: z.string().min(2).max(160),
   category: z.string().min(2).max(40),
-  author: z.string().min(2).max(120),
+  author: z.string().trim().min(2).max(120).optional(),
   content: z.string().min(1).max(10000),
   location: z.string().max(200).optional(),
   isPinned: z.boolean().optional(),
@@ -33,14 +33,20 @@ export async function GET() {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await requireAdmin())) {
+  const session = await requireAdmin();
+  if (!session) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
-  const parsed = announcementSchema.safeParse(await request.json());
+  const parsed = announcementSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-  const announcement = await prisma.announcement.create({ data: parsed.data });
+  const announcement = await prisma.announcement.create({
+    data: {
+      ...parsed.data,
+      author: parsed.data.author || session.user.name || "ICPC AAST Training Team",
+    },
+  });
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   return NextResponse.json({ announcement }, { status: 201 });
@@ -50,16 +56,16 @@ export async function PATCH(request: NextRequest) {
   if (!(await requireAdmin())) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid announcement payload" }, { status: 400 });
+  }
   const id = typeof body.id === "string" ? body.id : "";
   const parsed = announcementSchema.partial().safeParse(body);
   if (!id || !parsed.success) {
     return NextResponse.json({ error: parsed.success ? "Announcement id is required" : parsed.error.flatten() }, { status: 400 });
   }
-  const announcement = await prisma.announcement.update({
-    where: { id },
-    data: parsed.data,
-  });
+  const announcement = await prisma.announcement.update({ where: { id }, data: parsed.data });
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   return NextResponse.json({ announcement });

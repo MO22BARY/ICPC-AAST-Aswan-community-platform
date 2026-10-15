@@ -31,6 +31,17 @@ export function AdminAnnouncementsManager() {
   const [actionLabel, setActionLabel] = useState("");
   const [actionTab, setActionTab] = useState("");
 
+  const getApiError = (data: any) => {
+    if (typeof data?.error === "string") return data.error;
+    const formErrors = data?.error?.formErrors;
+    if (Array.isArray(formErrors) && formErrors.length > 0) return formErrors.join(" ");
+    const fieldErrors = data?.error?.fieldErrors;
+    if (fieldErrors && typeof fieldErrors === "object") {
+      return Object.values(fieldErrors).flat().join(" ");
+    }
+    return "The announcement could not be saved.";
+  };
+
   const handleStartCreate = () => {
     setEditingId(null);
     setTitle("");
@@ -74,7 +85,7 @@ export function AdminAnnouncementsManager() {
         }),
       });
       if (!response.ok) {
-        setFeedback("Announcement update failed. The database was not changed.");
+        setFeedback(getApiError(await response.json().catch(() => ({}))));
         return;
       }
       setFeedback("Announcement updated and live on Feed!");
@@ -93,7 +104,7 @@ export function AdminAnnouncementsManager() {
         }),
       });
       if (!response.ok) {
-        setFeedback("Announcement publish failed. The database was not changed.");
+        setFeedback(getApiError(await response.json().catch(() => ({}))));
         return;
       }
       setFeedback("Announcement published live to Feed!");
