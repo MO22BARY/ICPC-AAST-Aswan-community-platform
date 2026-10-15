@@ -23,6 +23,7 @@ import {
   RotateCcw,
   Plus,
   Clock,
+  QrCode,
 } from "lucide-react";
 import {
   subscribeSquads,
@@ -42,6 +43,7 @@ interface InstructorAttendanceProps {
   sessions?: MasterPlanSession[];
   trainees?: AttendanceTrainee[];
   groups?: TrainingGroup[];
+  selectedDate?: string;
   onUpdateAttendance?: (
     sessionId: string,
     updatedAttendees: { traineeId: string; present: boolean; activeInSession: boolean }[],
@@ -72,6 +74,7 @@ export function InstructorAttendance({
   sessions = [],
   trainees: initialTrainees = [],
   groups: initialGroups = [],
+  selectedDate,
   onUpdateAttendance,
   onCreateGroup,
 }: InstructorAttendanceProps) {
@@ -191,6 +194,9 @@ export function InstructorAttendance({
   // 2. Filter & Search State
   const [selectedGroupId, setSelectedGroupId] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [attendanceMode, setAttendanceMode] = useState<"manual" | "qr">("manual");
+  const [qrScanValue, setQrScanValue] = useState("");
+  const [qrScanMessage, setQrScanMessage] = useState<string | null>(null);
 
   // 3. Session info state (defaults to today in UTC+3)
   const todayUtc3Date = useMemo(() => {
@@ -199,7 +205,7 @@ export function InstructorAttendance({
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   }, []);
 
-  const sessionDate = sessions[0]?.date || todayUtc3Date;
+  const sessionDate = selectedDate || sessions[0]?.date || todayUtc3Date;
   const sessionTitle = sessions[0]?.title || "";
   const router = useRouter();
 
@@ -306,6 +312,35 @@ export function InstructorAttendance({
     });
   }, [activeTraineesList, selectedGroupId, searchQuery, dbSquads]);
 
+  const handleQrScan = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (selectedGroupId === "all") {
+      setQrScanMessage("Select a group before scanning attendance.");
+      return;
+    }
+    const value = qrScanValue.trim().toLowerCase();
+    if (!value) return;
+
+    const trainee = filteredTrainees.find(
+      (candidate) =>
+        candidate.id.toLowerCase() === value ||
+        candidate.cfHandle.toLowerCase() === value ||
+        candidate.email?.toLowerCase() === value
+    );
+
+    if (!trainee) {
+      setQrScanMessage("No trainee in the selected group matches this QR value.");
+      return;
+    }
+
+    setStatusMap((prev) => ({
+      ...prev,
+      [trainee.id]: { present: true, activeInSession: prev[trainee.id]?.activeInSession ?? false },
+    }));
+    setQrScanValue("");
+    setQrScanMessage(`${trainee.name} marked present.`);
+  };
+
   // Bulk actions for visible trainees
   const handleMarkAllPresent = () => {
     setStatusMap((prev) => {
@@ -339,9 +374,9 @@ export function InstructorAttendance({
   };
 
   // Metrics
-  const presentCount = activeTraineesList.filter((t) => statusMap[t.id]?.present).length;
-  const activeCount = activeTraineesList.filter((t) => statusMap[t.id]?.activeInSession).length;
-  const absentCount = activeTraineesList.length - presentCount;
+  const presentCount = filteredTrainees.filter((t) => statusMap[t.id]?.present).length;
+  const activeCount = filteredTrainees.filter((t) => statusMap[t.id]?.activeInSession).length;
+  const absentCount = filteredTrainees.length - presentCount;
 
   // Add Group Modal state
   const [isAddGroupModalOpen, setIsAddGroupModalOpen] = useState(false);
@@ -393,11 +428,15 @@ export function InstructorAttendance({
   const [savedNotification, setSavedNotification] = useState<string | null>(null);
 
   const handleSaveAttendance = async () => {
+    if (selectedGroupId === "all") {
+      setSavedNotification("Select a group before saving attendance.");
+      return;
+    }
     setIsSaving(true);
     setSavedNotification(null);
 
     try {
-      const payloadAttendees = activeTraineesList.map((t) => {
+      const payloadAttendees = filteredTrainees.map((t) => {
         const st = statusMap[t.id] || { present: false, activeInSession: false };
         return {
           traineeId: t.id,
@@ -411,6 +450,7 @@ export function InstructorAttendance({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             sessionId,
+            mode: attendanceMode,
             records: payloadAttendees.map((att) => ({
               userId: att.traineeId,
               present: att.present,
@@ -509,6 +549,23 @@ export function InstructorAttendance({
 
             {/* Inline editable session title and date */}
             <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="flex items-center gap-1 rounded-lg border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 p-1">
+                <button
+                  type="button"
+                  onClick={() => setAttendanceMode("manual")}
+                  className={`rounded-md px-2.5 py-1.5 font-bold ${attendanceMode === "manual" ? "bg-blue-600 text-white" : "text-gray-500"}`}
+                >
+                  Manual
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttendanceMode("qr")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 font-bold ${attendanceMode === "qr" ? "bg-amber-500 text-slate-950" : "text-gray-500"}`}
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  QR
+                </button>
+              </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-gray-500 font-medium">Session Title:</span>
                 <input
@@ -527,10 +584,44 @@ export function InstructorAttendance({
                 <input
                   type="date"
                   value={sessionDate}
-                  readOnly
+                  onChange={(event) => {
+                    const nextDate = event.target.value;
+                    if (nextDate) router.push(`/admin/attendance?date=${nextDate}`);
+                  }}
                   className="px-2 py-1 text-xs rounded-md border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-mono focus:outline-hidden focus:ring-1 focus:ring-blue-500"
                 />
               </div>
+
+              {attendanceMode === "qr" && (
+                <form
+                  onSubmit={handleQrScan}
+                  className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/60 dark:bg-amber-950/20"
+                >
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <QrCode className="h-5 w-5 text-amber-600" />
+                    <div className="flex-1">
+                      <p className="font-bold text-amber-900 dark:text-amber-200">QR attendance</p>
+                      <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                        Select a group, focus this field, then scan a trainee QR code containing their ID, handle, or email.
+                      </p>
+                    </div>
+                    <input
+                      autoFocus
+                      value={qrScanValue}
+                      onChange={(event) => {
+                        setQrScanValue(event.target.value);
+                        setQrScanMessage(null);
+                      }}
+                      placeholder="Scan trainee QR value"
+                      className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs dark:border-amber-800 dark:bg-zinc-900"
+                    />
+                    <button type="submit" className="rounded-lg bg-amber-500 px-3 py-2 font-bold text-slate-950">
+                      Mark present
+                    </button>
+                  </div>
+                  {qrScanMessage && <p className="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-200">{qrScanMessage}</p>}
+                </form>
+              )}
             </div>
           </div>
 
@@ -539,7 +630,7 @@ export function InstructorAttendance({
             <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-zinc-800/80 border border-gray-200 dark:border-zinc-700 font-mono text-xs">
               <div className="text-center px-1">
                 <div className="text-[10px] text-gray-400 font-sans">Total</div>
-                <div className="font-bold text-gray-700 dark:text-gray-300">{activeTraineesList.length}</div>
+                <div className="font-bold text-gray-700 dark:text-gray-300">{filteredTrainees.length}</div>
               </div>
               <span className="text-gray-300 dark:text-zinc-600">|</span>
               <div className="text-center px-1">

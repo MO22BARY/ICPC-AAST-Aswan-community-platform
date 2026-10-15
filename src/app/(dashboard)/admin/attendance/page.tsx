@@ -16,7 +16,11 @@ export const metadata = {
   description: "Official Admin Attendance & Active Participation Manager for instructors.",
 };
 
-export default async function AdminAttendancePage() {
+export default async function AdminAttendancePage({
+  searchParams,
+}: {
+  searchParams?: { date?: string };
+}) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.role !== "ADMIN") {
     redirect("/login");
@@ -61,11 +65,16 @@ export default async function AdminAttendancePage() {
     });
 
   const serverNow = getServerTimeDate();
+  const requestedDate =
+    searchParams?.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date)
+      ? searchParams.date
+      : `${serverNow.getFullYear()}-${String(serverNow.getMonth() + 1).padStart(2, "0")}-${String(serverNow.getDate()).padStart(2, "0")}`;
+  const [year, month, day] = requestedDate.split("-").map(Number);
   const todayStart = new Date(
     Date.UTC(
-      serverNow.getFullYear(),
-      serverNow.getMonth(),
-      serverNow.getDate()
+      year,
+      month - 1,
+      day
     ) - SERVER_UTC_OFFSET_MS
   );
   const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
@@ -79,7 +88,7 @@ export default async function AdminAttendancePage() {
     todaySession ||
     (await prisma.communitySession.create({
       data: {
-        title: "Today's Training Session",
+        title: `Training Session — ${requestedDate}`,
         date: todayStart,
         description: "Daily attendance session",
         instructorId: session.user.id,
@@ -151,6 +160,7 @@ export default async function AdminAttendancePage() {
       <InstructorAttendance
         sessions={persistedSessions}
         trainees={dbTrainees}
+        selectedDate={requestedDate}
       />
     </div>
   );
