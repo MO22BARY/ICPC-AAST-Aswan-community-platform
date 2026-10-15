@@ -21,6 +21,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { executeXpTransaction } from "@/lib/xp-engine";
+import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
 
@@ -200,6 +201,7 @@ export async function POST(req: NextRequest) {
 
       // Persist the verification. Failures here must surface — never report
       // success for a write that did not happen.
+      let platformHandle: { id: string; userId: string; handle: string };
       try {
         await prisma.user.update({
           where: { id: session.user.id },
@@ -214,7 +216,7 @@ export async function POST(req: NextRequest) {
           },
         });
 
-        await prisma.platformHandle.upsert({
+        platformHandle = await prisma.platformHandle.upsert({
           where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
           update: {
             handle: cleanHandle,
@@ -245,6 +247,23 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      let syncedNewSubmissions = 0;
+      let syncError: string | null = null;
+      try {
+        const result = await syncHandleSubmissions({
+          id: platformHandle.id,
+          userId: session.user.id,
+          handle: cleanHandle,
+        });
+        syncedNewSubmissions = result.newSubmissions;
+      } catch (syncErr) {
+        // Verification is already durable. Surface the sync failure in the
+        // response so the user can retry from the dashboard without
+        // repeating the ownership verification flow.
+        console.error("[VERIFY_SYNC_ERROR]", syncErr);
+        syncError = "The handle is verified, but Codeforces submissions could not be synced yet. Use Sync solves now to retry.";
+      }
+
       // +20 XP for verification — first time only, so re-running the wizard
       // cannot be farmed for points.
       let xpAwarded = 0;
@@ -268,6 +287,8 @@ export async function POST(req: NextRequest) {
         success: true,
         verified: true,
         xpAwarded,
+        syncedNewSubmissions,
+        syncError,
         message: `Account verified successfully! Codeforces handle @${cleanHandle} is now securely linked to your profile.${
           xpAwarded ? ` +${xpAwarded} XP awarded!` : ""
         }`,

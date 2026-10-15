@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
-import { ShieldCheck, Sparkles, CheckCircle2 } from "lucide-react";
+import { ShieldCheck, Sparkles, CheckCircle2, RefreshCw } from "lucide-react";
 
 interface SettingsHandleManagerProps {
   initialHandle: {
@@ -21,6 +21,32 @@ export function SettingsHandleManager({
 }: SettingsHandleManagerProps) {
   const router = useRouter();
   const [verified, setVerified] = useState(isVerified);
+  const [syncing, setSyncing] = useState(false);
+  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+
+  async function syncSolvedProblems() {
+    setSyncing(true);
+    setSyncMessage(null);
+    try {
+      const response = await fetch("/api/handles/sync", { method: "POST" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setSyncMessage(data.error ?? "Could not sync Codeforces submissions.");
+        return;
+      }
+      const count = data.newSubmissions ?? 0;
+      setSyncMessage(
+        count > 0
+          ? `Synced ${count} new solved problem${count === 1 ? "" : "s"}.`
+          : "Your solved problems are already up to date."
+      );
+      router.refresh();
+    } catch {
+      setSyncMessage("Could not reach the sync service. Please try again.");
+    } finally {
+      setSyncing(false);
+    }
+  }
 
   if (verified && initialHandle) {
     return (
@@ -52,6 +78,18 @@ export function SettingsHandleManager({
           >
             Open Codeforces profile
           </a>
+          <button
+            type="button"
+            onClick={syncSolvedProblems}
+            disabled={syncing}
+            className="ml-3 inline-flex items-center gap-1.5 rounded-md border border-teal-200 px-3 py-1.5 text-xs font-bold text-teal-700 transition-colors hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-900/60 dark:text-teal-300 dark:hover:bg-teal-950/40"
+          >
+            <RefreshCw className={syncing ? "h-3.5 w-3.5 animate-spin" : "h-3.5 w-3.5"} />
+            {syncing ? "Syncing..." : "Sync solved problems"}
+          </button>
+          {syncMessage && (
+            <p className="mt-2 text-[11px] text-muted-foreground">{syncMessage}</p>
+          )}
         </div>
       </div>
     );

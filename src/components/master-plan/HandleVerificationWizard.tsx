@@ -15,7 +15,13 @@ import {
 import { getRankTier } from "@/lib/codeforces-data";
 
 interface HandleVerificationWizardProps {
-  onVerificationComplete?: (handle: string, avatarUrl: string, rating: number, rank: string) => void;
+  onVerificationComplete?: (
+    handle: string,
+    avatarUrl: string,
+    rating: number,
+    rank: string,
+    syncedNewSubmissions: number
+  ) => void;
 }
 
 export function HandleVerificationWizard({
@@ -27,6 +33,7 @@ export function HandleVerificationWizard({
     "idle" | "verifying" | "success" | "error"
   >("idle");
   const [statusMessage, setStatusMessage] = useState("");
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [verifiedProfile, setVerifiedProfile] = useState<{
     handle: string;
@@ -98,6 +105,7 @@ export function HandleVerificationWizard({
       }
 
       setVerificationStatus("success");
+      setSyncWarning(data.syncError ?? null);
       const profile = {
         handle: data.profile.handle,
         avatar: data.profile.avatar,
@@ -105,7 +113,13 @@ export function HandleVerificationWizard({
         rank: data.profile.rank,
       };
       setVerifiedProfile(profile);
-      onVerificationComplete?.(profile.handle, profile.avatar, profile.rating, profile.rank);
+      onVerificationComplete?.(
+        profile.handle,
+        profile.avatar,
+        profile.rating,
+        profile.rank,
+        data.syncedNewSubmissions ?? 0
+      );
     } catch {
       // Never fake a successful verification — an unconfirmed handle must
       // stay unverified so the server remains the single source of truth.
@@ -293,6 +307,11 @@ export function HandleVerificationWizard({
               <p className="text-[10px] text-gray-500 pt-1">
                 You can now revert your First Name on Codeforces back to your real name at any time.
               </p>
+              {syncWarning && (
+                <p className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                  {syncWarning}
+                </p>
+              )}
             </div>
           )}
         </div>
