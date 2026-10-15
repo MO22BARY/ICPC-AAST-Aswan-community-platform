@@ -2,13 +2,13 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SettingsHandleManager } from "@/components/dashboard/SettingsHandleManager";
 import { ChangePasswordForm } from "@/components/dashboard/ChangePasswordForm";
 
 export const metadata = {
-  title: "Settings & Verification | ICPC AAST Aswan",
-  description: "Manage your competitive programming profile, Codeforces handle verification, and password.",
+  title: "Settings | ICPC AAST Aswan",
+  description: "Manage your Codeforces profile and password.",
 };
 
 export default async function SettingsPage() {
@@ -27,20 +27,15 @@ export default async function SettingsPage() {
   ]);
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Settings &amp; Verification</h1>
-        <p className="text-muted-foreground">
-          Manage your competitive programming profile, verify Codeforces ownership, and update security credentials.
-        </p>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <div className="border-b border-slate-200 pb-4 dark:border-slate-800">
+        <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">Settings</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Manage your profile and account security.</p>
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Codeforces Handle &amp; Verification</CardTitle>
-          <CardDescription>
-            Verify your Codeforces handle via the anti-impersonation profile token wizard to earn +20 XP.
-          </CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Codeforces profile</CardTitle>
         </CardHeader>
         <CardContent>
           <SettingsHandleManager
@@ -60,9 +55,8 @@ export default async function SettingsPage() {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Change password</CardTitle>
-          <CardDescription>Update the password used to sign in to your account.</CardDescription>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Password</CardTitle>
         </CardHeader>
         <CardContent>
           <ChangePasswordForm />
