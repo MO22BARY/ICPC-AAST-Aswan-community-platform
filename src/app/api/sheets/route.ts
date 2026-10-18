@@ -183,8 +183,6 @@ export async function POST(request: NextRequest) {
   });
 
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/admin/squads");
-  revalidatePath("/dashboard/trainee");
   revalidatePath("/admin/roadmap");
   revalidatePath("/trainee/roadmap");
   revalidatePath("/trainee/squad-tasks");

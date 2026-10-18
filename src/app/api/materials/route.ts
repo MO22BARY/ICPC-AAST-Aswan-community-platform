@@ -27,21 +27,24 @@ const materialSchema = z.object({
   xpReward: z.number().int().min(1).max(100).default(15),
 });
 
-function serialize(material: {
-  id: string;
-  group: string;
-  level: number;
-  week: number;
-  title: string;
-  description: string | null;
-  slidesUrl: string | null;
-  recordUrl: string | null;
-  tips: string | null;
-  mcqQuestion: string;
-  mcqOptions: string[];
-  mcqAnswer: string;
-  xpReward: number;
-}) {
+function serialize(
+  material: {
+    id: string;
+    group: string;
+    level: number;
+    week: number;
+    title: string;
+    description: string | null;
+    slidesUrl: string | null;
+    recordUrl: string | null;
+    tips: string | null;
+    mcqQuestion: string;
+    mcqOptions: string[];
+    mcqAnswer: string;
+    xpReward: number;
+  },
+  includeAnswer: boolean
+) {
   let tips: unknown[] = [];
   try {
     tips = material.tips ? JSON.parse(material.tips) : [];
@@ -60,7 +63,7 @@ function serialize(material: {
     tips,
     mcqQuestion: material.mcqQuestion,
     mcqOptions: material.mcqOptions,
-    mcqAnswer: material.mcqAnswer,
+    ...(includeAnswer ? { mcqAnswer: material.mcqAnswer } : {}),
     xpReward: material.xpReward,
   };
 }
@@ -74,7 +77,12 @@ export async function GET() {
   const materials = await prisma.material.findMany({
     orderBy: [{ level: "asc" }, { week: "asc" }],
   });
-  return NextResponse.json({ materials: materials.map(serialize), total: materials.length });
+  // Trainees never receive the MCQ answer — check-ins are graded server-side.
+  const isAdmin = Boolean(await requireAdmin());
+  return NextResponse.json({
+    materials: materials.map((m) => serialize(m, isAdmin)),
+    total: materials.length,
+  });
 }
 
 export async function POST(request: NextRequest) {
@@ -103,7 +111,7 @@ export async function POST(request: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  return NextResponse.json({ success: true, material: serialize(material) }, { status: 201 });
+  return NextResponse.json({ success: true, material: serialize(material, true) }, { status: 201 });
 }
 
 export async function PUT(request: NextRequest) {
@@ -137,7 +145,7 @@ export async function PUT(request: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  return NextResponse.json({ success: true, material: serialize(material) });
+  return NextResponse.json({ success: true, material: serialize(material, true) });
 }
 
 export async function DELETE(request: NextRequest) {

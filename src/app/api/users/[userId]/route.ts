@@ -54,8 +54,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   }
 
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/admin");
-  revalidatePath("/dashboard/trainee");
   revalidatePath("/admin");
   revalidatePath("/trainee");
   revalidatePath("/scoreboard");

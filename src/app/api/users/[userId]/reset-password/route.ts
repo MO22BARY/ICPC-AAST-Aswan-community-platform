@@ -44,7 +44,6 @@ export async function POST(
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");
-  revalidatePath("/dashboard/admin");
   // Return the plaintext temp password ONCE — it is never stored or logged.
   return NextResponse.json({ success: true, tempPassword });
 }

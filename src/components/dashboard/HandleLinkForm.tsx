@@ -53,11 +53,8 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
       lastSyncedAt: data.platformHandle.lastSyncedAt,
     });
     setInput("");
-    const solvedCount = data.syncedNewSubmissions ?? 0;
     setSuccess(
-      `Linked "${data.platformHandle.handle}" successfully! Synced ${solvedCount} solved problem${
-        solvedCount === 1 ? "" : "s"
-      } — your dashboard is updating now.`
+      `Linked "${data.platformHandle.handle}"! Complete the profile-code verification wizard to unlock solve sync and XP for this handle.`
     );
     router.refresh();
   }

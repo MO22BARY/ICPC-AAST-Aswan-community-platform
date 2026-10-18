@@ -7,7 +7,6 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
-import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
 export const maxDuration = 30; // link involves an immediate CF submission-history sync; give it headroom
 
@@ -25,7 +24,10 @@ const linkHandleSchema = z.object({
   handle: z.string().min(3).max(40),
 });
 
-// POST /api/handles -> link + verify a Codeforces handle for the current user
+// POST /api/handles -> link a Codeforces handle for the current user.
+// Solve sync + XP are deliberately NOT run here: any CF account can be
+// "linked" without proving ownership, so backfill only happens once the
+// profile-code wizard (/api/handles/verify confirm) has verified it.
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -56,7 +58,6 @@ export async function POST(request: NextRequest) {
         handle: parsed.data.handle,
         currentRating: info.rating ?? null,
         maxRating: info.maxRating ?? null,
-        lastSyncedAt: new Date(),
       },
       create: {
         userId: session.user.id,
@@ -64,7 +65,6 @@ export async function POST(request: NextRequest) {
         handle: parsed.data.handle,
         currentRating: info.rating ?? null,
         maxRating: info.maxRating ?? null,
-        lastSyncedAt: new Date(),
       },
     });
 
@@ -82,28 +82,16 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Immediately backfill this user's solved-problem history so the dashboard
-    // (Rating Chart / Total Solved / Consistency Heatmap) isn't empty until the
-    // next daily cron run (up to 24h later on the Hobby plan). Best-effort: if
-    // Codeforces is slow/rate-limited, the link itself must still succeed —
-    // the daily cron will catch up on the next run regardless.
-    let syncedNewSubmissions = 0;
-    try {
-      const result = await syncHandleSubmissions(platformHandle);
-      syncedNewSubmissions = result.newSubmissions;
-    } catch (syncErr) {
-      console.error("[LINK_HANDLE_SYNC_ERROR]", syncErr);
-    }
-
+    // No submission sync here — solves are only recorded/awarded after the
+    // profile-code verification (see /api/handles/verify), so an unverified
+    // handle can never farm XP from someone else's Codeforces account.
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
-    revalidatePath("/dashboard/admin");
     revalidatePath("/settings");
     revalidatePath("/trainee");
     revalidatePath("/admin");
     revalidatePath("/scoreboard");
 
-    return NextResponse.json({ platformHandle, syncedNewSubmissions }, { status: 201 });
+    return NextResponse.json({ platformHandle, needsVerification: true }, { status: 201 });
   } catch (err) {
     // @@unique([platform, handle]) — this CF handle is already linked to a different account.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -136,9 +124,23 @@ export async function DELETE(request: NextRequest) {
     where: { userId: session.user.id, platform: parsed.data.platform },
   });
 
+  // Cascade the unlink onto the denormalized profile fields too, otherwise
+  // the scoreboard/verification UI would keep showing a handle that no
+  // longer belongs to this account.
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: {
+      cfHandle: null,
+      cfAvatar: null,
+      cfRating: null,
+      cfRank: null,
+      isVerified: false,
+      verificationCode: null,
+      verificationHandle: null,
+    },
+  });
+
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/trainee");
-  revalidatePath("/dashboard/admin");
   revalidatePath("/settings");
   revalidatePath("/trainee");
   revalidatePath("/admin");

@@ -53,6 +53,7 @@ export interface MasterPlanSession {
   level: number;
   instructor: string;
   description: string;
+  isBootcamp?: boolean;
   attendees: {
     traineeId: string;
     present: boolean;

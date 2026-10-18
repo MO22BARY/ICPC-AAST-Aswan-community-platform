@@ -2,54 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper functions
-    function isValidId(id) {
-      return id is string && id.size() > 0 && id.size() <= 128;
-    }
-
-    // Test connection
-    match /test/{testId} {
-      allow read, write: if isValidId(testId);
-    }
-
-    // Users (Trainees, Mentors, Admins)
-    match /users/{userId} {
-      allow read, write: if isValidId(userId);
-    }
-
-    // Squads / Training Groups (Level 1, Level 2, etc.)
-    match /squads/{squadId} {
-      allow read, write: if isValidId(squadId);
-    }
-
-    // Problem Sheets (Codeforces sheets)
-    match /sheets/{sheetId} {
-      allow read, write: if isValidId(sheetId);
-    }
-
-    // Attendance & Active Participation Sessions
-    match /attendance/{sessionId} {
-      allow read, write: if isValidId(sessionId);
-    }
-
-    // Daily Challenges / لغز اليوم
-    match /daily_challenges/{challengeId} {
-      allow read, write: if isValidId(challengeId);
-    }
-
-    // Announcements & Community Updates
-    match /announcements/{announcementId} {
-      allow read, write: if isValidId(announcementId);
-    }
-
-    // Training Rooms & Lab Sessions
-    match /training_rooms/{roomId} {
-      allow read, write: if isValidId(roomId);
-    }
-
-    // Admins list
-    match /admins/{adminId} {
-      allow read, write: if isValidId(adminId);
+    // ALL client access is denied. Postgres/Prisma via the Next.js API routes
+    // (protected by NextAuth RBAC) is the single source of truth; the old
+    // Firestore realtime mirrors were stale copies that any anonymous client
+    // could read and overwrite under the previous permissive rules.
+    //
+    // If realtime fan-out is needed again, reintroduce it per-collection with
+    // rules that require request.auth and server-written data — never as a
+    // client-writable mirror of privileged collections.
+    match /{document=**} {
+      allow read, write, create, update, delete: if false;
     }
   }
 }

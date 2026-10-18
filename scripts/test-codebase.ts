@@ -8,6 +8,7 @@ import {
   buildProblemIdFromUrl,
 } from "../src/lib/codeforces";
 import { loginSchema } from "../src/lib/validations/auth";
+import { processSheetProblemSolve } from "../src/lib/xp-engine";
 import { Platform, Role, SubmissionVerdict } from "@prisma/client";
 
 interface TestResult {
@@ -230,6 +231,59 @@ async function runTests() {
       },
     });
     assert(scoreboardUsers.length > 0, "Prisma Store", "Scoreboard query aggregates trainees with counts");
+  }
+
+  // 4. XP Engine: sheet-solve idempotency (re-synced solves never re-award)
+  console.log("\nSuite 4: XP Engine Sheet Idempotency");
+  {
+    const uid = `xp_${Date.now()}`;
+    const xpUser = await prisma.user.create({
+      data: {
+        username: uid,
+        name: "Idempotency Test Trainee",
+        email: `${uid}@icpc-aast.com`,
+        passwordHash: testHash,
+        role: Role.TRAINEE,
+      },
+    });
+
+    const solve = {
+      userId: xpUser.id,
+      sheetId: "sheet_idem_test",
+      sheetTitle: "Idempotency Sheet",
+      problemId: "1850A",
+      problemName: "To My Critics",
+      isChallenge: false,
+      totalProblemsInSheet: 1,
+      currentSolvedCount: 0,
+    };
+
+    const first = await processSheetProblemSolve(solve);
+    assert(
+      first.problemResult !== null && first.completionResult !== null,
+      "XP Engine",
+      "First solve awards problem + completion XP"
+    );
+
+    const second = await processSheetProblemSolve(solve);
+    assert(
+      second.problemResult === null && second.completionResult === null,
+      "XP Engine",
+      "Re-sync of the same solve awards nothing again"
+    );
+
+    const ledger = await prisma.xpTransaction.findMany({ where: { userId: xpUser.id } });
+    assert(ledger.length === 2, "XP Engine", "Ledger holds exactly one row per award");
+
+    const refreshed = await prisma.user.findUnique({
+      where: { id: xpUser.id },
+      select: { totalXp: true },
+    });
+    assert(
+      refreshed?.totalXp === 10 + 50,
+      "XP Engine",
+      "totalXp equals exactly one problem + one completion bonus"
+    );
   }
 
   // Summary

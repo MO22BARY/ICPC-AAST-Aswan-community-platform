@@ -107,6 +107,7 @@ export default async function AdminAttendancePage({
     level: communitySession.level,
     instructor: communitySession.instructorId,
     description: communitySession.description || "",
+    isBootcamp: communitySession.isBootcamp,
     attendees: communitySession.attendances.map((attendance) => ({
       traineeId: attendance.userId,
       present: attendance.present,

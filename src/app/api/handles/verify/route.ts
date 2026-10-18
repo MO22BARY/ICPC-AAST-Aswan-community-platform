@@ -22,6 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { executeXpTransaction } from "@/lib/xp-engine";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
 
@@ -34,8 +35,12 @@ function generateVerificationCode(): string {
   return `AAST-${out}`;
 }
 
-async function isHandleClaimedByAnotherUser(handle: string, currentUserId: string) {
-  const claimed = await prisma.platformHandle.findFirst({
+async function isHandleClaimedByAnotherUser(
+  handle: string,
+  currentUserId: string,
+  tx: Prisma.TransactionClient = prisma
+) {
+  const claimed = await tx.platformHandle.findFirst({
     where: {
       platform: "CODEFORCES",
       handle: { equals: handle, mode: "insensitive" },
@@ -46,7 +51,7 @@ async function isHandleClaimedByAnotherUser(handle: string, currentUserId: strin
   if (claimed) return true;
 
   // Older rows may only live on User.cfHandle (verified via this wizard).
-  const otherVerified = await prisma.user.findFirst({
+  const otherVerified = await tx.user.findFirst({
     where: {
       cfHandle: { equals: handle, mode: "insensitive" },
       isVerified: true,
@@ -56,6 +61,8 @@ async function isHandleClaimedByAnotherUser(handle: string, currentUserId: strin
   });
   return !!otherVerified;
 }
+
+class HandleClaimedError extends Error {}
 
 export async function POST(req: NextRequest) {
   try {
@@ -75,6 +82,20 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanHandle = handle.trim();
+
+    // Brute-force guards for the verification endpoints (per account).
+    const actionName = action === "generate" || action === "confirm" ? action : "other";
+    const verifyLimit = checkRateLimit(
+      `verify-${actionName}:${session.user.id}`,
+      actionName === "generate" ? 10 : 30,
+      60 * 60 * 1000
+    );
+    if (!verifyLimit.ok) {
+      return NextResponse.json(
+        { error: "Too many verification attempts. Please try again later." },
+        { status: 429, headers: { "Retry-After": String(verifyLimit.retryAfterSeconds) } }
+      );
+    }
 
     // ========================================================
     // ACTION 1: GENERATE TEMPORARY VERIFICATION CODE
@@ -108,7 +129,6 @@ export async function POST(req: NextRequest) {
 
       revalidatePath("/", "layout");
       revalidatePath("/settings");
-      revalidatePath("/dashboard/trainee");
       revalidatePath("/trainee");
       revalidatePath("/admin");
       revalidatePath("/scoreboard");
@@ -185,13 +205,6 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id)) {
-        return NextResponse.json(
-          { error: "This Codeforces handle is already linked to another account." },
-          { status: 409 }
-        );
-      }
-
       const avatar =
         cfUser.avatar ||
         cfUser.titlePhoto ||
@@ -200,40 +213,54 @@ export async function POST(req: NextRequest) {
       const rank = cfUser.rank ?? "Specialist";
 
       // Persist the verification. Failures here must surface — never report
-      // success for a write that did not happen.
+      // success for a write that did not happen. The ownership-claim check
+      // runs INSIDE the transaction so two concurrent confirms of the same
+      // handle cannot both pass a pre-check (TOCTOU).
       let platformHandle: { id: string; userId: string; handle: string };
       try {
-        await prisma.user.update({
-          where: { id: session.user.id },
-          data: {
-            cfHandle: cleanHandle,
-            cfAvatar: avatar,
-            cfRating: rating,
-            cfRank: rank,
-            isVerified: true,
-            verificationCode: null,
-            verificationHandle: null,
-          },
-        });
+        platformHandle = await prisma.$transaction(async (tx) => {
+          if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id, tx)) {
+            throw new HandleClaimedError();
+          }
 
-        platformHandle = await prisma.platformHandle.upsert({
-          where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
-          update: {
-            handle: cleanHandle,
-            currentRating: rating,
-            maxRating: cfUser.maxRating ?? rating,
-            lastSyncedAt: new Date(),
-          },
-          create: {
-            userId: session.user.id,
-            platform: "CODEFORCES",
-            handle: cleanHandle,
-            currentRating: rating,
-            maxRating: cfUser.maxRating ?? rating,
-            lastSyncedAt: new Date(),
-          },
+          await tx.user.update({
+            where: { id: session.user.id },
+            data: {
+              cfHandle: cleanHandle,
+              cfAvatar: avatar,
+              cfRating: rating,
+              cfRank: rank,
+              isVerified: true,
+              verificationCode: null,
+              verificationHandle: null,
+            },
+          });
+
+          return tx.platformHandle.upsert({
+            where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
+            update: {
+              handle: cleanHandle,
+              currentRating: rating,
+              maxRating: cfUser.maxRating ?? rating,
+              lastSyncedAt: new Date(),
+            },
+            create: {
+              userId: session.user.id,
+              platform: "CODEFORCES",
+              handle: cleanHandle,
+              currentRating: rating,
+              maxRating: cfUser.maxRating ?? rating,
+              lastSyncedAt: new Date(),
+            },
+          });
         });
       } catch (err) {
+        if (err instanceof HandleClaimedError) {
+          return NextResponse.json(
+            { error: "This Codeforces handle is already linked to another account." },
+            { status: 409 }
+          );
+        }
         if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
           return NextResponse.json(
             { error: "This Codeforces handle is already linked to another account." },
@@ -264,22 +291,28 @@ export async function POST(req: NextRequest) {
         syncError = "The handle is verified, but Codeforces submissions could not be synced yet. Use Sync solves now to retry.";
       }
 
-      // +20 XP for verification — first time only, so re-running the wizard
-      // cannot be farmed for points.
+      // +20 XP for verification — once per account, ever, so neither
+      // re-running the wizard nor an unlink/verify cycle can farm points.
       let xpAwarded = 0;
       if (!user?.isVerified) {
-        try {
-          await executeXpTransaction({
-            userId: session.user.id,
-            amount: 20,
-            type: "MANUAL_ADJUSTMENT",
-            reason: `Codeforces Handle Verified: @${cleanHandle} (+20 XP)`,
-          });
-          xpAwarded = 20;
-        } catch (xpErr) {
-          // The handle IS verified at this point; a failed bonus write should
-          // not turn the whole verification into an error.
-          console.error("[VERIFY_XP_ERROR]", xpErr);
+        const existingBonus = await prisma.xpTransaction.findFirst({
+          where: { userId: session.user.id, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
+          select: { id: true },
+        });
+        if (!existingBonus) {
+          try {
+            await executeXpTransaction({
+              userId: session.user.id,
+              amount: 20,
+              type: "HANDLE_VERIFIED",
+              reason: `Codeforces Handle Verified: @${cleanHandle} (+20 XP)`,
+            });
+            xpAwarded = 20;
+          } catch (xpErr) {
+            // The handle IS verified at this point; a failed bonus write should
+            // not turn the whole verification into an error.
+            console.error("[VERIFY_XP_ERROR]", xpErr);
+          }
         }
       }
 

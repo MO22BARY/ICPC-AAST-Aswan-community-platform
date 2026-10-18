@@ -10,7 +10,6 @@ export async function GET() {
     select: {
       id: true,
       name: true,
-      email: true,
       role: true,
       cfHandle: true,
       cfAvatar: true,
@@ -28,7 +27,10 @@ export async function GET() {
         },
       },
     },
-    orderBy: { totalXp: "desc" },
+    // This feed is public — emails are never shipped to unauthenticated clients.
+    // Tie-break by name so equal-XP trainees keep a stable rank order.
+    orderBy: [{ totalXp: "desc" }, { name: "asc" }],
+    take: 1000,
   });
 
   return NextResponse.json({

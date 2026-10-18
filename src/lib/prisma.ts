@@ -388,6 +388,12 @@ function createModelHandler(modelName: string) {
           }
         }
         if (where.platform) list = list.filter((p) => p.platform === where.platform);
+        if (where.user?.isVerified !== undefined) {
+          list = list.filter((p) => {
+            const owner = mockStore.users.find((usr) => usr.id === p.userId);
+            return owner ? !!owner.isVerified === where.user.isVerified : false;
+          });
+        }
         if (where.handle?.equals) {
           const q = String(where.handle.equals).toLowerCase().trim();
           list = list.filter((p) => p.handle.toLowerCase().trim() === q);
@@ -513,11 +519,23 @@ function createModelHandler(modelName: string) {
       }
 
       if (modelName === "submission") {
+        // Mirror @@unique([userId, platform, problemId]) so callers that
+        // handle P2002 (concurrent sync skip) behave the same here as on Postgres.
+        const platform = data.platform ?? Platform.CODEFORCES;
+        const duplicate = mockStore.submissions.some(
+          (s) => s.userId === data.userId && s.platform === platform && s.problemId === data.problemId
+        );
+        if (duplicate) {
+          throw new Prisma.PrismaClientKnownRequestError(
+            "Unique constraint failed on the fields: (`userId`,`platform`,`problemId`)",
+            { code: "P2002", clientVersion: "mock" }
+          );
+        }
         const newSub: MockSubmission = {
           id: `sub_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
           userId: data.userId,
           platformHandleId: data.platformHandleId,
-          platform: data.platform ?? Platform.CODEFORCES,
+          platform,
           problemId: data.problemId,
           problemName: data.problemName,
           problemUrl: data.problemUrl ?? null,
@@ -590,7 +608,18 @@ function createModelHandler(modelName: string) {
       if (modelName === "user") {
         const u = mockStore.users.find((usr) => usr.id === where.id);
         if (!u) notFound();
-        Object.assign(u, data, { updatedAt: new Date() });
+        // Honor Prisma's atomic numeric operators (increment/decrement) the
+        // same way the real client does, so XP-engine transactions behave
+        // identically in the sandbox store.
+        const resolved: Record<string, unknown> = { ...data };
+        for (const [key, value] of Object.entries(resolved)) {
+          if (value && typeof value === "object" && ("increment" in value || "decrement" in value)) {
+            const ops = value as { increment?: number; decrement?: number };
+            const current = Number((u as unknown as Record<string, unknown>)[key]) || 0;
+            resolved[key] = current + (ops.increment ?? 0) - (ops.decrement ?? 0);
+          }
+        }
+        Object.assign(u, resolved, { updatedAt: new Date() });
         return applySelect({ ...u }, args.select);
       }
       if (modelName === "squad") {

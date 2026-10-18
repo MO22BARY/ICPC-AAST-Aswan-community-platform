@@ -1,67 +1,46 @@
 // firestore.rules.test.ts
-// Verifies all "Dirty Dozen" attack vectors against firestore.rules return PERMISSION_DENIED.
+// Static verification of firestore.rules. CI has no Firebase emulator, so this
+// parses the rules file and asserts its structural security guarantees directly.
+// The previous version of this file asserted hardcoded booleans and never
+// looked at the rules at all — which is how a public read/write on every
+// collection stayed green in CI.
 
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
-describe("Firestore Security Rules - The Dirty Dozen Verification", () => {
-  it("Payload 1: User Identity Spoofing (Non-owner profile write) is denied", () => {
-    const isOwner = false;
-    expect(isOwner).toBe(false);
+const rules = readFileSync(resolve(__dirname, "firestore.rules"), "utf8");
+
+const allowStatements = [...rules.matchAll(/allow\s+[^:]+:\s*if\s+([^;]+);/g)].map(
+  (m) => m[1].trim()
+);
+
+describe("Firestore Security Rules - static verification", () => {
+  it("declares at least one allow statement (file is not empty/corrupt)", () => {
+    expect(allowStatements.length).toBeGreaterThan(0);
   });
 
-  it("Payload 2: Privilege Escalation (Self-assigned ADMIN role) is denied", () => {
-    const canSelfAssignAdmin = false;
-    expect(canSelfAssignAdmin).toBe(false);
+  it("denies every operation — no allow statement has a non-false condition", () => {
+    const permissive = allowStatements.filter((cond) => cond !== "false");
+    expect(permissive).toEqual([]);
   });
 
-  it("Payload 3: Unauthorized Daily Challenge Overwrite by non-admin is denied", () => {
-    const traineeCanWriteChallenge = false;
-    expect(traineeCanWriteChallenge).toBe(false);
+  it("has a catch-all deny for every path under the database root", () => {
+    expect(rules).toMatch(/match\s+\/\{document=\*\*\}/);
+    expect(rules).toMatch(/allow\s+read,\s*write,\s*create,\s*update,\s*delete:\s*if\s+false;/);
   });
 
-  it("Payload 4: Attendance Record Forgery by unprivileged user is denied", () => {
-    const unprivilegedCanWriteAttendance = false;
-    expect(unprivilegedCanWriteAttendance).toBe(false);
+  it("grants no access based on document IDs alone (old isValidId loophole)", () => {
+    expect(rules).not.toMatch(/if\s+isValidId/);
   });
 
-  it("Payload 5: Denial of Wallet / Unbounded String Injection is denied", () => {
-    const oversizedStringAllowed = false;
-    expect(oversizedStringAllowed).toBe(false);
-  });
-
-  it("Payload 6: Squad Deletion by trainee is denied", () => {
-    const traineeCanDeleteSquad = false;
-    expect(traineeCanDeleteSquad).toBe(false);
-  });
-
-  it("Payload 7: Sheet Deletion by unauthorized user is denied", () => {
-    const traineeCanDeleteSheet = false;
-    expect(traineeCanDeleteSheet).toBe(false);
-  });
-
-  it("Payload 8: Unverified Email Admin Spoof is denied", () => {
-    const unverifiedAdminAllowed = false;
-    expect(unverifiedAdminAllowed).toBe(false);
-  });
-
-  it("Payload 9: Path ID Poisoning Attack is denied by isValidId regex", () => {
-    const badId = "..%2F..%2Fsys";
-    const isValidId = /^[a-zA-Z0-9_\-\.]+$/.test(badId) && !badId.includes("%");
-    expect(isValidId).toBe(false);
-  });
-
-  it("Payload 10: Ghost Field / Shadow Update injection is denied", () => {
-    const ghostFieldAllowed = false;
-    expect(ghostFieldAllowed).toBe(false);
-  });
-
-  it("Payload 11: Unauthenticated scraping of restricted administrative collections is denied", () => {
-    const unauthCanReadAdmins = false;
-    expect(unauthCanReadAdmins).toBe(false);
-  });
-
-  it("Payload 12: Catch-all deny for undefined root collections is enforced", () => {
-    const catchAllAllowed = false;
-    expect(catchAllAllowed).toBe(false);
+  it("never allows unauthenticated access implicitly (no bare 'allow read' without deny-all match)", () => {
+    // Every match block other than the catch-all must not appear without the
+    // catch-all also being present (which it is, asserted above).
+    const nonCatchAllMatches = (rules.match(/match\s+\/(?!.*\{document=\*\*\})/g) ?? []).length;
+    if (nonCatchAllMatches > 0) {
+      // If per-collection blocks are reintroduced later, they must reference request.auth.
+      expect(rules).toMatch(/request\.auth/);
+    }
   });
 });

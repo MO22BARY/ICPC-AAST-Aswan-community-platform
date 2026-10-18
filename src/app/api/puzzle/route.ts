@@ -35,27 +35,50 @@ function todayKey() {
   return getServerTimeDate().toISOString().slice(0, 10);
 }
 
-function serializePuzzle(puzzle: {
-  id: string;
-  date: string;
-  title: string;
-  category: PuzzleCategory;
-  question: string;
-  codeSnippet: string | null;
-  options: string[];
-  correctAnswer: string;
-  explanation: string;
-  xpReward: number;
-}) {
+function serializePuzzle(
+  puzzle: {
+    id: string;
+    date: string;
+    title: string;
+    category: PuzzleCategory;
+    question: string;
+    codeSnippet: string | null;
+    options: string[];
+    correctAnswer: string;
+    explanation: string;
+    xpReward: number;
+  },
+  opts: { revealAnswer: boolean; solvedByMe?: boolean }
+) {
+  const { correctAnswer, explanation, ...publicFields } = puzzle;
   return {
-    ...puzzle,
+    ...publicFields,
     codeSnippet: puzzle.codeSnippet || undefined,
+    solvedByMe: opts.solvedByMe ?? false,
+    ...(opts.revealAnswer ? { correctAnswer, explanation } : {}),
   };
 }
 
 export async function GET() {
   const puzzle = await prisma.dailyPuzzle.findUnique({ where: { date: todayKey() } });
-  return NextResponse.json({ puzzle: puzzle ? serializePuzzle(puzzle) : null });
+  if (!puzzle) return NextResponse.json({ puzzle: null });
+
+  const session = await getServerSession(authOptions);
+  const isAdmin = session?.user.role === Role.ADMIN;
+  let solvedByMe = false;
+  if (session?.user?.id) {
+    const solve = await prisma.puzzleSolve.findUnique({
+      where: { puzzleId_userId: { puzzleId: puzzle.id, userId: session.user.id } },
+      select: { id: true },
+    });
+    solvedByMe = Boolean(solve);
+  }
+
+  // Answers only ship to admins (editing) or users who already solved it —
+  // never to the general client, which could farm XP by posting the answer.
+  return NextResponse.json({
+    puzzle: serializePuzzle(puzzle, { revealAnswer: isAdmin || solvedByMe, solvedByMe }),
+  });
 }
 
 export async function PUT(req: NextRequest) {
@@ -113,7 +136,7 @@ export async function PUT(req: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  return NextResponse.json({ puzzle: serializePuzzle(puzzle) });
+  return NextResponse.json({ puzzle: serializePuzzle(puzzle, { revealAnswer: true }) });
 }
 
 export async function POST(req: NextRequest) {
@@ -173,7 +196,6 @@ export async function POST(req: NextRequest) {
 
     if ((result as { alreadyAwarded?: boolean }).alreadyAwarded) {
       revalidatePath("/", "layout");
-      revalidatePath("/dashboard/trainee");
       revalidatePath("/trainee");
       revalidatePath("/scoreboard");
       return NextResponse.json({
@@ -186,13 +208,15 @@ export async function POST(req: NextRequest) {
     }
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");
     return NextResponse.json({
       success: true,
       isCorrect: true,
       message: `Correct answer! +${xpReward} XP awarded to your profile.`,
+      // The solve row now exists, so revealing the answer here is safe.
+      correctAnswer: puzzle.correctAnswer,
+      explanation: puzzle.explanation,
       data: result,
     });
   } catch (error: any) {

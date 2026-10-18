@@ -56,6 +56,7 @@ enum XpType {
   CONTEST_PODIUM_3         // +50 XP
   DAILY_PUZZLE             // +10 to +20 XP
   LEARNING_MATERIAL        // +15 XP
+  HANDLE_VERIFIED          // +20 XP, once per account
   MANUAL_ADJUSTMENT        // custom
 }
 
@@ -95,6 +96,8 @@ model Session {
   userId       String
   expires      DateTime
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -160,6 +163,7 @@ model User {
   @@index([squadId])
   @@index([role])
   @@index([totalXp])
+  @@index([cfHandle])
 }
 
 model Squad {
@@ -217,6 +221,7 @@ model Submission {
   @@unique([userId, platform, problemId])
   @@index([userId, solvedAt])
   @@index([problemId])
+  @@index([platformHandleId])
 }
 
 model Sheet {
@@ -272,6 +277,7 @@ model TaskProgress {
 
   @@unique([userId, taskId])
   @@index([userId])
+  @@index([taskId])
 }
 
 // ==========================================
@@ -300,10 +306,14 @@ model CommunitySession {
   date         DateTime
   description  String?
   level        Int          @default(1)
+  isBootcamp   Boolean      @default(false)
   instructorId String
   attendances  Attendance[]
 
   createdAt DateTime @default(now())
+
+  @@index([date])
+  @@index([instructorId])
 }
 
 model Attendance {

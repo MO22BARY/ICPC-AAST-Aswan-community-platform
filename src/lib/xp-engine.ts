@@ -2,6 +2,7 @@
 // ICPC AAST Aswan Master Plan — XP Ledger Engine & Business Logic (Option A)
 
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 
 export const XP_CONFIG = {
   ATTENDANCE_SESSION: 30,
@@ -38,6 +39,7 @@ export type XpEventType =
   | "CONTEST_PODIUM_3"
   | "DAILY_PUZZLE"
   | "LEARNING_MATERIAL"
+  | "HANDLE_VERIFIED"
   | "MANUAL_ADJUSTMENT";
 
 export interface CreateXpTransactionInput {
@@ -48,71 +50,85 @@ export interface CreateXpTransactionInput {
 }
 
 /**
+ * Apply an XP delta atomically with `increment` (never read-modify-write),
+ * so concurrent awards for the same user can never clobber each other.
+ * Clamps the resulting total to >= 0 after the fact.
+ */
+async function applyXpDelta(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  amount: number
+) {
+  const updated = await tx.user.update({
+    where: { id: userId },
+    data: { totalXp: { increment: amount } },
+    select: { id: true, totalXp: true, name: true, cfHandle: true },
+  });
+  if (updated.totalXp < 0) {
+    return tx.user.update({
+      where: { id: userId },
+      data: { totalXp: 0 },
+      select: { id: true, totalXp: true, name: true, cfHandle: true },
+    });
+  }
+  return updated;
+}
+
+/**
+ * Ledger write inside an existing transaction: creates the immutable row and
+ * applies the atomic increment. Errors propagate; an unknown user makes the
+ * update throw P2025 so the caller's transaction rolls back.
+ */
+async function executeXpTransactionTx(
+  tx: Prisma.TransactionClient,
+  { userId, amount, type, reason }: CreateXpTransactionInput
+) {
+  const transaction = await tx.xpTransaction.create({
+    data: {
+      userId,
+      amount,
+      type: type as any,
+      reason,
+    },
+  });
+
+  const user = await applyXpDelta(tx, userId, amount);
+
+  return { transaction, user };
+}
+
+/**
  * Execute an atomic XP transaction for a user using Ledger Pattern.
  * Guarantees that:
  * 1. An immutable record is created in XpTransaction.
- * 2. User's totalXp is updated atomically.
- * 3. User's totalXp can never drop below 0 (Math.max(0, newTotal)).
+ * 2. User's totalXp is updated atomically (SQL-level increment).
+ * 3. User's totalXp can never drop below 0.
  */
-export async function executeXpTransaction({
-  userId,
-  amount,
-  type,
-  reason,
-}: CreateXpTransactionInput) {
+export async function executeXpTransaction(input: CreateXpTransactionInput) {
   // NOTE: errors intentionally propagate to the caller. An earlier version of
   // this function caught every failure and returned a fabricated success
   // payload, which made routes report “+XP awarded” when nothing was written.
-  return await prisma.$transaction(async (tx) => {
-    // 1. Fetch current user
-    const user = await tx.user.findUnique({
-      where: { id: userId },
-      select: { id: true, totalXp: true },
-    });
-
-    if (!user) {
-      throw new Error(`User not found: ${userId}`);
-    }
-
-    // 2. Prevent negative total XP (tolerate a missing/NaN total in the
-    //    no-database sandbox store rather than persisting NaN).
-    const currentXp = Number.isFinite(user.totalXp) ? user.totalXp : 0;
-    const newTotalXp = Math.max(0, currentXp + amount);
-
-    // 3. Create immutable ledger entry
-    const transaction = await tx.xpTransaction.create({
-      data: {
-        userId,
-        amount,
-        type: type as any,
-        reason,
-      },
-    });
-
-    // 4. Update user total XP
-    const updatedUser = await tx.user.update({
-      where: { id: userId },
-      data: { totalXp: newTotalXp },
-      select: { id: true, totalXp: true, name: true, cfHandle: true },
-    });
-
-    return {
-      transaction,
-      user: updatedUser,
-    };
-  });
+  return await prisma.$transaction((tx) => executeXpTransactionTx(tx, input));
 }
 
 /**
  * Returns the ledger row for a previous award matching `key`, or null.
  * Used to make XP awards idempotent (one award per user per key).
+ * Pass an array of `types` to match any of several event types, or omit it
+ * to match on the reason key alone.
  */
-async function findExistingAward(userId: string, type: XpEventType, key: string) {
+async function findExistingAward(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  key: string,
+  types?: XpEventType | XpEventType[]
+) {
   if (!key) return null;
-  return await prisma.xpTransaction.findFirst({
+  const type = Array.isArray(types) ? { in: types } : types;
+  return tx.xpTransaction.findFirst({
     where: {
       userId,
-      type: type as any,
+      ...(type ? { type: type as any } : {}),
       amount: { gt: 0 },
       reason: { contains: key },
     },
@@ -122,46 +138,19 @@ async function findExistingAward(userId: string, type: XpEventType, key: string)
 
 /**
  * Instructor Attendance Processing:
- * Updates attendance status for a session.
- * Automatically adds +30 XP (or +50 for bootcamp, +5 for active) on new attendance,
- * and atomically deducts the points if marked absent (Rollback).
- * Idempotent per (user, session): re-submitting the same session never
- * re-awards the positive XP.
+ * Persist a complete attendance update in one transaction. The XP delta is
+ * derived from the previous attendance row, so retries and toggles are safe:
+ * the same state produces a zero delta and never creates another award.
+ * Base attendance and active-participation are separate ledger rows with
+ * their own XP types (ATTENDANCE_SESSION/ATTENDANCE_BOOTCAMP vs ATTENDANCE_ACTIVE).
+ * `isBootcamp` must come from the persisted session record, never the client.
  */
-export async function processSessionAttendance({
-  sessionId,
-  sessionTitle,
-  userId,
-  present,
-  activeInSession = false,
-  isBootcamp = false,
-}: {
-  sessionId: string;
-  sessionTitle: string;
-  userId: string;
-  present: boolean;
-  activeInSession?: boolean;
-  isBootcamp?: boolean;
-}) {
-  return processSessionAttendanceBatch({
-    sessionId,
-    sessionTitle,
-    isBootcamp,
-    records: [{ userId, present, activeInSession }],
-  }).then((result) => result[0]);
-}
-
 type AttendanceRecordInput = {
   userId: string;
   present: boolean;
   activeInSession?: boolean;
 };
 
-/**
- * Persist a complete attendance update in one transaction. The XP delta is
- * derived from the previous attendance row, so retries and toggles are safe:
- * the same state produces a zero delta and never creates another award.
- */
 export async function processSessionAttendanceBatch({
   sessionId,
   sessionTitle,
@@ -185,13 +174,11 @@ export async function processSessionAttendanceBatch({
         const previous = await tx.attendance.findUnique({
           where: { sessionId_userId: { sessionId, userId: record.userId } },
         });
-        const previousReward =
-          (previous?.present ? baseAmount : 0) +
+
+        const baseDelta = (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
+        const activeDelta =
+          (activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0) -
           (previous?.activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0);
-        const nextReward =
-          (record.present ? baseAmount : 0) +
-          (activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0);
-        const delta = nextReward - previousReward;
 
         const attendance = await tx.attendance.upsert({
           where: { sessionId_userId: { sessionId, userId: record.userId } },
@@ -204,31 +191,40 @@ export async function processSessionAttendanceBatch({
           update: { present: record.present, activeInSession },
         });
 
-        let transaction = null;
-        if (delta !== 0) {
-          const type = delta > 0
-            ? (isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION")
-            : "MANUAL_ADJUSTMENT";
-          const direction = delta > 0 ? "Awarded" : "Reversed";
-          transaction = await tx.xpTransaction.create({
+        const components: { delta: number; type: XpEventType; label: string }[] = [
+          {
+            delta: baseDelta,
+            type:
+              baseDelta > 0
+                ? isBootcamp
+                  ? "ATTENDANCE_BOOTCAMP"
+                  : "ATTENDANCE_SESSION"
+                : "MANUAL_ADJUSTMENT",
+            label: "attendance",
+          },
+          {
+            delta: activeDelta,
+            type: activeDelta > 0 ? "ATTENDANCE_ACTIVE" : "MANUAL_ADJUSTMENT",
+            label: "active participation",
+          },
+        ];
+
+        const transactions = [];
+        for (const component of components) {
+          if (component.delta === 0) continue;
+          const direction = component.delta > 0 ? "Awarded" : "Reversed";
+          const transaction = await tx.xpTransaction.create({
             data: {
               userId: record.userId,
-              amount: delta,
-              type,
-              reason: `${direction} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
+              amount: component.delta,
+              type: component.type as any,
+              reason: `${direction} ${component.label} for ${sessionTitle} [${sessionId}] (${component.delta > 0 ? "+" : ""}${component.delta} XP)`,
             },
           });
-          const user = await tx.user.findUnique({
-            where: { id: record.userId },
-            select: { totalXp: true },
-          });
-          if (!user) throw new Error(`User not found: ${record.userId}`);
-          await tx.user.update({
-            where: { id: record.userId },
-            data: { totalXp: Math.max(0, (user.totalXp ?? 0) + delta) },
-          });
+          await applyXpDelta(tx, record.userId, component.delta);
+          transactions.push(transaction);
         }
-        results.push({ attendance, transaction, delta });
+        results.push({ attendance, transactions, delta: baseDelta + activeDelta });
       }
       return results;
     },
@@ -237,23 +233,15 @@ export async function processSessionAttendanceBatch({
 }
 
 /**
- * Private Sheet Problem Solving:
- * Option (A): Rewards solving weekly private sheet problems.
- * - Regular problem: +10 XP
- * - Challenge problem: +20 XP
- * - When all problems are completed: awards +50 XP Sheet Completion Bonus once.
+ * Sheet Problem Solving — transaction-scoped, idempotent by stable keys
+ * embedded in the ledger reason:
+ * - Problem: `sheet:${sheetId} problem:${problemId}` (one award ever)
+ * - Completion: `sheet:${sheetId}` (one +50 bonus ever per sheet)
+ * Option (A): Regular problem +10 XP, challenge +20 XP, 100% sheet +50 XP.
+ * Safe to call inside a larger transaction (e.g. alongside the submission
+ * insert) so a crash can never leave a recorded solve without its XP.
  */
-export async function processSheetProblemSolve({
-  userId,
-  sheetId,
-  sheetTitle,
-  problemId,
-  problemName,
-  isChallenge = false,
-  totalProblemsInSheet,
-  currentSolvedCount,
-  alreadyAwardedCompletion = false,
-}: {
+export interface SheetProblemSolveInput {
   userId: string;
   sheetId: string;
   sheetTitle: string;
@@ -262,32 +250,60 @@ export async function processSheetProblemSolve({
   isChallenge?: boolean;
   totalProblemsInSheet: number;
   currentSolvedCount: number;
-  alreadyAwardedCompletion?: boolean;
-}) {
+}
+
+export async function awardSheetProblemSolveTx(
+  tx: Prisma.TransactionClient,
+  {
+    userId,
+    sheetId,
+    sheetTitle,
+    problemId,
+    problemName,
+    isChallenge = false,
+    totalProblemsInSheet,
+    currentSolvedCount,
+  }: SheetProblemSolveInput
+) {
   const amount = isChallenge
     ? XP_CONFIG.SHEET_CHALLENGE
     : XP_CONFIG.SHEET_REGULAR;
   const type = isChallenge ? "SHEET_CHALLENGE" : "SHEET_REGULAR";
+  const problemKey = `sheet:${sheetId} problem:${problemId}`;
 
-  // 1. Award Problem Solve XP
-  const problemResult = await executeXpTransaction({
-    userId,
-    amount,
-    type,
-    reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP)`,
-  });
+  // 1. Award Problem Solve XP (skip if this exact sheet+problem was ever awarded).
+  // Matching the bracketed key avoids prefix collisions between sheet IDs.
+  let problemResult = null;
+  const alreadyAwardedProblem = await findExistingAward(tx, userId, `[${problemKey}]`);
+  if (!alreadyAwardedProblem) {
+    problemResult = await executeXpTransactionTx(tx, {
+      userId,
+      amount,
+      type,
+      reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) [${problemKey}]`,
+    });
+  }
 
   // 2. Check if Sheet is 100% completed
   let completionResult = null;
   const newSolvedCount = currentSolvedCount + 1;
 
-  if (newSolvedCount >= totalProblemsInSheet && !alreadyAwardedCompletion) {
-    completionResult = await executeXpTransaction({
+  if (newSolvedCount >= totalProblemsInSheet) {
+    const completionKey = `sheet:${sheetId}`;
+    const alreadyAwardedCompletion = await findExistingAward(
+      tx,
       userId,
-      amount: XP_CONFIG.SHEET_COMPLETION,
-      type: "SHEET_COMPLETION",
-      reason: `Sheet Completion Bonus: 100% finished "${sheetTitle}" (${totalProblemsInSheet}/${totalProblemsInSheet}) (+50 XP)`,
-    });
+      `[${completionKey}]`,
+      "SHEET_COMPLETION"
+    );
+    if (!alreadyAwardedCompletion) {
+      completionResult = await executeXpTransactionTx(tx, {
+        userId,
+        amount: XP_CONFIG.SHEET_COMPLETION,
+        type: "SHEET_COMPLETION",
+        reason: `Sheet Completion Bonus: 100% finished "${sheetTitle}" (${totalProblemsInSheet}/${totalProblemsInSheet}) (+${XP_CONFIG.SHEET_COMPLETION} XP) [${completionKey}]`,
+      });
+    }
   }
 
   return {
@@ -295,6 +311,14 @@ export async function processSheetProblemSolve({
     completionResult,
     isSheetCompleted: newSolvedCount >= totalProblemsInSheet,
   };
+}
+
+/**
+ * Standalone (non-tx) wrapper around awardSheetProblemSolveTx for callers
+ * that don't already hold a transaction.
+ */
+export async function processSheetProblemSolve(input: SheetProblemSolveInput) {
+  return prisma.$transaction((tx) => awardSheetProblemSolveTx(tx, input));
 }
 
 /**
@@ -362,7 +386,7 @@ export async function processDailyPuzzleSolve({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  const alreadyAwarded = await findExistingAward(userId, "DAILY_PUZZLE", idempotencyKey);
+  const alreadyAwarded = await findExistingAward(prisma, userId, idempotencyKey, "DAILY_PUZZLE");
   if (alreadyAwarded) {
     return { alreadyAwarded: true, transaction: alreadyAwarded };
   }
@@ -396,7 +420,7 @@ export async function processLearningHubCheckIn({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  const alreadyAwarded = await findExistingAward(userId, "LEARNING_MATERIAL", idempotencyKey);
+  const alreadyAwarded = await findExistingAward(prisma, userId, idempotencyKey, "LEARNING_MATERIAL");
   if (alreadyAwarded) {
     return { alreadyAwarded: true, transaction: alreadyAwarded };
   }

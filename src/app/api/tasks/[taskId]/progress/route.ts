@@ -74,7 +74,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
   });
 
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/trainee");
   revalidatePath("/trainee");
   revalidatePath("/scoreboard");
 

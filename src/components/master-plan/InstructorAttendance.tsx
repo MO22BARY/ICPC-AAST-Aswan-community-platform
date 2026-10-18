@@ -17,11 +17,6 @@ import {
   Loader2,
   X,
 } from "lucide-react";
-import {
-  subscribeSquads,
-  subscribeAttendanceSession,
-  saveAttendanceRealtime,
-} from "@/lib/realtime-service";
 import { getServerTimeDate } from "@/lib/server-time";
 
 export interface TraineeAttendanceStatus {
@@ -72,17 +67,6 @@ export function InstructorAttendance({
   const [dbSquads, setDbSquads] = useState<{ id: string; name: string }[]>([]);
   const [dbTrainees, setDbTrainees] = useState<DisplayTrainee[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
-
-  // Subscribe to live Firestore squads
-  useEffect(() => {
-    const unsubSquads = subscribeSquads((liveSquads) => {
-      if (liveSquads && liveSquads.length > 0) {
-        setDbSquads(liveSquads.map((s) => ({ id: s.id, name: s.name })));
-      }
-    });
-
-    return () => unsubSquads();
-  }, []);
 
   // Fetch real squads and users from API
   useEffect(() => {
@@ -190,12 +174,43 @@ export function InstructorAttendance({
   }, []);
 
   const sessionDate = selectedDate || sessions[0]?.date || todayUtc3Date;
-  const sessionTitle = sessions[0]?.title || "";
   const router = useRouter();
 
   const sessionId = useMemo(() => {
     return sessions[0]?.id || "";
   }, [sessions]);
+
+  // Bootcamp tier is persisted server-side on the session record
+  const [isBootcamp, setIsBootcamp] = useState(sessions[0]?.isBootcamp === true);
+  useEffect(() => {
+    setIsBootcamp(sessions[0]?.isBootcamp === true);
+  }, [sessions]);
+
+  const handleToggleBootcamp = async () => {
+    const next = !isBootcamp;
+    try {
+      const response = await fetch("/api/attendance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, isBootcamp: next }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to update the session.");
+      }
+      setIsBootcamp(next);
+      setSavedNotification(
+        next
+          ? "Session marked as Bootcamp — present trainees earn +50 XP."
+          : "Session is a regular training session again — present trainees earn +30 XP."
+      );
+      router.refresh();
+    } catch (err) {
+      setSavedNotification(
+        err instanceof Error ? err.message : "The session could not be updated."
+      );
+    }
+  };
 
   // 4. Trainee Status Map (traineeId -> { present, activeInSession })
   const [statusMap, setStatusMap] = useState<Record<string, TraineeAttendanceStatus>>({});
@@ -214,20 +229,6 @@ export function InstructorAttendance({
       );
     }
   }, [sessions]);
-
-  useEffect(() => {
-    if (!sessionId) return;
-    const unsubAttendance = subscribeAttendanceSession(sessionId, (liveSession) => {
-      if (liveSession && liveSession.statusMap) {
-        setStatusMap((prev) => ({
-          ...prev,
-          ...liveSession.statusMap,
-        }));
-      }
-    });
-
-    return () => unsubAttendance();
-  }, [sessionId]);
 
   // Initialize status map when active trainees change
   useEffect(() => {
@@ -332,51 +333,36 @@ export function InstructorAttendance({
         throw new Error(responseBody.error || "Attendance request failed.");
       }
 
-      // Realtime sync session to Firestore database
-      await saveAttendanceRealtime({
-        id: sessionId,
-        sessionId,
-        sessionTitle,
-        groupId: selectedGroupId,
-        date: sessionDate,
-        statusMap,
-        metrics: {
-          present: presentCount,
-          active: activeCount,
-          absent: absentCount,
-        },
-      }).catch((err) => {
-        console.warn("Firestore realtime sync note for attendance:", err);
-      });
-
-      // Notify parent if provided
+      // Notify parent if provided — with the REAL ledger rows the server just
+      // wrote, never fabricated +30/+5 previews (a repeat save of the same
+      // state awards nothing and must show nothing).
       if (onUpdateAttendance) {
+        const serverRows: Array<{
+          attendance: { userId: string };
+          transactions: Array<{
+            id: string;
+            amount: number;
+            type: string;
+            reason: string;
+            createdAt: string;
+          }>;
+        }> = responseBody.data || [];
+
         const newTransactions: MasterXpTransaction[] = [];
-        payloadAttendees.forEach((att) => {
-          if (att.present) {
+        serverRows.forEach((row) => {
+          const trainee = activeTraineesList.find((t) => t.id === row.attendance.userId);
+          (row.transactions || []).forEach((tx) => {
             newTransactions.push({
-              id: `tx_${Date.now()}_${att.traineeId}_present`,
-              traineeId: att.traineeId,
-              traineeName: activeTraineesList.find((t) => t.id === att.traineeId)?.name || "",
-              traineeHandle: activeTraineesList.find((t) => t.id === att.traineeId)?.cfHandle || "",
-              amount: 30,
-              type: "ATTENDANCE_SESSION",
-              reason: `Session Attendance: ${sessionTitle} (+30 XP)`,
-              createdAt: new Date().toISOString(),
+              id: tx.id,
+              traineeId: row.attendance.userId,
+              traineeName: trainee?.name || "",
+              traineeHandle: trainee?.cfHandle || "",
+              amount: tx.amount,
+              type: tx.type as MasterXpTransaction["type"],
+              reason: tx.reason,
+              createdAt: new Date(tx.createdAt).toISOString(),
             });
-          }
-          if (att.activeInSession) {
-            newTransactions.push({
-              id: `tx_${Date.now()}_${att.traineeId}_active`,
-              traineeId: att.traineeId,
-              traineeName: activeTraineesList.find((t) => t.id === att.traineeId)?.name || "",
-              traineeHandle: activeTraineesList.find((t) => t.id === att.traineeId)?.cfHandle || "",
-              amount: 5,
-              type: "ATTENDANCE_SESSION",
-              reason: `Active Participation: ${sessionTitle} (+5 XP)`,
-              createdAt: new Date().toISOString(),
-            });
-          }
+          });
         });
         onUpdateAttendance(sessionId, payloadAttendees, newTransactions);
       }
@@ -433,6 +419,15 @@ export function InstructorAttendance({
             </label>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-500">
+            <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30. Can only be changed before attendance is recorded.">
+              <input
+                type="checkbox"
+                checked={isBootcamp}
+                onChange={handleToggleBootcamp}
+                className="h-4 w-4 accent-amber-500"
+              />
+              <span className="font-bold text-gray-600 dark:text-gray-300">Bootcamp (+50 XP)</span>
+            </label>
             <span>{presentCount} present</span>
             <span>{activeCount} active</span>
             <button
@@ -525,7 +520,7 @@ export function InstructorAttendance({
                               ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold"
                               : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-emerald-400"
                           }`}
-                          title="Click to toggle session attendance (+30 XP)"
+                          title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
                         >
                           <Check className={`w-4 h-4 ${isPresent ? "stroke-[3]" : "opacity-40"}`} />
                           <span>{isPresent ? "Present" : "Attend"}</span>

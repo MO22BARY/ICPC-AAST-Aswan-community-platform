@@ -6,6 +6,7 @@ import {
   useRealtimeTrainingRooms,
 } from "@/lib/rooms-store";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
+import { getServerTimeDate } from "@/lib/server-time";
 import {
   Building2,
   Plus,
@@ -218,35 +219,47 @@ export function AdminTrainingRoomsManager({
     if (!activeSessionRoom) return;
     setIsCommitting(true);
 
-    const presentCount = Object.values(attendeeMap).filter((a) => a.present).length;
-    const activeCount = Object.values(attendeeMap).filter((a) => a.active).length;
-    const totalXpAwarded = presentCount * 30 + activeCount * 5;
-
-    // Optional call to attendance API if live
+    const roomName = activeSessionRoom.name;
     try {
-      await fetch("/api/attendance", {
+      // Commit against the real daily CommunitySession (resolved/created
+      // server-side by date) so the XP ledger actually moves.
+      const serverToday = getServerTimeDate();
+      const date = `${serverToday.getFullYear()}-${String(serverToday.getMonth() + 1).padStart(2, "0")}-${String(serverToday.getDate()).padStart(2, "0")}`;
+
+      const response = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId: `sess_${Date.now()}`,
-          groupId: activeSessionRoom.assignedGroupId,
-          records: Object.entries(attendeeMap).map(([traineeId, status]) => ({
-            traineeId,
+          date,
+          records: Object.entries(attendeeMap).map(([userId, status]) => ({
+            userId,
             present: status.present,
             activeInSession: status.active,
           })),
         }),
-      }).catch(() => null);
-    } catch {
-      // Continue client-side feedback
-    }
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(responseBody.error || "Attendance request failed.");
+      }
 
-    setIsCommitting(false);
-    setActiveSessionRoom(null);
-    setFeedback(
-      `Session completed in ${activeSessionRoom.name}! ${presentCount} trainees marked present (+${totalXpAwarded} XP awarded to scoreboard).`
-    );
-    setTimeout(() => setFeedback(null), 5000);
+      const results: Array<{ delta: number }> = responseBody.data || [];
+      const xpAwarded = results.reduce((sum, record) => sum + record.delta, 0);
+      const presentCount = Object.values(attendeeMap).filter((a) => a.present).length;
+
+      setFeedback(
+        `Session saved in ${roomName}: ${presentCount} present • +${xpAwarded} XP awarded.`
+      );
+    } catch (err) {
+      console.error("Room session attendance error:", err);
+      setFeedback(
+        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`
+      );
+    } finally {
+      setIsCommitting(false);
+      setActiveSessionRoom(null);
+      setTimeout(() => setFeedback(null), 5000);
+    }
   };
 
   return (

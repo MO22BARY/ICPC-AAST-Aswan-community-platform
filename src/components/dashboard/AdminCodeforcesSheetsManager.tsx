@@ -19,12 +19,6 @@ import {
   Radio,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import {
-  subscribeSheets,
-  saveSheetRealtime,
-  deleteSheetRealtime,
-  RealtimeSheet,
-} from "@/lib/realtime-service";
 
 export interface CodeforcesTaskInput {
   title: string;
@@ -79,42 +73,8 @@ export function AdminCodeforcesSheetsManager({
 }: AdminCodeforcesSheetsManagerProps) {
   const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
-  const [isRealtimeActive, setIsRealtimeActive] = useState(true);
   const [isCreatingSheet, setIsCreatingSheet] = useState(false);
 
-  // Realtime Firestore sync subscription
-  useEffect(() => {
-    const unsubscribe = subscribeSheets(
-      (liveSheets) => {
-        if (liveSheets && liveSheets.length > 0) {
-          setSheets((prev) => {
-            const mapped: SheetRecord[] = liveSheets.map((sh) => {
-              const existing = prev.find((s) => s.id === sh.id);
-              return {
-                id: sh.id,
-                title: sh.title,
-                description: sh.description,
-                sheetUrl: sh.cfSheetUrl,
-                visibility: sh.visibility,
-                level: sh.level,
-                squadId: sh.squadId,
-                squad: existing?.squad || null,
-                tasks: existing?.tasks || (sh.tasks as any) || [],
-              };
-            });
-            const map = new Map<string, SheetRecord>();
-            prev.forEach((s) => map.set(s.id, s));
-            mapped.forEach((s) => map.set(s.id, { ...map.get(s.id), ...s }));
-            return Array.from(map.values());
-          });
-        }
-        setIsRealtimeActive(true);
-      },
-      () => setIsRealtimeActive(false)
-    );
-
-    return () => unsubscribe();
-  }, []);
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(
     initialSheets.length > 0 ? initialSheets[0].id : null
   );
@@ -257,19 +217,6 @@ export function AdminCodeforcesSheetsManager({
           })),
       };
 
-      // Sync to Firestore in real-time
-      saveSheetRealtime({
-        id: newSheet.id,
-        title: newSheet.title,
-        description: newSheet.description || undefined,
-        cfSheetUrl: newSheet.sheetUrl || undefined,
-        visibility: newSheet.visibility,
-        level: newSheet.level,
-        squadId: newSheet.squadId,
-        tasksCount: newSheet.tasks?.length || 0,
-        createdAt: new Date().toISOString(),
-      }).catch(() => {});
-
       setSheets((prev) => [newSheet, ...prev]);
       setExpandedSheetId(newSheet.id);
       setIsCreatingSheet(false);
@@ -308,9 +255,6 @@ export function AdminCodeforcesSheetsManager({
         alert(data.error || "Failed to remove sheet.");
         return;
       }
-
-      // Sync deletion to Firestore in real-time
-      deleteSheetRealtime(sheetId).catch(() => {});
 
       setSheets((prev) => prev.filter((s) => s.id !== sheetId));
       if (expandedSheetId === sheetId) {

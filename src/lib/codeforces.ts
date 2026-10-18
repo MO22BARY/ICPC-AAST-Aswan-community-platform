@@ -39,27 +39,75 @@ export class CodeforcesApiError extends Error {
   }
 }
 
-/** Fetch up to `count` most recent submissions for a single handle. */
-export async function fetchUserStatus(handle: string, count = 1000): Promise<CFSubmission[]> {
-  const res = await fetch(`${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new CodeforcesApiError(`HTTP ${res.status} on user.status`, handle);
-  const json = await res.json();
-  if (json.status !== "OK") throw new CodeforcesApiError(json.comment ?? "Unknown CF error", handle);
-  return json.result as CFSubmission[];
+const CF_TIMEOUT_MS = 10_000;
+const CF_RETRY_DELAY_MS = 800;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * GET a CF endpoint with a hard 10s timeout and one bounded retry when the
+ * API is rate-limiting (429), erroring (5xx), or the request times out.
+ * Non-retryable HTTP failures and `status !== "OK"` payloads throw immediately.
+ */
+async function cfFetchResult(url: string, handle?: string): Promise<unknown> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(CF_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        const error = new CodeforcesApiError(`HTTP ${res.status} from Codeforces`, handle);
+        if (res.status === 429 || res.status >= 500) {
+          lastError = error;
+          if (attempt === 0) await sleep(CF_RETRY_DELAY_MS * (attempt + 1));
+          continue;
+        }
+        throw error;
+      }
+      const json = await res.json();
+      if (json.status !== "OK") {
+        throw new CodeforcesApiError(json.comment ?? "Unknown CF error", handle);
+      }
+      return json.result;
+    } catch (err) {
+      if (err instanceof CodeforcesApiError) throw err;
+      // Timeout / network failure: retry once, then surface.
+      lastError = err;
+      if (attempt === 0) await sleep(CF_RETRY_DELAY_MS * (attempt + 1));
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new CodeforcesApiError("Codeforces request failed", handle);
+}
+
+/**
+ * Fetch a handle's submissions, paging through `user.status` in 1000-row
+ * pages up to `maxCount` (5 pages by default). A single count=1000 call
+ * silently truncates prolific accounts.
+ */
+export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<CFSubmission[]> {
+  const PAGE_SIZE = 1000;
+  const all: CFSubmission[] = [];
+  for (let from = 1; from <= maxCount; from += PAGE_SIZE) {
+    const page = (await cfFetchResult(
+      `${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=${from}&count=${PAGE_SIZE}`,
+      handle
+    )) as CFSubmission[];
+    all.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return all;
 }
 
 /** Batch-fetch rating info for multiple handles in a single request (CF supports ';'-separated handles). */
 export async function fetchUserInfo(handles: string[]): Promise<CFUserInfo[]> {
   if (handles.length === 0) return [];
-  const res = await fetch(`${CF_BASE}/user.info?handles=${handles.map(encodeURIComponent).join(";")}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) throw new CodeforcesApiError(`HTTP ${res.status} on user.info`);
-  const json = await res.json();
-  if (json.status !== "OK") throw new CodeforcesApiError(json.comment ?? "Unknown CF error");
-  return json.result as CFUserInfo[];
+  return (await cfFetchResult(
+    `${CF_BASE}/user.info?handles=${handles.map(encodeURIComponent).join(";")}`
+  )) as CFUserInfo[];
 }
 
 /** Verify a handle actually exists before letting a trainee link it (used by /api/handles). */

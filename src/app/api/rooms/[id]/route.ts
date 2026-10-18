@@ -47,9 +47,6 @@ export async function PATCH(
   });
 
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/admin/squads");
-  revalidatePath("/dashboard/admin/rooms");
-  revalidatePath("/dashboard/trainee");
   revalidatePath("/admin");
   revalidatePath("/trainee");
 
@@ -70,9 +67,6 @@ export async function DELETE(
   await prisma.trainingRoom.delete({ where: { id } });
 
   revalidatePath("/", "layout");
-  revalidatePath("/dashboard/admin/squads");
-  revalidatePath("/dashboard/admin/rooms");
-  revalidatePath("/dashboard/trainee");
   revalidatePath("/admin");
   revalidatePath("/trainee");
 

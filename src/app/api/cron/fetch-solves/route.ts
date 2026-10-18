@@ -13,11 +13,12 @@
 // on scheduled invocations — we verify it below before doing any work.
 //
 // The actual per-handle fetch+upsert logic lives in `src/lib/syncSubmissions.ts`
-// so it can be shared with the immediate on-link sync in `/api/handles` (POST).
+// so it can be shared with the on-verification sync in `/api/handles/verify`.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
@@ -29,6 +30,18 @@ export const maxDuration = 60; // Vercel function budget for the whole batch
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Vercel Hobby kills functions at 60s: process a bounded batch that comfortably
+// fits — 12 handles, each a handful of fast CF calls plus a 1s courtesy sleep.
+const BATCH_SIZE = 12;
+const HANDLE_THROTTLE_MS = 1000;
+
+function timingSafeEqualString(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 async function executeSolveSync(request: NextRequest) {
   // 1. Secure the endpoint:
   //    - Scheduled Vercel Cron invocations send `Authorization: Bearer $CRON_SECRET`
@@ -38,9 +51,10 @@ async function executeSolveSync(request: NextRequest) {
   const xCronHeader = request.headers.get("x-cron-secret");
   const hasCronSecretAuth =
     Boolean(cronSecret) &&
-    (authHeader === `Bearer ${cronSecret}` ||
-      authHeader === cronSecret ||
-      xCronHeader === cronSecret);
+    ((authHeader !== null &&
+      (timingSafeEqualString(authHeader, `Bearer ${cronSecret!}`) ||
+        timingSafeEqualString(authHeader, cronSecret!))) ||
+      (xCronHeader !== null && timingSafeEqualString(xCronHeader, cronSecret!)));
 
   let isAdmin = false;
   if (!hasCronSecretAuth) {
@@ -65,17 +79,40 @@ async function executeSolveSync(request: NextRequest) {
   const summary = {
     handlesProcessed: 0,
     newSubmissions: 0,
+    ignoredSubmissions: 0,
+    xpAwarded: 0,
     ratingsUpdated: 0,
     failures: [] as { handle: string; error: string }[],
   };
 
   try {
-    const cfHandles = await prisma.platformHandle.findMany({
-      where: { platform: Platform.CODEFORCES },
-      select: { id: true, handle: true, userId: true },
-      orderBy: [{ lastSyncedAt: "asc" }],
-      take: 30,
+    // Never-synced handles go first. Postgres sorts NULLs last with "asc" and
+    // Prisma 5 has no nulls-order option, so the NULL cohort gets its own
+    // query and the stalest synced handles only top up the remaining slots.
+    const whereBase = {
+      platform: Platform.CODEFORCES,
+      // Never sync/award solves for handles whose ownership was not
+      // verified via the profile-code wizard.
+      user: { isVerified: true },
+    };
+    const selectFields = { id: true, handle: true, userId: true };
+    const neverSynced = await prisma.platformHandle.findMany({
+      where: { ...whereBase, lastSyncedAt: null },
+      select: selectFields,
+      take: BATCH_SIZE,
     });
+    const cfHandles =
+      neverSynced.length >= BATCH_SIZE
+        ? neverSynced
+        : [
+            ...neverSynced,
+            ...(await prisma.platformHandle.findMany({
+              where: { ...whereBase, lastSyncedAt: { not: null } },
+              orderBy: { lastSyncedAt: "asc" },
+              select: selectFields,
+              take: BATCH_SIZE - neverSynced.length,
+            })),
+          ];
 
     // 2. Bulk-refresh ratings first (single batched call)
     try {
@@ -91,7 +128,6 @@ async function executeSolveSync(request: NextRequest) {
               data: {
                 currentRating: info.rating ?? null,
                 maxRating: info.maxRating ?? null,
-                lastSyncedAt: new Date(),
               },
             }),
             prisma.user.update({
@@ -114,10 +150,13 @@ async function executeSolveSync(request: NextRequest) {
     // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects CF's rate limit)
     for (const handleRecord of cfHandles) {
       try {
-        const { newSubmissions } = await syncHandleSubmissions(handleRecord);
+        const { newSubmissions, ignoredSubmissions, xpAwarded } =
+          await syncHandleSubmissions(handleRecord);
         summary.newSubmissions += newSubmissions;
+        summary.ignoredSubmissions += ignoredSubmissions;
+        summary.xpAwarded += xpAwarded;
         summary.handlesProcessed++;
-        await sleep(1500); // stay comfortably under CF's rate limit before the next handle
+        await sleep(HANDLE_THROTTLE_MS); // stay comfortably under CF's rate limit before the next handle
       } catch (err) {
         summary.failures.push({ handle: handleRecord.handle, error: (err as Error).message });
       }
@@ -126,10 +165,14 @@ async function executeSolveSync(request: NextRequest) {
     // Invalidate caches so scoreboard, trainee dashboards, and stats immediately update
     revalidatePath("/", "layout");
     revalidatePath("/scoreboard");
-    revalidatePath("/dashboard/admin");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/admin");
     revalidatePath("/trainee");
+
+    // A run where every single handle failed is an outage, not a success —
+    // report it as 500 so cron monitoring/alerting can see it.
+    if (cfHandles.length > 0 && summary.handlesProcessed === 0) {
+      return NextResponse.json({ ok: false, summary }, { status: 500 });
+    }
 
     return NextResponse.json({ ok: true, summary });
   } catch (err) {

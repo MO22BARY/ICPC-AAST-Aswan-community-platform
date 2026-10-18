@@ -83,8 +83,6 @@ export async function POST(req: NextRequest) {
     }
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/trainee");
-    revalidatePath("/dashboard/admin");
     revalidatePath("/trainee");
     revalidatePath("/admin");
     revalidatePath("/scoreboard");

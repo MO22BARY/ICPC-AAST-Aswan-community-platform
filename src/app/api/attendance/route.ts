@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 
 export async function GET() {
@@ -33,13 +34,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
     }
     const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+    const date =
+      typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+        ? body.date
+        : null;
     const records = Array.isArray(body.records)
       ? body.records
       : [{ userId: body.userId, present: body.present, activeInSession: body.activeInSession }];
-    const isBootcamp = body.isBootcamp === true;
 
     if (
-      !sessionId ||
+      (!sessionId && !date) ||
       records.length === 0 ||
       records.some(
         (record: any) =>
@@ -47,7 +51,7 @@ export async function POST(req: NextRequest) {
       )
     ) {
       return NextResponse.json(
-        { error: "Missing required fields: sessionId and attendance records." },
+        { error: "Missing required fields: sessionId (or date) and attendance records." },
         { status: 400 }
       );
     }
@@ -56,10 +60,39 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Each trainee may appear only once per update." }, { status: 400 });
     }
 
-    const communitySession = await prisma.communitySession.findUnique({
-      where: { id: sessionId },
-      select: { id: true, title: true },
-    });
+    // The +30/+50 tier comes from the persisted session record, never from
+    // the request body — clients must not be able to inflate bootcamp XP.
+    let communitySession = sessionId
+      ? await prisma.communitySession.findUnique({
+          where: { id: sessionId },
+          select: { id: true, title: true, isBootcamp: true },
+        })
+      : null;
+
+    if (!communitySession && date) {
+      // Room "take session" flow: resolve (or auto-create) the Cairo-day
+      // training session, exactly like the admin attendance page does.
+      const [year, month, day] = date.split("-").map(Number);
+      const dayStart = new Date(Date.UTC(year, month - 1, day) - SERVER_UTC_OFFSET_MS);
+      const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+      communitySession = await prisma.communitySession.findFirst({
+        where: { date: { gte: dayStart, lt: dayEnd } },
+        orderBy: { date: "asc" },
+        select: { id: true, title: true, isBootcamp: true },
+      });
+      if (!communitySession) {
+        communitySession = await prisma.communitySession.create({
+          data: {
+            title: `Training Session — ${date}`,
+            date: dayStart,
+            description: "Daily attendance session",
+            instructorId: session.user.id,
+          },
+          select: { id: true, title: true, isBootcamp: true },
+        });
+      }
+    }
+
     if (!communitySession) {
       return NextResponse.json({ error: "Community session not found." }, { status: 404 });
     }
@@ -89,13 +122,11 @@ export async function POST(req: NextRequest) {
         present: record.present,
         activeInSession: record.activeInSession === true,
       })),
-      isBootcamp,
+      isBootcamp: communitySession.isBootcamp,
     });
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/admin");
     revalidatePath("/admin/attendance");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/admin");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");
@@ -109,6 +140,75 @@ export async function POST(req: NextRequest) {
     console.error("Attendance API Error:", error);
     return NextResponse.json(
       { error: error?.message || "Failed to process attendance." },
+      { status: 500 }
+    );
+  }
+}
+
+// Admin toggle: mark a session as a bootcamp (+50 XP tier) before any
+// attendance has been recorded. Blocked afterwards because the XP engine
+// derives reversal deltas from the attendance rows under a single tier.
+export async function PATCH(req: NextRequest) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (session.user.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "Forbidden: Only Admins can change session settings." },
+        { status: 403 }
+      );
+    }
+
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    }
+    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
+    if (!sessionId || typeof body.isBootcamp !== "boolean") {
+      return NextResponse.json(
+        { error: "Missing required fields: sessionId and isBootcamp." },
+        { status: 400 }
+      );
+    }
+
+    const communitySession = await prisma.communitySession.findUnique({
+      where: { id: sessionId },
+      select: { id: true },
+    });
+    if (!communitySession) {
+      return NextResponse.json({ error: "Community session not found." }, { status: 404 });
+    }
+
+    const existingAttendance = await prisma.attendance.findFirst({
+      where: { sessionId },
+      select: { id: true },
+    });
+    if (existingAttendance) {
+      return NextResponse.json(
+        {
+          error:
+            "Attendance is already recorded for this session. The bootcamp flag can only be changed before the first save.",
+        },
+        { status: 409 }
+      );
+    }
+
+    const updated = await prisma.communitySession.update({
+      where: { id: sessionId },
+      data: { isBootcamp: body.isBootcamp },
+      select: { id: true, isBootcamp: true },
+    });
+
+    revalidatePath("/admin/attendance");
+    return NextResponse.json({ success: true, isBootcamp: updated.isBootcamp });
+  } catch (error: any) {
+    console.error("Attendance session PATCH Error:", error);
+    return NextResponse.json(
+      { error: error?.message || "Failed to update the session." },
       { status: 500 }
     );
   }

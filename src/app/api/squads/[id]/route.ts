@@ -39,8 +39,6 @@ export async function PATCH(
     });
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/admin/squads");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");
@@ -80,8 +78,6 @@ export async function DELETE(
     });
 
     revalidatePath("/", "layout");
-    revalidatePath("/dashboard/admin/squads");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");

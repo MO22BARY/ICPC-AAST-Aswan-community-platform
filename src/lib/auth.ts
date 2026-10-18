@@ -8,6 +8,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -23,6 +24,13 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.username || !credentials?.password) return null;
+        // Brute-force guard: 10 attempts per username per 15 minutes.
+        const limit = checkRateLimit(
+          `login:${credentials.username.trim().toLowerCase()}`,
+          10,
+          15 * 60 * 1000
+        );
+        if (!limit.ok) return null;
         const user = await prisma.user.findUnique({
           where: { username: credentials.username.trim() },
         });

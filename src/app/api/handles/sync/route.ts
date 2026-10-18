@@ -15,6 +15,19 @@ export async function POST() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  // Solve sync + XP only for ownership-verified handles — linking a handle
+  // alone proves nothing about who owns the Codeforces account.
+  const currentUser = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { isVerified: true },
+  });
+  if (!currentUser?.isVerified) {
+    return NextResponse.json(
+      { error: "Verify your Codeforces handle with the profile-code wizard before syncing solves." },
+      { status: 403 }
+    );
+  }
+
   const platformHandle = await prisma.platformHandle.findUnique({
     where: { userId_platform: { userId: session.user.id, platform: Platform.CODEFORCES } },
   });
@@ -53,7 +66,6 @@ export async function POST() {
     const { newSubmissions } = await syncHandleSubmissions(platformHandle);
     revalidatePath("/", "layout");
     revalidatePath("/settings");
-    revalidatePath("/dashboard/trainee");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");
     return NextResponse.json({

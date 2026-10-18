@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminGroupsManager.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -17,14 +17,8 @@ import {
   Search,
   Edit2,
   Loader2,
-  Radio,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
-import {
-  subscribeSquads,
-  saveSquadRealtime,
-  deleteSquadRealtime,
-} from "@/lib/realtime-service";
 
 export interface SquadRecord {
   id: string;
@@ -46,36 +40,6 @@ export function AdminGroupsManager({
 }: AdminGroupsManagerProps) {
   const router = useRouter();
   const [squads, setSquads] = useState<SquadRecord[]>(initialSquads);
-  const [isRealtimeActive, setIsRealtimeActive] = useState(true);
-
-  // Subscribe to real-time Firestore database updates
-  useEffect(() => {
-    const unsubscribe = subscribeSquads(
-      (liveSquads) => {
-        if (liveSquads && liveSquads.length > 0) {
-          setSquads((prev) => {
-            const mapped: SquadRecord[] = liveSquads.map((s) => {
-              const existing = prev.find((old) => old.id === s.id);
-              return {
-                id: s.id,
-                name: s.name,
-                description: s.description || null,
-                memberCount: existing?.memberCount || s.memberCount || 0,
-              };
-            });
-            const map = new Map<string, SquadRecord>();
-            prev.forEach((p) => map.set(p.id, p));
-            mapped.forEach((m) => map.set(m.id, { ...map.get(m.id), ...m }));
-            return Array.from(map.values());
-          });
-        }
-        setIsRealtimeActive(true);
-      },
-      () => setIsRealtimeActive(false)
-    );
-
-    return () => unsubscribe();
-  }, []);
   const [userList, setUserList] = useState<any[]>(allUsers);
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
@@ -123,20 +87,12 @@ export function AdminGroupsManager({
         memberCount: 0,
       };
 
-      // Realtime sync to Firestore database
-      saveSquadRealtime({
-        id: created.id,
-        name: created.name,
-        description: created.description || "",
-        memberCount: 0,
-      }).catch(() => {});
-
       setSquads((prev) => [created, ...prev]);
       setIsCreatingGroup(false);
       setNewGroupName("");
       setNewGroupDescription("");
       router.refresh();
-      setFeedback(`Group "${created.name}" created and synced live!`);
+      setFeedback(`Group "${created.name}" created.`);
       setTimeout(() => setFeedback(null), 3000);
     } catch {
       alert("Network error creating group.");
@@ -175,14 +131,6 @@ export function AdminGroupsManager({
 
       const updatedName = editName.trim();
       const updatedDesc = editDescription.trim() || null;
-
-      // Realtime sync to Firestore
-      saveSquadRealtime({
-        id: editingSquad.id,
-        name: updatedName,
-        description: updatedDesc || "",
-        memberCount: editingSquad.memberCount,
-      }).catch(() => {});
 
       setSquads((prev) =>
         prev.map((s) =>
@@ -233,9 +181,6 @@ export function AdminGroupsManager({
         return;
       }
 
-      // Realtime sync deletion to Firestore
-      deleteSquadRealtime(squad.id).catch(() => {});
-
       setSquads((prev) => prev.filter((s) => s.id !== squad.id));
       setUserList((prev) =>
         prev.map((u) =>
@@ -244,7 +189,7 @@ export function AdminGroupsManager({
       );
 
       router.refresh();
-      setFeedback(`Group "${squad.name}" removed and synced live.`);
+      setFeedback(`Group "${squad.name}" removed.`);
       setTimeout(() => setFeedback(null), 3500);
     } catch {
       alert("Network error deleting group.");

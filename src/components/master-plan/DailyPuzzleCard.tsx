@@ -57,6 +57,9 @@ export function DailyPuzzleCard({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiFeedback, setApiFeedback] = useState<string | null>(null);
+  // The GET no longer ships the answer key to trainees; it is revealed by the
+  // graded POST (or by GET once the user has already solved today's puzzle).
+  const [reveal, setReveal] = useState<{ correctAnswer?: string; explanation?: string }>({});
 
   if (!puzzle) {
     return (
@@ -93,6 +96,7 @@ export function DailyPuzzleCard({
 
       if (data.isCorrect) {
         setFeedback("correct");
+        setReveal({ correctAnswer: data.correctAnswer, explanation: data.explanation });
         setApiFeedback(data.message || `Correct answer! +${puzzle.xpReward} XP awarded!`);
         if (!isAlreadySolved) {
           onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
@@ -208,7 +212,7 @@ export function DailyPuzzleCard({
             </label>
             {puzzle.options.map((opt, idx) => {
               const isSelected = selectedOption === opt;
-              const isCorrectOpt = opt === puzzle.correctAnswer;
+              const isCorrectOpt = opt === (reveal.correctAnswer ?? puzzle.correctAnswer);
               const showResult = feedback !== "none" || (isAdmin && isCorrectOpt);
 
               let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500";
@@ -256,7 +260,7 @@ export function DailyPuzzleCard({
                 <span>{apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}</span>
               </div>
               <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
-                <strong>Explanation:</strong> {puzzle.explanation}
+                <strong>Explanation:</strong> {reveal.explanation ?? puzzle.explanation}
               </p>
             </div>
           )}
