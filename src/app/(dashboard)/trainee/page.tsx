@@ -3,8 +3,9 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { StatCard } from "@/components/data-display/stat-card";
+import { StatusPill } from "@/components/data-display/status-pill";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
@@ -68,88 +69,60 @@ export default async function TraineeDashboardPage() {
 
       {/* Primary Stat Cards — Strictly XP & Solves, No CF rating */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Card 1: CF Handle */}
-        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Codeforces Handle
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-lg font-bold font-mono text-primary">
-              {handle?.handle ?? "Not linked"}
-            </p>
-            {!handle ? (
-              <Button asChild size="sm" variant="link" className="h-auto p-0 text-xs text-sky-500 mt-1">
+        <StatCard
+          label="Codeforces Handle"
+          value={<span className="text-lg">{handle?.handle ?? "Not linked"}</span>}
+          valueClassName="text-lg text-primary"
+          action={
+            !handle ? (
+              <Button asChild size="sm" variant="link" className="h-auto p-0 text-xs text-sky-500">
                 <Link href="/settings">
                   <Link2 className="mr-1 h-3 w-3" /> Link Handle
                 </Link>
               </Button>
             ) : (
-              <span className="text-[11px] text-emerald-500 flex items-center gap-1 mt-1 font-medium font-mono">
+              <span className="mt-0 flex items-center gap-1 font-mono text-[11px] font-medium text-emerald-500">
                 <UserCheck className="w-3.5 h-3.5" /> Connected &amp; Synced
               </span>
-            )}
-          </CardContent>
-        </Card>
+            )
+          }
+        />
 
-        {/* Card 2: Community XP (Ranked strictly by XP, No CF rating) */}
-        <Card className="bg-white dark:bg-zinc-900 border-amber-200/80 dark:border-amber-900/40 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider flex items-center justify-between">
-              <span>Community XP</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300 font-bold">
-                RANK #{communityRank}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            <div className="flex items-center gap-1.5 text-xl font-bold font-mono text-amber-600 dark:text-amber-400">
-              <Zap className="w-5 h-5 fill-amber-500 text-amber-500" />
-              <span>{totalXp.toLocaleString()} XP</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Calculated across sheets, attendance, and contests
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Community XP"
+          accent="amber"
+          icon={Zap}
+          labelTrailing={
+            <StatusPill color="amber" className="px-1.5 py-0.5 normal-case">
+              RANK #{communityRank}
+            </StatusPill>
+          }
+          value={
+            <span className="flex items-center gap-1.5 text-xl text-amber-600 dark:text-amber-400">
+              <Zap className="h-5 w-5 fill-amber-500 text-amber-500" />
+              {totalXp.toLocaleString()} XP
+            </span>
+          }
+          hint="Calculated across sheets, attendance, and contests"
+        />
 
-        {/* Card 3: Problems Solved */}
-        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Problems Solved
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2">
-              <p className="text-xl font-bold font-mono text-gray-900 dark:text-gray-100">
-                {solvesCount}
-              </p>
-              <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Accepted solutions tracked
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          label="Problems Solved"
+          value={
+            <span className="flex items-center gap-2 text-xl">
+              {solvesCount}
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            </span>
+          }
+          hint="Accepted solutions tracked"
+        />
 
-        {/* Card 4: Training Lab & Squad */}
-        <Card className="bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 shadow-xs">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Training Lab
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-base font-bold text-gray-900 dark:text-gray-100 truncate">
-              {user?.squad?.name || "Unassigned"}
-            </p>
-            <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-              <Building2 className="w-3.5 h-3.5 text-sky-500" /> Room not assigned
-            </p>
-          </CardContent>
-        </Card>
+        <StatCard
+          icon={Building2}
+          label="Training Lab"
+          value={<span className="text-base">{groupName}</span>}
+          hint={<span className="flex items-center gap-1"><Building2 className="h-3.5 w-3.5 text-sky-500" /> Room not assigned</span>}
+        />
       </div>
 
       {/* Trainee Interactive Workspace Tabs (Solve Activity, Learning Hub) */}

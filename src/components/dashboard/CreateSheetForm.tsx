@@ -5,7 +5,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { SectionHeader } from "@/components/layout/section-header";
 import {
   Dialog,
   DialogTrigger,
@@ -116,19 +118,16 @@ export function CreateSheetForm({
         <DialogHeader>
           <DialogTitle>{visibility === "GLOBAL" ? "Create Global Roadmap Sheet" : "Create Group Sheet"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="sheet-title">Title</Label>
+        <Form onSubmit={handleSubmit} className="space-y-4">
+          <FormField label="Title" htmlFor="sheet-title">
             <Input id="sheet-title" required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Graph Theory Bootcamp" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sheet-desc">Description (optional)</Label>
+          </FormField>
+          <FormField label="Description (optional)" htmlFor="sheet-desc">
             <Input id="sheet-desc" value={description} onChange={(e) => setDescription(e.target.value)} />
-          </div>
+          </FormField>
 
           {visibility === "SQUAD" && squadOptions && squadOptions.length > 1 && (
-            <div className="space-y-1.5">
-              <Label>Group</Label>
+            <FormField label="Group">
               <Select value={selectedSquadId} onValueChange={setSelectedSquadId}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select a group" />
@@ -141,12 +140,11 @@ export function CreateSheetForm({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
           )}
 
           {visibility === "GLOBAL" && (
-            <div className="space-y-1.5">
-              <Label>Training Group</Label>
+            <FormField label="Training Group">
               <Select value={level} onValueChange={setLevel}>
                 <SelectTrigger className="w-40">
                   <SelectValue />
@@ -159,16 +157,18 @@ export function CreateSheetForm({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
           )}
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>Tasks</Label>
-              <Button type="button" size="sm" variant="outline" onClick={() => setTasks((prev) => [...prev, { ...emptyTask }])}>
-                <Plus className="mr-1 h-3 w-3" /> Add Task
-              </Button>
-            </div>
+            <SectionHeader
+              title="Tasks"
+              actions={
+                <Button type="button" size="sm" variant="outline" onClick={() => setTasks((prev) => [...prev, { ...emptyTask }])}>
+                  <Plus className="mr-1 h-3 w-3" /> Add Task
+                </Button>
+              }
+            />
             {tasks.map((task, index) => (
               <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-md border p-2">
                 <Input
@@ -216,7 +216,7 @@ export function CreateSheetForm({
               {loading ? "Creating..." : "Create Sheet"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

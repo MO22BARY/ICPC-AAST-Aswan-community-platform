@@ -5,7 +5,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
 import {
   Dialog,
   DialogTrigger,
@@ -59,27 +60,25 @@ export function CreateSquadForm() {
         <DialogHeader>
           <DialogTitle>Create a new training group</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="squad-name">Group name</Label>
+        <Form onSubmit={handleSubmit} className="space-y-4">
+          <FormField label="Group name" htmlFor="squad-name">
             <Input id="squad-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Beginners (Level 0)" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="squad-desc">Description (optional)</Label>
+          </FormField>
+          <FormField label="Description (optional)" htmlFor="squad-desc">
             <Input
               id="squad-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. Focused on C++ and STL fundamentals"
             />
-          </div>
+          </FormField>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button type="submit" disabled={loading}>
               {loading ? "Creating..." : "Create Group"}
             </Button>
           </DialogFooter>
-        </form>
+        </Form>
       </DialogContent>
     </Dialog>
   );

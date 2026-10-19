@@ -1,41 +1,26 @@
 // src/app/(auth)/register/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { formatServerTime } from "@/lib/server-time";
 import Link from "next/link";
 import { registerSchema, RegisterFormValues } from "@/lib/validations/auth";
-import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
-import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
-import {
-  Sun,
-  Moon,
-  AlertCircle,
-  ShieldCheck,
-  CheckCircle2,
-  User,
-  Mail,
-  Lock,
-} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { ChoiceInput } from "@/components/forms/choice-input";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { CfAuthShell } from "@/components/layout/cf-auth-shell";
+import { Roundbox } from "@/components/layout/roundbox";
+import { useServerClock } from "@/hooks/use-server-clock";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { theme, toggleTheme } = useCFTheme();
   const [error, setError] = useState<string | null>(null);
-  const [serverTime, setServerTime] = useState("");
-
-  useEffect(() => {
-    const updateTime = () => {
-      setServerTime(formatServerTime(new Date()));
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
+  const serverTime = useServerClock();
 
   const {
     register,
@@ -83,238 +68,105 @@ export default function RegisterPage() {
   }
 
   return (
-    <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
-        theme === "classic"
-          ? "bg-[#f5f5f5] text-[#222222]"
-          : "bg-[#0d0e12] text-zinc-100"
-      }`}
-    >
-      {/* Top Codeforces Utility Header */}
-      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs transition-colors duration-300 ease-in-out">
-        <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <CodeforcesBarsLogo />
+    <CfAuthShell activeTab="REGISTRATION" account="register" serverTime={serverTime}>
+      <div className="flex flex-col items-start gap-6 lg:flex-row">
+        <section className="mx-auto w-full max-w-2xl flex-1">
+          <Roundbox title="Registration into ICPC AAST Aswan Community" bodyClassName="space-y-5">
+            {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
-          <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
-            <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 font-mono">
-              <span>Server time:</span>
-              <span className="font-semibold text-gray-700 dark:text-gray-300">
-                {serverTime || "12:00:00 UTC+3"}
-              </span>
-            </div>
+            <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
+              <FormField layout="grid" label="Username:" error={errors.username?.message}>
+                <Input
+                  type="text"
+                  placeholder="e.g. Ahmed_123"
+                  {...register("username")}
+                  className="h-auto border-gray-300 bg-white py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </FormField>
 
-            <button
-              onClick={toggleTheme}
-              className="flex items-center gap-1 px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 hover:border-blue-500 transition-colors cursor-pointer text-xs"
-              title="Toggle theme"
-            >
-              {theme === "classic" ? (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="font-medium">Dark Mode</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                  <span className="font-medium">Classic CF</span>
-                </>
-              )}
-            </button>
+              <FormField layout="grid" label="Password:" error={errors.password?.message}>
+                <Input
+                  type="password"
+                  placeholder="At least 8 characters"
+                  {...register("password")}
+                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </FormField>
 
-            <div className="flex items-center gap-1.5 border-l border-gray-300 dark:border-zinc-700 pl-3">
-              <Link
-                href="/login"
-                className="font-medium text-[#0000ee] dark:text-[#38bdf8] hover:underline"
-              >
-                Enter
-              </Link>
-              <span className="text-gray-400">|</span>
-              <span className="font-bold text-gray-900 dark:text-gray-100">Register</span>
-            </div>
-          </div>
-        </div>
+              <FormField layout="grid" label="Confirm Password:" error={errors.confirmPassword?.message}>
+                <Input
+                  type="password"
+                  placeholder="Repeat your password"
+                  {...register("confirmPassword")}
+                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </FormField>
 
-        {/* Tab Sub-bar */}
-        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
-          <div className="max-w-[1240px] mx-auto px-4 py-1 flex items-center gap-4 text-xs font-bold text-gray-700 dark:text-gray-300">
-            <Link href="/" className="hover:text-blue-600">
-              HOME
-            </Link>
-            <Link href="/scoreboard" className="hover:text-blue-600">
-              SCOREBOARD
-            </Link>
-            <Link href="/login" className="hover:text-blue-600">
-              ENTER
-            </Link>
-            <span className="text-blue-700 dark:text-sky-400 font-extrabold border-b-2 border-blue-600 py-1">
-              REGISTRATION
-            </span>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          {/* Main Register Form (.roundbox) */}
-          <section className="flex-1 w-full max-w-2xl mx-auto">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight">
-                <span>Registration into ICPC AAST Aswan Community</span>
-              </div>
-
-              <div className="p-5 sm:p-7 space-y-5 text-xs">
-                {error && (
-                  <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 rounded text-red-700 dark:text-red-300 text-xs flex items-center gap-2 font-mono">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{error}</span>
-                  </div>
+              <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
+                <ChoiceInput
+                  id="agreed"
+                  label="I agree to the ICPC AAST Aswan community rules, Codeforces terms of service, and anti-impersonation honor code."
+                  wrapperClassName="gap-2 items-start sm:col-span-2 sm:col-start-2"
+                  controlClassName="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-0"
+                  labelClassName="text-[11px] leading-tight text-gray-600 dark:text-gray-400"
+                  {...register("agreed")}
+                />
+                {errors.agreed && (
+                  <p className="font-mono text-[11px] text-red-600 sm:col-span-2 sm:col-start-2">
+                    {errors.agreed.message}
+                  </p>
                 )}
-
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                  {/* Username */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Username:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="text"
-                        placeholder="e.g. Ahmed_123"
-                        {...register("username")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.username && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.username.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Password */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Password:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="password"
-                        placeholder="At least 8 characters"
-                        {...register("password")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.password && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.password.message}
-                        </p>
-                      )}
-                    </div>
-
-                  </div>
-
-                  {/* Confirm Password */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Confirm Password:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="password"
-                        placeholder="Repeat your password"
-                        {...register("confirmPassword")}
-                        className="w-full min-w-0 text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.confirmPassword && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.confirmPassword.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Agreement */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <div className="sm:col-start-2 sm:col-span-2 flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        id="agreed"
-                        {...register("agreed")}
-                        className="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-0 cursor-pointer"
-                      />
-                      <label
-                        htmlFor="agreed"
-                        className="text-[11px] text-gray-600 dark:text-gray-400 cursor-pointer select-none leading-tight"
-                      >
-                        I agree to the ICPC AAST Aswan community rules, Codeforces terms of service, and anti-impersonation honor code.
-                      </label>
-                    </div>
-                    {errors.agreed && (
-                      <p className="sm:col-start-2 sm:col-span-2 text-[11px] text-red-600 font-mono">
-                        {errors.agreed.message}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Submit Button */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 items-center">
-                    <div className="sm:col-start-2 sm:col-span-2 flex items-center gap-3">
-                      <button
-                        type="submit"
-                        disabled={isSubmitting}
-                        className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs font-mono transition-colors cursor-pointer shadow-xs"
-                      >
-                        {isSubmitting ? "Registering..." : "Register"}
-                      </button>
-
-                      <Link
-                        href="/login"
-                        className="text-[11px] text-blue-600 dark:text-sky-400 hover:underline"
-                      >
-                        Already have an account? Enter »
-                      </Link>
-                    </div>
-                  </div>
-                </form>
               </div>
-            </div>
-          </section>
 
-          {/* Right Sidebar (.roundbox) */}
-          <aside className="w-full lg:w-72 shrink-0 space-y-4">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-3 py-1.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs tracking-tight">
-                <span>→ Pay attention</span>
-              </div>
-              <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
-                <p>
-                  Choose a unique username and strong password to create your account.
-                </p>
-                <div className="pt-1 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-500">
-                  You can connect your Codeforces handle later from Settings.
+              <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-3">
+                <div className="flex items-center gap-3 sm:col-span-2 sm:col-start-2">
+                  <Button
+                    type="submit"
+                    variant="primaryBlue"
+                    disabled={isSubmitting}
+                    className="px-6 font-mono"
+                  >
+                    {isSubmitting ? "Registering..." : "Register"}
+                  </Button>
+
+                  <Link
+                    href="/login"
+                    className="text-[11px] text-blue-600 hover:underline dark:text-sky-400"
+                  >
+                    Already have an account? Enter »
+                  </Link>
                 </div>
               </div>
-            </div>
+            </Form>
+          </Roundbox>
+        </section>
 
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2 text-xs">
-              <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300">
-                Already registered?
-              </div>
-              <p className="text-[10px] text-gray-500">
-                Log into your existing trainee or admin account.
-              </p>
-              <Link
-                href="/login"
-                className="block w-full py-1.5 px-3 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 text-gray-800 dark:text-gray-200 rounded font-bold text-xs transition-colors"
-              >
-                Login to ICPC Community »
-              </Link>
+        <aside className="w-full shrink-0 space-y-4 lg:w-72">
+          <Roundbox
+            title="→ Pay attention"
+            bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
+          >
+            <p>Choose a unique username and strong password to create your account.</p>
+            <div className="border-t border-gray-100 pt-1 text-[10px] text-gray-500 dark:border-zinc-800">
+              You can connect your Codeforces handle later from Settings.
             </div>
-          </aside>
-        </div>
-      </main>
+          </Roundbox>
 
-      <CodeforcesFooter />
-    </div>
+          <Roundbox title="Already registered?" bodyClassName="space-y-2 p-3 text-center">
+            <p className="text-[10px] text-gray-500">
+              Log into your existing trainee or admin account.
+            </p>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700"
+            >
+              <Link href="/login">Login to ICPC Community »</Link>
+            </Button>
+          </Roundbox>
+        </aside>
+      </div>
+    </CfAuthShell>
   );
 }

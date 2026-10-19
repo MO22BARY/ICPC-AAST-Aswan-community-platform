@@ -4,15 +4,19 @@
 import React, { useState } from "react";
 import {
   CheckCircle2,
-  AlertCircle,
   Copy,
   Check,
   ExternalLink,
   ShieldCheck,
-  RefreshCw,
-  Sparkles,
 } from "lucide-react";
 import { getRankTier } from "@/lib/codeforces-data";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/forms/form-field";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { SyncButton } from "@/components/data-display/sync-button";
+import { SectionHeader } from "@/components/layout/section-header";
 
 interface HandleVerificationWizardProps {
   onVerificationComplete?: (
@@ -132,22 +136,23 @@ export function HandleVerificationWizard({
     <div className="space-y-4 font-sans">
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 shadow-xs space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-blue-600" />
-              <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                توثيق حساب كودفورسز — Codeforces Anti-Impersonation Wizard
-              </h3>
-            </div>
-            <p className="text-xs text-gray-500 mt-0.5">
-              Securely verify ownership of your Codeforces handle to prevent impersonation and earn +20 XP.
-            </p>
-          </div>
-          <span className="text-[10px] font-mono text-green-700 dark:text-green-400 bg-green-500/10 px-2.5 py-1 rounded border border-green-500/20 font-bold">
-            +20 XP Bonus
-          </span>
-        </div>
+        <SectionHeader
+          variant="page"
+          icon={ShieldCheck}
+          iconClassName="bg-transparent p-0 text-blue-600 dark:bg-transparent dark:text-blue-600"
+          title="توثيق حساب كودفورسز — Codeforces Anti-Impersonation Wizard"
+          subtitle="Securely verify ownership of your Codeforces handle to prevent impersonation and earn +20 XP."
+          actions={
+            <StatusPill
+              color="green"
+              tone="translucent"
+              className="rounded px-2.5 py-1 text-green-700 dark:text-green-400"
+            >
+              +20 XP Bonus
+            </StatusPill>
+          }
+          className="border-b border-gray-200 pb-3 dark:border-zinc-800"
+        />
 
         {/* 4 Steps Visual Guide */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
@@ -178,35 +183,35 @@ export function HandleVerificationWizard({
 
         {/* Input & Token Generation */}
         <div className="space-y-3 pt-2">
-          <div>
-            <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 mb-1">
-              Your Codeforces Handle:
-            </label>
+          <FormField
+            label="Your Codeforces Handle:"
+            htmlFor="wizard-cf-handle"
+            labelClassName="text-[11px] font-bold"
+          >
             <div className="flex gap-2">
-              <input
+              <Input
+                id="wizard-cf-handle"
                 type="text"
                 placeholder="e.g. tourist, mohamed_aswan"
                 value={handle}
                 onChange={(e) => setHandle(e.target.value)}
-                className="flex-1 text-xs px-3 py-2 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
+                className="flex-1 font-mono text-xs"
               />
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={generateCode}
                 disabled={!handle.trim()}
-                className="px-4 py-2 bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 text-gray-800 dark:text-gray-200 rounded font-bold text-xs cursor-pointer transition-colors"
+                className="text-xs font-bold"
               >
                 Generate Token
-              </button>
+              </Button>
             </div>
-          </div>
+          </FormField>
 
           {/* Error Feedback */}
           {verificationStatus === "error" && statusMessage && (
-            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 rounded text-red-700 dark:text-red-300 text-xs flex items-center gap-2 font-mono">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{statusMessage}</span>
-            </div>
+            <AlertBanner variant="error">{statusMessage}</AlertBanner>
           )}
 
           {/* Generated Token Box */}
@@ -223,9 +228,11 @@ export function HandleVerificationWizard({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
+                    type="button"
+                    variant="outline"
                     onClick={copyToClipboard}
-                    className="px-3 py-1.5 bg-white dark:bg-zinc-900 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-sky-300 rounded font-mono text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="border-blue-300 bg-white font-mono text-xs font-bold text-blue-700 shadow-xs dark:border-blue-800 dark:bg-zinc-900 dark:text-sky-300"
                   >
                     {copiedCode ? (
                       <>
@@ -238,17 +245,18 @@ export function HandleVerificationWizard({
                         <span>Copy Token</span>
                       </>
                     )}
-                  </button>
+                  </Button>
 
-                  <a
-                    href="https://codeforces.com/settings/social"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
-                  >
-                    <span>Open CF Settings</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
+                  <Button variant="primaryBlue" size="sm" asChild className="font-bold shadow-xs">
+                    <a
+                      href="https://codeforces.com/settings/social"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <span>Open CF Settings</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </Button>
                 </div>
               </div>
 
@@ -264,14 +272,13 @@ export function HandleVerificationWizard({
 
               {/* Action Button */}
               <div className="pt-2">
-                <button
+                <SyncButton
                   onClick={handleVerify}
-                  disabled={verificationStatus === "verifying"}
-                  className="w-full sm:w-auto px-6 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded font-bold text-xs transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-xs"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${verificationStatus === "verifying" ? "animate-spin" : ""}`} />
-                  <span>Verify with Codeforces API »</span>
-                </button>
+                  busy={verificationStatus === "verifying"}
+                  label="Verify with Codeforces API »"
+                  busyLabel="Verify with Codeforces API »"
+                  className="w-full border-transparent bg-green-600 text-white shadow-xs hover:bg-green-700 sm:w-auto px-6"
+                />
               </div>
             </div>
           )}

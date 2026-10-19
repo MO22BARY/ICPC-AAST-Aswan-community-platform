@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
 import { Button } from "@/components/ui/button";
+import { StatCard } from "@/components/data-display/stat-card";
 import { Role } from "@prisma/client";
 import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
 import Link from "next/link";
@@ -122,21 +123,9 @@ export default async function AdminCommunitySettingsPage() {
       </div>
 
       <div className="grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <Users className="mb-2 h-4 w-4 text-sky-600 dark:text-sky-400" />
-          <p className="text-xl font-black text-slate-900 dark:text-white">{totalTrainees}</p>
-          <p className="text-[11px] text-slate-500">Trainees</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <Layers className="mb-2 h-4 w-4 text-teal-600 dark:text-teal-400" />
-          <p className="text-xl font-black text-slate-900 dark:text-white">{totalGroups}</p>
-          <p className="text-[11px] text-slate-500">Groups</p>
-        </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-          <FileText className="mb-2 h-4 w-4 text-amber-600 dark:text-amber-400" />
-          <p className="text-xl font-black text-slate-900 dark:text-white">{totalSheets}</p>
-          <p className="text-[11px] text-slate-500">Sheets</p>
-        </div>
+        <StatCard variant="glass" accent="sky" icon={Users} label="Trainees" value={totalTrainees} className="p-3" />
+        <StatCard variant="glass" accent="teal" icon={Layers} label="Groups" value={totalGroups} className="p-3" />
+        <StatCard variant="glass" accent="amber" icon={FileText} label="Sheets" value={totalSheets} className="p-3" />
       </div>
 
       <AdminDashboardTabs

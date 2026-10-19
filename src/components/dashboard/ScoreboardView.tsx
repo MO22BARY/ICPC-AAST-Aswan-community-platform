@@ -5,18 +5,27 @@ import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { SearchInput } from "@/components/forms/search-input";
+import { RankMedal } from "@/components/data-display/rank-medal";
+import { PodiumCard } from "@/components/data-display/podium-card";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { cfRatingToRank, cn } from "@/lib/utils";
 import {
   Trophy,
   Medal,
   Flame,
-  Search,
   ExternalLink,
   ShieldCheck,
-  Crown,
   Users,
 } from "lucide-react";
 
@@ -136,102 +145,53 @@ export function ScoreboardView({
             <div className="grid gap-4 sm:grid-cols-3">
               {/* 2nd Place */}
               {topThree[1] && (
-                <Card className="order-2 border-slate-300 bg-slate-50/50 sm:order-1 dark:border-slate-800 dark:bg-slate-900/30">
-                  <CardHeader className="items-center pb-2 text-center">
-                    <div className="relative mb-2">
-                      <Avatar className="h-16 w-16 border-2 border-slate-400">
-                        <AvatarFallback className="text-lg">
-                          {topThree[1].name.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-300 text-xs font-bold text-slate-800 shadow">
-                        2
-                      </span>
-                    </div>
-                    <CardTitle className="text-base">{topThree[1].name}</CardTitle>
-                    <CardDescription className="text-xs">
-                      {topThree[1].squadName ?? "Unassigned"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1 text-center text-sm">
-                    <p className="font-semibold">
-                      {topThree[1].currentRating ? `${topThree[1].currentRating} rating` : "Unrated"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{topThree[1].totalSolved} solves</p>
-                  </CardContent>
-                </Card>
+                <PodiumCard
+                  rank={2}
+                  name={topThree[1].name}
+                  squadName={topThree[1].squadName ?? "Unassigned"}
+                  ratingText={
+                    topThree[1].currentRating ? `${topThree[1].currentRating} rating` : "Unrated"
+                  }
+                  solvesText={`${topThree[1].totalSolved} solves`}
+                />
               )}
 
               {/* 1st Place */}
               {topThree[0] && (
-                <Card className="order-1 border-amber-400 bg-amber-50/40 shadow-sm sm:order-2 dark:border-amber-700/60 dark:bg-amber-950/20">
-                  <CardHeader className="items-center pb-2 text-center">
-                    <Crown className="mb-1 h-6 w-6 text-amber-500" />
-                    <div className="relative mb-2">
-                      <Avatar className="h-20 w-20 border-2 border-amber-400">
-                        <AvatarFallback className="text-xl">
-                          {topThree[0].name.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950 shadow">
-                        1
-                      </span>
-                    </div>
-                    <CardTitle className="text-lg font-bold">{topThree[0].name}</CardTitle>
-                    <CardDescription className="text-xs">
-                      {topThree[0].squadName ?? "Unassigned"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1 text-center text-sm">
-                    <p className="text-base font-bold text-amber-600 dark:text-amber-400">
-                      {topThree[0].currentRating ? `${topThree[0].currentRating} rating` : "Unrated"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{topThree[0].totalSolved} total solves</p>
-                  </CardContent>
-                </Card>
+                <PodiumCard
+                  rank={1}
+                  name={topThree[0].name}
+                  squadName={topThree[0].squadName ?? "Unassigned"}
+                  ratingText={
+                    topThree[0].currentRating ? `${topThree[0].currentRating} rating` : "Unrated"
+                  }
+                  solvesText={`${topThree[0].totalSolved} total solves`}
+                />
               )}
 
               {/* 3rd Place */}
               {topThree[2] && (
-                <Card className="order-3 border-amber-700/30 bg-amber-900/5 sm:order-3 dark:border-amber-800/40 dark:bg-amber-950/10">
-                  <CardHeader className="items-center pb-2 text-center">
-                    <div className="relative mb-2">
-                      <Avatar className="h-16 w-16 border-2 border-amber-700/50">
-                        <AvatarFallback className="text-lg">
-                          {topThree[2].name.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-amber-700 text-xs font-bold text-white shadow">
-                        3
-                      </span>
-                    </div>
-                    <CardTitle className="text-base">{topThree[2].name}</CardTitle>
-                    <CardDescription className="text-xs">
-                      {topThree[2].squadName ?? "Unassigned"}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-1 text-center text-sm">
-                    <p className="font-semibold">
-                      {topThree[2].currentRating ? `${topThree[2].currentRating} rating` : "Unrated"}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{topThree[2].totalSolved} solves</p>
-                  </CardContent>
-                </Card>
+                <PodiumCard
+                  rank={3}
+                  name={topThree[2].name}
+                  squadName={topThree[2].squadName ?? "Unassigned"}
+                  ratingText={
+                    topThree[2].currentRating ? `${topThree[2].currentRating} rating` : "Unrated"
+                  }
+                  solvesText={`${topThree[2].totalSolved} solves`}
+                />
               )}
             </div>
           )}
 
           {/* Filters Bar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search trainee or CF handle..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-8"
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Search trainee or CF handle..."
+              className="flex-1 sm:max-w-xs"
+            />
 
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-1.5">
@@ -270,120 +230,104 @@ export function ScoreboardView({
           {/* Leaderboard Table */}
           <Card>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40">
-                    <tr>
-                      <th className="w-12 p-3 text-center font-medium">#</th>
-                      <th className="p-3 text-left font-medium">Trainee</th>
-                      <th className="p-3 text-left font-medium">Group</th>
-                      <th className="p-3 text-left font-medium">Codeforces Handle</th>
-                      <th className="p-3 text-right font-medium">Rating</th>
-                      <th className="p-3 text-right font-medium">7 Days</th>
-                      <th className="p-3 text-right font-medium">Total Solved</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTrainees.map((trainee, idx) => {
-                      const rank = idx + 1;
-                      const rankInfo = cfRatingToRank(trainee.currentRating);
-                      return (
-                        <tr key={trainee.id} className="border-b transition-colors hover:bg-muted/30 last:border-0">
-                          <td className="p-3 text-center font-semibold text-muted-foreground">
-                            {rank === 1 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950">
-                                1
-                              </span>
-                            ) : rank === 2 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-300 text-xs font-bold text-slate-800">
-                                2
-                              </span>
-                            ) : rank === 3 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-700 text-xs font-bold text-white">
-                                3
-                              </span>
-                            ) : (
-                              rank
-                            )}
-                          </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2.5">
-                              <Avatar className="h-8 w-8">
-                                <AvatarFallback className="text-xs">
-                                  {trainee.name.slice(0, 2).toUpperCase()}
-                                </AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <p className="font-medium leading-none">{trainee.name}</p>
-                              </div>
+              <Table className="text-sm">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 p-3 text-center font-medium">
+                      #
+                    </TableHead>
+                    <TableHead className="p-3 font-medium">Trainee</TableHead>
+                    <TableHead className="p-3 font-medium">Group</TableHead>
+                    <TableHead className="p-3 font-medium">Codeforces Handle</TableHead>
+                    <TableHead className="p-3 text-right font-medium">Rating</TableHead>
+                    <TableHead className="p-3 text-right font-medium">7 Days</TableHead>
+                    <TableHead className="p-3 text-right font-medium">Total Solved</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y-0">
+                  {filteredTrainees.map((trainee, idx) => {
+                    const rank = idx + 1;
+                    const rankInfo = cfRatingToRank(trainee.currentRating);
+                    return (
+                      <TableRow key={trainee.id} className="last:border-0">
+                        <TableCell className="p-3 text-center font-semibold text-muted-foreground">
+                          {rank <= 3 ? <RankMedal rank={rank} /> : rank}
+                        </TableCell>
+                        <TableCell className="p-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar className="h-8 w-8">
+                              <AvatarFallback className="text-xs">
+                                {trainee.name.slice(0, 2).toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div>
+                              <p className="font-medium leading-none">{trainee.name}</p>
                             </div>
-                          </td>
-                          <td className="p-3">
-                            {trainee.squadName ? (
-                              <Badge variant="secondary" className="font-normal">
-                                {trainee.squadName}
+                          </div>
+                        </TableCell>
+                        <TableCell className="p-3">
+                          {trainee.squadName ? (
+                            <Badge variant="secondary" className="font-normal">
+                              {trainee.squadName}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3">
+                          {trainee.cfHandle ? (
+                            <div className="flex items-center gap-2">
+                              <a
+                                href={`https://codeforces.com/profile/${trainee.cfHandle}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={cn("inline-flex items-center gap-1 font-mono font-bold text-xs hover:underline", rankInfo.colorClass)}
+                              >
+                                {trainee.cfHandle}
+                                <ExternalLink className="h-3 w-3 opacity-60" />
+                              </a>
+                              <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 font-medium", rankInfo.colorClass)}>
+                                {rankInfo.title}
                               </Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
-                          </td>
-                          <td className="p-3">
-                            {trainee.cfHandle ? (
-                              <div className="flex items-center gap-2">
-                                <a
-                                  href={`https://codeforces.com/profile/${trainee.cfHandle}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className={cn("inline-flex items-center gap-1 font-mono font-bold text-xs hover:underline", rankInfo.colorClass)}
-                                >
-                                  {trainee.cfHandle}
-                                  <ExternalLink className="h-3 w-3 opacity-60" />
-                                </a>
-                                <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 font-medium", rankInfo.colorClass)}>
-                                  {rankInfo.title}
-                                </Badge>
-                              </div>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">Not linked</span>
-                            )}
-                          </td>
-                          <td className="p-3 text-right">
-                            <span className="font-semibold">
-                              {trainee.currentRating ?? "—"}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Not linked</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3 text-right">
+                          <span className="font-semibold">
+                            {trainee.currentRating ?? "—"}
+                          </span>
+                          {trainee.maxRating && (
+                            <span className="ml-1 text-xs text-muted-foreground">
+                              (max {trainee.maxRating})
                             </span>
-                            {trainee.maxRating && (
-                              <span className="ml-1 text-xs text-muted-foreground">
-                                (max {trainee.maxRating})
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3 text-right">
-                            {trainee.recentSolved > 0 ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                                <Flame className="h-3.5 w-3.5 text-orange-500" />
-                                +{trainee.recentSolved}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">0</span>
-                            )}
-                          </td>
-                          <td className="p-3 text-right font-bold">
-                            {trainee.totalSolved}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3 text-right">
+                          {trainee.recentSolved > 0 ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
+                              <Flame className="h-3.5 w-3.5 text-orange-500" />
+                              +{trainee.recentSolved}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">0</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3 text-right font-bold">
+                          {trainee.totalSolved}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
 
-                    {filteredTrainees.length === 0 && (
-                      <tr>
-                        <td colSpan={7} className="p-8 text-center text-sm text-muted-foreground">
-                          No trainees found matching the selected filters.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                  {filteredTrainees.length === 0 && (
+                    <TableEmptyRow colSpan={7} className="text-sm">
+                      No trainees found matching the selected filters.
+                    </TableEmptyRow>
+                  )}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </TabsContent>
@@ -400,78 +344,62 @@ export function ScoreboardView({
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead className="border-b bg-muted/40">
-                    <tr>
-                      <th className="w-12 p-3 text-center font-medium">#</th>
-                      <th className="p-3 text-left font-medium">Group</th>
-                      <th className="p-3 text-right font-medium">Trainees</th>
-                      <th className="p-3 text-right font-medium">Avg Rating</th>
-                      <th className="p-3 text-right font-medium">Total Solves</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedSquads.map((squad, idx) => {
-                      const rank = idx + 1;
-                      const rankInfo = cfRatingToRank(squad.avgRating);
-                      return (
-                        <tr key={squad.id} className="border-b transition-colors hover:bg-muted/30 last:border-0">
-                          <td className="p-3 text-center font-semibold text-muted-foreground">
-                            {rank === 1 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-amber-950">
-                                1
-                              </span>
-                            ) : rank === 2 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-slate-300 text-xs font-bold text-slate-800">
-                                2
-                              </span>
-                            ) : rank === 3 ? (
-                              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-700 text-xs font-bold text-white">
-                                3
-                              </span>
-                            ) : (
-                              rank
-                            )}
-                          </td>
-                          <td className="p-3">
-                            <p className="font-semibold">{squad.name}</p>
-                            {squad.description && (
-                              <p className="text-xs text-muted-foreground line-clamp-1">{squad.description}</p>
-                            )}
-                          </td>
-                          <td className="p-3 text-right">
-                            <span className="inline-flex items-center gap-1 font-medium">
-                              <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                              {squad.totalMembers}
+              <Table className="text-sm">
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 p-3 text-center font-medium">
+                      #
+                    </TableHead>
+                    <TableHead className="p-3 font-medium">Group</TableHead>
+                    <TableHead className="p-3 text-right font-medium">Trainees</TableHead>
+                    <TableHead className="p-3 text-right font-medium">Avg Rating</TableHead>
+                    <TableHead className="p-3 text-right font-medium">Total Solves</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y-0">
+                  {sortedSquads.map((squad, idx) => {
+                    const rank = idx + 1;
+                    const rankInfo = cfRatingToRank(squad.avgRating);
+                    return (
+                      <TableRow key={squad.id} className="last:border-0">
+                        <TableCell className="p-3 text-center font-semibold text-muted-foreground">
+                          {rank <= 3 ? <RankMedal rank={rank} /> : rank}
+                        </TableCell>
+                        <TableCell className="p-3">
+                          <p className="font-semibold">{squad.name}</p>
+                          {squad.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-1">{squad.description}</p>
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3 text-right">
+                          <span className="inline-flex items-center gap-1 font-medium">
+                            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                            {squad.totalMembers}
+                          </span>
+                        </TableCell>
+                        <TableCell className="p-3 text-right">
+                          {squad.avgRating ? (
+                            <span className={cn("font-semibold", rankInfo.colorClass)}>
+                              {squad.avgRating}
                             </span>
-                          </td>
-                          <td className="p-3 text-right">
-                            {squad.avgRating ? (
-                              <span className={cn("font-semibold", rankInfo.colorClass)}>
-                                {squad.avgRating}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </td>
-                          <td className="p-3 text-right font-bold">
-                            {squad.totalSolves}
-                          </td>
-                        </tr>
-                      );
-                    })}
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="p-3 text-right font-bold">
+                          {squad.totalSolves}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
 
-                    {sortedSquads.length === 0 && (
-                      <tr>
-                        <td colSpan={5} className="p-8 text-center text-sm text-muted-foreground">
-                          No groups created yet.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                  {sortedSquads.length === 0 && (
+                    <TableEmptyRow colSpan={5} className="text-sm">
+                      No groups created yet.
+                    </TableEmptyRow>
+                  )}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
         </TabsContent>

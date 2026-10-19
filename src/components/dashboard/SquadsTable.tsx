@@ -5,18 +5,20 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { CreateSquadForm } from "@/components/dashboard/CreateSquadForm";
 import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
-import {
-  Building2,
-  Users,
-  MapPin,
-  FileSpreadsheet,
-  Search,
-  ExternalLink,
-  Plus,
-  BookOpen,
-} from "lucide-react";
+import { SearchInput } from "@/components/forms/search-input";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
+import { Users, MapPin } from "lucide-react";
 
 export interface SquadItem {
   id: string;
@@ -52,47 +54,27 @@ export function SquadsTable({
 
   const getLevelBadge = (name: string) => {
     if (name.includes("Beginner") || name.includes("Level 0") || name.includes("0)")) {
-      return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300/40">
-          Level 0
-        </span>
-      );
+      return <StatusPill color="emerald">Level 0</StatusPill>;
     }
     if (name.includes("0.5") || name.includes("Accelerated")) {
-      return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-300/40">
-          Level 0.5
-        </span>
-      );
+      return <StatusPill color="sky">Level 0.5</StatusPill>;
     }
     if (name.includes("Intermediate") || name.includes("Level 1") || name.includes("1)")) {
-      return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 border border-purple-300/40">
-          Level 1
-        </span>
-      );
+      return <StatusPill color="purple">Level 1</StatusPill>;
     }
-    return (
-      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-300/40">
-        Cohort
-      </span>
-    );
+    return <StatusPill color="amber">Cohort</StatusPill>;
   };
 
   return (
     <div className="space-y-4 font-sans">
       {/* Squad Controls Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border rounded-lg p-3 shadow-xs">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search training groups by name or focus..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full text-xs pl-9 pr-3 py-1.5 rounded-md border bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search training groups by name or focus..."
+          className="flex-1 max-w-sm"
+        />
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="text-xs text-muted-foreground font-mono pr-2 border-r hidden sm:block">
@@ -106,24 +88,24 @@ export function SquadsTable({
       {/* Main Squads Management Table */}
       <Card className="shadow-xs">
         <CardContent className="overflow-x-auto p-0">
-          <table className="w-full min-w-[700px] text-sm">
-            <thead className="border-b bg-muted/40 text-xs font-semibold text-muted-foreground">
-              <tr>
-                <th className="p-3.5 text-left">Training Group &amp; Level</th>
-                <th className="p-3.5 text-left w-48">Lab Location</th>
-                <th className="p-3.5 text-left w-36">Trainees</th>
-                <th className="p-3.5 text-left">Curriculum Focus</th>
-                <th className="p-3.5 text-right w-52">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y text-xs">
+          <Table className="min-w-[700px] text-sm">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="p-3.5">Training Group &amp; Level</TableHead>
+                <TableHead className="w-48 p-3.5">Lab Location</TableHead>
+                <TableHead className="w-36 p-3.5">Trainees</TableHead>
+                <TableHead className="p-3.5">Curriculum Focus</TableHead>
+                <TableHead className="w-52 p-3.5 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="text-xs">
               {filteredSquads.map((squad) => {
                 const room = null;
 
                 return (
-                  <tr key={squad.id} className="hover:bg-muted/30 transition-colors">
+                  <TableRow key={squad.id}>
                     {/* Squad Details */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <p className="font-bold text-foreground text-xs sm:text-sm">{squad.name}</p>
@@ -133,18 +115,18 @@ export function SquadsTable({
                           ID: {squad.id}
                         </p>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Lab Room */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="flex items-center gap-1.5 font-medium text-foreground text-xs">
                         <MapPin className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                         <span>{room}</span>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Members Count */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="flex items-center gap-1.5 font-mono">
                         <Badge
                           variant="secondary"
@@ -154,17 +136,17 @@ export function SquadsTable({
                           {squad.memberCount} members
                         </Badge>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Focus / Description */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <p className="text-muted-foreground text-xs line-clamp-2 max-w-md">
                         {squad.description || "Training group curriculum and problem sets."}
                       </p>
-                    </td>
+                    </TableCell>
 
                     {/* Actions */}
-                    <td className="p-3.5 text-right">
+                    <TableCell className="p-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {onSelectSquadFilter && (
                           <Button
@@ -185,20 +167,18 @@ export function SquadsTable({
                           triggerLabel="Add Sheet"
                         />
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
 
               {filteredSquads.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-8 text-center text-xs text-muted-foreground">
-                    No training groups found matching your search.
-                  </td>
-                </tr>
+                <TableEmptyRow colSpan={5}>
+                  No training groups found matching your search.
+                </TableEmptyRow>
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

@@ -2,9 +2,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { ConsistencyHeatmap, RecentSolveItem } from "@/components/dashboard/ConsistencyHeatmap";
+import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
+import { type RecentSolveItem } from "@/types";
 import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import { Calendar, BookOpen } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface TraineeDashboardClientProps {
   ratingSeries?: { date: string; rating: number }[];
@@ -29,30 +31,32 @@ export function TraineeDashboardClient({
       {/* Dashboard Sub-Tab Navigation Bar */}
       <div className="border-b border-gray-300 dark:border-zinc-800 flex items-center gap-1 overflow-x-auto text-xs font-bold">
         {/* Tab 1: Solve Activity Heatmap & Streaks */}
-        <button
+        <Button
           onClick={() => setActiveTab("activity")}
-          className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+          variant="ghost"
+          className={`flex items-center gap-1.5 rounded-none border-b-2 px-4 py-2.5 font-bold text-xs cursor-pointer whitespace-nowrap hover:bg-transparent ${
             activeTab === "activity"
-              ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
-              : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+              ? "border-blue-600 bg-white text-blue-700 shadow-2xs font-extrabold dark:bg-zinc-900 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-400"
+              : "border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
           }`}
         >
           <Calendar className="w-3.5 h-3.5 text-emerald-600" />
           <span>SOLVE ACTIVITY</span>
-        </button>
+        </Button>
 
         {/* Tab 2: Learning Hub (Curriculum & Materials) */}
-        <button
+        <Button
           onClick={() => setActiveTab("learning")}
-          className={`flex items-center gap-1.5 px-4 py-2.5 border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+          variant="ghost"
+          className={`flex items-center gap-1.5 rounded-none border-b-2 px-4 py-2.5 font-bold text-xs cursor-pointer whitespace-nowrap hover:bg-transparent ${
             activeTab === "learning"
-              ? "border-blue-600 text-blue-700 dark:text-sky-400 bg-white dark:bg-zinc-900 shadow-2xs font-extrabold"
-              : "border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+              ? "border-blue-600 bg-white text-blue-700 shadow-2xs font-extrabold dark:bg-zinc-900 dark:text-sky-400 hover:text-blue-700 dark:hover:text-sky-400"
+              : "border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
           }`}
         >
           <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
           <span>LEARNING HUB</span>
-        </button>
+        </Button>
       </div>
 
       {/* Tab Panels */}

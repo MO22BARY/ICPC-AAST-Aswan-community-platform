@@ -10,19 +10,35 @@ import {
   TraineeMasterRecord,
 } from "@/lib/master-plan-data";
 import {
-  CheckCircle2,
   Save,
   Check,
   Zap,
   Loader2,
-  X,
 } from "lucide-react";
 import { getServerTimeDate } from "@/lib/server-time";
-
-export interface TraineeAttendanceStatus {
-  present: boolean;
-  activeInSession: boolean;
-}
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { FormField } from "@/components/forms/form-field";
+import { ChoiceInput } from "@/components/forms/choice-input";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
+import { type AttendanceTrainee, type TraineeAttendanceStatus } from "@/types";
 
 interface InstructorAttendanceProps {
   sessions?: MasterPlanSession[];
@@ -37,14 +53,6 @@ interface InstructorAttendanceProps {
   onCreateGroup?: (newGroup: TrainingGroup, initialTraineeIds?: string[]) => void;
   onAddTrainee?: (newTrainee: Partial<TraineeMasterRecord>) => void;
   onUpdateTraineeGroup?: (traineeId: string, groupName: string, roomName: string) => void;
-}
-
-export interface AttendanceTrainee {
-  id: string;
-  name: string;
-  email: string;
-  cfHandle?: string | null;
-  group: string;
 }
 
 interface DisplayTrainee {
@@ -391,165 +399,169 @@ export function InstructorAttendance({
       <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="space-y-1">
-              <span className="block text-[11px] font-bold text-gray-500">Day</span>
-              <input
+            <FormField label="Day" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-500">
+              <Input
                 type="date"
                 value={sessionDate}
                 onChange={(event) => {
                   if (event.target.value) router.push(`/admin/attendance?date=${event.target.value}`);
                 }}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-mono dark:border-zinc-700 dark:bg-zinc-800"
+                className="w-auto rounded-lg border-gray-300 bg-white py-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-800"
               />
-            </label>
-            <label className="space-y-1">
-              <span className="block text-[11px] font-bold text-gray-500">Group</span>
-              <select
-                value={selectedGroupId}
-                onChange={(event) => setSelectedGroupId(event.target.value)}
-                className="min-w-48 rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-semibold dark:border-zinc-700 dark:bg-zinc-800"
-              >
-                <option value="all">Choose a group</option>
-                {availableGroups.map((group) => (
-                  <option key={group.name} value={group.name}>
-                    {group.name} ({group.count})
-                  </option>
-                ))}
-              </select>
-            </label>
+            </FormField>
+            <FormField label="Group" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-500">
+              <Select value={selectedGroupId} onValueChange={(value) => setSelectedGroupId(value)}>
+                <SelectTrigger className="h-9 w-48 text-xs font-semibold">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Choose a group</SelectItem>
+                  {availableGroups.map((group) => (
+                    <SelectItem key={group.name} value={group.name}>
+                      {group.name} ({group.count})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-500">
             <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30. Can only be changed before attendance is recorded.">
-              <input
+              <ChoiceInput
                 type="checkbox"
                 checked={isBootcamp}
                 onChange={handleToggleBootcamp}
-                className="h-4 w-4 accent-amber-500"
+                controlClassName="h-4 w-4 accent-amber-500"
               />
               <span className="font-bold text-gray-600 dark:text-gray-300">Bootcamp (+50 XP)</span>
             </label>
             <span>{presentCount} present</span>
             <span>{activeCount} active</span>
-            <button
+            <Button
               onClick={handleSaveAttendance}
               disabled={isSaving || selectedGroupId === "all"}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 font-bold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              variant="primaryBlue"
+              className="rounded-lg px-4 py-2 font-bold text-xs"
             >
               {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Save
-            </button>
+            </Button>
           </div>
         </div>
 
         {/* Success Alert Banner */}
         {savedNotification && (
-          <div className="mt-3.5 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 flex items-center justify-between text-emerald-900 dark:text-emerald-200 text-xs font-medium">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>{savedNotification}</span>
-            </div>
-            <button
-              onClick={() => setSavedNotification(null)}
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-75 p-0.5 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <AlertBanner
+            variant="success"
+            onDismiss={() => setSavedNotification(null)}
+            className="mt-3.5 rounded-lg border-emerald-300 bg-emerald-50 font-sans font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+          >
+            {savedNotification}
+          </AlertBanner>
         )}
       </div>
 
       {/* 3. Ultra-Clean Trainees Attendance Table */}
       <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-gray-50 dark:bg-zinc-800/80 text-gray-700 dark:text-gray-300 border-b border-gray-200 dark:border-zinc-800 font-bold">
-                <th className="py-3 px-3 w-10 text-center font-mono">#</th>
-                <th className="py-3 px-4">Trainee</th>
-                <th className="py-3 px-3 text-center">Attendance</th>
-                <th className="py-3 px-3 text-center">Active</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-zinc-800">
-              {filteredTrainees.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="py-12 text-center text-gray-400 dark:text-gray-500 text-xs">
-                    {isLoadingData
-                      ? "Loading trainees list..."
-                      : "No trainees found matching the search or selected group filter."}
-                  </td>
-                </tr>
-              ) : (
-                filteredTrainees.map((trainee, idx) => {
-                  const status = statusMap[trainee.id] || { present: false, activeInSession: false };
-                  const isPresent = status.present;
-                  const isActive = status.activeInSession;
-                  return (
-                    <tr
-                      key={trainee.id}
-                      className={`hover:bg-gray-50/80 dark:hover:bg-zinc-800/40 transition-colors ${
-                        isPresent
-                          ? "bg-emerald-50/20 dark:bg-emerald-950/10"
-                          : isActive
-                          ? "bg-amber-50/20 dark:bg-amber-950/10"
-                          : ""
-                      }`}
-                    >
-                      {/* # Index */}
-                      <td className="py-3.5 px-3 text-center font-mono text-gray-400">
-                        {idx + 1}
-                      </td>
+        <Table className="text-left border-collapse">
+          <TableHeader>
+            <TableRow className="bg-gray-50 font-bold hover:bg-gray-50 dark:bg-zinc-800/80 dark:hover:bg-zinc-800/80">
+              <TableHead className="w-10 border-gray-200 py-3 text-center font-mono text-gray-700 dark:border-zinc-800 dark:text-gray-300">
+                #
+              </TableHead>
+              <TableHead className="border-gray-200 px-4 py-3 text-gray-700 dark:border-zinc-800 dark:text-gray-300">
+                Trainee
+              </TableHead>
+              <TableHead className="border-gray-200 py-3 text-center text-gray-700 dark:border-zinc-800 dark:text-gray-300">
+                Attendance
+              </TableHead>
+              <TableHead className="border-gray-200 py-3 text-center text-gray-700 dark:border-zinc-800 dark:text-gray-300">
+                Active
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-gray-100 dark:divide-zinc-800">
+            {filteredTrainees.length === 0 ? (
+              <TableEmptyRow colSpan={4} className="py-12 text-gray-400 dark:text-gray-500">
+                {isLoadingData
+                  ? "Loading trainees list..."
+                  : "No trainees found matching the search or selected group filter."}
+              </TableEmptyRow>
+            ) : (
+              filteredTrainees.map((trainee, idx) => {
+                const status = statusMap[trainee.id] || { present: false, activeInSession: false };
+                const isPresent = status.present;
+                const isActive = status.activeInSession;
+                return (
+                  <TableRow
+                    key={trainee.id}
+                    className={cn(
+                      "border-b-0 hover:bg-gray-50/80 dark:hover:bg-zinc-800/40",
+                      isPresent
+                        ? "bg-emerald-50/20 dark:bg-emerald-950/10"
+                        : isActive
+                        ? "bg-amber-50/20 dark:bg-amber-950/10"
+                        : ""
+                    )}
+                  >
+                    {/* # Index */}
+                    <TableCell className="py-3.5 px-3 text-center font-mono text-gray-400">
+                      {idx + 1}
+                    </TableCell>
 
-                      {/* Trainee Name & CF Handle */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-gray-900 dark:text-gray-100 text-xs sm:text-sm">
-                          {trainee.name}
-                        </div>
-                        <div className="text-[11px] font-mono text-blue-600 dark:text-sky-400">
-                          @{trainee.cfHandle}
-                        </div>
-                      </td>
+                    {/* Trainee Name & CF Handle */}
+                    <TableCell className="py-3.5 px-4">
+                      <div className="font-bold text-gray-900 dark:text-gray-100 text-xs sm:text-sm">
+                        {trainee.name}
+                      </div>
+                      <div className="text-[11px] font-mono text-blue-600 dark:text-sky-400">
+                        @{trainee.cfHandle}
+                      </div>
+                    </TableCell>
 
-                      {/* Attendance Toggle Button */}
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => togglePresent(trainee.id)}
-                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5 ${
-                            isPresent
-                              ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs font-extrabold"
-                              : "bg-gray-100 dark:bg-zinc-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-emerald-400"
-                          }`}
-                          title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
-                        >
-                          <Check className={`w-4 h-4 ${isPresent ? "stroke-[3]" : "opacity-40"}`} />
-                          <span>{isPresent ? "Present" : "Attend"}</span>
-                        </button>
-                      </td>
+                    {/* Attendance Toggle Button */}
+                    <TableCell className="py-3.5 px-3 text-center">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => togglePresent(trainee.id)}
+                        className={cn(
+                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5",
+                          isPresent
+                            ? "bg-emerald-600 font-extrabold text-white shadow-2xs hover:bg-emerald-700 hover:text-white"
+                            : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-emerald-950/30 dark:hover:text-gray-300"
+                        )}
+                        title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
+                      >
+                        <Check className={`w-4 h-4 ${isPresent ? "stroke-[3]" : "opacity-40"}`} />
+                        <span>{isPresent ? "Present" : "Attend"}</span>
+                      </Button>
+                    </TableCell>
 
-                      {/* Active in Session Toggle Button */}
-                      <td className="py-3.5 px-3 text-center">
-                        <button
-                          type="button"
-                          onClick={() => toggleActive(trainee.id)}
-                          className={`w-full py-2 px-3 rounded-lg font-bold text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5 ${
-                            isActive
-                              ? "bg-amber-500 hover:bg-amber-600 text-slate-950 shadow-2xs font-extrabold"
-                              : "bg-gray-100 dark:bg-zinc-800 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-zinc-700 hover:border-amber-400"
-                          }`}
-                          title="Click to toggle active participation (+5 XP)"
-                        >
-                          <Zap className={`w-4 h-4 ${isActive ? "fill-slate-950" : "text-amber-500 opacity-50"}`} />
-                          <span>{isActive ? "Active" : "Make active"}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                    {/* Active in Session Toggle Button */}
+                    <TableCell className="py-3.5 px-3 text-center">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => toggleActive(trainee.id)}
+                        className={cn(
+                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5",
+                          isActive
+                            ? "bg-amber-500 font-extrabold text-slate-950 shadow-2xs hover:bg-amber-600 hover:text-slate-950"
+                            : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-amber-950/30 dark:hover:text-gray-300"
+                        )}
+                        title="Click to toggle active participation (+5 XP)"
+                      >
+                        <Zap className={`w-4 h-4 ${isActive ? "fill-slate-950" : "text-amber-500 opacity-50"}`} />
+                        <span>{isActive ? "Active" : "Make active"}</span>
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
+            )}
+          </TableBody>
+        </Table>
 
         {/* Footer Summary with Action */}
         <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 border-t border-gray-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
@@ -560,14 +572,15 @@ export function InstructorAttendance({
             <span className="text-gray-400">{absentCount} Absent</span>
           </div>
 
-          <button
+          <Button
             onClick={handleSaveAttendance}
             disabled={isSaving || selectedGroupId === "all"}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition-colors shadow-2xs cursor-pointer disabled:opacity-50"
+            variant="primaryBlue"
+            className="rounded-xl px-5 py-2 font-bold text-xs shadow-2xs cursor-pointer"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>Save Attendance Now</span>
-          </button>
+          </Button>
         </div>
       </div>
 

@@ -5,42 +5,26 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { signIn, useSession } from "next-auth/react";
-import { formatServerTime } from "@/lib/server-time";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
-import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
-import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
-import {
-  Sun,
-  Moon,
-  AlertCircle,
-  Sparkles,
-  Lock,
-  Mail,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle2,
-  Zap,
-  Loader2,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { ChoiceInput } from "@/components/forms/choice-input";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Spinner } from "@/components/feedback/spinner";
+import { CfAuthShell } from "@/components/layout/cf-auth-shell";
+import { Roundbox } from "@/components/layout/roundbox";
+import { useServerClock } from "@/hooks/use-server-clock";
 
 export default function LoginPage() {
-  const { theme, toggleTheme } = useCFTheme();
   const { data: session, status } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
-  const [serverTime, setServerTime] = useState("");
-
-  useEffect(() => {
-    const updateTime = () => {
-      setServerTime(formatServerTime(new Date()));
-    };
-    updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
-  }, []);
+  const serverTime = useServerClock();
 
   // If already logged in, redirect user directly to their respective hub
   useEffect(() => {
@@ -144,208 +128,97 @@ export default function LoginPage() {
 
 
   return (
-    <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
-        theme === "classic"
-          ? "bg-[#f5f5f5] text-[#222222]"
-          : "bg-[#0d0e12] text-zinc-100"
-      }`}
-    >
-      {/* Top Codeforces Utility Header */}
-      <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-gray-300 dark:border-zinc-800 shadow-xs transition-colors duration-300 ease-in-out">
-        <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <CodeforcesBarsLogo />
+    <CfAuthShell activeTab="ENTER" account="login" serverTime={serverTime}>
+      <div className="flex flex-col items-start gap-6 lg:flex-row">
+        {/* Main Enter Form */}
+        <section className="mx-auto w-full max-w-2xl flex-1">
+          <Roundbox title="Login to ICPC AAST Community" aside="ICPC AAST Aswan" bodyClassName="space-y-5">
+            {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
-          <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
-            <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 font-mono">
-              <span>Server time:</span>
-              <span className="font-semibold text-gray-700 dark:text-gray-300">
-                {serverTime || "12:00:00 UTC+3"}
-              </span>
-            </div>
+            <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
+              <FormField layout="grid" label="Username:" error={errors.username?.message}>
+                <Input
+                  type="text"
+                  placeholder="your_username"
+                  {...register("username")}
+                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </FormField>
 
-            <button
-              onClick={toggleTheme}
-              className="flex items-center gap-1 px-2 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-700 dark:text-gray-200 hover:border-blue-500 transition-colors cursor-pointer text-xs"
-              title="Toggle theme"
-            >
-              {theme === "classic" ? (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-blue-600" />
-                  <span className="font-medium">Dark Mode</span>
-                </>
-              ) : (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-500" />
-                  <span className="font-medium">Classic CF</span>
-                </>
-              )}
-            </button>
+              <FormField layout="grid" label="Password:" error={errors.password?.message}>
+                <Input
+                  type="password"
+                  placeholder="Your password"
+                  {...register("password")}
+                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                />
+              </FormField>
 
-            <div className="flex items-center gap-1.5 border-l border-gray-300 dark:border-zinc-700 pl-3">
-              <span className="font-bold text-gray-900 dark:text-gray-100">Enter</span>
-              <span className="text-gray-400">|</span>
-              <Link
-                href="/register"
-                className="font-medium text-[#0000ee] dark:text-[#38bdf8] hover:underline"
-              >
-                Register
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        {/* Tab Sub-bar */}
-        <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
-          <div className="max-w-[1240px] mx-auto px-4 py-1 flex items-center gap-4 text-xs font-bold text-gray-700 dark:text-gray-300">
-            <Link href="/" className="hover:text-blue-600">
-              HOME
-            </Link>
-            <Link href="/scoreboard" className="hover:text-blue-600">
-              SCOREBOARD
-            </Link>
-            <span className="text-blue-700 dark:text-sky-400 font-extrabold border-b-2 border-blue-600 py-1">
-              ENTER
-            </span>
-            <Link href="/register" className="hover:text-blue-600">
-              REGISTRATION
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Container */}
-      <main className="flex-1 max-w-[1240px] w-full mx-auto px-4 py-8">
-        <div className="flex flex-col lg:flex-row gap-6 items-start">
-          {/* Main Enter Form (.roundbox) */}
-          <section className="flex-1 w-full max-w-2xl mx-auto">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-colors duration-300 ease-in-out">
-              {/* Iconic Codeforces Header */}
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs sm:text-sm tracking-tight flex items-center justify-between transition-colors duration-300 ease-in-out">
-                <span>Login to ICPC AAST Community</span>
-                <span className="text-[11px] font-mono text-gray-500">ICPC AAST Aswan</span>
+              <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
+                <ChoiceInput
+                  id="rememberMe"
+                  defaultChecked
+                  label="Use your unique username and password"
+                  wrapperClassName="gap-2 sm:col-span-2 sm:col-start-2"
+                  controlClassName="rounded border-gray-300 text-blue-600 focus:ring-0"
+                  labelClassName="text-[11px] text-gray-600 dark:text-gray-400"
+                />
               </div>
 
-              <div className="p-5 sm:p-7 space-y-5 text-xs">
-                {error && (
-                  <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 rounded text-red-700 dark:text-red-300 text-xs flex items-center gap-2 font-mono">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                )}
+              <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-3">
+                <div className="flex items-center gap-3 sm:col-span-2 sm:col-start-2">
+                  <Button
+                    type="submit"
+                    variant="primaryBlue"
+                    disabled={loading}
+                    className="px-6 font-mono"
+                  >
+                    {loading && !activeAccountKey ? (
+                      <Spinner label="Entering..." />
+                    ) : (
+                      <>
+                        Enter
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </>
+                    )}
+                  </Button>
 
-                {/* Login Form */}
-                <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">
-                      Username:
-                    </label>
-                    <div className="sm:col-span-2">
-                      <input
-                        type="text"
-                        placeholder="your_username"
-                        {...register("username")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600"
-                      />
-                      {errors.username && (
-                        <p className="text-[11px] text-red-600 mt-1 font-mono">
-                          {errors.username.message}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <label className="text-xs font-bold text-gray-700 dark:text-gray-300 sm:text-right pr-2">Password:</label>
-                    <div className="sm:col-span-2">
-                      <input type="password" placeholder="Your password" {...register("password")}
-                        className="w-full text-xs px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono text-gray-900 dark:text-gray-100 focus:outline-hidden focus:border-blue-600" />
-                      {errors.password && <p className="text-[11px] text-red-600 mt-1 font-mono">{errors.password.message}</p>}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-center">
-                    <div className="sm:col-start-2 sm:col-span-2 flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        id="rememberMe"
-                        defaultChecked
-                        className="rounded border-gray-300 text-blue-600 focus:ring-0 cursor-pointer"
-                      />
-                      <label
-                        htmlFor="rememberMe"
-                        className="text-[11px] text-gray-600 dark:text-gray-400 cursor-pointer select-none"
-                      >
-                        Use your unique username and password
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 items-center">
-                    <div className="sm:col-start-2 sm:col-span-2 flex items-center gap-3">
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs font-mono transition-colors cursor-pointer shadow-xs flex items-center gap-1.5"
-                      >
-                        {loading && !activeAccountKey ? (
-                          <>
-                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            <span>Entering...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Enter</span>
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </>
-                        )}
-                      </button>
-
-                      <Link
-                        href="/register"
-                        className="text-[11px] text-blue-600 dark:text-sky-400 hover:underline"
-                      >
-                        Register now »
-                      </Link>
-                    </div>
-                  </div>
-                </form>
+                  <Link
+                    href="/register"
+                    className="text-[11px] text-blue-600 hover:underline dark:text-sky-400"
+                  >
+                    Register now »
+                  </Link>
+                </div>
               </div>
-            </div>
-          </section>
+            </Form>
+          </Roundbox>
+        </section>
 
-          {/* Right Sidebar (.roundbox) */}
-          <aside className="w-full lg:w-72 shrink-0 space-y-4">
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-colors duration-300 ease-in-out">
-              <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-3 py-1.5 border-b border-gray-300 dark:border-zinc-700 text-gray-900 dark:text-gray-100 font-bold text-xs tracking-tight transition-colors duration-300 ease-in-out">
-                <span>→ Pay attention</span>
-              </div>
-              <div className="p-3 space-y-2 text-[11px] text-gray-700 dark:text-gray-300 leading-relaxed">
-                <p>
-                  Use the unique username and password you chose during registration.
-                </p>
-              </div>
-            </div>
+        {/* Right Sidebar */}
+        <aside className="w-full shrink-0 space-y-4 lg:w-72">
+          <Roundbox
+            title="→ Pay attention"
+            bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
+          >
+            <p>
+              Use the unique username and password you chose during registration.
+            </p>
+          </Roundbox>
 
-            <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden p-3 text-center space-y-2 transition-colors duration-300 ease-in-out">
-              <div className="text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-                Need an account?
-              </div>
-              <p className="text-[10px] text-gray-500">
-                Join our training groups (Beginners, Level 0.5, Intermediate).
-              </p>
-              <Link
-                href="/register"
-                className="inline-block w-full py-1.5 px-3 rounded bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-800 dark:text-gray-200 font-bold text-xs transition-colors border border-gray-300 dark:border-zinc-700"
-              >
-                Create Account »
-              </Link>
-            </div>
-          </aside>
-        </div>
-      </main>
-
-      <CodeforcesFooter />
-    </div>
+          <Roundbox
+            title="Need an account?"
+            bodyClassName="space-y-2 p-3 text-center"
+          >
+            <p className="text-[10px] text-gray-500">
+              Join our training groups (Beginners, Level 0.5, Intermediate).
+            </p>
+            <Button asChild variant="outline" size="sm" className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
+              <Link href="/register">Create Account »</Link>
+            </Button>
+          </Roundbox>
+        </aside>
+      </div>
+    </CfAuthShell>
   );
 }

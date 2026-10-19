@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
+import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 
 export interface AdminDashboardTabsProps {
   users: any[];
@@ -71,85 +72,48 @@ export function AdminDashboardTabs({
   return (
     <div className="space-y-5">
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex min-w-max items-center gap-1">
-          {/* Tab 1: Announcements */}
-          <button
-            onClick={() => handleTabClick("announcements")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "announcements"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <Megaphone className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-            <span>Announcements</span>
-          </button>
-
-          {/* Tab 2: Learning Hub (Curriculum, Slides, Recordings & Code Tips) */}
-          <button
-            onClick={() => handleTabClick("learning")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "learning"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-            <span>Learning hub</span>
-          </button>
-
-          {/* Tab 3: Training Rooms & Sessions */}
-          <button
-            onClick={() => handleTabClick("rooms")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "rooms"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <Building2 className="w-3.5 h-3.5 text-amber-500" />
-            <span>Rooms</span>
-          </button>
-
-          {/* Tab 4: Groups & Trainees */}
-          <button
-            onClick={() => handleTabClick("groups")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "groups"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <Users className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-            <span>Groups</span>
-          </button>
-
-          {/* Tab 5: Sheets (Codeforces Links) */}
-          <button
-            onClick={() => handleTabClick("sheets")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "sheets"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600" />
-            <span>Sheets</span>
-          </button>
-
-          {/* Tab 6: Daily Challenge / لغز اليوم */}
-          <button
-            onClick={() => handleTabClick("puzzle")}
-            className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              tab === "puzzle"
-                ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                : "text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-            <span>Challenge</span>
-          </button>
-        </div>
+        <SegmentedToggle<AdminTabKey>
+          ariaLabel="Admin dashboard sections"
+          tone="tinted"
+          activeClassName="bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+          inactiveClassName="bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+          pillClassName="rounded-lg px-3 py-2 whitespace-nowrap transition-colors"
+          className="min-w-max flex-nowrap gap-1 whitespace-nowrap"
+          value={tab}
+          onChange={handleTabClick}
+          options={[
+            {
+              value: "announcements",
+              icon: <Megaphone className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              label: <span>Announcements</span>,
+            },
+            {
+              value: "learning",
+              icon: <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              label: <span>Learning hub</span>,
+            },
+            {
+              value: "rooms",
+              icon: <Building2 className="w-3.5 h-3.5 text-amber-500" />,
+              label: <span>Rooms</span>,
+            },
+            {
+              value: "groups",
+              icon: <Users className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              label: <span>Groups</span>,
+            },
+            {
+              value: "sheets",
+              icon: <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600" />,
+              label: <span>Sheets</span>,
+            },
+            {
+              value: "puzzle",
+              icon: <Sparkles className="w-3.5 h-3.5 text-amber-500" />,
+              label: <span>Challenge</span>,
+            },
+          ]}
+        />
       </div>
 
       {/* Tab 1: Announcements */}

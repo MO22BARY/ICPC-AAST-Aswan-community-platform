@@ -12,7 +12,7 @@ import {
   TrainingGroup,
 } from "@/lib/master-plan-data";
 import { CommunityAnnouncement } from "@/lib/announcements-store";
-import { NavTab } from "./CodeforcesNavbar";
+import { type NavTab } from "@/types";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
@@ -35,6 +35,9 @@ import {
   Sparkles,
   MapPin,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { EmptyState } from "@/components/feedback/empty-state";
 
 interface CodeforcesMainStreamProps {
   activeTab: NavTab;
@@ -276,7 +279,12 @@ export function CodeforcesMainStream({
                   <p className="text-[11px] text-gray-600 dark:text-gray-400">{group.description || "No description published."}</p>
                 </div>
               ))}
-              {groups.length === 0 && <p className="text-muted-foreground">No training groups published yet.</p>}
+              {groups.length === 0 && (
+                <EmptyState
+                  title="No training groups published yet."
+                  className="p-1 font-normal"
+                />
+              )}
             </div>
           </div>
 
@@ -301,17 +309,23 @@ export function CodeforcesMainStream({
                 <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {ann.isPinned && (
-                      <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-300 font-mono">
+                      <StatusPill
+                        color="amber"
+                        className="rounded border-0 px-1.5 dark:bg-amber-900/60"
+                      >
                         PINNED
-                      </span>
+                      </StatusPill>
                     )}
                     <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
                     </h2>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 font-mono">
+                  <StatusPill
+                    color="blue"
+                    className="rounded border-0 bg-blue-100 dark:bg-blue-900/60"
+                  >
                     {ann.category}
-                  </span>
+                  </StatusPill>
                 </div>
 
                 <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60 flex items-center justify-between">
@@ -329,17 +343,18 @@ export function CodeforcesMainStream({
 
                   {ann.actionLabel && (
                     <div className="pt-2">
-                      <button
+                      <Button
+                        variant="outline"
                         onClick={() => {
                           if (ann.actionTab) {
                             onTabChange(ann.actionTab as NavTab);
                           }
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition-colors cursor-pointer"
+                        className="h-auto cursor-pointer rounded border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700 shadow-none hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300"
                       >
                         <Trophy className="w-3.5 h-3.5 text-amber-500" />
                         <span>{ann.actionLabel}</span>
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>

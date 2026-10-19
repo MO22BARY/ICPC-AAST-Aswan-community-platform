@@ -4,9 +4,11 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { CreateSheetForm } from "@/components/dashboard/CreateSheetForm";
-import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { SectionHeader } from "@/components/layout/section-header";
+import { type SheetTask } from "@/types";
 import {
   FileSpreadsheet,
   ExternalLink,
@@ -15,14 +17,6 @@ import {
   ChevronUp,
   Trash2,
 } from "lucide-react";
-
-export interface SheetTask {
-  id: string;
-  title: string;
-  problemUrl: string;
-  platform: string;
-  rating?: number | null;
-}
 
 export interface SheetRecord {
   id: string;
@@ -80,31 +74,31 @@ export function AdminSheetsManager({ initialSheets, squadOptions }: AdminSheetsM
   return (
     <div className="space-y-3 font-sans">
       {/* Top Header Bar */}
-      <div className="flex items-center justify-between gap-2 py-1">
-        <div className="flex items-center gap-2">
-          <FileSpreadsheet className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+      <SectionHeader
+        title={
+          <>
+            <FileSpreadsheet className="h-4 w-4 text-purple-600 dark:text-purple-400" />
             Curriculum Sheets ({sheets.length})
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <CreateSheetForm visibility="GLOBAL" triggerLabel="+ Global Sheet" />
-          <CreateSheetForm
-            visibility="SQUAD"
-            squadOptions={squadOptions}
-            triggerLabel="+ Group Sheet"
-          />
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <CreateSheetForm visibility="GLOBAL" triggerLabel="+ Global Sheet" />
+            <CreateSheetForm
+              visibility="SQUAD"
+              squadOptions={squadOptions}
+              triggerLabel="+ Group Sheet"
+            />
+          </div>
+        }
+      />
 
       {/* Sheets Listing */}
       {sheets.length === 0 ? (
-        <Card className="p-6 text-center bg-white dark:bg-zinc-900 border-dashed border-gray-300 dark:border-zinc-800">
-          <FileSpreadsheet className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-          <p className="text-xs text-muted-foreground mb-3">No curriculum sheets created yet.</p>
+        <div className="rounded-lg border border-dashed border-gray-300 bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900">
+          <EmptyState icon={FileSpreadsheet} title="No curriculum sheets created yet." className="p-0" />
           <CreateSheetForm visibility="GLOBAL" triggerLabel="+ Create Global Sheet" />
-        </Card>
+        </div>
       ) : (
         <div className="space-y-2">
           {sheets.map((sheet) => {
@@ -140,14 +134,16 @@ export function AdminSheetsManager({ initialSheets, squadOptions }: AdminSheetsM
 
                   <div className="flex items-center gap-3 text-xs shrink-0 font-mono text-gray-500">
                     <span>{taskCount} problems</span>
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="icon"
                       onClick={(e) => handleDeleteSheet(sheet.id, sheet.title, e)}
                       disabled={deletingId === sheet.id}
                       title="Delete Sheet"
-                      className="p-1 text-gray-400 hover:text-red-600 transition-colors cursor-pointer"
+                      className="h-7 w-7 text-gray-400 hover:bg-transparent hover:text-red-600 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
                     {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                   </div>
                 </div>
@@ -156,9 +152,10 @@ export function AdminSheetsManager({ initialSheets, squadOptions }: AdminSheetsM
                 {isExpanded && (
                   <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
                     {taskCount === 0 ? (
-                      <p className="text-xs text-muted-foreground italic py-1">
-                        No problems assigned to this sheet yet.
-                      </p>
+                      <EmptyState
+                        title="No problems assigned to this sheet yet."
+                        className="p-1 text-left italic"
+                      />
                     ) : (
                       <div className="grid gap-1.5">
                         {sheet.tasks?.map((task, idx) => (

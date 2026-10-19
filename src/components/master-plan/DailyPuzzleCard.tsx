@@ -14,17 +14,15 @@ import { getTimeUntilUtc3Midnight } from "@/lib/server-time";
 import {
   Sparkles,
   Clock,
-  CheckCircle2,
-  AlertCircle,
-  HelpCircle,
-  Code2,
   Zap,
   Check,
   ShieldAlert,
-  ExternalLink,
   Settings,
-  Radio,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { StatusPill, type PillColor } from "@/components/data-display/status-pill";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { EmptyState } from "@/components/feedback/empty-state";
 
 interface DailyPuzzleCardProps {
   onSolvePuzzle?: (puzzleId: string, xpAmount: number, puzzleTitle: string) => void;
@@ -62,10 +60,19 @@ export function DailyPuzzleCard({
   const [reveal, setReveal] = useState<{ correctAnswer?: string; explanation?: string }>({});
 
   if (!puzzle) {
+    if (isRealtimeSyncing) {
+      return (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-sm text-muted-foreground">
+          {"Loading today&apos;s puzzle..."}
+        </div>
+      );
+    }
     return (
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-sm text-muted-foreground">
-        {isRealtimeSyncing ? "Loading today&apos;s puzzle..." : "No daily puzzle has been published yet."}
-      </div>
+      <EmptyState
+        icon={Sparkles}
+        title="No daily puzzle has been published yet."
+        className="rounded-xl border border-slate-200 dark:border-slate-800 text-sm"
+      />
     );
   }
 
@@ -122,11 +129,11 @@ export function DailyPuzzleCard({
     }
   };
 
-  const categoryLabels: Record<string, { label: string; color: string }> = {
-    BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "text-red-600 bg-red-500/10 border-red-500/20" },
-    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "text-blue-600 bg-blue-500/10 border-blue-500/20" },
-    CODE_TRACING: { label: "Code Tracing (تتبع المخرجات)", color: "text-amber-600 bg-amber-500/10 border-amber-500/20" },
-    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "text-purple-600 bg-purple-500/10 border-purple-500/20" },
+  const categoryPills: Record<string, { label: string; color: PillColor }> = {
+    BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "red" },
+    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "blue" },
+    CODE_TRACING: { label: "Code Tracing (تتبع المخرجات)", color: "amber" },
+    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "purple" },
   };
 
   return (
@@ -171,9 +178,9 @@ export function DailyPuzzleCard({
               <strong className="text-gray-800 dark:text-gray-200">{utc3TimeRemaining}</strong>
             </div>
 
-            <span className="font-extrabold text-green-600 dark:text-green-400 bg-green-500/10 px-2 py-0.5 rounded border border-green-500/20">
+            <StatusPill tone="translucent" color="green" className="rounded px-2 py-0.5 text-xs font-extrabold">
               +{puzzle.xpReward} XP
-            </span>
+            </StatusPill>
           </div>
         </div>
 
@@ -181,13 +188,13 @@ export function DailyPuzzleCard({
         <div className="p-4 space-y-4 text-xs">
           {/* Category Pill */}
           <div className="flex items-center gap-2">
-            <span
-              className={`text-[10px] font-bold font-mono px-2 py-0.5 rounded border ${
-                categoryLabels[puzzle.category]?.color || "text-blue-600 bg-blue-500/10 border-blue-500/20"
-              }`}
+            <StatusPill
+              tone="translucent"
+              color={categoryPills[puzzle.category]?.color || "blue"}
+              className="rounded px-2 py-0.5"
             >
-              {categoryLabels[puzzle.category]?.label || puzzle.category}
-            </span>
+              {categoryPills[puzzle.category]?.label || puzzle.category}
+            </StatusPill>
             <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
             </h4>
@@ -254,27 +261,29 @@ export function DailyPuzzleCard({
 
           {/* Feedback & Explanation Box */}
           {feedback === "correct" && (
-            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded space-y-1.5 text-xs text-emerald-900 dark:text-emerald-300">
-              <div className="font-bold flex items-center gap-1.5 text-sm">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>{apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}</span>
+            <AlertBanner
+              variant="success"
+              className="rounded font-sans text-emerald-900 dark:text-emerald-300"
+            >
+              <div className="font-bold text-sm">
+                {apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}
               </div>
-              <p className="text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
+              <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
                 <strong>Explanation:</strong> {reveal.explanation ?? puzzle.explanation}
               </p>
-            </div>
+            </AlertBanner>
           )}
 
           {feedback === "incorrect" && (
-            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 rounded space-y-1 text-xs text-red-900 dark:text-red-300">
-              <div className="font-bold flex items-center gap-1.5">
-                <AlertCircle className="w-4 h-4 text-red-600" />
-                <span>Incorrect Answer</span>
-              </div>
-              <p className="text-[11px]">
+            <AlertBanner
+              variant="error"
+              className="rounded font-sans text-red-900 dark:text-red-300"
+            >
+              <div className="font-bold">Incorrect Answer</div>
+              <p className="mt-1 text-[11px]">
                 {apiFeedback || "Review the code or asymptotic calculation carefully and try again."}
               </p>
-            </div>
+            </AlertBanner>
           )}
 
           {/* Already Solved State */}
@@ -312,14 +321,15 @@ export function DailyPuzzleCard({
                 <span>Edit in Community Settings »</span>
               </Link>
             ) : (
-              <button
+              <Button
                 onClick={handleSubmitAnswer}
                 disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
-                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
+                variant="primaryBlue"
+                className="rounded px-5 py-2 font-bold text-xs shadow-xs cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 fill-current" />
                 <span>{isSubmitting ? "Verifying..." : "Submit Answer »"}</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>

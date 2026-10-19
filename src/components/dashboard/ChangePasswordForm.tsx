@@ -5,7 +5,9 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { AlertBanner } from "@/components/feedback/alert-banner";
 import { KeyRound } from "lucide-react";
 
 export function ChangePasswordForm() {
@@ -51,9 +53,8 @@ export function ChangePasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="current-password">Current password</Label>
+    <Form onSubmit={handleSubmit} className="space-y-4">
+      <FormField label="Current password" htmlFor="current-password">
         <Input
           id="current-password"
           type="password"
@@ -61,9 +62,8 @@ export function ChangePasswordForm() {
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
         />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="new-password">New password</Label>
+      </FormField>
+      <FormField label="New password" htmlFor="new-password">
         <Input
           id="new-password"
           type="password"
@@ -72,9 +72,8 @@ export function ChangePasswordForm() {
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
         />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="confirm-password">Confirm new password</Label>
+      </FormField>
+      <FormField label="Confirm new password" htmlFor="confirm-password">
         <Input
           id="confirm-password"
           type="password"
@@ -83,23 +82,22 @@ export function ChangePasswordForm() {
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
-      </div>
+      </FormField>
       <AnimatePresence>
         {(error || success) && (
-          <motion.p
+          <motion.div
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className={`text-sm ${error ? "text-destructive" : "text-green-600"}`}
           >
-            {error ?? success}
-          </motion.p>
+            <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
+          </motion.div>
         )}
       </AnimatePresence>
       <Button type="submit" disabled={loading}>
         <KeyRound className="mr-2 h-4 w-4" />
         {loading ? "Changing..." : "Change password"}
       </Button>
-    </form>
+    </Form>
   );
 }

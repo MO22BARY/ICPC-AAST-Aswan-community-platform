@@ -4,18 +4,17 @@
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
-import { CodeforcesNavbar, NavTab } from "./CodeforcesNavbar";
+import { type NavTab } from "@/types";
 import { CodeforcesSidebar } from "./CodeforcesSidebar";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
-import { CodeforcesFooter } from "./CodeforcesFooter";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { CfPage } from "@/components/layout/cf-page";
+import { CfTwoColumn } from "@/components/layout/cf-two-column";
 
 export function CodeforcesApp() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<NavTab>("HOME");
   const [searchQuery, setSearchQuery] = useState("");
-  const { theme } = useCFTheme();
 
   // Support ?tab=scoreboard, ?tab=attendance, etc. in URL
   useEffect(() => {
@@ -77,44 +76,22 @@ export function CodeforcesApp() {
   };
 
   return (
-    <div
-      className={`min-h-screen flex flex-col font-sans transition-colors duration-300 ease-in-out ${
-        theme === "classic"
-          ? "bg-[#f5f5f5] text-[#222222]"
-          : "bg-[#0d0e12] text-zinc-100"
-      }`}
+    <CfPage
+      activeTab={activeTab}
+      onTabChange={handleTabChange}
+      searchQuery={searchQuery}
+      onSearchChange={setSearchQuery}
     >
-      {/* Codeforces Header Navigation */}
-      <CodeforcesNavbar
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
+      <CfTwoColumn
+        main={
+          <CodeforcesMainStream
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            searchQuery={searchQuery}
+          />
+        }
+        sidebar={<CodeforcesSidebar onNavigateTab={handleTabChange} />}
       />
-
-      {/* Main 2-Column Codeforces Container */}
-      <main className="flex-1 max-w-[1240px] w-full mx-auto px-3 sm:px-4 py-4 sm:py-6">
-        <div className="flex flex-col lg:flex-row gap-5">
-          {/* Left / Center Stream (approx 75% width on desktop) */}
-          <section className="flex-1 min-w-0">
-            <CodeforcesMainStream
-              activeTab={activeTab}
-              onTabChange={handleTabChange}
-              searchQuery={searchQuery}
-            />
-          </section>
-
-          {/* Right Sidebar (.roundbox widgets, approx 25% width on desktop) */}
-          <aside className="w-full lg:w-[280px] xl:w-[310px] shrink-0">
-            <CodeforcesSidebar
-              onNavigateTab={handleTabChange}
-            />
-          </aside>
-        </div>
-      </main>
-
-      {/* Codeforces Authentic Footer */}
-      <CodeforcesFooter />
-    </div>
+    </CfPage>
   );
 }

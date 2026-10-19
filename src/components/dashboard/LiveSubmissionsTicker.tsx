@@ -1,8 +1,9 @@
+// src/components/dashboard/LiveSubmissionsTicker.tsx (container: polls /api/submissions)
 "use client";
 
 import React, { useState, useEffect } from "react";
 import { CheckCircle2, Clock, Terminal, Trophy, Flame } from "lucide-react";
-import { BorderBeam } from "./border-beam";
+import { BorderBeam } from "@/components/ui/border-beam";
 
 interface LiveSubmission {
   id: string;

@@ -5,9 +5,11 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { AttendanceTrainee, InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
+import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
+import { type AttendanceTrainee } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/data-display/status-pill";
 import { ArrowLeft, Globe, Settings, Users } from "lucide-react";
 import { getServerTimeDate, SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 
@@ -122,9 +124,9 @@ export default async function AdminAttendancePage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-zinc-800 pb-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono uppercase bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800">
+            <StatusPill color="emerald" uppercase className="dark:border-emerald-800">
               Admin Panel
-            </span>
+            </StatusPill>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
               Attendance &amp; Participation Manager
             </h1>

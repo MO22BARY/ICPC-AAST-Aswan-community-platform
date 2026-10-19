@@ -4,9 +4,16 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import {
   Dialog,
@@ -21,19 +28,20 @@ import {
   KeyRound,
   Copy,
   Check,
-  Search,
   Shield,
   ShieldAlert,
   GraduationCap,
-  Users,
-  CheckCircle2,
-  X,
-  UserCheck,
   AlertCircle,
   Loader2,
   ArrowUpDown,
   Building2,
 } from "lucide-react";
+import { SearchInput } from "@/components/forms/search-input";
+import { SegmentedToggle } from "@/components/forms/segmented-toggle";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Spinner } from "@/components/feedback/spinner";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
 
 export interface UserRow {
   id: string;
@@ -52,6 +60,8 @@ export interface SquadOption {
   description?: string | null;
   memberCount?: number;
 }
+
+type QuickFilterValue = "all" | "trainees" | "admins" | "unassigned" | "none";
 
 interface UsersTableProps {
   initialUsers: UserRow[];
@@ -237,118 +247,121 @@ export function UsersTable({
     });
   }, [users, search, roleFilter, groupFilter]);
 
+  // Composite value for the quick-filter pill strip: mirrors the exact
+  // active-state conditions the four standalone pill buttons used before.
+  const quickFilter: QuickFilterValue =
+    groupFilter === "unassigned"
+      ? "unassigned"
+      : roleFilter === "TRAINEE" && groupFilter === "all"
+        ? "trainees"
+        : roleFilter === "ADMIN" && groupFilter === "all"
+          ? "admins"
+          : roleFilter === "all" && groupFilter === "all"
+            ? "all"
+            : "none";
+
   return (
     <div className="space-y-4 font-sans">
       {/* Feedback Banner */}
       {feedbackMessage && (
-        <div className="flex items-center justify-between p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs font-mono animate-in fade-in duration-200">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{feedbackMessage}</span>
-          </div>
-          <button
-            onClick={() => setFeedbackMessage(null)}
-            className="text-emerald-600 hover:text-emerald-900 cursor-pointer"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <AlertBanner variant="success" onDismiss={() => setFeedbackMessage(null)} className="animate-in fade-in duration-200">
+          {feedbackMessage}
+        </AlertBanner>
       )}
 
       {/* Quick Filter Pill Buttons */}
-      <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-        <button
-          onClick={() => {
-            setRoleFilter("all");
-            setGroupFilter("all");
-          }}
-          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-            roleFilter === "all" && groupFilter === "all"
-              ? "bg-primary text-primary-foreground border-primary font-bold shadow-xs"
-              : "bg-card hover:bg-muted text-muted-foreground border-border"
-          }`}
-        >
-          <span>All Members</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
-            {metrics.total}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            setRoleFilter("TRAINEE");
-            setGroupFilter("all");
-          }}
-          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-            roleFilter === "TRAINEE" && groupFilter === "all"
-              ? "bg-emerald-600 text-white border-emerald-600 font-bold shadow-xs"
-              : "bg-card hover:bg-muted text-muted-foreground border-border"
-          }`}
-        >
-          <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Trainees</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
-            {metrics.trainees}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            setRoleFilter("ADMIN");
-            setGroupFilter("all");
-          }}
-          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-            roleFilter === "ADMIN" && groupFilter === "all"
-              ? "bg-purple-600 text-white border-purple-600 font-bold shadow-xs"
-              : "bg-card hover:bg-muted text-muted-foreground border-border"
-          }`}
-        >
-          <Shield className="w-3.5 h-3.5 text-purple-400" />
-          <span>Admins</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
-            {metrics.admins}
-          </span>
-        </button>
-
-        <button
-          onClick={() => {
-            setRoleFilter("all");
-            setGroupFilter("unassigned");
-          }}
-          className={`px-3 py-1.5 rounded-md border transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center gap-1.5 ${
-            groupFilter === "unassigned"
-              ? "bg-amber-600 text-white border-amber-600 font-bold shadow-xs"
-              : "bg-card hover:bg-muted text-muted-foreground border-border"
-          }`}
-        >
-          <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-          <span>Unassigned</span>
-          <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
-            {metrics.unassigned}
-          </span>
-        </button>
-      </div>
+      <SegmentedToggle<QuickFilterValue>
+        ariaLabel="Quick member filters"
+        tone="outlined"
+        inactiveClassName="border-border bg-card text-muted-foreground hover:bg-muted"
+        pillClassName="rounded-md border px-3 py-1.5 font-normal transition-[color,background-color,border-color,box-shadow,transform]"
+        className="gap-2 font-mono"
+        value={quickFilter}
+        onChange={(value) => {
+          switch (value) {
+            case "all":
+              setRoleFilter("all");
+              setGroupFilter("all");
+              break;
+            case "trainees":
+              setRoleFilter("TRAINEE");
+              setGroupFilter("all");
+              break;
+            case "admins":
+              setRoleFilter("ADMIN");
+              setGroupFilter("all");
+              break;
+            case "unassigned":
+              setRoleFilter("all");
+              setGroupFilter("unassigned");
+              break;
+            case "none":
+              break;
+          }
+        }}
+        options={[
+          {
+            value: "all",
+            activeClassName: "bg-primary text-primary-foreground border-primary font-bold shadow-xs",
+            label: (
+              <>
+                <span>All Members</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
+                  {metrics.total}
+                </span>
+              </>
+            ),
+          },
+          {
+            value: "trainees",
+            activeClassName: "bg-emerald-600 text-white border-emerald-600 font-bold shadow-xs",
+            icon: <GraduationCap className="w-3.5 h-3.5 text-emerald-500" />,
+            label: (
+              <>
+                <span>Trainees</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
+                  {metrics.trainees}
+                </span>
+              </>
+            ),
+          },
+          {
+            value: "admins",
+            activeClassName: "bg-purple-600 text-white border-purple-600 font-bold shadow-xs",
+            icon: <Shield className="w-3.5 h-3.5 text-purple-400" />,
+            label: (
+              <>
+                <span>Admins</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
+                  {metrics.admins}
+                </span>
+              </>
+            ),
+          },
+          {
+            value: "unassigned",
+            activeClassName: "bg-amber-600 text-white border-amber-600 font-bold shadow-xs",
+            icon: <AlertCircle className="w-3.5 h-3.5 text-amber-500" />,
+            label: (
+              <>
+                <span>Unassigned</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-black/10 dark:bg-white/10 font-bold">
+                  {metrics.unassigned}
+                </span>
+              </>
+            ),
+          },
+        ]}
+      />
 
       {/* Search and Filters Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card border rounded-lg p-3 shadow-xs">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search by name, email, or handle..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full text-xs pl-9 pr-7 py-1.5 rounded-md border bg-background text-foreground placeholder:text-muted-foreground focus:outline-hidden focus:ring-1 focus:ring-primary"
-          />
-          {search && (
-            <button
-              onClick={() => setSearch("")}
-              className="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
+        <SearchInput
+          value={search}
+          onChange={setSearch}
+          placeholder="Search by name, email, or handle..."
+          className="flex-1 max-w-sm"
+        />
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           {/* Role Filter */}
@@ -394,25 +407,25 @@ export function UsersTable({
       {/* Main Users & Assignments Table */}
       <Card className="shadow-xs">
         <CardContent className="overflow-x-auto p-0">
-          <table className="w-full min-w-[780px] text-sm">
-            <thead className="border-b bg-muted/40 text-xs font-semibold text-muted-foreground">
-              <tr>
-                <th className="p-3.5 text-left">Member &amp; Codeforces Handle</th>
-                <th className="p-3.5 text-left w-36">Role</th>
-                <th className="p-3.5 text-left w-64">Training Group &amp; Lab</th>
-                <th className="p-3.5 text-right w-44">Quick Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y text-xs">
+          <Table className="min-w-[780px] text-sm">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="p-3.5">Member &amp; Codeforces Handle</TableHead>
+                <TableHead className="w-36 p-3.5">Role</TableHead>
+                <TableHead className="w-64 p-3.5">Training Group &amp; Lab</TableHead>
+                <TableHead className="w-44 p-3.5 text-right">Quick Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="text-xs">
               {filteredUsers.map((user) => {
                 const isSaving = savingId === user.id;
                 const room = null;
                 const cfDisplay = user.cfHandle || user.email.split("@")[0];
 
                 return (
-                  <tr key={user.id} className="hover:bg-muted/30 transition-colors">
+                  <TableRow key={user.id}>
                     {/* Member Details */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="flex items-center gap-3">
                         <Avatar className="h-8 w-8 border">
                           <AvatarFallback className="text-xs font-bold font-mono">
@@ -422,35 +435,35 @@ export function UsersTable({
                         <div className="space-y-0.5">
                           <div className="flex items-center gap-2">
                             <p className="font-bold text-foreground text-xs">{user.name}</p>
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60 font-semibold">
+                            <StatusPill color="blue" className="rounded px-1.5 py-0.2 font-semibold">
                               <span>CF:</span>
                               <span className="font-bold">{cfDisplay}</span>
-                            </span>
+                            </StatusPill>
                           </div>
                           <p className="text-[11px] text-muted-foreground font-mono">{user.email}</p>
                         </div>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Role Badge & Quick Toggle */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="flex items-center gap-2">
                         {user.role === Role.ADMIN ? (
-                          <Badge
-                            variant="secondary"
-                            className="bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-purple-300 font-mono text-[11px] font-bold border border-purple-300/40 flex items-center gap-1"
+                          <StatusPill
+                            color="purple"
+                            className="text-[11px]"
+                            icon={<Shield className="h-3 w-3 text-purple-600 dark:text-purple-400" />}
                           >
-                            <Shield className="w-3 h-3 text-purple-600 dark:text-purple-400" />
                             Admin
-                          </Badge>
+                          </StatusPill>
                         ) : (
-                          <Badge
-                            variant="secondary"
-                            className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 font-mono text-[11px] font-bold border border-emerald-300/40 flex items-center gap-1"
+                          <StatusPill
+                            color="emerald"
+                            className="text-[11px]"
+                            icon={<GraduationCap className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
                           >
-                            <GraduationCap className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
                             Trainee
-                          </Badge>
+                          </StatusPill>
                         )}
 
                         <Button
@@ -464,10 +477,10 @@ export function UsersTable({
                           <ArrowUpDown className="w-3 h-3" />
                         </Button>
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Assigned Training Group & Lab Room */}
-                    <td className="p-3.5">
+                    <TableCell className="p-3.5">
                       <div className="space-y-1">
                         <Select
                           value={user.squadId ?? "unassigned"}
@@ -509,16 +522,15 @@ export function UsersTable({
                         )}
 
                         {isSaving && (
-                          <span className="text-[10px] text-sky-500 font-mono flex items-center gap-1">
-                            <Loader2 className="w-3 h-3 animate-spin" />
-                            Saving...
+                          <span className="flex items-center gap-1 font-mono text-[10px] text-sky-500">
+                            <Spinner label="Saving..." className="h-3 w-3" />
                           </span>
                         )}
                       </div>
-                    </td>
+                    </TableCell>
 
                     {/* Straightforward Action Buttons */}
-                    <td className="p-3.5 text-right">
+                    <TableCell className="p-3.5 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <Button
                           variant="outline"
@@ -531,20 +543,18 @@ export function UsersTable({
                           <span>Reset PW</span>
                         </Button>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
 
               {filteredUsers.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="p-8 text-center text-xs text-muted-foreground">
-                    No community members found matching the search and filter criteria.
-                  </td>
-                </tr>
+                <TableEmptyRow colSpan={4}>
+                  No community members found matching the search and filter criteria.
+                </TableEmptyRow>
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
 

@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { AlertBanner } from "@/components/feedback/alert-banner";
 import { cfRatingToRank, cn } from "@/lib/utils";
 import { Link2, Unlink, CheckCircle2, RefreshCw } from "lucide-react";
 
@@ -142,14 +144,13 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
         </div>
         <AnimatePresence>
           {(error || success) && (
-            <motion.p
+            <motion.div
               initial={{ opacity: 0, y: -4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className={`text-sm ${error ? "text-destructive" : "text-green-600"}`}
             >
-              {error ?? success}
-            </motion.p>
+              <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
+            </motion.div>
           )}
         </AnimatePresence>
       </div>
@@ -157,9 +158,12 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
   }
 
   return (
-    <form onSubmit={handleLink} className="space-y-4">
-      <div className="space-y-1.5">
-        <Label htmlFor="cf-handle">Codeforces handle</Label>
+    <Form onSubmit={handleLink} className="space-y-4">
+      <FormField
+        label="Codeforces handle"
+        htmlFor="cf-handle"
+        hint="We&apos;ll verify this handle exists on Codeforces before linking it."
+      >
         <Input
           id="cf-handle"
           required
@@ -168,26 +172,22 @@ export function HandleLinkForm({ initialHandle }: { initialHandle: LinkedHandle 
           onChange={(e) => setInput(e.target.value)}
           placeholder="e.g. tourist"
         />
-        <p className="text-xs text-muted-foreground">
-          We&apos;ll verify this handle exists on Codeforces before linking it.
-        </p>
-      </div>
+      </FormField>
       <AnimatePresence>
         {(error || success) && (
-          <motion.p
+          <motion.div
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className={`text-sm ${error ? "text-destructive" : "text-green-600"}`}
           >
-            {error ?? success}
-          </motion.p>
+            <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
+          </motion.div>
         )}
       </AnimatePresence>
       <Button type="submit" disabled={loading}>
         <Link2 className="mr-2 h-4 w-4" />
         {loading ? "Verifying..." : "Link handle"}
       </Button>
-    </form>
+    </Form>
   );
 }

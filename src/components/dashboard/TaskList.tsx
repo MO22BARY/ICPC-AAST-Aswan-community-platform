@@ -4,14 +4,16 @@
 import { motion } from "framer-motion";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { EmptyState } from "@/components/feedback/empty-state";
 import { CheckCircle2, Circle, ExternalLink, RefreshCw } from "lucide-react";
 import type { WorkspaceSheet } from "@/context/WorkspaceContext";
 import { cn } from "@/lib/utils";
 
 export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onToggle?: (taskId: string, sheetId: string) => void }) {
   if (sheets.length === 0) {
-    return <p className="text-sm text-muted-foreground">No sheets available yet.</p>;
+    return <EmptyState title="No sheets available yet." className="p-4 text-left font-normal" />;
   }
 
   return (
@@ -78,16 +80,22 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
                         </Badge>
                       )}
                     </motion.button>
-                    <a
-                      href={task.problemUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      aria-label={`Open ${task.title}`}
-                      className="mr-3 shrink-0 rounded-sm p-1 text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="icon"
+                      className="mr-3 h-7 w-7 shrink-0 rounded-sm text-muted-foreground hover:bg-transparent hover:text-primary"
                     >
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
+                      <a
+                        href={task.problemUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        aria-label={`Open ${task.title}`}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    </Button>
                   </motion.div>
                 );
               })}

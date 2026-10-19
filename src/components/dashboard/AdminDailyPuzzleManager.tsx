@@ -11,17 +11,22 @@ import {
 } from "@/lib/daily-puzzle-store";
 import {
   Sparkles,
-  CheckCircle2,
-  Clock,
-  Code2,
-  Zap,
   Edit2,
   Check,
-  BookOpen,
   HelpCircle,
-  Eye,
-  Radio,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { Spinner } from "@/components/feedback/spinner";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { SectionHeader } from "@/components/layout/section-header";
+import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export function AdminDailyPuzzleManager() {
   const router = useRouter();
@@ -125,225 +130,198 @@ export function AdminDailyPuzzleManager() {
   return (
     <div className="space-y-4 font-sans text-xs">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 py-1 border-b border-gray-200 dark:border-zinc-800 pb-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+      <SectionHeader
+        className="flex-col items-start gap-2 border-b border-gray-200 pb-3 sm:flex-row sm:items-center dark:border-zinc-800"
+        title={
+          <span className="flex flex-col gap-1">
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-500" />
               Daily Puzzle Management (لغز اليوم)
-            </h2>
-          </div>
-          <p className="text-[11px] text-gray-500 mt-0.5">
-            Configure today&apos;s daily challenge. Trainees can play and submit answers to earn +15 XP; admins configure and test it here.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {!isEditing ? (
-            <button
-              onClick={handleOpenEdit}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              <span>{puzzle ? "Edit Today&apos;s Puzzle" : "Publish Today&apos;s Puzzle"}</span>
-            </button>
+            </span>
+            <span className="text-[11px] font-normal text-gray-500">
+              Configure today&apos;s daily challenge. Trainees can play and submit answers to earn +15 XP; admins configure and test it here.
+            </span>
+          </span>
+        }
+        actions={
+          !isEditing ? (
+            <Button variant="primaryBlue" size="sm" onClick={handleOpenEdit}>
+              <Edit2 className="h-3.5 w-3.5" />
+              {puzzle ? "Edit Today's Puzzle" : "Publish Today's Puzzle"}
+            </Button>
           ) : (
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setIsEditing(false)}
-              className="px-3 py-1.5 text-xs rounded-md border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300"
+              className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
             >
               Cancel
-            </button>
-          )}
+            </Button>
+          )
+        }
+      />
 
-        </div>
-      </div>
+      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
 
-      {feedback && (
-        <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-mono">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
-
-      {!puzzle && (
-        <div className="rounded-md border border-gray-200 dark:border-zinc-800 p-4 text-muted-foreground">
-          {isRealtimeSyncing ? "Loading today&apos;s puzzle..." : "No daily puzzle has been published yet."}
-        </div>
-      )}
+      {!puzzle &&
+        (isRealtimeSyncing ? (
+          <div className="rounded-md border border-gray-200 p-4 text-muted-foreground dark:border-zinc-800">
+            <Spinner label="Loading today's puzzle..." />
+          </div>
+        ) : (
+          <EmptyState
+            icon={HelpCircle}
+            title="No daily puzzle has been published yet."
+            className="rounded-md border border-gray-200 dark:border-zinc-800"
+          />
+        ))}
 
       {/* Edit Form */}
       {isEditing ? (
-        <form
-          onSubmit={handleSavePuzzle}
-          className="p-4 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-zinc-900 shadow-xs space-y-3"
+        <EditorPanel
+          title="Edit Today's Challenge Parameters"
+          accent="amber"
+          onClose={() => setIsEditing(false)}
         >
-          <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
-            <span className="font-bold text-xs text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-amber-500" />
-              <span>Edit Today&apos;s Challenge Parameters</span>
-            </span>
-            <span className="text-[10px] font-mono text-gray-400">
-              {puzzle ? `Date: ${puzzle.date}` : "Date: Server today"}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Puzzle Title
-              </label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. Bug Hunt: Integer Overflow in Binary Search"
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-bold"
-              />
+          <Form onSubmit={handleSavePuzzle} className="space-y-3 text-xs">
+            <div className="flex items-center justify-end border-b border-gray-100 pb-1 dark:border-zinc-800">
+              <span className="text-[10px] font-mono text-gray-400">
+                {puzzle ? `Date: ${puzzle.date}` : "Date: Server today"}
+              </span>
             </div>
 
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Category
-              </label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value as any)}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-medium"
-              >
-                <option value="BUG_HUNT">Bug Hunt (رصد أخطاء الكود)</option>
-                <option value="TIME_COMPLEXITY">Time Complexity (حساب التعقيد)</option>
-                <option value="CODE_TRACING">Code Tracing (تتبع المخرجات)</option>
-                <option value="ALGORITHM_RIDDLE">Algorithm Riddle (فوازير خوارزمية)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-gray-700 dark:text-gray-300">
-              Question Statement
-            </label>
-            <textarea
-              required
-              rows={2}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="State the problem clearly..."
-              className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
-              <Code2 className="w-3.5 h-3.5 text-blue-600" />
-              <span>C++ Code Snippet (Optional)</span>
-            </label>
-            <textarea
-              rows={4}
-              value={codeSnippet}
-              onChange={(e) => setCodeSnippet(e.target.value)}
-              placeholder="int low = 0, high = 2e9; ..."
-              className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-950 font-mono text-[11px] text-gray-900 dark:text-gray-100"
-            />
-          </div>
-
-          {/* Multiple choice options */}
-          <div className="space-y-2 pt-1 border-t border-gray-100 dark:border-zinc-800">
-            <label className="font-bold text-gray-700 dark:text-gray-300 block">
-              Options (A, B, C, D):
-            </label>
-            {options.map((opt, idx) => (
-              <div key={idx} className="flex items-center gap-2">
-                <span className="font-mono font-bold text-gray-400 w-5">
-                  {String.fromCharCode(65 + idx)}.
-                </span>
-                <input
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Puzzle Title">
+                <Input
                   type="text"
                   required
-                  value={opt}
-                  onChange={(e) => handleOptionChange(idx, e.target.value)}
-                  placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                  className="flex-1 px-2.5 py-1 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 text-xs"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Bug Hunt: Integer Overflow in Binary Search"
+                  className="font-bold"
                 />
-                <button
-                  type="button"
-                  onClick={() => setCorrectAnswer(opt)}
-                  className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${
-                    correctAnswer === opt
-                      ? "bg-emerald-600 text-white"
-                      : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400 hover:bg-emerald-50"
-                  }`}
+              </FormField>
+
+              <FormField label="Category">
+                <Select
+                  value={category}
+                  onValueChange={(v) => setCategory(v as MasterDailyPuzzle["category"])}
                 >
-                  {correctAnswer === opt ? "✓ Correct Answer" : "Set Correct"}
-                </button>
-              </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                XP Reward Amount
-              </label>
-              <input
-                type="number"
-                min={10}
-                max={25}
-                value={xpReward}
-                onChange={(e) => setXpReward(Number(e.target.value))}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-mono"
-              />
+                  <SelectTrigger className="h-9 text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="BUG_HUNT">Bug Hunt (رصد أخطاء الكود)</SelectItem>
+                    <SelectItem value="TIME_COMPLEXITY">Time Complexity (حساب التعقيد)</SelectItem>
+                    <SelectItem value="CODE_TRACING">Code Tracing (تتبع المخرجات)</SelectItem>
+                    <SelectItem value="ALGORITHM_RIDDLE">Algorithm Riddle (فوازير خوارزمية)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FormField>
             </div>
 
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Explanation (Shown after solving)
-              </label>
-              <input
-                type="text"
+            <FormField label="Question Statement">
+              <Textarea
                 required
-                value={explanation}
-                onChange={(e) => setExplanation(e.target.value)}
-                placeholder="Explain the correct solution clearly..."
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
+                rows={2}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="State the problem clearly..."
               />
-            </div>
-          </div>
+            </FormField>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsEditing(false)}
-              className="px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300 text-xs"
+            <FormField label="C++ Code Snippet (Optional)">
+              <Textarea
+                rows={4}
+                value={codeSnippet}
+                onChange={(e) => setCodeSnippet(e.target.value)}
+                placeholder="int low = 0, high = 2e9; ..."
+                className="bg-gray-50 font-mono text-[11px] dark:bg-zinc-950"
+              />
+            </FormField>
+
+            {/* Multiple choice options */}
+            <FormField
+              label="Options (A, B, C, D):"
+              labelClassName="font-bold"
+              className="space-y-2 border-t border-gray-100 pt-1 dark:border-zinc-800"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs cursor-pointer"
-            >
-              Save Today&apos;s Puzzle
-            </button>
-          </div>
-        </form>
+              {options.map((opt, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <span className="w-5 font-mono font-bold text-gray-400">
+                    {String.fromCharCode(65 + idx)}.
+                  </span>
+                  <Input
+                    type="text"
+                    required
+                    value={opt}
+                    onChange={(e) => handleOptionChange(idx, e.target.value)}
+                    placeholder={`Option ${String.fromCharCode(65 + idx)}`}
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCorrectAnswer(opt)}
+                    className={`h-auto hover:bg-transparent px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                      correctAnswer === opt
+                        ? "bg-emerald-600 text-white"
+                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {correctAnswer === opt ? "✓ Correct Answer" : "Set Correct"}
+                  </Button>
+                </div>
+              ))}
+            </FormField>
+
+            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+              <FormField label="XP Reward Amount">
+                <Input
+                  type="number"
+                  min={10}
+                  max={25}
+                  value={xpReward}
+                  onChange={(e) => setXpReward(Number(e.target.value))}
+                  className="font-mono"
+                />
+              </FormField>
+
+              <FormField label="Explanation (Shown after solving)">
+                <Input
+                  type="text"
+                  required
+                  value={explanation}
+                  onChange={(e) => setExplanation(e.target.value)}
+                  placeholder="Explain the correct solution clearly..."
+                />
+              </FormField>
+            </div>
+
+            <EditorActions
+              onCancel={() => setIsEditing(false)}
+              submitLabel="Save Today's Puzzle"
+              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
+            />
+          </Form>
+        </EditorPanel>
       ) : (
         /* Preview Card */
         puzzle ? <div className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden space-y-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-gray-100 dark:border-zinc-800">
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60 font-mono text-[10px] font-bold">
-                {puzzle.category}
-              </span>
+              <StatusPill color="blue">{puzzle.category}</StatusPill>
               <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
                 {puzzle.title}
               </h3>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-mono text-[11px] font-extrabold">
+              <StatusPill color="emerald" className="text-[11px] font-extrabold">
                 +{puzzle.xpReward} XP Reward
-              </span>
+              </StatusPill>
               <span className="text-[11px] font-mono text-gray-500">
                 Target: Trainees only
               </span>
@@ -384,10 +362,14 @@ export function AdminDailyPuzzleManager() {
                   </div>
 
                   {isCorrect && (
-                    <span className="px-2 py-0.5 rounded bg-emerald-600 text-white font-mono text-[10px] font-bold shrink-0 flex items-center gap-1">
-                      <Check className="w-3 h-3 stroke-[3]" />
+                    <StatusPill
+                      tone="solid"
+                      color="emerald"
+                      icon={<Check className="h-3 w-3 stroke-[3]" />}
+                      className="shrink-0"
+                    >
                       <span>Correct Answer</span>
-                    </span>
+                    </StatusPill>
                   )}
                 </div>
               );

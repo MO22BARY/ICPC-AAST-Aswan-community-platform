@@ -3,6 +3,8 @@
 
 import React, { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
+import { StatCard } from "@/components/data-display/stat-card";
+import { type RecentSolveItem } from "@/types";
 import {
   Flame,
   Trophy,
@@ -12,15 +14,6 @@ import {
   Target,
   ArrowUpRight,
 } from "lucide-react";
-
-export interface RecentSolveItem {
-  id: string;
-  problemId?: string;
-  problemName?: string;
-  problemUrl?: string | null;
-  problemRating?: number | null;
-  solvedAt: string | Date;
-}
 
 interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
@@ -156,43 +149,49 @@ export function ConsistencyHeatmap({
   return (
     <div className="space-y-5 font-sans">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="group rounded-2xl border border-amber-200/70 bg-gradient-to-br from-white to-amber-50/70 p-4 shadow-sm dark:border-amber-900/40 dark:from-slate-900 dark:to-amber-950/20">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Current streak</span>
-            <Flame className="h-4 w-4 fill-amber-500 text-amber-500" />
-          </div>
-          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">
-            {stats.currentStreak}<span className="ml-1 text-sm font-bold text-slate-500">days</span>
-          </div>
-        </div>
+        <StatCard
+          variant="gradient"
+          accent="amber"
+          icon={Flame}
+          label="Current streak"
+          value={
+            <>
+              {stats.currentStreak}
+              <span className="ml-1 text-sm font-bold text-slate-500">days</span>
+            </>
+          }
+        />
 
-        <div className="group rounded-2xl border border-violet-200/70 bg-gradient-to-br from-white to-violet-50/70 p-4 shadow-sm dark:border-violet-900/40 dark:from-slate-900 dark:to-violet-950/20">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Best streak</span>
-            <Trophy className="h-4 w-4 text-violet-500" />
-          </div>
-          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">
-            {stats.longestStreak}<span className="ml-1 text-sm font-bold text-slate-500">days</span>
-          </div>
-        </div>
+        <StatCard
+          variant="gradient"
+          accent="violet"
+          icon={Trophy}
+          label="Best streak"
+          value={
+            <>
+              {stats.longestStreak}
+              <span className="ml-1 text-sm font-bold text-slate-500">days</span>
+            </>
+          }
+        />
 
-        <div className="group rounded-2xl border border-teal-200/70 bg-gradient-to-br from-white to-teal-50/70 p-4 shadow-sm dark:border-teal-900/40 dark:from-slate-900 dark:to-teal-950/20">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Solved</span>
-            <CheckCircle2 className="h-4 w-4 text-teal-500" />
-          </div>
-          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">{stats.totalSolves}</div>
-          <p className="mt-1 text-[11px] text-slate-500">in the last {weeks} weeks</p>
-        </div>
+        <StatCard
+          variant="gradient"
+          accent="teal"
+          icon={CheckCircle2}
+          label="Solved"
+          value={stats.totalSolves}
+          hint={`in the last ${weeks} weeks`}
+        />
 
-        <div className="group rounded-2xl border border-sky-200/70 bg-gradient-to-br from-white to-sky-50/70 p-4 shadow-sm dark:border-sky-900/40 dark:from-slate-900 dark:to-sky-950/20">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Active days</span>
-            <Target className="h-4 w-4 text-sky-500" />
-          </div>
-          <div className="font-mono text-2xl font-black text-slate-900 dark:text-white">{stats.activeDays}</div>
-          <p className="mt-1 text-[11px] text-slate-500">{stats.averagePerActiveDay} solves / active day</p>
-        </div>
+        <StatCard
+          variant="gradient"
+          accent="sky"
+          icon={Target}
+          label="Active days"
+          value={stats.activeDays}
+          hint={`${stats.averagePerActiveDay} solves / active day`}
+        />
       </div>
 
       <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">

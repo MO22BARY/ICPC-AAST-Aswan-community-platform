@@ -1,53 +1,44 @@
 // src/components/workspace/TaskModeToggle.tsx
 "use client";
 
-import { motion } from "framer-motion";
 import { useTaskMode } from "@/context/WorkspaceContext";
-import { cn } from "@/lib/utils";
 import { Globe2, Users } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /**
  * Animated Global <-> Squad task switch.
  * Purely a consumer of useTaskMode() — no local state, no API calls here.
+ * Segmented toggle rendered on the shared ui/tabs primitives; the Radix
+ * tablist/tab roles and aria-selected state are provided by TabsList/TabsTrigger.
  */
 export function TaskModeToggle() {
   const { mode, toggleTaskMode } = useTaskMode();
 
   return (
-    <div
-      role="tablist"
-      aria-label="Task source"
-      className="relative inline-flex w-fit rounded-full border bg-muted p-1"
+    <Tabs
+      value={mode}
+      onValueChange={(next) => next !== mode && toggleTaskMode()}
+      className="w-fit"
     >
-      <motion.div
-        className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-primary shadow"
-        animate={{ x: mode === "GLOBAL" ? 0 : "calc(100% + 4px)" }}
-        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-      />
-      <button
-        role="tab"
-        aria-selected={mode === "GLOBAL"}
-        onClick={() => mode !== "GLOBAL" && toggleTaskMode()}
-        className={cn(
-          "relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-          mode === "GLOBAL" ? "text-primary-foreground" : "text-muted-foreground"
-        )}
+      <TabsList
+        aria-label="Task source"
+        className="h-auto w-fit gap-1 rounded-full border bg-muted p-1"
       >
-        <Globe2 className="h-4 w-4 shrink-0" />
-        Global Roadmap
-      </button>
-      <button
-        role="tab"
-        aria-selected={mode === "SQUAD"}
-        onClick={() => mode !== "SQUAD" && toggleTaskMode()}
-        className={cn(
-          "relative z-10 flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-          mode === "SQUAD" ? "text-primary-foreground" : "text-muted-foreground"
-        )}
-      >
-        <Users className="h-4 w-4 shrink-0" />
-        Group Tasks
-      </button>
-    </div>
+        <TabsTrigger
+          value="GLOBAL"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
+        >
+          <Globe2 className="h-4 w-4 shrink-0" />
+          Global Roadmap
+        </TabsTrigger>
+        <TabsTrigger
+          value="SQUAD"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
+        >
+          <Users className="h-4 w-4 shrink-0" />
+          Group Tasks
+        </TabsTrigger>
+      </TabsList>
+    </Tabs>
   );
 }

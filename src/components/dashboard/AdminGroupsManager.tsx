@@ -8,17 +8,23 @@ import {
   Plus,
   UserPlus,
   Trash2,
-  CheckCircle2,
   X,
-  Building2,
   GraduationCap,
-  Sparkles,
-  AlertCircle,
-  Search,
   Edit2,
   Loader2,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { FormField } from "@/components/forms/form-field";
+import { Form } from "@/components/forms/form";
+import { ChoiceInput } from "@/components/forms/choice-input";
+import { SearchInput } from "@/components/forms/search-input";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { SectionHeader } from "@/components/layout/section-header";
+import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export interface SquadRecord {
   id: string;
@@ -293,207 +299,138 @@ export function AdminGroupsManager({
 
   return (
     <div className="space-y-4 font-sans">
-      {/* Top Header */}
-      <div className="flex items-center justify-between gap-2 py-1">
-        <div className="flex items-center gap-2">
-          <Users className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-            Training Groups &amp; Cohorts ({squads.length})
-          </h2>
-        </div>
+      <SectionHeader
+        icon={Users}
+        title={`Training Groups & Cohorts (${squads.length})`}
+        actions={
+          !isCreatingGroup && (
+            <Button
+              variant="primaryBlue"
+              size="sm"
+              onClick={() => setIsCreatingGroup(true)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Create Group</span>
+            </Button>
+          )
+        }
+      />
 
-        {!isCreatingGroup && (
-          <button
-            onClick={() => setIsCreatingGroup(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-md bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Create Group</span>
-          </button>
-        )}
-      </div>
-
-      {feedback && (
-        <div className="p-3 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2 font-mono">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{feedback}</span>
-        </div>
-      )}
+      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
 
       {/* Create Group Form */}
       {isCreatingGroup && (
-        <form
-          onSubmit={handleCreateGroup}
-          className="p-4 rounded-lg border border-blue-300 dark:border-blue-800 bg-white dark:bg-zinc-900 shadow-xs space-y-3"
+        <EditorPanel
+          title="Create New Training Group"
+          accent="blue"
+          onClose={() => setIsCreatingGroup(false)}
         >
-          <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
-            <span className="font-bold text-xs text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-              <Users className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-              <span>Create New Training Group</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsCreatingGroup(false)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <Form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Group Name">
+                <Input
+                  type="text"
+                  required
+                  placeholder="e.g. Beginners (Level 0), Dynamic Programming Squad"
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  className="font-medium"
+                />
+              </FormField>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Group Name
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. Beginners (Level 0), Dynamic Programming Squad"
-                value={newGroupName}
-                onChange={(e) => setNewGroupName(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-medium"
-              />
+              <FormField label="Curriculum Focus / Description">
+                <Input
+                  type="text"
+                  placeholder="e.g. Fundamentals of C++, basic loops and math"
+                  value={newGroupDescription}
+                  onChange={(e) => setNewGroupDescription(e.target.value)}
+                />
+              </FormField>
             </div>
 
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Curriculum Focus / Description
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Fundamentals of C++, basic loops and math"
-                value={newGroupDescription}
-                onChange={(e) => setNewGroupDescription(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setIsCreatingGroup(false)}
-              className="px-3 py-1 rounded border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300 text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-3.5 py-1.5 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
-            >
-              Save Group
-            </button>
-          </div>
-        </form>
+            <EditorActions
+              onCancel={() => setIsCreatingGroup(false)}
+              submitLabel="Save Group"
+              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
+            />
+          </Form>
+        </EditorPanel>
       )}
 
       {/* Edit Group Form */}
       {editingSquad && (
-        <form
-          onSubmit={handleSaveEdit}
-          className="p-4 rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-zinc-900 shadow-xs space-y-3"
+        <EditorPanel
+          title={`Edit Training Group: ${editingSquad.name}`}
+          accent="amber"
+          onClose={() => setEditingSquad(null)}
         >
-          <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
-            <span className="font-bold text-xs text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-              <Edit2 className="w-4 h-4 text-amber-500" />
-              <span>Edit Training Group: {editingSquad.name}</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setEditingSquad(null)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <Form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Group Name">
+                <Input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="font-bold"
+                />
+              </FormField>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Group Name
-              </label>
-              <input
-                type="text"
-                required
-                value={editName}
-                onChange={(e) => setEditName(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 font-bold"
-              />
+              <FormField label="Curriculum Focus / Description">
+                <Input
+                  type="text"
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                />
+              </FormField>
             </div>
 
-            <div className="space-y-1">
-              <label className="font-semibold text-gray-700 dark:text-gray-300">
-                Curriculum Focus / Description
-              </label>
-              <input
-                type="text"
-                value={editDescription}
-                onChange={(e) => setEditDescription(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
-              />
+            <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-2 dark:border-zinc-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditingSquad(null)}
+                className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSavingEdit}
+                className="cursor-pointer bg-amber-500 font-bold text-slate-950 hover:bg-amber-600"
+              >
+                {isSavingEdit ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <span>Save Changes</span>
+                )}
+              </Button>
             </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
-            <button
-              type="button"
-              onClick={() => setEditingSquad(null)}
-              className="px-3 py-1 rounded border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300 text-xs"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSavingEdit}
-              className="px-3.5 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {isSavingEdit ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <span>Save Changes</span>
-              )}
-            </button>
-          </div>
-        </form>
+          </Form>
+        </EditorPanel>
       )}
 
       {/* Modal: Add Trainee to Target Group */}
       {targetSquad && (
-        <div className="p-4 rounded-lg border-2 border-blue-500 bg-white dark:bg-zinc-900 shadow-md space-y-3">
-          <div className="flex items-center justify-between border-b pb-2 border-gray-200 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <UserPlus className="w-4 h-4 text-blue-600 dark:text-sky-400" />
-              <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
-                Add Trainee to &quot;{targetSquad.name}&quot;
-              </h3>
-            </div>
-            <button
-              onClick={() => setTargetSquad(null)}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+        <EditorPanel
+          title={`Add Trainee to "${targetSquad.name}"`}
+          accent="blue"
+          onClose={() => setTargetSquad(null)}
+        >
+          <SearchInput
+            value={traineeSearch}
+            onChange={setTraineeSearch}
+            placeholder="Search trainee by name, email, or handle..."
+          />
 
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-gray-400 absolute left-2.5 top-2.5 pointer-events-none" />
-            <input
-              type="text"
-              placeholder="Search trainee by name, email, or handle..."
-              value={traineeSearch}
-              onChange={(e) => setTraineeSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100"
-            />
-          </div>
-
-          <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 dark:divide-zinc-800 border rounded-md">
+          <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-md border dark:divide-zinc-800">
             {candidateTrainees.length === 0 ? (
-              <div className="p-4 text-center text-xs text-gray-400">
-                No eligible trainees found matching your search.
-              </div>
+              <EmptyState title="No eligible trainees found matching your search." />
             ) : (
               candidateTrainees.map((trainee) => {
                 const isSelected = selectedUserId === trainee.id;
@@ -525,11 +462,11 @@ export function AdminGroupsManager({
                       ) : (
                         <span className="text-[10px] text-amber-600 font-bold">Unassigned</span>
                       )}
-                      <input
+                      <ChoiceInput
                         type="radio"
                         checked={isSelected}
                         onChange={() => setSelectedUserId(trainee.id)}
-                        className="cursor-pointer text-blue-600"
+                        controlClassName="cursor-pointer text-blue-600"
                       />
                     </div>
                   </div>
@@ -538,24 +475,28 @@ export function AdminGroupsManager({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
-            <button
+          <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-2 dark:border-zinc-800">
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setTargetSquad(null)}
-              className="px-3 py-1.5 rounded border border-gray-300 dark:border-zinc-700 text-gray-600 dark:text-gray-300 text-xs"
+              className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="primaryBlue"
+              size="sm"
+              className="cursor-pointer px-4"
               disabled={!selectedUserId || isSubmittingTrainee}
               onClick={handleAssignTrainee}
-              className="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold text-xs cursor-pointer"
             >
               {isSubmittingTrainee ? "Adding..." : "Add to Group"}
-            </button>
+            </Button>
           </div>
-        </div>
+        </EditorPanel>
       )}
 
       {/* Groups List & Trainee Members */}
@@ -583,37 +524,47 @@ export function AdminGroupsManager({
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 border border-blue-200 dark:border-blue-900/60">
+                  <StatusPill
+                    color="blue"
+                    className="dark:border-blue-900/60 dark:text-sky-300"
+                  >
                     {squadMembers.length} Trainees
-                  </span>
+                  </StatusPill>
 
-                  <button
+                  <Button
+                    type="button"
+                    variant="primaryBlue"
+                    size="sm"
+                    className="font-bold shadow-2xs"
                     onClick={() => {
                       setTargetSquad(squad);
                       setSelectedUserId("");
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-2xs transition-colors cursor-pointer"
                     title="Add trainee to this group"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>+ Add</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-gray-300 font-semibold text-gray-700 hover:bg-amber-50 hover:text-amber-600 dark:border-zinc-700 dark:text-gray-200 dark:hover:bg-amber-950/40"
                     onClick={() => handleOpenEdit(squad)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-gray-700 dark:text-gray-200 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 border border-gray-300 dark:border-zinc-700 text-xs font-semibold transition-colors cursor-pointer"
                     title="Edit Group Name & Description"
                   >
                     <Edit2 className="w-3.5 h-3.5 text-amber-500" />
                     <span>Edit</span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
+                    className="border-red-200 font-semibold text-red-600 hover:bg-red-50 hover:text-red-600 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
                     disabled={deletingSquadId === squad.id}
                     onClick={() => handleDeleteGroup(squad)}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     title="Remove Group"
                   >
                     {deletingSquadId === squad.id ? (
@@ -622,7 +573,7 @@ export function AdminGroupsManager({
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
                     <span>Remove</span>
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -653,14 +604,16 @@ export function AdminGroupsManager({
                           </span>
                         </div>
 
-                        <button
+                        <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-gray-400 hover:text-red-600"
                           onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
-                          className="text-gray-400 hover:text-red-600 p-1 rounded transition-colors cursor-pointer"
                           title="Remove from group"
                         >
                           <X className="w-3.5 h-3.5" />
-                        </button>
+                        </Button>
                       </div>
                     ))}
                   </div>

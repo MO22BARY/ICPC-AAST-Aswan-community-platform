@@ -6,12 +6,29 @@ import {
   TraineeMasterRecord,
   MasterXpTransaction,
 } from "@/lib/master-plan-data";
+import { Trophy, Zap } from "lucide-react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
-  Trophy,
-  Crown,
-  Search,
-  Zap,
-} from "lucide-react";
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { SearchInput } from "@/components/forms/search-input";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { RankMedal } from "@/components/data-display/rank-medal";
+import { XpPodiumCard } from "@/components/data-display/podium-card";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
+import { cn } from "@/lib/utils";
 
 interface MasterScoreboardProps {
   trainees: TraineeMasterRecord[];
@@ -20,6 +37,11 @@ interface MasterScoreboardProps {
   onOpenVerify?: () => void;
   onOpenPuzzle?: () => void;
 }
+
+// Shared slate-dialect classes for the scoreboard header row, preserving
+// the file's original look on top of the ui/table TableHead primitive.
+const headCellClasses =
+  "border-slate-200 bg-slate-50 px-4 py-3 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300";
 
 export function MasterScoreboard({
   trainees,
@@ -78,9 +100,9 @@ export function MasterScoreboard({
           <div>
             <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               Community Standings
-              <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono font-medium">
+              <StatusPill color="amber" tone="translucent" className="text-[11px] font-medium">
                 Ranked by XP
-              </span>
+              </StatusPill>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Live standings based purely on completed tasks, consistency streaks, and verified solves.
@@ -100,86 +122,27 @@ export function MasterScoreboard({
        * ======================================================== */}
       {topThree.length >= 3 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {/* 2nd Place */}
-          <div className="order-2 sm:order-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center shadow-xs flex flex-col justify-between space-y-3">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold font-mono">
-                2
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                  {topThree[1].name}
-                </h3>
-                <span className="text-xs font-mono text-sky-600 dark:text-sky-400 block truncate">
-                  @{topThree[1].cfHandle}
-                </span>
-              </div>
-              <span className="inline-block text-[11px] text-slate-500 dark:text-slate-400">
-                {topThree[1].group}
-              </span>
-            </div>
-
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                <span>{topThree[1].totalXp.toLocaleString()} XP</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 1st Place (Champion) */}
-          <div className="order-1 sm:order-2 rounded-xl border-2 border-amber-400/80 dark:border-amber-500/60 bg-amber-50/30 dark:bg-amber-950/20 p-4 text-center shadow-xs flex flex-col justify-between space-y-3">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center justify-center text-amber-500">
-                <Crown className="w-7 h-7" />
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900 dark:text-slate-100 truncate">
-                  {topThree[0].name}
-                </h3>
-                <span className="text-xs font-mono text-amber-600 dark:text-amber-400 font-bold block truncate">
-                  @{topThree[0].cfHandle}
-                </span>
-              </div>
-              <span className="inline-block text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                {topThree[0].group}
-              </span>
-            </div>
-
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-500/40 font-mono font-extrabold text-base text-amber-600 dark:text-amber-400 shadow-xs">
-                <Zap className="w-4 h-4 text-amber-500 fill-amber-500" />
-                <span>{topThree[0].totalXp.toLocaleString()} XP</span>
-              </div>
-            </div>
-          </div>
-
-          {/* 3rd Place */}
-          <div className="order-3 sm:order-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center shadow-xs flex flex-col justify-between space-y-3">
-            <div className="space-y-1.5">
-              <div className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-800/80 text-white text-xs font-bold font-mono">
-                3
-              </div>
-              <div>
-                <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                  {topThree[2].name}
-                </h3>
-                <span className="text-xs font-mono text-sky-600 dark:text-sky-400 block truncate">
-                  @{topThree[2].cfHandle}
-                </span>
-              </div>
-              <span className="inline-block text-[11px] text-slate-500 dark:text-slate-400">
-                {topThree[2].group}
-              </span>
-            </div>
-
-            <div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono font-bold text-sm text-slate-900 dark:text-slate-100">
-                <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                <span>{topThree[2].totalXp.toLocaleString()} XP</span>
-              </div>
-            </div>
-          </div>
+          <XpPodiumCard
+            rank={2}
+            name={topThree[1].name}
+            cfHandle={topThree[1].cfHandle}
+            group={topThree[1].group}
+            xp={topThree[1].totalXp}
+          />
+          <XpPodiumCard
+            rank={1}
+            name={topThree[0].name}
+            cfHandle={topThree[0].cfHandle}
+            group={topThree[0].group}
+            xp={topThree[0].totalXp}
+          />
+          <XpPodiumCard
+            rank={3}
+            name={topThree[2].name}
+            cfHandle={topThree[2].cfHandle}
+            group={topThree[2].group}
+            xp={topThree[2].totalXp}
+          />
         </div>
       )}
 
@@ -189,30 +152,28 @@ export function MasterScoreboard({
       <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {/* Search bar */}
-          <div className="relative flex-1 max-w-sm">
-            <input
-              type="text"
-              placeholder="Search by name or CF handle..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full text-xs pl-8 pr-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-1 focus:ring-amber-500 focus:border-amber-500 font-mono placeholder:text-slate-400"
-            />
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" />
-          </div>
+          <SearchInput
+            value={search}
+            onChange={setSearch}
+            placeholder="Search by name or CF handle..."
+            className="flex-1 max-w-sm"
+            inputClassName="rounded-lg border-slate-200 bg-slate-50/50 py-2 font-mono text-slate-800 placeholder:text-slate-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          />
 
           {/* Group filter */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-slate-500 font-medium">Group:</span>
-            <select
-              value={groupFilter}
-              onChange={(e) => setGroupFilter(e.target.value)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-medium focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-            >
-              <option value="all">All Groups</option>
-              <option value="Beginners">Beginners</option>
-              <option value="0.5">Level 0.5 (Accelerated)</option>
-              <option value="Intermediate">Intermediate</option>
-            </select>
+            <Select value={groupFilter} onValueChange={setGroupFilter}>
+              <SelectTrigger className="w-48 text-xs font-medium">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Groups</SelectItem>
+                <SelectItem value="Beginners">Beginners</SelectItem>
+                <SelectItem value="0.5">Level 0.5 (Accelerated)</SelectItem>
+                <SelectItem value="Intermediate">Intermediate</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
@@ -221,91 +182,93 @@ export function MasterScoreboard({
        * 4. CLEAN SCOREBOARD TABLE (ONLY: #, TRAINEE, GROUP, XP)
        * ======================================================== */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="bg-slate-50 dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800 font-semibold">
-                <th className="py-3 px-4 w-14 text-center font-mono">#</th>
-                <th className="py-3 px-4">Trainee</th>
-                <th className="py-3 px-4">Group</th>
-                <th className="py-3 px-4 text-right font-mono w-32">Total XP</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {sortedTrainees.map((trainee, idx) => {
-                const rank = idx + 1;
+        <Table className="text-left border-collapse">
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className={cn(headCellClasses, "w-14 text-center font-mono")}>
+                #
+              </TableHead>
+              <TableHead className={headCellClasses}>Trainee</TableHead>
+              <TableHead className={headCellClasses}>Group</TableHead>
+              <TableHead className={cn(headCellClasses, "w-32 text-right font-mono")}>
+                Total XP
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-slate-100 dark:divide-slate-800/80">
+            {sortedTrainees.map((trainee, idx) => {
+              const rank = idx + 1;
 
-                return (
-                  <tr
-                    key={trainee.id}
-                    className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors ${
-                      rank <= 3 ? "bg-amber-50/20 dark:bg-amber-950/10" : ""
-                    }`}
-                  >
-                    {/* Rank */}
-                    <td className="py-3 px-4 text-center font-mono font-bold">
-                      {rank <= 3 ? (
-                        <span
-                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
-                            rank === 1
-                              ? "bg-amber-400 text-amber-950"
-                              : rank === 2
-                              ? "bg-slate-300 text-slate-800 dark:bg-slate-700 dark:text-slate-100"
-                              : "bg-amber-800 text-white"
-                          }`}
-                        >
-                          {rank}
-                        </span>
-                      ) : (
-                        <span className="text-slate-500 dark:text-slate-400">{rank}</span>
-                      )}
-                    </td>
+              return (
+                <TableRow
+                  key={trainee.id}
+                  className={cn(
+                    "hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
+                    rank <= 3 && "bg-amber-50/20 dark:bg-amber-950/10"
+                  )}
+                >
+                  {/* Rank */}
+                  <TableCell className="px-4 py-3 text-center font-mono font-bold">
+                    {rank <= 3 ? (
+                      <RankMedal
+                        rank={rank}
+                        className={cn(
+                          rank === 2 && "dark:bg-slate-700 dark:text-slate-100",
+                          rank === 3 && "bg-amber-800 text-white"
+                        )}
+                      />
+                    ) : (
+                      <span className="text-slate-500 dark:text-slate-400">{rank}</span>
+                    )}
+                  </TableCell>
 
-                    {/* Trainee: Name & Handle */}
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 flex items-center justify-center font-mono text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                  {/* Trainee: Name & Handle */}
+                  <TableCell className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-8 w-8 shrink-0 border border-slate-300 dark:border-slate-700">
+                        <AvatarFallback className="bg-slate-200 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                           {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                          {trainee.name}
                         </div>
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
-                            {trainee.name}
-                          </div>
-                          <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
-                            @{trainee.cfHandle}
-                          </div>
+                        <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
+                          @{trainee.cfHandle}
                         </div>
                       </div>
-                    </td>
+                    </div>
+                  </TableCell>
 
-                    {/* Group */}
-                    <td className="py-3 px-4">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                        {trainee.group}
-                      </span>
-                    </td>
+                  {/* Group */}
+                  <TableCell className="px-4 py-3">
+                    <StatusPill
+                      color="slate"
+                      className="border-slate-200 px-2.5 font-sans text-[11px] font-medium dark:border-slate-700 dark:bg-slate-800"
+                    >
+                      {trainee.group}
+                    </StatusPill>
+                  </TableCell>
 
-                    {/* Total XP */}
-                    <td className="py-3 px-4 text-right font-mono">
-                      <div className="inline-flex items-center gap-1.5 font-extrabold text-sm text-amber-600 dark:text-amber-400">
-                        <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-                        <span>{trainee.totalXp.toLocaleString()} XP</span>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                  {/* Total XP */}
+                  <TableCell className="px-4 py-3 text-right font-mono">
+                    <div className="inline-flex items-center gap-1.5 font-extrabold text-sm text-amber-600 dark:text-amber-400">
+                      <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                      <span>{trainee.totalXp.toLocaleString()} XP</span>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
 
-              {sortedTrainees.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-10 text-center text-slate-400 text-xs">
-                    No trainees found matching your filter.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            {sortedTrainees.length === 0 && (
+              <TableEmptyRow colSpan={4} className="py-10 text-slate-400">
+                No trainees found matching your filter.
+              </TableEmptyRow>
+            )}
+          </TableBody>
+        </Table>
       </div>
     </div>
   );
