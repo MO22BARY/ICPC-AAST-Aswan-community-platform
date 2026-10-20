@@ -230,7 +230,10 @@ model Sheet {
   description String?
   visibility  Visibility
 
-  level Int?
+  // Float, not Int: the Level 0.5 (Accelerated) cohort is a real tier, so a
+  // global roadmap sheet can be tagged 0.5 instead of being pushed into
+  // squad-scoped content to dodge an integer column.
+  level Float?
 
   squadId String?
   squad   Squad?  @relation("SquadSheets", fields: [squadId], references: [id], onDelete: Cascade)
@@ -371,7 +374,7 @@ model PuzzleSolve {
 model Material {
   id          String   @id @default(cuid())
   group       String
-  level       Int      // 0, 1, 2
+  level       Float    // 0, 0.5, 1, 2
   week        Int      // 1, 2, 3...
   title       String
   description String?

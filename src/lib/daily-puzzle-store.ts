@@ -6,7 +6,8 @@ import { MasterDailyPuzzle } from "./master-plan-data";
 export function useRealtimeDailyPuzzle(): {
   puzzle: MasterDailyPuzzle | null;
   isRealtimeSyncing: boolean;
-  savePuzzle: (puzzle: MasterDailyPuzzle) => Promise<void>;
+  /** id/date are server-owned: the API keys the puzzle on the current Cairo day. */
+  savePuzzle: (puzzle: Omit<MasterDailyPuzzle, "id" | "date">) => Promise<void>;
 } {
   const [puzzle, setPuzzle] = useState<MasterDailyPuzzle | null>(null);
   const [isRealtimeSyncing, setIsRealtimeSyncing] = useState(true);
@@ -32,7 +33,7 @@ export function useRealtimeDailyPuzzle(): {
     };
   }, []);
 
-  const savePuzzle = async (newPuzzle: MasterDailyPuzzle) => {
+  const savePuzzle = async (newPuzzle: Omit<MasterDailyPuzzle, "id" | "date">) => {
     const response = await fetch("/api/puzzle", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -42,7 +43,7 @@ export function useRealtimeDailyPuzzle(): {
     if (!response.ok) {
       throw new Error(data.error || "Failed to save today's puzzle.");
     }
-    setPuzzle(data.puzzle || newPuzzle);
+    setPuzzle(data.puzzle);
   };
 
   return { puzzle, isRealtimeSyncing, savePuzzle };

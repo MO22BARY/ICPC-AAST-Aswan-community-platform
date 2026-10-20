@@ -36,21 +36,6 @@ export interface WorkspaceSheet {
   tasks: WorkspaceTask[];
 }
 
-/**
- * Future-proofing slice.
- * Not wired to any UI yet — reserved for the internal
- * C++ problem generator / code evaluator so it can be
- * dropped in later WITHOUT touching TaskState or the UI
- * that already consumes useWorkspace().
- */
-export interface EditorState {
-  status: "not_initialized" | "loading" | "ready" | "error";
-  activeProblemId: string | null;
-  sourceCode: string;
-  language: "cpp17" | "cpp20" | null;
-  lastRunResult: unknown | null; // shape defined once the evaluator ships
-}
-
 interface TaskState {
   mode: TaskSource; // which sheet-set is currently active
   activeSquadId: string | null;
@@ -62,7 +47,6 @@ interface TaskState {
 
 interface WorkspaceState {
   task: TaskState;
-  editor: EditorState; // inert today, functional later
 }
 
 /* ============================================================
@@ -81,12 +65,7 @@ type TaskAction =
   | { type: "TASK/MARK_TASK_DONE"; payload: { taskId: string; sheetId: string } }
   | { type: "TASK/SET_TASK_COMPLETED"; payload: { taskId: string; sheetId: string; isCompleted: boolean } };
 
-type EditorAction =
-  | { type: "EDITOR/INIT" }
-  | { type: "EDITOR/SET_PROBLEM"; payload: string }
-  | { type: "EDITOR/SET_SOURCE"; payload: string };
-
-type WorkspaceAction = { slice: "task"; action: TaskAction } | { slice: "editor"; action: EditorAction };
+type WorkspaceAction = { slice: "task"; action: TaskAction };
 
 /* ============================================================
  * 3. Reducers — one per slice, combined at the top level
@@ -155,25 +134,10 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
   }
 }
 
-function editorReducer(state: EditorState, action: EditorAction): EditorState {
-  switch (action.type) {
-    case "EDITOR/INIT":
-      return { ...state, status: "loading" };
-    case "EDITOR/SET_PROBLEM":
-      return { ...state, activeProblemId: action.payload };
-    case "EDITOR/SET_SOURCE":
-      return { ...state, sourceCode: action.payload };
-    default:
-      return state;
-  }
-}
-
 function rootReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceState {
   switch (action.slice) {
     case "task":
       return { ...state, task: taskReducer(state.task, action.action) };
-    case "editor":
-      return { ...state, editor: editorReducer(state.editor, action.action) };
     default:
       return state;
   }
@@ -187,13 +151,6 @@ const initialState: WorkspaceState = {
     squadSheets: [],
     isLoading: false,
     error: null,
-  },
-  editor: {
-    status: "not_initialized",
-    activeProblemId: null,
-    sourceCode: "",
-    language: null,
-    lastRunResult: null,
   },
 };
 
@@ -296,17 +253,3 @@ export function useTaskMode() {
   return { mode: state.task.mode, toggleTaskMode, activeSheets, isLoading: state.task.isLoading, fetchSheets };
 }
 
-/**
- * Reserved hook — inert today (status stays "not_initialized"),
- * but the moment the internal evaluator ships, wire it here.
- * No consumer of useTaskMode()/useWorkspace() needs to change.
- */
-export function useCodeEditor() {
-  const { state, dispatch } = useWorkspace();
-  return {
-    editor: state.editor,
-    setSource: (code: string) => dispatch({ slice: "editor", action: { type: "EDITOR/SET_SOURCE", payload: code } }),
-    setProblem: (problemId: string) =>
-      dispatch({ slice: "editor", action: { type: "EDITOR/SET_PROBLEM", payload: problemId } }),
-  };
-}

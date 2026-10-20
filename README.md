@@ -138,8 +138,9 @@ Unified and easy to manage across 6 dedicated sections:
 │   │   ├── dashboard/            # Admin & trainee UI components
 │   │   │   ├── AdminDashboardTabs.tsx
 │   │   │   ├── AdminAnnouncementsManager.tsx
-│   │   │   ├── AdminSheetsManager.tsx
-│   │   │   ├── AdminPlatformSettings.tsx
+│   │   │   ├── AdminCodeforcesSheetsManager.tsx
+│   │   │   ├── AdminLearningHubManager.tsx
+│   │   │   ├── AdminTrainingRoomsManager.tsx
 │   │   │   ├── UsersTable.tsx
 │   │   │   └── SquadsTable.tsx
 │   │   ├── master-plan/          # Attendance manager, scoreboard & daily puzzle

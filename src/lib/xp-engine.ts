@@ -87,7 +87,7 @@ async function executeXpTransactionTx(
     data: {
       userId,
       amount,
-      type: type as any,
+      type,
       reason,
     },
   });
@@ -128,7 +128,7 @@ async function findExistingAward(
   return tx.xpTransaction.findFirst({
     where: {
       userId,
-      ...(type ? { type: type as any } : {}),
+      ...(type ? { type } : {}),
       amount: { gt: 0 },
       reason: { contains: key },
     },
@@ -217,7 +217,7 @@ export async function processSessionAttendanceBatch({
             data: {
               userId: record.userId,
               amount: component.delta,
-              type: component.type as any,
+              type: component.type,
               reason: `${direction} ${component.label} for ${sessionTitle} [${sessionId}] (${component.delta > 0 ? "+" : ""}${component.delta} XP)`,
             },
           });

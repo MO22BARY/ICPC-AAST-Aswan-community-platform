@@ -20,7 +20,7 @@ export interface TraineeMasterRecord {
   squad?: string; // Optional/legacy
   group: string; // Beginners (Level 0), Level 0.5 (Accelerated), Intermediate (Level 1)
   room?: string; // Room 101 (Lab A), Room 102 (Lab B), Room 201 (Lab C)
-  level: number; // 0, 0.5, 1
+  level: number | null; // derived from the squad name; null when it carries no marker
   cfHandle: string;
   cfAvatar: string;
   cfRating: number;

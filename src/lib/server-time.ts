@@ -51,6 +51,15 @@ export function formatServerTime(
 }
 
 /**
+ * Cairo calendar day as "YYYY-MM-DD" — the form value attendance pickers use.
+ */
+export function cairoDateString(baseDate: Date = new Date()): string {
+  const d = getServerTimeDate(baseDate);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/**
  * Calculates remaining time until midnight in UTC+3 timezone
  */
 export function getTimeUntilUtc3Midnight(baseDate: Date = new Date()): {

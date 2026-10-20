@@ -24,6 +24,7 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
+import { AUTHORABLE_LEVELS, levelBadgeLabel } from "@/lib/squad-level";
 
 export interface CodeforcesTaskInput {
   title: string;
@@ -48,18 +49,14 @@ interface AdminCodeforcesSheetsManagerProps {
   squadOptions: { id: string; name: string }[];
 }
 
+// `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
+// stored inside `description` (see handleCreateSheet) and read back out here.
+// Returns null when the sheet genuinely has no link — never invent one.
 export function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
   if (sheet.sheetUrl) return sheet.sheetUrl;
   if (sheet.description) {
     const match = sheet.description.match(/https?:\/\/(www\.)?codeforces\.com\/[^\s\]\)\>]+/i);
     if (match) return match[0];
-  }
-  // Fallback for default sheets if they contain CF
-  if (sheet.title.toLowerCase().includes("sheet #1") || sheet.title.toLowerCase().includes("sheet 1")) {
-    return "https://codeforces.com/group/MWSDmqGsZm/contest/219158";
-  }
-  if (sheet.title.toLowerCase().includes("sheet #2") || sheet.title.toLowerCase().includes("sheet 2")) {
-    return "https://codeforces.com/group/MWSDmqGsZm/contest/219432";
   }
   return null;
 }
@@ -78,18 +75,14 @@ export function AdminCodeforcesSheetsManager({
 
   // New Sheet form state
   const [title, setTitle] = useState("");
-  const [sheetUrl, setSheetUrl] = useState("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
+  const [sheetUrl, setSheetUrl] = useState("");
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<"GLOBAL" | "SQUAD">("GLOBAL");
   const [level, setLevel] = useState<number>(0);
   const [squadId, setSquadId] = useState<string>(squadOptions[0]?.id || "");
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<CodeforcesTaskInput[]>([
-    {
-      title: "Watermelon",
-      problemUrl: "https://codeforces.com/problemset/problem/4/A",
-      rating: 800,
-    },
+    { title: "", problemUrl: "", rating: undefined },
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -103,8 +96,8 @@ export function AdminCodeforcesSheetsManager({
       ...prev,
       {
         title: "",
-        problemUrl: "https://codeforces.com/problemset/problem/",
-        rating: 800,
+        problemUrl: "",
+        rating: undefined,
       },
     ]);
   };
@@ -141,7 +134,7 @@ export function AdminCodeforcesSheetsManager({
     if (!title.trim()) return;
 
     if (!sheetUrl.trim()) {
-      alert("Please enter the Codeforces sheet URL (e.g. https://codeforces.com/group/.../contest/...)");
+      setFeedback("A Codeforces sheet link is required — paste the contest, group mashup or gym URL.");
       return;
     }
 
@@ -170,7 +163,7 @@ export function AdminCodeforcesSheetsManager({
       };
 
       if (visibility === "GLOBAL") {
-        payload.level = Math.max(1, level === 0 ? 1 : level);
+        payload.level = level;
       } else {
         payload.squadId = squadId;
       }
@@ -218,7 +211,7 @@ export function AdminCodeforcesSheetsManager({
       setExpandedSheetId(newSheet.id);
       setIsCreatingSheet(false);
       setTitle("");
-      setSheetUrl("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
+      setSheetUrl("");
       setDescription("");
       setShowOptionalProblems(false);
 
@@ -284,7 +277,7 @@ export function AdminCodeforcesSheetsManager({
               onClick={() => {
                 setIsCreatingSheet(true);
                 setTitle("");
-                setSheetUrl("https://codeforces.com/group/MWSDmqGsZm/contest/219158");
+                setSheetUrl("");
               }}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -336,9 +329,11 @@ export function AdminCodeforcesSheetsManager({
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="0">Level 0 (Beginners)</SelectItem>
-                        <SelectItem value="1">Level 0.5 (Accelerated)</SelectItem>
-                        <SelectItem value="2">Level 1 (Intermediate)</SelectItem>
+                        {AUTHORABLE_LEVELS.map((lvl) => (
+                          <SelectItem key={lvl} value={String(lvl)}>
+                            {levelBadgeLabel(lvl)}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   ) : (
@@ -373,7 +368,7 @@ export function AdminCodeforcesSheetsManager({
               <Input
                 type="url"
                 required
-                placeholder="https://codeforces.com/group/MWSDmqGsZm/contest/219158"
+                placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
                 value={sheetUrl}
                 onChange={(e) => setSheetUrl(e.target.value)}
                 className="border-purple-300 bg-white font-mono text-xs dark:border-purple-700 dark:bg-zinc-900"

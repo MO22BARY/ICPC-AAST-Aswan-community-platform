@@ -9,6 +9,13 @@ import {
 } from "@/lib/learning-materials-store";
 import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import {
+  AUTHORABLE_LEVELS,
+  LEVEL_0,
+  levelBadgeLabel,
+  levelGroupLabel,
+  type AuthorableLevel,
+} from "@/lib/squad-level";
+import {
   BookOpen,
   Plus,
   Edit2,
@@ -72,7 +79,7 @@ interface TopicFormData {
 const DEFAULT_FORM: TopicFormData = {
   level: 0,
   week: 1,
-  group: "Beginners (Level 0)",
+  group: levelGroupLabel(LEVEL_0),
   topic: "",
   description: "",
   slidesUrl: "",
@@ -96,10 +103,10 @@ export function AdminLearningHubManager() {
     deleteMaterial,
   } = useLearningMaterials();
 
-  const [selectedLevel, setSelectedLevel] = useState<"all" | 0 | 0.5 | 1>("all");
+  const [selectedLevel, setSelectedLevel] = useState<"all" | AuthorableLevel>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isPreviewMode, setIsPreviewMode] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
 
   // Form modal state
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -107,12 +114,13 @@ export function AdminLearningHubManager() {
   const [formData, setFormData] = useState<TopicFormData>(DEFAULT_FORM);
   const [expandedTipId, setExpandedTipId] = useState<string | null>(null);
 
-  // Level options
-  const levelPresets = [
-    { label: "Level 0 (Beginners)", value: 0, group: "Beginners (Level 0)" },
-    { label: "Level 0.5 (Accelerated)", value: 0.5, group: "Level 0.5 (Accelerated)" },
-    { label: "Level 1 (Intermediate)", value: 1, group: "Intermediate (Level 1)" },
-  ];
+  // Level options — the editable group label mirrors what deriveSquadLevel() reads
+  // out of squad names, so topics and cohorts of the same level line up.
+  const levelPresets = AUTHORABLE_LEVELS.map((level) => ({
+    label: levelBadgeLabel(level),
+    value: level,
+    group: levelGroupLabel(level),
+  }));
 
   // Filtering
   const filteredMaterials = materials.filter((m) => {
@@ -128,9 +136,9 @@ export function AdminLearningHubManager() {
     return true;
   });
 
-  const showFeedback = (msg: string) => {
-    setFeedback(msg);
-    setTimeout(() => setFeedback(null), 3500);
+  const showFeedback = (msg: string, tone: "success" | "error" = "success") => {
+    setFeedback({ msg, tone });
+    setTimeout(() => setFeedback(null), 4500);
   };
 
   const handleOpenAdd = () => {
@@ -177,11 +185,30 @@ export function AdminLearningHubManager() {
     setIsFormOpen(true);
   };
 
-  const handleSaveForm = (e: React.FormEvent) => {
+  const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.topic.trim()) {
-      alert("Please provide a topic title.");
+      showFeedback("Please provide a topic title.");
       return;
+    }
+
+    const cleanedOptions = formData.mcqOptions.map((o) => o.trim()).filter(Boolean);
+    const mcqQuestion = formData.mcqQuestion.trim();
+
+    // The check-in answer is a grading key — never default or invent one.
+    if (mcqQuestion || cleanedOptions.length > 0) {
+      if (!mcqQuestion) {
+        showFeedback("An MCQ check-in needs a question, not only options.");
+        return;
+      }
+      if (cleanedOptions.length < 2) {
+        showFeedback("An MCQ check-in needs at least two non-empty options.");
+        return;
+      }
+      if (!cleanedOptions.includes(formData.mcqAnswer.trim())) {
+        showFeedback("Select the correct answer with the radio button next to one of the options.");
+        return;
+      }
     }
 
     const tipsArray = formData.tipTitle.trim()
@@ -194,10 +221,8 @@ export function AdminLearningHubManager() {
         ]
       : [];
 
-    const cleanedOptions = formData.mcqOptions.map((o) => o.trim()).filter(Boolean);
-
     const payload: Omit<MasterMaterialWeek, "id"> = {
-      group: formData.group || `Level ${formData.level}`,
+      group: formData.group.trim() || `Level ${formData.level}`,
       level: Number(formData.level),
       week: Number(formData.week),
       topic: formData.topic.trim(),
@@ -205,37 +230,46 @@ export function AdminLearningHubManager() {
       slidesUrl: formData.slidesUrl.trim(),
       recordUrl: formData.recordUrl.trim(),
       tips: tipsArray,
-      mcqQuestion: formData.mcqQuestion.trim(),
-      mcqOptions:
-        cleanedOptions.length > 0
-          ? cleanedOptions
-          : ["Option A", "Option B", "Option C", "Option D"],
-      mcqAnswer: formData.mcqAnswer.trim() || cleanedOptions[0] || "Option A",
+      mcqQuestion,
+      mcqOptions: cleanedOptions,
+      mcqAnswer: mcqQuestion ? formData.mcqAnswer.trim() : "",
       xpReward: Number(formData.xpReward) || 15,
     };
 
-    if (editingId) {
-      updateMaterial(editingId, payload);
-      showFeedback(`Saved changes to Week ${formData.week}: "${formData.topic}"`);
-    } else {
-      addMaterial(payload);
-      showFeedback(`Added new topic for Week ${formData.week}: "${formData.topic}"`);
+    const weekLabel = `Week ${formData.week}: "${formData.topic.trim()}"`;
+    try {
+      if (editingId) {
+        await updateMaterial(editingId, payload);
+        showFeedback(`Saved changes to ${weekLabel}`);
+      } else {
+        await addMaterial(payload);
+        showFeedback(`Added new topic for ${weekLabel}`);
+      }
+    } catch (error) {
+      showFeedback(error instanceof Error ? error.message : "Failed to save the topic.", "error");
+      return;
     }
 
     router.refresh();
     setIsFormOpen(false);
   };
 
-  const handleDelete = (m: MasterMaterialWeek) => {
+  const handleDelete = async (m: MasterMaterialWeek) => {
     if (
-      confirm(
+      !confirm(
         `Are you sure you want to delete Week ${m.week} (${m.topic})? This cannot be undone.`
       )
     ) {
-      deleteMaterial(m.id);
-      router.refresh();
-      showFeedback(`Deleted Week ${m.week} topic.`);
+      return;
     }
+    try {
+      await deleteMaterial(m.id);
+    } catch (error) {
+      showFeedback(error instanceof Error ? error.message : "Failed to delete the topic.", "error");
+      return;
+    }
+    router.refresh();
+    showFeedback(`Deleted Week ${m.week} topic.`);
   };
 
   return (
@@ -243,11 +277,11 @@ export function AdminLearningHubManager() {
       {/* Toast Feedback */}
       {feedback && (
         <AlertBanner
-          variant="success"
+          variant={feedback.tone}
           onDismiss={() => setFeedback(null)}
           className="animate-in fade-in duration-200"
         >
-          <span className="font-semibold">{feedback}</span>
+          <span className="font-semibold">{feedback.msg}</span>
         </AlertBanner>
       )}
 
@@ -299,15 +333,16 @@ export function AdminLearningHubManager() {
               <span className="text-[11px] font-bold text-gray-500 mr-1 uppercase tracking-wider font-mono">
                 Level:
               </span>
-              <SegmentedToggle<"all" | 0 | 0.5 | 1>
+              <SegmentedToggle<"all" | AuthorableLevel>
                 ariaLabel="Filter topics by level"
                 value={selectedLevel}
                 onChange={(v) => setSelectedLevel(v)}
                 options={[
                   { value: "all", label: `All Levels (${materials.length})` },
-                  { value: 0, label: `Level 0 Beginners (${materials.filter((m) => m.level === 0).length})` },
-                  { value: 0.5, label: `Level 0.5 Accelerated (${materials.filter((m) => m.level === 0.5).length})` },
-                  { value: 1, label: `Level 1 Intermediate (${materials.filter((m) => m.level === 1).length})` },
+                  ...AUTHORABLE_LEVELS.map((level) => ({
+                    value: level,
+                    label: `${levelBadgeLabel(level)} (${materials.filter((m) => m.level === level).length})`,
+                  })),
                 ]}
               />
             </div>
@@ -597,9 +632,11 @@ export function AdminLearningHubManager() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="0">Level 0 (Beginners)</SelectItem>
-                    <SelectItem value="0.5">Level 0.5 (Accelerated)</SelectItem>
-                    <SelectItem value="1">Level 1 (Intermediate)</SelectItem>
+                    {levelPresets.map((preset) => (
+                      <SelectItem key={preset.value} value={String(preset.value)}>
+                        {preset.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </FormField>

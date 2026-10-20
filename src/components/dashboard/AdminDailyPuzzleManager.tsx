@@ -42,7 +42,7 @@ export function AdminDailyPuzzleManager() {
   const [options, setOptions] = useState<string[]>([]);
   const [correctAnswer, setCorrectAnswer] = useState("");
   const [explanation, setExplanation] = useState("");
-  const [xpReward, setXpReward] = useState(0);
+  const [xpReward, setXpReward] = useState(15);
 
   useEffect(() => {
     if (!isEditing && puzzle) {
@@ -93,9 +93,7 @@ export function AdminDailyPuzzleManager() {
       return;
     }
 
-    const updatedPuzzle: MasterDailyPuzzle = {
-      id: puzzle?.id || "puz_today",
-      date: puzzle?.date || "",
+    const updatedPuzzle: Omit<MasterDailyPuzzle, "id" | "date"> = {
       title: title.trim(),
       category,
       question: question.trim(),

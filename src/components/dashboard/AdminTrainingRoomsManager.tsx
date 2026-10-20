@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   TrainingRoomRecord,
   useRealtimeTrainingRooms,
 } from "@/lib/rooms-store";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
-import { getServerTimeDate } from "@/lib/server-time";
+import { cairoDateString } from "@/lib/server-time";
+import { AUTHORABLE_LEVELS, levelGroupLabel } from "@/lib/squad-level";
 import {
   Building2,
   Plus,
@@ -48,40 +49,47 @@ export function AdminTrainingRoomsManager({
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
-  // Add Room Form state
+  // Add Room Form state — every field starts empty so nothing invented by the
+  // form reaches the database; the inputs carry the examples instead.
   const [roomName, setRoomName] = useState("");
-  const [building, setBuilding] = useState("AASTMT Aswan Campus");
-  const [days, setDays] = useState("Sun & Tue");
-  const [hours, setHours] = useState("4:00 PM - 6:00 PM");
+  const [building, setBuilding] = useState("");
+  const [days, setDays] = useState("");
+  const [hours, setHours] = useState("");
   const [assignedGroupName, setAssignedGroupName] = useState("");
-  const [coachName, setCoachName] = useState("Eng. Community Coach");
+  const [coachName, setCoachName] = useState("");
   const [capacity, setCapacity] = useState(35);
   const [notes, setNotes] = useState("");
   const [isOnline, setIsOnline] = useState(false);
-  const [meetingUrl, setMeetingUrl] = useState("https://meet.google.com/icpc-aswan-live");
+  const [meetingUrl, setMeetingUrl] = useState("");
   const [meetingPlatform, setMeetingPlatform] = useState("Google Meet");
 
   // "Take Session" state for a specific room
   const [activeSessionRoom, setActiveSessionRoom] = useState<TrainingRoomRecord | null>(null);
-  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().split("T")[0]);
-  const [sessionTopic, setSessionTopic] = useState("Weekly Lab Practice & Problem Solving");
+  const [sessionDate, setSessionDate] = useState(() => cairoDateString());
+  const [sessionTopic, setSessionTopic] = useState("");
   const [attendeeMap, setAttendeeMap] = useState<Record<string, { present: boolean; active: boolean }>>({});
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedbackState] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setFeedback = (msg: string, tone: "success" | "error" = "success") => {
+    setFeedbackState({ msg, tone });
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setFeedbackState(null), 5000);
+  };
   const [isCommitting, setIsCommitting] = useState(false);
 
   // Set default group when opening create form
   const handleOpenCreate = () => {
     setEditingRoomId(null);
     setRoomName("");
-    setBuilding("AASTMT Aswan Campus");
-    setDays("Sun & Tue");
-    setHours("4:00 PM - 6:00 PM");
-    setAssignedGroupName(squads[0]?.name || "Beginners (Level 0)");
-    setCoachName("Eng. Coach");
+    setBuilding("");
+    setDays("");
+    setHours("");
+    setAssignedGroupName(squads[0]?.name || "");
+    setCoachName("");
     setCapacity(35);
     setNotes("");
     setIsOnline(false);
-    setMeetingUrl("https://meet.google.com/icpc-aswan-live");
+    setMeetingUrl("");
     setMeetingPlatform("Google Meet");
     setIsCreatingRoom(true);
   };
@@ -97,30 +105,43 @@ export function AdminTrainingRoomsManager({
     setCapacity(room.capacity);
     setNotes(room.notes || "");
     setIsOnline(Boolean(room.isOnline));
-    setMeetingUrl(room.meetingUrl || "https://meet.google.com/icpc-aswan-live");
+    setMeetingUrl(room.meetingUrl || "");
     setMeetingPlatform(room.meetingPlatform || "Google Meet");
     setIsCreatingRoom(true);
   };
 
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roomName.trim() || !days.trim() || !hours.trim()) return;
+    if (!roomName.trim() || !days.trim() || !hours.trim() || !building.trim() || !coachName.trim()) {
+      setFeedback("Fill in the room name, building, days, hours and coach — none of them can be guessed for you.", "error");
+      return;
+    }
+
+    // Never invent a room number: use the digits the admin typed, otherwise the
+    // name itself. "Online" rooms have no physical number by definition.
+    const typedRoomNumber = roomName.replace(/\D/g, "").trim();
+    const assignedSquad = squads.find((s) => s.name === assignedGroupName);
 
     const roomPayload = {
       name: roomName.trim(),
-      roomNumber: isOnline ? "Online" : roomName.replace(/\D/g, "") || "101",
+      roomNumber: isOnline ? "Online" : typedRoomNumber || roomName.trim(),
       building: isOnline ? (building.includes("Virtual") ? building : `🌐 Online (${meetingPlatform})`) : building.trim(),
       days: days.trim(),
       hours: hours.trim(),
-      assignedGroupId: squads.find((s) => s.name === assignedGroupName)?.id || "custom",
-      assignedGroupName: assignedGroupName.trim() || "All Cohorts",
+      assignedGroupId: assignedSquad?.id || "unassigned",
+      assignedGroupName: assignedGroupName.trim() || "Unassigned",
       coachName: coachName.trim(),
       capacity: Number(capacity) || 35,
       notes: notes.trim(),
       isOnline,
-      meetingUrl: isOnline ? meetingUrl.trim() : undefined,
+      meetingUrl: isOnline && meetingUrl.trim() ? meetingUrl.trim() : undefined,
       meetingPlatform: isOnline ? meetingPlatform : undefined,
     };
+
+    if (isOnline && !roomPayload.meetingUrl) {
+      setFeedback("This room is online — paste the real meeting link before saving.", "error");
+      return;
+    }
 
     if (editingRoomId) {
       const response = await fetch(`/api/rooms/${editingRoomId}`, {
@@ -129,7 +150,7 @@ export function AdminTrainingRoomsManager({
         body: JSON.stringify(roomPayload),
       });
       if (!response.ok) {
-        setFeedback("Room update failed. The database was not changed.");
+        setFeedback("Room update failed. The database was not changed.", "error");
         return;
       }
       setFeedback(`Training session room "${roomName}" updated!`);
@@ -140,59 +161,55 @@ export function AdminTrainingRoomsManager({
         body: JSON.stringify(roomPayload),
       });
       if (!response.ok) {
-        setFeedback("Room creation failed. The database was not changed.");
+        setFeedback("Room creation failed. The database was not changed.", "error");
         return;
       }
-      const data = await response.json();
       setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
 
-    // Force browser and Next.js to fetch the freshly updated server data immediately
-
     setIsCreatingRoom(false);
     setEditingRoomId(null);
-    setTimeout(() => setFeedback(null), 3500);
   };
 
   const handleDeleteRoom = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
     const response = await fetch(`/api/rooms/${id}`, { method: "DELETE" });
     if (!response.ok) {
-      setFeedback("Room deletion failed. The database was not changed.");
+      setFeedback("Room deletion failed. The database was not changed.", "error");
       return;
     }
     setFeedback(`Room "${name}" removed.`);
-    setTimeout(() => setFeedback(null), 2500);
   };
 
-  // Launch "Take Session" on a specific room
-  const handleStartSession = (room: TrainingRoomRecord) => {
-    setActiveSessionRoom(room);
-    // Find trainees belonging to this room or its group
-    const roomTrainees = trainees.filter(
+  // Trainees belonging to a room: matched on its room number or its cohort name.
+  const rosterForRoom = (room: TrainingRoomRecord) =>
+    trainees.filter(
       (t) =>
         t.room?.toLowerCase().includes(room.roomNumber.toLowerCase()) ||
         t.group?.toLowerCase().includes(room.assignedGroupName.toLowerCase()) ||
         room.assignedGroupName.toLowerCase().includes(t.group?.toLowerCase() || "")
     );
 
+  // Launch "Take Session" on a specific room
+  const handleStartSession = (room: TrainingRoomRecord) => {
+    setActiveSessionRoom(room);
+    setSessionDate(cairoDateString());
+    setSessionTopic("");
+
+    // Nobody starts out present — attendance is a claim the admin must make,
+    // and "Mark All Present" is one click away when that is the truth.
+    const roster = rosterForRoom(room);
     const initialMap: Record<string, { present: boolean; active: boolean }> = {};
-    (roomTrainees.length > 0 ? roomTrainees : trainees.slice(0, 10)).forEach((t) => {
-      initialMap[t.id] = { present: true, active: false };
+    (roster.length > 0 ? roster : trainees).forEach((t) => {
+      initialMap[t.id] = { present: false, active: false };
     });
     setAttendeeMap(initialMap);
   };
 
-  const relevantTrainees = activeSessionRoom
-    ? trainees.filter(
-        (t) =>
-          t.room?.toLowerCase().includes(activeSessionRoom.roomNumber.toLowerCase()) ||
-          t.group?.toLowerCase().includes(activeSessionRoom.assignedGroupName.toLowerCase()) ||
-          activeSessionRoom.assignedGroupName.toLowerCase().includes(t.group?.toLowerCase() || "")
-      )
-    : [];
+  const relevantTrainees = activeSessionRoom ? rosterForRoom(activeSessionRoom) : [];
 
-  const displayTrainees = relevantTrainees.length > 0 ? relevantTrainees : trainees;
+  const displayTrainees =
+    relevantTrainees.length > 0 ? relevantTrainees : trainees;
 
   const togglePresent = (id: string) => {
     setAttendeeMap((prev) => ({
@@ -224,20 +241,32 @@ export function AdminTrainingRoomsManager({
 
   const handleCommitSession = async () => {
     if (!activeSessionRoom) return;
-    setIsCommitting(true);
-
     const roomName = activeSessionRoom.name;
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+      setFeedback("Pick the Cairo calendar day this attendance belongs to.", "error");
+      return;
+    }
+    if (sessionDate > cairoDateString()) {
+      setFeedback("Attendance cannot be recorded for a future date.", "error");
+      return;
+    }
+    const presentCount = Object.values(attendeeMap).filter((a) => a.present).length;
+    if (presentCount === 0) {
+      setFeedback("No trainee is marked present — nothing to save.", "error");
+      return;
+    }
+
+    setIsCommitting(true);
     try {
       // Commit against the real daily CommunitySession (resolved/created
       // server-side by date) so the XP ledger actually moves.
-      const serverToday = getServerTimeDate();
-      const date = `${serverToday.getFullYear()}-${String(serverToday.getMonth() + 1).padStart(2, "0")}-${String(serverToday.getDate()).padStart(2, "0")}`;
-
       const response = await fetch("/api/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          date,
+          date: sessionDate,
+          title: sessionTopic.trim() || undefined,
           records: Object.entries(attendeeMap).map(([userId, status]) => ({
             userId,
             present: status.present,
@@ -252,20 +281,19 @@ export function AdminTrainingRoomsManager({
 
       const results: Array<{ delta: number }> = responseBody.data || [];
       const xpAwarded = results.reduce((sum, record) => sum + record.delta, 0);
-      const presentCount = Object.values(attendeeMap).filter((a) => a.present).length;
 
       setFeedback(
-        `Session saved in ${roomName}: ${presentCount} present • +${xpAwarded} XP awarded.`
+        `Session saved in ${roomName} on ${sessionDate}: ${presentCount} present • +${xpAwarded} XP awarded.`
       );
     } catch (err) {
       console.error("Room session attendance error:", err);
       setFeedback(
-        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`
+        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`,
+        "error"
       );
     } finally {
       setIsCommitting(false);
       setActiveSessionRoom(null);
-      setTimeout(() => setFeedback(null), 5000);
     }
   };
 
@@ -297,7 +325,11 @@ export function AdminTrainingRoomsManager({
         }
       />
 
-      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
+      {feedback && (
+        <AlertBanner variant={feedback.tone} onDismiss={() => setFeedbackState(null)}>
+          {feedback.msg}
+        </AlertBanner>
+      )}
 
       {/* Modal / Form: Add Training Room */}
       {isCreatingRoom && (
@@ -314,19 +346,7 @@ export function AdminTrainingRoomsManager({
                 ariaLabel="Session mode"
                 tone="outlined"
                 value={isOnline}
-                onChange={(online) => {
-                  setIsOnline(online);
-                  if (online) {
-                    if (!building.includes("Online") && !building.includes("Virtual")) {
-                      setBuilding(`🌐 Virtual Online (${meetingPlatform})`);
-                    }
-                    if (!roomName) {
-                      setRoomName("Online Session (Google Meet)");
-                    }
-                  } else if (building.includes("Online") || building.includes("Virtual")) {
-                    setBuilding("AASTMT Aswan Campus");
-                  }
-                }}
+                onChange={(online) => setIsOnline(online)}
                 options={[
                   {
                     value: false,
@@ -425,9 +445,11 @@ export function AdminTrainingRoomsManager({
                         {s.name}
                       </SelectItem>
                     ))}
-                    <SelectItem value="Beginners (Level 0)">Beginners (Level 0)</SelectItem>
-                    <SelectItem value="Level 0.5 (Accelerated)">Level 0.5 (Accelerated)</SelectItem>
-                    <SelectItem value="Intermediate (Level 1)">Intermediate (Level 1)</SelectItem>
+                    {AUTHORABLE_LEVELS.map((level) => (
+                      <SelectItem key={level} value={levelGroupLabel(level)}>
+                        {levelGroupLabel(level)}
+                      </SelectItem>
+                    ))}
                     <SelectItem value="General Open Lab">General Open Lab</SelectItem>
                   </SelectContent>
                 </Select>
@@ -526,6 +548,7 @@ export function AdminTrainingRoomsManager({
                 type="text"
                 value={sessionTopic}
                 onChange={(e) => setSessionTopic(e.target.value)}
+                placeholder="Titles the session only if this day has none yet"
                 className="border-gray-300 bg-white text-xs font-medium dark:border-zinc-700 dark:bg-zinc-900"
               />
             </FormField>

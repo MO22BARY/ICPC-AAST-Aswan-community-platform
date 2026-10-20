@@ -41,6 +41,11 @@ export async function POST(req: NextRequest) {
     const records = Array.isArray(body.records)
       ? body.records
       : [{ userId: body.userId, present: body.present, activeInSession: body.activeInSession }];
+    // Only used when this date has no session yet — an existing session keeps its title.
+    const title =
+      typeof body.title === "string" && body.title.trim().length >= 3
+        ? body.title.trim().slice(0, 120)
+        : null;
 
     if (
       (!sessionId && !date) ||
@@ -83,7 +88,7 @@ export async function POST(req: NextRequest) {
       if (!communitySession) {
         communitySession = await prisma.communitySession.create({
           data: {
-            title: `Training Session — ${date}`,
+            title: title || `Training Session — ${date}`,
             date: dayStart,
             description: "Daily attendance session",
             instructorId: session.user.id,

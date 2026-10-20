@@ -14,6 +14,8 @@ import {
 import { getAllUsers } from "@/lib/services/userService";
 import { getAllSquads } from "@/lib/services/squadService";
 import { getAllSheets } from "@/lib/services/sheetService";
+import { getXpBucketsByUser } from "@/lib/services/xpService";
+import { deriveSquadLevel } from "@/lib/squad-level";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +25,14 @@ export const metadata = {
 };
 
 export default async function AdminCommunitySettingsPage() {
-  const [users, squads, sheets] = await Promise.all([
+  const [users, squads, sheets, rooms, bucketsByUser] = await Promise.all([
     getAllUsers(),
     getAllSquads(),
     getAllSheets(),
+    prisma.trainingRoom.findMany({
+      select: { assignedGroupId: true, name: true, roomNumber: true },
+    }),
+    getXpBucketsByUser(),
   ]);
 
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
@@ -40,45 +46,49 @@ export default async function AdminCommunitySettingsPage() {
     memberCount: s.memberCount,
   }));
 
+  const roomByGroupId = new Map(
+    rooms.filter((room) => room.assignedGroupId).map((room) => [room.assignedGroupId, room.roomNumber || room.name])
+  );
+
   // Prepare trainees list for attendance and group assignments (excluding admins)
-  const defaultGroupName = squads.length > 0 ? squads[0].name : "Unassigned";
   const dbTrainees: TraineeMasterRecord[] = users
-    .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
+    .filter((u) => u.role === Role.TRAINEE)
     .map((u) => {
-    const groupName = u.squad?.name || defaultGroupName;
+    const groupName = u.squad?.name || "Unassigned";
+    const buckets = bucketsByUser.get(u.id);
     return {
       id: u.id,
       name: u.name,
       email: u.email,
-      role: u.role as any,
+      role: u.role,
       group: groupName,
-      room: "",
-      level: groupName.includes("0.5") ? 0.5 : groupName.includes("1") ? 1 : 0,
-      cfHandle: u.cfHandle || u.email.split("@")[0],
-      cfAvatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${u.id}`,
+      room: (u.squad?.id && roomByGroupId.get(u.squad.id)) || "Unassigned",
+      level: deriveSquadLevel(u.squad?.name),
+      cfHandle: u.cfHandle || "",
+      cfAvatar: u.cfAvatar || "",
       cfRating: u.cfRating || 0,
       cfRank: u.cfRank || "Unrated",
       isVerified: u.isVerified,
-      attendanceXp: 0,
-      sheetsXp: 0,
-      contestsXp: 0,
-      dailyPuzzleXp: 0,
-      learningHubXp: 0,
+      attendanceXp: buckets?.attendanceXp ?? 0,
+      sheetsXp: buckets?.sheetsXp ?? 0,
+      contestsXp: buckets?.contestsXp ?? 0,
+      dailyPuzzleXp: buckets?.dailyPuzzleXp ?? 0,
+      learningHubXp: buckets?.learningHubXp ?? 0,
       totalXp: u.totalXp || 0,
-      sessionsAttended: 0,
-      sheetsCompleted: 0,
-      contestsJoined: 0,
-      puzzlesSolved: 0,
-      materialsChecked: 0,
+      sessionsAttended: u._count.attendances,
+      sheetsCompleted: buckets?.sheetsCompleted ?? 0,
+      contestsJoined: buckets?.contestsJoined ?? 0,
+      puzzlesSolved: buckets?.puzzlesSolved ?? 0,
+      materialsChecked: buckets?.materialsChecked ?? 0,
     };
   });
 
   const customGroupsList = squads.map((s) => ({
     id: s.id,
     name: s.name,
-    room: "",
+    room: roomByGroupId.get(s.id) || "Unassigned",
     description: s.description || "",
-    level: undefined,
+    level: deriveSquadLevel(s.name),
   }));
 
   return (

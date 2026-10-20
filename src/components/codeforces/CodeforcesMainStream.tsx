@@ -7,14 +7,11 @@ import { useSession } from "next-auth/react";
 import { getRankTier } from "@/lib/codeforces-data";
 import {
   TraineeMasterRecord,
-  MasterPlanSession,
-  MasterXpTransaction,
   TrainingGroup,
 } from "@/lib/master-plan-data";
 import { CommunityAnnouncement } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
-import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
 import {
@@ -54,8 +51,6 @@ export function CodeforcesMainStream({
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
   const [groups, setGroups] = useState<TrainingGroup[]>([]);
-  const [sessions, setSessions] = useState<MasterPlanSession[]>([]);
-  const [transactions, setTransactions] = useState<MasterXpTransaction[]>([]);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
 
@@ -90,15 +85,16 @@ export function CodeforcesMainStream({
             squadsRes.squads.map((s: any) => ({
               id: s.id,
               name: s.name,
-              room: "",
+              room: s.room || "Unassigned",
               description: s.description || "",
-              level: undefined,
+              level: s.level ?? null,
             }))
           );
         }
         if (usersRes.trainees && usersRes.trainees.length > 0) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
-            const squadName = u.squad?.name || "Unassigned";
+            // /api/scoreboard already flattens the squad to its name in `group`.
+            const squadName = u.group || u.squad?.name || "Unassigned";
             return {
               id: u.id,
               name: u.name || "Trainee",
@@ -106,9 +102,9 @@ export function CodeforcesMainStream({
               role: "TRAINEE",
               squad: squadName,
               group: squadName,
-              room: "Main Lab",
-              level: 0,
-              cfHandle: u.cfHandle || u.email?.split("@")[0] || "",
+              room: u.room || "Unassigned",
+              level: u.level ?? null,
+              cfHandle: u.cfHandle || "",
               cfAvatar: u.cfAvatar || "",
               cfRating: u.cfRating || 0,
               cfRank: u.cfRank || "Unrated",
@@ -135,125 +131,11 @@ export function CodeforcesMainStream({
     loadRealData();
   }, []);
 
-  // Blog votes simulation
-  const [blogVotes, setBlogVotes] = useState<Record<string, number>>({
-    "blog-1": 94,
-    "blog-2": 68,
-    "blog-3": 112,
-  });
-
-  const handleVote = (id: string, delta: number) => {
-    setBlogVotes((prev) => ({
-      ...prev,
-      [id]: (prev[id] ?? 0) + delta,
-    }));
-  };
-
-  // Handler: Update Attendance via Transactions
-  const handleUpdateAttendance = (
-    sessionId: string,
-    updatedAttendees: { traineeId: string; present: boolean; activeInSession: boolean }[],
-    newTransactions: MasterXpTransaction[]
-  ) => {
-    setSessions((prev) =>
-      prev.map((s) => (s.id === sessionId ? { ...s, attendees: updatedAttendees as any } : s))
-    );
-
-    if (newTransactions.length > 0) {
-      setTransactions((prev) => [...newTransactions, ...prev]);
-
-      setTrainees((prev) =>
-        prev.map((t) => {
-          const delta = newTransactions
-            .filter((tx) => tx.traineeId === t.id)
-            .reduce((sum, tx) => sum + tx.amount, 0);
-
-          if (delta === 0) return t;
-
-          return {
-            ...t,
-            attendanceXp: Math.max(0, t.attendanceXp + delta),
-            totalXp: Math.max(0, t.totalXp + delta),
-          };
-        })
-      );
-    }
-  };
-
-  // Handler: Create Group & Room Separation
-  const handleCreateGroup = (newGroup: TrainingGroup, initialTraineeIds?: string[]) => {
-    setGroups((prev) => [...prev, newGroup]);
-    if (initialTraineeIds && initialTraineeIds.length > 0) {
-      setTrainees((prev) =>
-        prev.map((t) =>
-          initialTraineeIds.includes(t.id)
-            ? { ...t, group: newGroup.name, room: newGroup.room }
-            : t
-        )
-      );
-    }
-  };
-
-  // Handler: Add Trainee to Group/Room
-  const handleAddTrainee = (newTraineeData: Partial<TraineeMasterRecord>) => {
-    const id = `usr_${Date.now()}`;
-    const newTrainee: TraineeMasterRecord = {
-      id,
-      name: newTraineeData.name || "",
-      email: newTraineeData.email || "",
-      role: "TRAINEE",
-      squad: newTraineeData.squad || newTraineeData.group || "Unassigned",
-      group: newTraineeData.group || "Unassigned",
-      room: newTraineeData.room || "",
-      level: newTraineeData.level ?? 0,
-      cfHandle: newTraineeData.cfHandle || "",
-      cfAvatar: newTraineeData.cfAvatar || "",
-      cfRating: newTraineeData.cfRating ?? 0,
-      cfRank: newTraineeData.cfRank || "Unrated",
-      isVerified: false,
-      attendanceXp: 0,
-      sheetsXp: 0,
-      contestsXp: 0,
-      dailyPuzzleXp: 0,
-      learningHubXp: 0,
-      totalXp: 0,
-      sessionsAttended: 0,
-      sheetsCompleted: 0,
-      contestsJoined: 0,
-      puzzlesSolved: 0,
-      materialsChecked: 0,
-    };
-    setTrainees((prev) => [newTrainee, ...prev]);
-  };
-
-  // Handler: Update Trainee Group/Room
-  const handleUpdateTraineeGroup = (traineeId: string, groupName: string, roomName: string) => {
-    setTrainees((prev) =>
-      prev.map((t) =>
-        t.id === traineeId ? { ...t, group: groupName, room: roomName } : t
-      )
-    );
-  };
-
-  // Handler: Solve Daily Puzzle
+  // Marks today's puzzle answered in this browser session. The server grades
+  // the answer and owns XP idempotency; this only drives the local UI state.
   const handleSolvePuzzle = (puzzleId: string) => {
     if (solvedPuzzleIds.includes(puzzleId)) return;
     setSolvedPuzzleIds((prev) => [...prev, puzzleId]);
-  };
-
-  // Handler: Handle Verification Complete
-  const handleVerificationComplete = (handle: string) => {
-    setTrainees((prev) =>
-      prev.map((t) =>
-        t.cfHandle.toLowerCase() === handle.toLowerCase()
-          ? {
-              ...t,
-              isVerified: true,
-              totalXp: t.totalXp + 20,
-            }
-          : t
-      )
-    );
   };
 
   return (
@@ -365,18 +247,26 @@ export function CodeforcesMainStream({
       )}
 
       {/* ========================================================
-       * 2. TAB: ATTENDANCE (INSTRUCTOR DASHBOARD - ADMIN ONLY)
+       * 2. TAB: ATTENDANCE (ADMIN ONLY)
+       * Attendance is recorded on /admin/attendance, the DB-backed screen that
+       * loads real sessions and writes through /api/attendance. This tab links
+       * to it rather than hosting a second copy with no session data.
        * ======================================================== */}
       {activeTab === "ATTENDANCE" && session?.user?.role === "ADMIN" && (
-        <InstructorAttendance
-          sessions={sessions}
-          trainees={trainees}
-          groups={groups}
-          onUpdateAttendance={handleUpdateAttendance}
-          onCreateGroup={handleCreateGroup}
-          onAddTrainee={handleAddTrainee}
-          onUpdateTraineeGroup={handleUpdateTraineeGroup}
-        />
+        <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
+          <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+            Attendance is taken in the admin dashboard
+          </h3>
+          <p className="text-xs text-gray-500 max-w-md mx-auto">
+            Mark presence, activity and bootcamp tiers against the saved training sessions — XP is written to the ledger from there.
+          </p>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/admin/attendance" className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Open attendance</span>
+            </Link>
+          </Button>
+        </div>
       )}
 
       {/* ========================================================
@@ -385,7 +275,6 @@ export function CodeforcesMainStream({
       {activeTab === "SCOREBOARD" && (
         <MasterScoreboard
           trainees={trainees}
-          transactions={transactions}
           onOpenAttendance={() => onTabChange("ATTENDANCE")}
           onOpenVerify={() => onTabChange("VERIFY_HANDLE")}
           onOpenPuzzle={() => onTabChange("DAILY_PUZZLE")}
@@ -416,11 +305,7 @@ export function CodeforcesMainStream({
       {/* ========================================================
        * 5. TAB: VERIFY HANDLE (ANTI-IMPERSONATION FLOW)
        * ======================================================== */}
-      {activeTab === "VERIFY_HANDLE" && (
-        <HandleVerificationWizard
-          onVerificationComplete={handleVerificationComplete}
-        />
-      )}
+      {activeTab === "VERIFY_HANDLE" && <HandleVerificationWizard />}
     </div>
   );
 }

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const materialSchema = z.object({
   group: z.string().min(2).max(120),
-  level: z.number(),
+  level: z.number().multipleOf(0.5).min(0).max(10),
   week: z.number().int().positive(),
   topic: z.string().min(2).max(200),
   description: z.string().max(5000).optional(),

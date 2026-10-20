@@ -16,25 +16,26 @@ import {
   Calendar,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AUTHORABLE_LEVELS, levelBadgeLabel, levelGroupLabel } from "@/lib/squad-level";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { EmptyState } from "@/components/feedback/empty-state";
 
 export interface LearningHubCardProps {
-  currentLevel?: number; // e.g. 0, 0.5, 1
+  currentLevel?: number | null; // e.g. 0, 0.5, 1 — null when the squad carries no level marker
   groupName?: string; // e.g. "Beginners (Level 0)"
   showLevelSelector?: boolean; // false by default (trainee view shows only current level)
 }
 
 export function LearningHubCard({
-  currentLevel = 0,
+  currentLevel = null,
   groupName,
   showLevelSelector = false,
 }: LearningHubCardProps) {
   const { materials } = useLearningMaterials();
 
   // If level selector is enabled (e.g. for admin preview), allow switching; otherwise lock to currentLevel
-  const [selectedLevel, setSelectedLevel] = useState<number | "all">(currentLevel);
+  const [selectedLevel, setSelectedLevel] = useState<number | "all">(currentLevel ?? "all");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
 
   // Determine active level filter
@@ -43,6 +44,7 @@ export function LearningHubCard({
   // Filter materials strictly for the current level (unless admin explicitly switched to "all")
   const filteredMaterials = useMemo(() => {
     if (activeLevel === "all") return materials;
+    if (activeLevel === null) return [];
     return materials.filter((m) => m.level === activeLevel);
   }, [materials, activeLevel]);
 
@@ -58,10 +60,9 @@ export function LearningHubCard({
   // Level display name
   const levelDisplayName = useMemo(() => {
     if (groupName) return groupName;
-    if (activeLevel === 0) return "Beginners (Level 0)";
-    if (activeLevel === 0.5) return "Level 0.5 (Accelerated)";
-    if (activeLevel === 1) return "Intermediate (Level 1)";
-    return `Level ${activeLevel}`;
+    const authorable = AUTHORABLE_LEVELS.find((level) => level === activeLevel);
+    if (authorable !== undefined) return levelGroupLabel(authorable);
+    return "Level not set";
   }, [groupName, activeLevel]);
 
   return (
@@ -94,11 +95,7 @@ export function LearningHubCard({
         {showLevelSelector && (
           <div className="px-4 py-2.5 bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-xs">
             <span className="text-[11px] font-semibold text-gray-500 mr-1">Switch Level:</span>
-            {[
-              { level: 0, label: "Level 0 (Beginners)" },
-              { level: 0.5, label: "Level 0.5 (Accelerated)" },
-              { level: 1, label: "Level 1 (Intermediate)" },
-            ].map(({ level, label }) => (
+            {AUTHORABLE_LEVELS.map((level) => (
               <Button
                 key={level}
                 onClick={() => {
@@ -112,7 +109,7 @@ export function LearningHubCard({
                     "border-gray-300 bg-white text-gray-700 hover:border-blue-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-300 dark:hover:bg-zinc-900 dark:hover:text-gray-300"
                 )}
               >
-                {label}
+                {levelBadgeLabel(level)}
               </Button>
             ))}
           </div>

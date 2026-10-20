@@ -9,6 +9,7 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
+import { deriveSquadLevel } from "@/lib/squad-level";
 
 export const dynamic = "force-dynamic";
 
@@ -32,17 +33,8 @@ export default async function TraineeDashboardPage() {
     activityByDate[key] = (activityByDate[key] ?? 0) + 1;
   }
 
-  let traineeLevel = 0;
   const groupName = user?.squad?.name || "Unassigned";
-  if (user?.squad?.name) {
-    if (user.squad.name.includes("0.5")) {
-      traineeLevel = 0.5;
-    } else if (user.squad.name.includes("Level 1") || user.squad.name.toLowerCase().includes("intermediate")) {
-      traineeLevel = 1;
-    } else if (user.squad.name.includes("Level 0") || user.squad.name.toLowerCase().includes("beginner")) {
-      traineeLevel = 0;
-    }
-  }
+  const traineeLevel = deriveSquadLevel(user?.squad?.name);
 
   return (
     <div className="space-y-6 font-sans">

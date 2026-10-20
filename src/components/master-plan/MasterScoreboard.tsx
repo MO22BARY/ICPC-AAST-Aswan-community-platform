@@ -6,6 +6,7 @@ import {
   TraineeMasterRecord,
   MasterXpTransaction,
 } from "@/lib/master-plan-data";
+import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import { Trophy, Zap } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -60,13 +61,11 @@ export function MasterScoreboard({
       return true;
     });
 
-    // Filter by group if selected
+    // Filter by group if selected. `level` is derived server-side and null when a
+    // squad name carries no marker, so the group text is the fallback.
     if (groupFilter !== "all") {
-      list = list.filter(
-        (t) =>
-          t.group?.toLowerCase().includes(groupFilter.toLowerCase()) ||
-          String(t.level) === groupFilter
-      );
+      const wanted = Number(groupFilter);
+      list = list.filter((t) => (t.level ?? deriveSquadLevel(t.group)) === wanted);
     }
 
     // Filter by search query (name or handle)
@@ -169,9 +168,11 @@ export function MasterScoreboard({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Groups</SelectItem>
-                <SelectItem value="Beginners">Beginners</SelectItem>
-                <SelectItem value="0.5">Level 0.5 (Accelerated)</SelectItem>
-                <SelectItem value="Intermediate">Intermediate</SelectItem>
+                {AUTHORABLE_LEVELS.map((level) => (
+                  <SelectItem key={level} value={String(level)}>
+                    {levelBadgeLabel(level)}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -106,7 +106,7 @@ const createSheetSchema = z.object({
   title: z.string().min(2).max(120),
   description: z.string().max(500).optional(),
   visibility: z.nativeEnum(Visibility),
-  level: z.number().int().min(1).max(10).optional(),
+  level: z.number().multipleOf(0.5).min(0).max(10).optional(),
   squadId: z.string().cuid().optional(),
   tasks: z
     .array(

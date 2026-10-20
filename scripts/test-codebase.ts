@@ -1,6 +1,16 @@
 // scripts/test-codebase.ts
-// Comprehensive automated test suite for ICPC AAST Aswan Community Platform.
+// Automated test suite for the ICPC AAST Aswan Community Platform.
+//
+// Suites 1-2 are pure logic and always run. Suites 3-4 write to the real
+// database (there is no in-memory store any more), so they only run when
+// explicitly opted in with RUN_DB_INTEGRATION=1, and every row they create is
+// deleted again afterwards.
+//
+//   npx tsx scripts/test-codebase.ts                       # logic suites only
+//   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
+
 import bcrypt from "bcryptjs";
+import { Platform, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import {
   parseCfProblemUrl,
@@ -9,7 +19,6 @@ import {
 } from "../src/lib/codeforces";
 import { loginSchema } from "../src/lib/validations/auth";
 import { processSheetProblemSolve } from "../src/lib/xp-engine";
-import { Platform, Role, SubmissionVerdict } from "@prisma/client";
 
 interface TestResult {
   suite: string;
@@ -30,11 +39,14 @@ function assert(condition: boolean, suite: string, name: string, message?: strin
   }
 }
 
-async function runTests() {
-  console.log("\n========================================================");
-  console.log("  ICPC AAST Platform — Comprehensive Codebase Test Suite ");
-  console.log("========================================================\n");
+function skip(name: string, reason: string) {
+  console.log(`  - [Prisma] ${name} (skipped: ${reason})`);
+}
 
+// Users created by the database suites, removed in `shutdown`.
+const createdUserIds: string[] = [];
+
+async function runLogicSuites() {
   // 1. Codeforces URL & Problem ID Parsing Suite
   console.log("Suite 1: Codeforces URL Parser & Identifier Engine");
   {
@@ -59,7 +71,6 @@ async function runTests() {
 
   // 2. Auth & Validation Schemas Suite
   console.log("\nSuite 2: Auth Validation & Credentials Security");
-  const testHash = await bcrypt.hash("Password123!", 10);
   {
     const validLogin = loginSchema.safeParse({
       username: "trainee1",
@@ -76,105 +87,66 @@ async function runTests() {
     const missingEmail = loginSchema.safeParse({});
     assert(!missingEmail.success, "Auth Validation", "Requires username and password login credentials");
 
-    // Test password hashing and verification
-    const passwordMatches = await bcrypt.compare("Password123!", testHash);
+    const validHash = await bcrypt.hash("Password123!", 10);
+    const passwordMatches = await bcrypt.compare("Password123!", validHash);
     assert(passwordMatches, "Auth Security", "Bcrypt correctly matches valid password hash");
 
-    const wrongPasswordMatches = await bcrypt.compare("WrongPassword", testHash);
+    const wrongPasswordMatches = await bcrypt.compare("WrongPassword", validHash);
     assert(!wrongPasswordMatches, "Auth Security", "Bcrypt rejects incorrect password");
   }
+}
 
-  // 3. Database Layer & Mock Store Suite
-  console.log("\nSuite 3: Database Models & In-Memory Store Integration");
+async function runDatabaseSuites() {
+  const testHash = await bcrypt.hash("Password123!", 10);
+
+  // 3. Database Layer Suite — proves the client really talks to Postgres
+  console.log("Suite 3: Database Models & Postgres Integration");
   {
-    // The mock store must start empty; production data is created through
-    // registration, admin CRUD, and the deployment seed command.
-    const admin = await prisma.user.findUnique({ where: { email: "admin@icpc-aast.com" } });
-    assert(admin === null, "Prisma Store", "Does not contain hardcoded admin users");
+    const live = await prisma.$queryRaw`SELECT 1 AS ok`;
+    assert(Array.isArray(live) && (live as any[])[0]?.ok === 1, "Prisma", "Connected to a real database");
 
-    const trainee = await prisma.user.findUnique({ where: { email: "trainee1@icpc-aast.com" } });
-    assert(trainee === null, "Prisma Store", "Does not contain hardcoded trainee users");
-
-    // Test squads querying
-    const squads = await prisma.squad.findMany();
-    assert(squads.length === 0, "Prisma Store", "Does not contain hardcoded squads");
-
-    // Test Dual-Task System Sheets (Global vs Squad)
-    const globalSheets = await prisma.sheet.findMany({ where: { visibility: "GLOBAL" }, include: { tasks: true } });
-    assert(globalSheets.length === 0, "Prisma Store", "Does not contain hardcoded global sheets");
-
-    const squadSheets = await prisma.sheet.findMany({ where: { visibility: "SQUAD" }, include: { tasks: true } });
-    assert(squadSheets.length === 0, "Prisma Store", "Does not contain hardcoded squad sheets");
-
-    // Test creating a new user
-    const testEmail = `test_runner_${Date.now()}@icpc-aast.com`;
+    const stamp = Date.now();
     const createdUser = await prisma.user.create({
       data: {
-        username: `test_runner_${Date.now()}`,
+        username: `test_runner_${stamp}`,
         name: "Test Runner Trainee",
-        email: testEmail,
+        email: `test_runner_${stamp}@icpc-aast.com`,
         passwordHash: testHash,
         role: Role.TRAINEE,
       },
     });
-    assert(createdUser.id.length > 0 && createdUser.email === testEmail, "Prisma Store", "Creates new user entity");
+    createdUserIds.push(createdUser.id);
+    assert(createdUser.id.length > 0, "Prisma", "Creates new user entity");
 
-    // Test task progress upsert
-    if (globalSheets[0]?.tasks?.[0]) {
-      const targetTask = globalSheets[0].tasks[0];
+    // Task progress needs an existing Task row; skip honestly when the
+    // deployment has no sheet tasks configured yet.
+    const anyTask = await prisma.task.findFirst({ include: { sheet: true } });
+    if (anyTask) {
       const progress = await prisma.taskProgress.upsert({
-        where: {
-          userId_taskId: {
-            userId: createdUser.id,
-            taskId: targetTask.id,
-          },
-        },
-        create: {
-          userId: createdUser.id,
-          taskId: targetTask.id,
-          isCompleted: true,
-          completedAt: new Date(),
-        },
-        update: {
-          isCompleted: true,
-          completedAt: new Date(),
-        },
+        where: { userId_taskId: { userId: createdUser.id, taskId: anyTask.id } },
+        create: { userId: createdUser.id, taskId: anyTask.id, isCompleted: true, completedAt: new Date() },
+        update: { isCompleted: true, completedAt: new Date() },
       });
-      assert(progress.isCompleted === true, "Prisma Store", "Upserts and tracks task completion progress");
-
-      // Verify task unique query with sheet relation
-      const fetchedTask = await prisma.task.findUnique({
-        where: { id: targetTask.id },
-        include: { sheet: true },
-      });
-      assert(fetchedTask !== null && (fetchedTask as any).sheet !== null, "Prisma Store", "Task query includes sheet relation");
+      assert(progress.isCompleted === true, "Prisma", "Upserts and tracks task completion progress");
+      assert(anyTask.sheet !== null, "Prisma", "Task query includes sheet relation");
+    } else {
+      skip("Task progress upsert", "no Task rows in this database");
     }
 
-    // Test platform handles linking and submissions createMany
-    // Unique per run: PlatformHandle enforces @@unique([platform, handle]), so a
-    // hardcoded handle would make the suite fail on every re-run against a real DB.
-    const testHandle = `TouristTest_${Date.now()}`;
-    const handleRecord = await prisma.platformHandle.upsert({
-      where: {
-        userId_platform: {
-          userId: createdUser.id,
-          platform: Platform.CODEFORCES,
-        },
-      },
-      create: {
+    // PlatformHandle enforces @@unique([platform, handle]) — a handle unique per
+    // run keeps the suite re-runnable against a real database.
+    const testHandle = `TouristTest_${stamp}`;
+    const handleRecord = await prisma.platformHandle.create({
+      data: {
         userId: createdUser.id,
         platform: Platform.CODEFORCES,
         handle: testHandle,
         currentRating: 3800,
         maxRating: 3900,
       },
-      update: {
-        handle: testHandle,
-      },
     });
-    assert(handleRecord.handle === testHandle, "Prisma Store", "Links Codeforces platform handle");
+    assert(handleRecord.handle === testHandle, "Prisma", "Links Codeforces platform handle");
 
-    // Test submission creation & deduplication
     const batchResult = await prisma.submission.createMany({
       data: [
         {
@@ -204,25 +176,19 @@ async function runTests() {
       ],
       skipDuplicates: true,
     });
-    assert(batchResult.count === 2, "Prisma Store", "Batch inserts AC submissions");
+    assert(batchResult.count === 2, "Prisma", "Batch inserts AC submissions");
 
-    // Test finding submissions
     const userSubs = await prisma.submission.findMany({
       where: { userId: createdUser.id, platform: Platform.CODEFORCES },
     });
-    assert(userSubs.length === 2, "Prisma Store", "Retrieves tracked submissions for user");
+    assert(userSubs.length === 2, "Prisma", "Retrieves tracked submissions for user");
 
-    // Test Scoreboard query aggregation
     const scoreboardUsers = await prisma.user.findMany({
       where: { role: Role.TRAINEE },
       select: {
         id: true,
         name: true,
         squadId: true,
-        submissions: {
-          where: { solvedAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) } },
-          select: { id: true },
-        },
         platformHandles: {
           where: { platform: Platform.CODEFORCES },
           select: { handle: true, currentRating: true, maxRating: true },
@@ -230,7 +196,7 @@ async function runTests() {
         _count: { select: { submissions: true } },
       },
     });
-    assert(scoreboardUsers.length > 0, "Prisma Store", "Scoreboard query aggregates trainees with counts");
+    assert(scoreboardUsers.length > 0, "Prisma", "Scoreboard query aggregates trainees with counts");
   }
 
   // 4. XP Engine: sheet-solve idempotency (re-synced solves never re-award)
@@ -246,6 +212,7 @@ async function runTests() {
         role: Role.TRAINEE,
       },
     });
+    createdUserIds.push(xpUser.id);
 
     const solve = {
       userId: xpUser.id,
@@ -285,8 +252,40 @@ async function runTests() {
       "totalXp equals exactly one problem + one completion bonus"
     );
   }
+}
 
-  // Summary
+async function shutdown() {
+  try {
+    for (const userId of createdUserIds) {
+      await prisma.submission.deleteMany({ where: { userId } });
+      await prisma.taskProgress.deleteMany({ where: { userId } });
+      await prisma.platformHandle.deleteMany({ where: { userId } });
+      await prisma.xpTransaction.deleteMany({ where: { userId } });
+      await prisma.user.delete({ where: { id: userId } }).catch(() => undefined);
+    }
+    if (createdUserIds.length > 0) {
+      console.log(`Cleaned up ${createdUserIds.length} test user(s) and their rows.`);
+    }
+  } catch (err) {
+    console.error("Cleanup failed — test rows may be left behind:", err);
+  }
+  await prisma.$disconnect();
+}
+
+async function runTests() {
+  console.log("\n========================================================");
+  console.log("  ICPC AAST Platform — Comprehensive Codebase Test Suite ");
+  console.log("========================================================\n");
+
+  await runLogicSuites();
+
+  if (process.env.RUN_DB_INTEGRATION === "1") {
+    console.log("\n--------------------------------------------------------");
+    await runDatabaseSuites();
+  } else {
+    console.log("\nSuite 3 & 4 skipped — set RUN_DB_INTEGRATION=1 to run the database suites.");
+  }
+
   console.log("\n--------------------------------------------------------");
   const passedCount = results.filter((r) => r.passed).length;
   const failedCount = results.filter((r) => !r.passed).length;
@@ -295,13 +294,15 @@ async function runTests() {
 
   if (failedCount > 0) {
     console.error(`❌ Test suite failed with ${failedCount} errors.`);
-    process.exit(1);
+    process.exitCode = 1;
   } else {
     console.log("✅ All codebase tests passed successfully!");
   }
 }
 
-runTests().catch((err) => {
-  console.error("Fatal test runner error:", err);
-  process.exit(1);
-});
+runTests()
+  .catch((err) => {
+    console.error("Fatal test runner error:", err);
+    process.exitCode = 1;
+  })
+  .finally(shutdown);

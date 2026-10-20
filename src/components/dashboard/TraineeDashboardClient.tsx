@@ -13,7 +13,7 @@ interface TraineeDashboardClientProps {
   activityByDate: Record<string, number>;
   recentSolves?: RecentSolveItem[];
   initialTab?: "activity" | "learning";
-  currentLevel?: number;
+  currentLevel?: number | null;
   groupName?: string;
 }
 
@@ -21,7 +21,7 @@ export function TraineeDashboardClient({
   activityByDate,
   recentSolves = [],
   initialTab = "activity",
-  currentLevel = 0,
+  currentLevel = null,
   groupName,
 }: TraineeDashboardClientProps) {
   const [activeTab, setActiveTab] = useState<"activity" | "learning">(initialTab);

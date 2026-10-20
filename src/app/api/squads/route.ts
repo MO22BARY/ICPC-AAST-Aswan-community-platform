@@ -6,6 +6,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { deriveSquadLevel } from "@/lib/squad-level";
 
 // GET /api/squads -> list squads (Admin: all, Trainee: own squad only)
 export async function GET() {
@@ -16,13 +17,23 @@ export async function GET() {
       ? {}
       : { id: session.user.squadId ?? "__none__" };
 
-  const squads = await prisma.squad.findMany({
-    where,
-    include: {
-      _count: { select: { members: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  const [squads, rooms] = await Promise.all([
+    prisma.squad.findMany({
+      where,
+      include: {
+        _count: { select: { members: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    // TrainingRoom.assignedGroupId is the only real room allocation we have.
+    prisma.trainingRoom.findMany({
+      select: { assignedGroupId: true, name: true, roomNumber: true },
+    }),
+  ]);
+
+  const roomByGroupId = new Map(
+    rooms.filter((room) => room.assignedGroupId).map((room) => [room.assignedGroupId, room.roomNumber || room.name])
+  );
 
   return NextResponse.json({
     squads: squads.map((s) => ({
@@ -30,6 +41,8 @@ export async function GET() {
       name: s.name,
       description: s.description,
       memberCount: s._count.members,
+      room: roomByGroupId.get(s.id) ?? "Unassigned",
+      level: deriveSquadLevel(s.name),
     })),
   });
 }

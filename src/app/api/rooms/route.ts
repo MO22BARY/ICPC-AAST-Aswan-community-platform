@@ -9,21 +9,24 @@ import { Role } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
+// No invented fallbacks here: a default like `roomNumber: "101"` or
+// `coachName: "ICPC Coach"` would be written to the database as if the admin
+// had typed it. Every field a room is labelled with must come from the form.
 const trainingRoomSchema = z.object({
   id: z.string().optional(),
   name: z.string().min(2).max(100),
-  roomNumber: z.string().default("101"),
+  roomNumber: z.string().min(1).max(60),
   building: z.string().min(2).max(120),
   days: z.string().min(2).max(100),
   hours: z.string().min(2).max(100),
-  assignedGroupId: z.string().default("all"),
-  assignedGroupName: z.string().default("All Cohorts"),
-  coachName: z.string().default("ICPC Coach"),
-  capacity: z.number().default(35),
+  assignedGroupId: z.string().min(1).max(100),
+  assignedGroupName: z.string().min(1).max(100),
+  coachName: z.string().min(2).max(100),
+  capacity: z.number().int().positive().max(500).default(35),
   notes: z.string().optional(),
   isOnline: z.boolean().optional(),
-  meetingUrl: z.string().optional(),
-  meetingPlatform: z.string().optional(),
+  meetingUrl: z.string().url().optional(),
+  meetingPlatform: z.string().max(60).optional(),
 });
 
 // GET /api/rooms -> durable rooms visible to authenticated users

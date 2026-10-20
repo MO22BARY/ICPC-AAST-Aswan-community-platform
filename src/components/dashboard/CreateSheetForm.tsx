@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
+import { AUTHORABLE_LEVELS, levelBadgeLabel } from "@/lib/squad-level";
 
 interface TaskDraft {
   title: string;
@@ -50,7 +51,7 @@ export function CreateSheetForm({
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [level, setLevel] = useState("1");
+  const [level, setLevel] = useState("0");
   const [selectedSquadId, setSelectedSquadId] = useState(squadId ?? squadOptions?.[0]?.id ?? "");
   const [tasks, setTasks] = useState<TaskDraft[]>([{ ...emptyTask }]);
   const [error, setError] = useState<string | null>(null);
@@ -144,15 +145,15 @@ export function CreateSheetForm({
           )}
 
           {visibility === "GLOBAL" && (
-            <FormField label="Training Group">
+            <FormField label="Training Level">
               <Select value={level} onValueChange={setLevel}>
                 <SelectTrigger className="w-40">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {[1, 2, 3, 4, 5].map((lvl) => (
+                  {AUTHORABLE_LEVELS.map((lvl) => (
                     <SelectItem key={lvl} value={String(lvl)}>
-                      Group {lvl}
+                      {levelBadgeLabel(lvl)}
                     </SelectItem>
                   ))}
                 </SelectContent>

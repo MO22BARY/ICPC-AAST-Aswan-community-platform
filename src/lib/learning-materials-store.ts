@@ -5,6 +5,19 @@ import { MasterMaterialWeek } from "@/lib/master-plan-data";
 
 export type { MasterMaterialWeek };
 
+function errorMessageFrom(response: Response, data: any): string {
+  if (typeof data?.error === "string") return data.error;
+  if (data?.error?.fieldErrors || data?.error?.formErrors) {
+    return "The topic was rejected by the server — check the level, week and MCQ fields.";
+  }
+  if (response.status === 403) return "Only admins can change the Learning Hub.";
+  return `Failed to save the learning material (HTTP ${response.status}).`;
+}
+
+/**
+ * Learning Hub materials store. State only changes after the API confirms the
+ * write, so a rejected or failed save can never leave a phantom topic on screen.
+ */
 export function useLearningMaterials() {
   const [materials, setMaterials] = useState<MasterMaterialWeek[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -29,44 +42,46 @@ export function useLearningMaterials() {
     };
   }, []);
 
-  const addMaterial = useCallback((material: Omit<MasterMaterialWeek, "id"> & { id?: string }) => {
-    const optimistic = { ...material, id: material.id || crypto.randomUUID() } as MasterMaterialWeek;
-    setMaterials((current) => [optimistic, ...current]);
-    void fetch("/api/materials", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(optimistic),
-    }).then(async (response) => {
-      if (!response.ok) throw new Error("Failed to save material");
-      const data = await response.json();
-      if (data.material) setMaterials((current) => current.map((item) => item.id === optimistic.id ? data.material : item));
-    }).catch((error) => console.error("Failed to persist material:", error));
-    return optimistic;
-  }, []);
+  const addMaterial = useCallback(
+    async (material: Omit<MasterMaterialWeek, "id">): Promise<MasterMaterialWeek> => {
+      const response = await fetch("/api/materials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(material),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorMessageFrom(response, data));
+      const saved: MasterMaterialWeek = data.material;
+      setMaterials((current) => [saved, ...current]);
+      return saved;
+    },
+    []
+  );
 
-  const updateMaterial = useCallback((id: string, changes: Partial<MasterMaterialWeek>) => {
-    setMaterials((current) => current.map((item) => item.id === id ? { ...item, ...changes } : item));
-    void fetch("/api/materials", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...changes }),
-    }).catch((error) => console.error("Failed to persist material update:", error));
-    return materials.find((item) => item.id === id) || null;
-  }, [materials]);
+  const updateMaterial = useCallback(
+    async (id: string, changes: Partial<MasterMaterialWeek>): Promise<MasterMaterialWeek> => {
+      const response = await fetch("/api/materials", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...changes }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(errorMessageFrom(response, data));
+      const saved: MasterMaterialWeek = data.material;
+      setMaterials((current) => current.map((item) => (item.id === id ? saved : item)));
+      return saved;
+    },
+    []
+  );
 
-  const deleteMaterial = useCallback((id: string) => {
+  const deleteMaterial = useCallback(async (id: string): Promise<void> => {
+    const response = await fetch(`/api/materials?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(errorMessageFrom(response, data));
     setMaterials((current) => current.filter((item) => item.id !== id));
-    void fetch(`/api/materials?id=${encodeURIComponent(id)}`, { method: "DELETE" })
-      .catch((error) => console.error("Failed to persist material deletion:", error));
-    return true;
   }, []);
 
-  return {
-    materials,
-    isLoaded,
-    addMaterial,
-    updateMaterial,
-    deleteMaterial,
-    resetMaterials: () => materials,
-  };
+  return { materials, isLoaded, addMaterial, updateMaterial, deleteMaterial };
 }

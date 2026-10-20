@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useWorkspace, TaskSource } from "@/context/WorkspaceContext";
 import { TaskModeToggle } from "@/components/workspace/TaskModeToggle";
 import { TaskList } from "@/components/dashboard/TaskList";
-import { FutureCodeEditor } from "@/components/workspace/FutureCodeEditor";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
@@ -118,7 +117,6 @@ export function WorkspaceTasksView({
         <TaskList sheets={activeSheets} onToggle={handleToggle} />
       )}
 
-      <FutureCodeEditor />
     </div>
   );
 }

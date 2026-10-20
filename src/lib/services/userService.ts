@@ -25,6 +25,7 @@ export async function getAllUsers(roleFilter?: Role) {
       isVerified: true,
       createdAt: true,
       squad: { select: { id: true, name: true } },
+      _count: { select: { attendances: true } },
     },
     orderBy: { createdAt: "desc" },
   });

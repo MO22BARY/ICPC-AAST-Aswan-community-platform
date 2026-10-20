@@ -1,69 +1,6 @@
 // src/lib/codeforces-data.ts
-// Authentic Codeforces competitive programming data for ICPC AAST Aswan
-
-export interface CFProblemItem {
-  id: string;
-  contestId: number;
-  index: string;
-  name: string;
-  rating: number;
-  tags: string[];
-  solvedCount: number;
-  timeLimit: string;
-  memoryLimit: string;
-  statement: string;
-  inputSpec: string;
-  outputSpec: string;
-  sampleInput: string;
-  sampleOutput: string;
-}
-
-export interface CFContestItem {
-  id: number;
-  name: string;
-  writers: string[];
-  startTime: string; // ISO string
-  durationMinutes: number;
-  type: "CF" | "ICPC" | "IOI";
-  division: "Div. 1" | "Div. 2" | "Div. 3" | "Div. 4" | "Educational";
-  registeredCount: number;
-  status: "BEFORE" | "CODING" | "FINISHED";
-}
-
-export interface CFBlogPost {
-  id: string;
-  title: string;
-  author: string;
-  authorRating: number;
-  date: string;
-  preview: string;
-  content: string;
-  tags: string[];
-  votes: number;
-  commentsCount: number;
-  isPinned?: boolean;
-}
-
-export interface CFTopUser {
-  rank: number;
-  handle: string;
-  rating: number;
-  maxRating: number;
-  solved: number;
-  squad: string;
-  avatar: string;
-}
-
-export interface CFRecentAction {
-  id: string;
-  type: "SUBMISSION" | "BLOG" | "COMMENT";
-  user: string;
-  userRating: number;
-  target: string;
-  targetUrl?: string;
-  timeAgo: string;
-  verdict?: "Accepted" | "Wrong answer on test 3" | "Time limit exceeded" | "Runtime error";
-}
+// Codeforces rank-tier colours, shared by the scoreboard rows and the
+// handle-verification wizard. Ratings themselves always come from the database.
 
 export function getRankTier(rating: number | null | undefined): {
   title: string;
@@ -110,9 +47,3 @@ export function getRankTier(rating: number | null | undefined): {
     isLegendary: true,
   };
 }
-
-export const SAMPLE_PROBLEMS: CFProblemItem[] = [];
-export const SAMPLE_CONTESTS: CFContestItem[] = [];
-export const SAMPLE_BLOGS: CFBlogPost[] = [];
-export const SAMPLE_TOP_USERS: CFTopUser[] = [];
-export const SAMPLE_RECENT_ACTIONS: CFRecentAction[] = [];
