@@ -4,6 +4,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { loadAssignedProblemIds } from "@/lib/sheet-assignment";
 
 /**
  * Fetch all users for Admin management.
@@ -47,8 +48,14 @@ export async function getUserById(id: string) {
 /**
  * Fetch complete dashboard data for a trainee.
  */
+/**
+ * Fetch complete dashboard data for a trainee.
+ * Solve activity is scoped to the trainee's group: only accepted solves of
+ * problems assigned through their level's sheets count — public Codeforces
+ * activity outside the curriculum is ignored, matching the XP rules.
+ */
 export async function getTraineeDashboardData(userId: string) {
-  const [user, handle, submissions, allUsers] = await Promise.all([
+  const [user, handle, assignedProblemIds, allUsers] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       include: { squad: true },
@@ -56,23 +63,25 @@ export async function getTraineeDashboardData(userId: string) {
     prisma.platformHandle.findUnique({
       where: { userId_platform: { userId, platform: "CODEFORCES" } },
     }),
-    prisma.submission.findMany({
-      where: { userId },
-      orderBy: { solvedAt: "desc" },
-      select: {
-        id: true,
-        problemId: true,
-        problemName: true,
-        problemUrl: true,
-        problemRating: true,
-        solvedAt: true,
-      },
-    }),
+    loadAssignedProblemIds(userId),
     prisma.user.findMany({
       select: { id: true, totalXp: true },
       orderBy: { totalXp: "desc" },
     }),
   ]);
+
+  const submissions = await prisma.submission.findMany({
+    where: { userId, problemId: { in: assignedProblemIds } },
+    orderBy: { solvedAt: "desc" },
+    select: {
+      id: true,
+      problemId: true,
+      problemName: true,
+      problemUrl: true,
+      problemRating: true,
+      solvedAt: true,
+    },
+  });
 
   return { user, handle, submissions, allUsers };
 }

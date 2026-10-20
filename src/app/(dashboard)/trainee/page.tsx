@@ -106,7 +106,7 @@ export default async function TraineeDashboardPage() {
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
             </span>
           }
-          hint="Accepted solutions tracked"
+          hint="Accepted solves from your group's sheets"
         />
 
         <StatCard
@@ -121,7 +121,7 @@ export default async function TraineeDashboardPage() {
       <TraineeDashboardClient
         activityByDate={activityByDate}
         recentSolves={submissions}
-        initialTab="activity"
+        initialTab="sheets"
         currentLevel={traineeLevel}
         groupName={groupName}
       />

@@ -206,7 +206,7 @@ export function ConsistencyHeatmap({
               </h3>
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              Your accepted Codeforces solutions over the last {weeks} weeks.
+              Accepted solves from your group&apos;s sheets over the last {weeks} weeks.
             </p>
           </div>
 

@@ -2,12 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { deriveSquadLevel } from "@/lib/squad-level";
+import { loadProblemIdsByLevel } from "@/lib/sheet-assignment";
 import { getXpBucketsByUser } from "@/lib/services/xpService";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [users, rooms, bucketsByUser] = await Promise.all([
+  const [users, rooms, bucketsByUser, submissionRows, problemIdsByLevel] = await Promise.all([
     prisma.user.findMany({
       where: { role: Role.TRAINEE },
       select: {
@@ -23,7 +24,6 @@ export async function GET() {
         squad: { select: { id: true, name: true } },
         _count: {
           select: {
-            submissions: true,
             attendances: true,
           },
         },
@@ -39,7 +39,20 @@ export async function GET() {
       select: { assignedGroupId: true, name: true, roomNumber: true },
     }),
     getXpBucketsByUser(),
+    // Solve counts are group-scoped: only problems assigned through the
+    // trainee's own level sheets count, never public Codeforces activity.
+    prisma.submission.findMany({ select: { userId: true, problemId: true } }),
+    loadProblemIdsByLevel(),
   ]);
+
+  const levelByUserId = new Map(users.map((u) => [u.id, deriveSquadLevel(u.squad?.name)]));
+  const solvesByUserId = new Map<string, number>();
+  for (const row of submissionRows) {
+    const level = levelByUserId.get(row.userId);
+    if (level == null) continue;
+    if (!problemIdsByLevel.get(level)?.has(row.problemId)) continue;
+    solvesByUserId.set(row.userId, (solvesByUserId.get(row.userId) ?? 0) + 1);
+  }
 
   const roomByGroupId = new Map(
     rooms.filter((room) => room.assignedGroupId).map((room) => [room.assignedGroupId, room.roomNumber || room.name])
@@ -70,7 +83,7 @@ export async function GET() {
         contestsJoined: buckets?.contestsJoined ?? 0,
         puzzlesSolved: buckets?.puzzlesSolved ?? 0,
         materialsChecked: buckets?.materialsChecked ?? 0,
-        solvesCount: user._count.submissions,
+        solvesCount: solvesByUserId.get(user.id) ?? 0,
       };
     }),
   });
