@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronUp,
   Trash2,
+  Download,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, levelBadgeLabel } from "@/lib/squad-level";
+import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 
 export interface CodeforcesTaskInput {
   title: string;
@@ -50,11 +52,30 @@ interface AdminCodeforcesSheetsManagerProps {
 // Returns null when the sheet genuinely has no link — never invent one.
 export function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
   if (sheet.sheetUrl) return sheet.sheetUrl;
-  if (sheet.description) {
-    const match = sheet.description.match(/https?:\/\/(www\.)?codeforces\.com\/[^\s\]\)\>]+/i);
-    if (match) return match[0];
+  return codeforcesUrlFromDescription(sheet.description);
+}
+
+const GROUP_SHEET_URL_RE =
+  /^https?:\/\/(www\.)?codeforces\.com\/group\/[A-Za-z0-9_-]+\/contest\/\d+/i;
+
+interface ImportResult {
+  imported: number;
+  skipped: number;
+  total: number;
+  tasks: { id: string; title: string; problemUrl: string; platform: string; order: number }[];
+}
+
+async function runGroupImport(sheetId: string, url: string): Promise<ImportResult> {
+  const res = await fetch(`/api/sheets/${sheetId}/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Failed to import problems from Codeforces.");
   }
-  return null;
+  return data as ImportResult;
 }
 
 export function AdminCodeforcesSheetsManager({
@@ -191,6 +212,21 @@ export function AdminCodeforcesSheetsManager({
           })),
       };
 
+      // Group links are invisible to the CF API, so import their problem list
+      // immediately as tickable tasks and tell the admin it's manual tracking.
+      let createFeedback = `Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`;
+      if (GROUP_SHEET_URL_RE.test(cleanSheetUrl)) {
+        try {
+          const imp = await runGroupImport(newSheet.id, cleanSheetUrl);
+          if (imp.tasks.length > 0) {
+            newSheet.tasks = [...(newSheet.tasks ?? []), ...imp.tasks];
+          }
+          createFeedback = `Sheet "${newSheet.title}" created and imported ${imp.imported} problem(s) from the group link. Trainees tick these manually (Codeforces can't report group solves).`;
+        } catch (err) {
+          createFeedback = `Sheet "${newSheet.title}" created, but importing problems failed: ${err instanceof Error ? err.message : "unknown error"}. You can retry with the Import button.`;
+        }
+      }
+
       setSheets((prev) => [newSheet, ...prev]);
       setExpandedSheetId(newSheet.id);
       setIsCreatingSheet(false);
@@ -202,8 +238,8 @@ export function AdminCodeforcesSheetsManager({
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
 
-      setFeedback(`Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`);
-      setTimeout(() => setFeedback(null), 3500);
+      setFeedback(createFeedback);
+      setTimeout(() => setFeedback(null), 6000);
     } catch {
       alert("Network error creating sheet.");
     } finally {
@@ -212,6 +248,65 @@ export function AdminCodeforcesSheetsManager({
   };
 
   const [deletingSheetId, setDeletingSheetId] = useState<string | null>(null);
+  const [importingSheetId, setImportingSheetId] = useState<string | null>(null);
+  const [linkInputSheetId, setLinkInputSheetId] = useState<string | null>(null);
+  const [linkInputValue, setLinkInputValue] = useState("");
+
+  const handleAddLinkAndImport = async (sheet: SheetRecord) => {
+    const url = linkInputValue.trim();
+    if (!url) return;
+
+    setImportingSheetId(sheet.id);
+    try {
+      // The import route also stores the link in the sheet description when absent.
+      const imp = await runGroupImport(sheet.id, url);
+      setSheets((prev) =>
+        prev.map((s) =>
+          s.id === sheet.id
+            ? { ...s, sheetUrl: url, tasks: [...(s.tasks ?? []), ...imp.tasks] }
+            : s
+        )
+      );
+      setLinkInputSheetId(null);
+      setExpandedSheetId(sheet.id);
+      router.refresh();
+      setFeedback(
+        `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`
+      );
+      setTimeout(() => setFeedback(null), 5000);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to add link and import problems.");
+    } finally {
+      setImportingSheetId(null);
+    }
+  };
+
+  const handleImportProblems = async (sheet: SheetRecord) => {
+    const url = extractCodeforcesSheetUrl(sheet);
+    if (!url) return;
+
+    setImportingSheetId(sheet.id);
+    try {
+      const imp = await runGroupImport(sheet.id, url);
+      setSheets((prev) =>
+        prev.map((s) =>
+          s.id === sheet.id ? { ...s, tasks: [...(s.tasks ?? []), ...imp.tasks] } : s
+        )
+      );
+      setExpandedSheetId(sheet.id);
+      router.refresh();
+      setFeedback(
+        imp.imported > 0
+          ? `Imported ${imp.imported} problem(s) into "${sheet.title}"${imp.skipped > 0 ? ` (${imp.skipped} already present, skipped)` : ""}.`
+          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`
+      );
+      setTimeout(() => setFeedback(null), 5000);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to import problems.");
+    } finally {
+      setImportingSheetId(null);
+    }
+  };
 
   const handleDeleteSheet = async (sheetId: string, sheetTitle: string) => {
     if (!confirm(`Are you sure you want to remove the sheet "${sheetTitle}"? This will unassign it from all trainees.`)) {
@@ -493,6 +588,23 @@ export function AdminCodeforcesSheetsManager({
                       </a>
                     )}
 
+                    {cfSheetUrl && GROUP_SHEET_URL_RE.test(cfSheetUrl) && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleImportProblems(sheet)}
+                        disabled={importingSheetId === sheet.id}
+                        className="border-purple-200 px-2.5 font-semibold text-purple-700 hover:bg-purple-50 dark:border-purple-800/60 dark:text-purple-300 dark:hover:bg-purple-950/40"
+                        title="Import the problem list from this group link"
+                      >
+                        <Download className={`w-3.5 h-3.5 ${importingSheetId === sheet.id ? "animate-pulse" : ""}`} />
+                        <span className="hidden sm:inline">
+                          {importingSheetId === sheet.id ? "Importing..." : "Import problems"}
+                        </span>
+                      </Button>
+                    )}
+
                     {/* Remove Sheet Button */}
                     <Button
                       type="button"
@@ -525,10 +637,10 @@ export function AdminCodeforcesSheetsManager({
                   </div>
                 </div>
 
-                {/* Display Codeforces Sheet URL bar */}
-                {cfSheetUrl && (
-                  <div className="px-3.5 py-1.5 bg-gray-50 dark:bg-zinc-800/60 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-[11px] font-mono text-gray-600 dark:text-gray-400">
-                    <div className="flex items-center gap-1.5 truncate">
+                {/* Sheet link bar: display existing link, or add one + import its problems */}
+                <div className="px-3.5 py-1.5 bg-gray-50 dark:bg-zinc-800/60 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-mono text-gray-600 dark:text-gray-400">
+                  {cfSheetUrl ? (
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="text-gray-400 shrink-0 font-bold">CF Sheet Link:</span>
                       <a
                         href={cfSheetUrl}
@@ -539,13 +651,63 @@ export function AdminCodeforcesSheetsManager({
                         {cfSheetUrl}
                       </a>
                     </div>
-                    {taskCount > 0 && (
-                      <span className="text-gray-400 shrink-0 ml-2">
-                        {taskCount} problems tracked
+                  ) : linkInputSheetId === sheet.id ? (
+                    <div className="flex w-full items-center gap-2">
+                      <Input
+                        type="url"
+                        value={linkInputValue}
+                        onChange={(e) => setLinkInputValue(e.target.value)}
+                        placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
+                        className="h-7 flex-1 font-mono text-[11px]"
+                        autoFocus
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primaryBlue"
+                        disabled={importingSheetId === sheet.id || !linkInputValue.trim()}
+                        onClick={() => handleAddLinkAndImport(sheet)}
+                        className="shrink-0 text-[11px]"
+                      >
+                        <Download className="w-3 h-3" />
+                        {importingSheetId === sheet.id ? "Importing..." : "Add link & import"}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setLinkInputSheetId(null)}
+                        className="shrink-0 text-[11px]"
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <span className="text-gray-400">
+                        <span className="font-bold">CF Sheet Link:</span> none yet
                       </span>
-                    )}
-                  </div>
-                )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setLinkInputSheetId(sheet.id);
+                          setLinkInputValue("");
+                        }}
+                        className="shrink-0 border-purple-200 px-2 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 dark:border-purple-800/60 dark:text-purple-300 dark:hover:bg-purple-950/40"
+                      >
+                        <Plus className="w-3 h-3" />
+                        Add Sheet Link
+                      </Button>
+                    </>
+                  )}
+                  {taskCount > 0 && cfSheetUrl && (
+                    <span className="text-gray-400 shrink-0">
+                      {taskCount} problems tracked
+                    </span>
+                  )}
+                </div>
 
                 {/* Expanded Problems */}
                 {isExpanded && taskCount > 0 && (

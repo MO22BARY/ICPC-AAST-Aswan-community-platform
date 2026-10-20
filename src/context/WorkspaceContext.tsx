@@ -30,6 +30,8 @@ export interface WorkspaceSheet {
   id: string;
   title: string;
   level?: number | null;
+  /** Direct link to the whole sheet on Codeforces (from the stored description). */
+  sheetUrl?: string | null;
   /** XP this sheet has actually paid out, summed from the ledger. */
   xpEarned: number;
   tasks: WorkspaceTask[];

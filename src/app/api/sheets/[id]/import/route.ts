@@ -1,0 +1,132 @@
+// src/app/api/sheets/[id]/import/route.ts
+// POST /api/sheets/[id]/import — Admin only.
+// Body: { url: "https://codeforces.com/group/<h>/contest/<id>" }
+// Scrapes the group contest's problem list and appends it as INTERNAL tasks
+// (manually ticked by trainees — the CF API cannot report group solves).
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { Role, Platform } from "@prisma/client";
+import { parseGroupContestUrl, fetchGroupSheetProblems } from "@/lib/cf-sheet-import";
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const session = await getServerSession(authOptions);
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (session.user.role !== Role.ADMIN) {
+    return NextResponse.json(
+      { error: "Forbidden — Admin privileges required to import sheets" },
+      { status: 403 }
+    );
+  }
+
+  const { id } = await params;
+  if (!id) {
+    return NextResponse.json({ error: "Sheet ID is required" }, { status: 400 });
+  }
+
+  let url = "";
+  try {
+    const body = await request.json();
+    url = typeof body?.url === "string" ? body.url.trim() : "";
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  const parsed = parseGroupContestUrl(url);
+  if (!parsed) {
+    return NextResponse.json(
+      { error: "Not a Codeforces group link — expected https://codeforces.com/group/<group>/contest/<id>" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const existing = await prisma.sheet.findUnique({
+      where: { id },
+      include: { tasks: { select: { problemUrl: true, order: true }, orderBy: { order: "desc" } } },
+    });
+    if (!existing) {
+      return NextResponse.json({ error: "Sheet not found" }, { status: 404 });
+    }
+
+    let problems;
+    try {
+      problems = await fetchGroupSheetProblems(parsed.groupHandle, parsed.contestId);
+    } catch (err) {
+      return NextResponse.json(
+        { error: `Could not read the problems page: ${err instanceof Error ? err.message : "unknown error"}` },
+        { status: 502 }
+      );
+    }
+
+    if (problems.length === 0) {
+      return NextResponse.json(
+        { error: "No problems found on that page — check the link or that the contest is visible." },
+        { status: 422 }
+      );
+    }
+
+    const already = new Set(existing.tasks.map((t) => t.problemUrl));
+    let nextOrder = (existing.tasks[0]?.order ?? 0) + 1;
+
+    const toCreate = problems
+      .filter((p) => !already.has(p.url))
+      .map((p) => ({
+        sheetId: id,
+        title: p.title,
+        problemUrl: p.url,
+        platform: Platform.INTERNAL,
+        order: nextOrder++,
+      }));
+
+    // If this sheet has no Codeforces link stored yet, attach the imported
+    // one to the description (same convention as the create form) so the
+    // "Open Sheet on Codeforces" button appears after this import.
+    const CF_LINK_RE = /https?:\/\/(www\.)?codeforces\.com\/[^\s\]\)\>]+/i;
+    if (!(existing.description && CF_LINK_RE.test(existing.description))) {
+      await prisma.sheet.update({
+        where: { id },
+        data: {
+          description: existing.description?.trim()
+            ? `${existing.description.trim()}\n\nCodeforces Sheet: ${url}`
+            : `Codeforces Sheet: ${url}`,
+        },
+      });
+    }
+
+    let createdTasks: { id: string; title: string; problemUrl: string; platform: string; order: number }[] = [];
+    if (toCreate.length > 0) {
+      await prisma.task.createMany({ data: toCreate });
+      const inserted = await prisma.task.findMany({
+        where: { sheetId: id, problemUrl: { in: toCreate.map((t) => t.problemUrl) } },
+        select: { id: true, title: true, problemUrl: true, platform: true, order: true },
+        orderBy: { order: "asc" },
+      });
+      createdTasks = inserted.map((t) => ({ ...t, platform: String(t.platform) }));
+    }
+
+    revalidatePath("/", "layout");
+    revalidatePath("/admin/roadmap");
+    revalidatePath("/trainee/roadmap");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
+
+    return NextResponse.json({
+      success: true,
+      imported: toCreate.length,
+      skipped: problems.length - toCreate.length,
+      total: problems.length,
+      tasks: createdTasks,
+    });
+  } catch (error) {
+    console.error("Error importing group sheet:", error);
+    return NextResponse.json({ error: "Failed to import sheet problems" }, { status: 500 });
+  }
+}

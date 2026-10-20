@@ -13,6 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { Role, Platform, XpType } from "@prisma/client";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { deriveSquadLevel } from "@/lib/squad-level";
+import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 
 const SHEET_XP_TYPES: XpType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE", "SHEET_COMPLETION"];
 
@@ -82,6 +83,8 @@ export async function GET() {
     id: sheet.id,
     title: sheet.title,
     level: sheet.level,
+    // Lets trainees jump straight to the sheet on Codeforces ("Open Sheet" button).
+    sheetUrl: codeforcesUrlFromDescription(sheet.description),
     xpEarned: xpEarnedBySheet.get(sheet.id) ?? 0,
     tasks: sheet.tasks.map((task) => {
       if (task.platform === Platform.CODEFORCES) {

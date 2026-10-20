@@ -27,13 +27,29 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
             className="border-slate-200 bg-[#fffdf9] shadow-sm dark:border-slate-800 dark:bg-slate-900"
           >
             <CardHeader>
-              <SheetProgress
-                title={sheet.title}
-                level={sheet.level}
-                solved={completed}
-                total={sheet.tasks.length}
-                xpEarned={sheet.xpEarned}
-              />
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <SheetProgress
+                    title={sheet.title}
+                    level={sheet.level}
+                    solved={completed}
+                    total={sheet.tasks.length}
+                    xpEarned={sheet.xpEarned}
+                  />
+                </div>
+                {sheet.sheetUrl && (
+                  <a
+                    href={sheet.sheetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open this sheet on Codeforces"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-purple-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:-translate-y-0.5 hover:bg-purple-700"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open Sheet on Codeforces ↗</span>
+                  </a>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-2">
               {sheet.tasks.map((task) => {
