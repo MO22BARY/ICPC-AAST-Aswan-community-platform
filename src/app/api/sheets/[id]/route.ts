@@ -44,7 +44,6 @@ export async function DELETE(
     revalidatePath("/", "layout");
     revalidatePath("/admin/roadmap");
     revalidatePath("/trainee/roadmap");
-    revalidatePath("/trainee/squad-tasks");
     revalidatePath("/admin");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");

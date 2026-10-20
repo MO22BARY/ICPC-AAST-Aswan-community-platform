@@ -235,21 +235,88 @@ export async function processSessionAttendanceBatch({
 /**
  * Sheet Problem Solving — transaction-scoped, idempotent by stable keys
  * embedded in the ledger reason:
- * - Problem: `sheet:${sheetId} problem:${problemId}` (one award ever)
+ * - Codeforces problem: `sheet:${sheetId} problem:${problemId}` (one award ever)
+ * - Manually ticked task: `sheet:${sheetId} task:${taskId}` (delta-tracked, so an
+ *   untick reverses the award and a tick/untick/tick cycle can never farm XP)
  * - Completion: `sheet:${sheetId}` (one +50 bonus ever per sheet)
  * Option (A): Regular problem +10 XP, challenge +20 XP, 100% sheet +50 XP.
  * Safe to call inside a larger transaction (e.g. alongside the submission
  * insert) so a crash can never leave a recorded solve without its XP.
  */
-export interface SheetProblemSolveInput {
+export interface SheetProgressContext {
   userId: string;
   sheetId: string;
   sheetTitle: string;
+  totalProblemsInSheet: number;
+  /** Solved problems in the sheet INCLUDING the one being awarded right now. */
+  solvedProblemsInSheet: number;
+}
+
+export interface SheetProblemSolveInput extends SheetProgressContext {
   problemId: string;
   problemName: string;
   isChallenge?: boolean;
-  totalProblemsInSheet: number;
-  currentSolvedCount: number;
+}
+
+export interface SheetTaskProgressInput extends SheetProgressContext {
+  taskId: string;
+  taskTitle: string;
+  isChallenge?: boolean;
+  isCompleted: boolean;
+}
+
+const SHEET_SOLVE_TYPES: XpEventType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE"];
+
+/** Challenge tasks pay 20 XP instead of 10 — marked by title, both in AR and EN. */
+export function isChallengeTask(title: string): boolean {
+  return /challenge|تحدي/i.test(title);
+}
+
+function sheetXpFor(isChallenge: boolean) {
+  return {
+    amount: isChallenge ? XP_CONFIG.SHEET_CHALLENGE : XP_CONFIG.SHEET_REGULAR,
+    type: (isChallenge ? "SHEET_CHALLENGE" : "SHEET_REGULAR") as XpEventType,
+  };
+}
+
+/**
+ * Net XP already paid for one idempotency key. Sums both signs because manual
+ * toggles write negative rows: the sum, not the presence of a row, is the truth.
+ */
+async function sumAwardsForKey(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  key: string,
+  types: XpEventType[]
+) {
+  const rows = await tx.xpTransaction.findMany({
+    where: { userId, type: { in: types }, reason: { contains: key } },
+    select: { amount: true },
+  });
+  return rows.reduce((total, row) => total + row.amount, 0);
+}
+
+/**
+ * Awards the one-time +50 bonus once a sheet reaches 100%. Safe to call for
+ * every sheet that contains a problem: the `[sheet:${sheetId}]` key makes it a
+ * no-op after the first award.
+ */
+export async function awardSheetCompletionBonusTx(
+  tx: Prisma.TransactionClient,
+  { userId, sheetId, sheetTitle, totalProblemsInSheet, solvedProblemsInSheet }: SheetProgressContext
+) {
+  if (totalProblemsInSheet === 0 || solvedProblemsInSheet < totalProblemsInSheet) return null;
+
+  const completionKey = `[sheet:${sheetId}]`;
+  const alreadyAwardedCompletion = await findExistingAward(tx, userId, completionKey, "SHEET_COMPLETION");
+  if (alreadyAwardedCompletion) return null;
+
+  return executeXpTransactionTx(tx, {
+    userId,
+    amount: XP_CONFIG.SHEET_COMPLETION,
+    type: "SHEET_COMPLETION",
+    reason: `Sheet Completion Bonus: 100% finished "${sheetTitle}" (${solvedProblemsInSheet}/${totalProblemsInSheet}) (+${XP_CONFIG.SHEET_COMPLETION} XP) ${completionKey}`,
+  });
 }
 
 export async function awardSheetProblemSolveTx(
@@ -262,54 +329,87 @@ export async function awardSheetProblemSolveTx(
     problemName,
     isChallenge = false,
     totalProblemsInSheet,
-    currentSolvedCount,
+    solvedProblemsInSheet,
   }: SheetProblemSolveInput
 ) {
-  const amount = isChallenge
-    ? XP_CONFIG.SHEET_CHALLENGE
-    : XP_CONFIG.SHEET_REGULAR;
-  const type = isChallenge ? "SHEET_CHALLENGE" : "SHEET_REGULAR";
-  const problemKey = `sheet:${sheetId} problem:${problemId}`;
+  const { amount, type } = sheetXpFor(isChallenge);
+  // Bracketed key: a bare `sheet:${sheetId}` prefix would also match other sheets.
+  const problemKey = `[sheet:${sheetId} problem:${problemId}]`;
 
-  // 1. Award Problem Solve XP (skip if this exact sheet+problem was ever awarded).
-  // Matching the bracketed key avoids prefix collisions between sheet IDs.
   let problemResult = null;
-  const alreadyAwardedProblem = await findExistingAward(tx, userId, `[${problemKey}]`);
+  const alreadyAwardedProblem = await findExistingAward(tx, userId, problemKey, type);
   if (!alreadyAwardedProblem) {
     problemResult = await executeXpTransactionTx(tx, {
       userId,
       amount,
       type,
-      reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) [${problemKey}]`,
+      reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) ${problemKey}`,
     });
   }
 
-  // 2. Check if Sheet is 100% completed
-  let completionResult = null;
-  const newSolvedCount = currentSolvedCount + 1;
-
-  if (newSolvedCount >= totalProblemsInSheet) {
-    const completionKey = `sheet:${sheetId}`;
-    const alreadyAwardedCompletion = await findExistingAward(
-      tx,
-      userId,
-      `[${completionKey}]`,
-      "SHEET_COMPLETION"
-    );
-    if (!alreadyAwardedCompletion) {
-      completionResult = await executeXpTransactionTx(tx, {
-        userId,
-        amount: XP_CONFIG.SHEET_COMPLETION,
-        type: "SHEET_COMPLETION",
-        reason: `Sheet Completion Bonus: 100% finished "${sheetTitle}" (${totalProblemsInSheet}/${totalProblemsInSheet}) (+${XP_CONFIG.SHEET_COMPLETION} XP) [${completionKey}]`,
-      });
-    }
-  }
+  const completionResult = await awardSheetCompletionBonusTx(tx, {
+    userId,
+    sheetId,
+    sheetTitle,
+    totalProblemsInSheet,
+    solvedProblemsInSheet,
+  });
 
   return {
     problemResult,
     completionResult,
-    isSheetCompleted: newSolvedCount >= totalProblemsInSheet,
+    isSheetCompleted: solvedProblemsInSheet >= totalProblemsInSheet,
+  };
+}
+
+/**
+ * Manually ticked task (VJUDGE / INTERNAL — anything Codeforces can't confirm).
+ * Writes the difference between what the tick should be worth and what the
+ * ledger already paid for this task key, so retries are free and un-ticking
+ * takes the XP back instead of leaving it farmable.
+ */
+export async function awardSheetTaskProgressTx(
+  tx: Prisma.TransactionClient,
+  {
+    userId,
+    sheetId,
+    sheetTitle,
+    taskId,
+    taskTitle,
+    isChallenge = false,
+    isCompleted,
+    totalProblemsInSheet,
+    solvedProblemsInSheet,
+  }: SheetTaskProgressInput
+) {
+  const { amount, type } = sheetXpFor(isChallenge);
+  const taskKey = `[sheet:${sheetId} task:${taskId}]`;
+
+  const awardedSoFar = await sumAwardsForKey(tx, userId, taskKey, SHEET_SOLVE_TYPES);
+  const delta = (isCompleted ? amount : 0) - awardedSoFar;
+
+  let progressResult = null;
+  if (delta !== 0) {
+    progressResult = await executeXpTransactionTx(tx, {
+      userId,
+      amount: delta,
+      type,
+      reason: `${delta > 0 ? "Solved Sheet Task" : "Reversed Sheet Task"}: "${taskTitle}" in "${sheetTitle}" (${delta > 0 ? "+" : ""}${delta} XP) ${taskKey}`,
+    });
+  }
+
+  const completionResult = await awardSheetCompletionBonusTx(tx, {
+    userId,
+    sheetId,
+    sheetTitle,
+    totalProblemsInSheet,
+    solvedProblemsInSheet,
+  });
+
+  return {
+    progressResult,
+    completionResult,
+    isSheetCompleted: solvedProblemsInSheet >= totalProblemsInSheet,
   };
 }
 
@@ -319,6 +419,11 @@ export async function awardSheetProblemSolveTx(
  */
 export async function processSheetProblemSolve(input: SheetProblemSolveInput) {
   return prisma.$transaction((tx) => awardSheetProblemSolveTx(tx, input));
+}
+
+/** Standalone wrapper for the manual task-toggle path. */
+export async function processSheetTaskProgress(input: SheetTaskProgressInput) {
+  return prisma.$transaction((tx) => awardSheetTaskProgressTx(tx, input));
 }
 
 /**

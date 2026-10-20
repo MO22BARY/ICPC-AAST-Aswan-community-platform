@@ -37,16 +37,12 @@ export interface SheetRecord {
   title: string;
   description?: string | null;
   sheetUrl?: string | null;
-  visibility: "GLOBAL" | "SQUAD";
   level?: number | null;
-  squadId?: string | null;
-  squad?: { id: string; name: string } | null;
   tasks?: SheetTask[];
 }
 
 interface AdminCodeforcesSheetsManagerProps {
   initialSheets: SheetRecord[];
-  squadOptions: { id: string; name: string }[];
 }
 
 // `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
@@ -63,7 +59,6 @@ export function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
 
 export function AdminCodeforcesSheetsManager({
   initialSheets,
-  squadOptions,
 }: AdminCodeforcesSheetsManagerProps) {
   const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
@@ -77,9 +72,7 @@ export function AdminCodeforcesSheetsManager({
   const [title, setTitle] = useState("");
   const [sheetUrl, setSheetUrl] = useState("");
   const [description, setDescription] = useState("");
-  const [visibility, setVisibility] = useState<"GLOBAL" | "SQUAD">("GLOBAL");
   const [level, setLevel] = useState<number>(0);
-  const [squadId, setSquadId] = useState<string>(squadOptions[0]?.id || "");
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<CodeforcesTaskInput[]>([
     { title: "", problemUrl: "", rating: undefined },
@@ -150,10 +143,10 @@ export function AdminCodeforcesSheetsManager({
         ? `${description.trim()}\n\nCodeforces Sheet: ${cleanSheetUrl}`
         : `Codeforces Sheet: ${cleanSheetUrl}`;
 
-      const payload: any = {
+      const payload = {
         title: title.trim(),
         description: combinedDescription,
-        visibility,
+        level,
         tasks: validProblems.map((p) => ({
           title: p.title.trim(),
           problemUrl: p.problemUrl.trim(),
@@ -161,12 +154,6 @@ export function AdminCodeforcesSheetsManager({
           rating: p.rating ? Number(p.rating) : undefined,
         })),
       };
-
-      if (visibility === "GLOBAL") {
-        payload.level = level;
-      } else {
-        payload.squadId = squadId;
-      }
 
       const res = await fetch("/api/sheets", {
         method: "POST",
@@ -186,10 +173,7 @@ export function AdminCodeforcesSheetsManager({
         title: data.sheet.title,
         description: data.sheet.description,
         sheetUrl: cleanSheetUrl,
-        visibility: data.sheet.visibility,
         level: data.sheet.level,
-        squadId: data.sheet.squadId,
-        squad: squadOptions.find((s) => s.id === data.sheet.squadId) || null,
         tasks:
           data.sheet.tasks?.map((t: any) => ({
             id: t.id,
@@ -308,49 +292,19 @@ export function AdminCodeforcesSheetsManager({
                 />
               </FormField>
 
-              <FormField label="Target Scope / Level">
-                <div className="grid grid-cols-2 gap-2">
-                  <Select
-                    value={visibility}
-                    onValueChange={(v) => setVisibility(v as "GLOBAL" | "SQUAD")}
-                  >
-                    <SelectTrigger className="h-9 text-xs font-bold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="GLOBAL">Global Level</SelectItem>
-                      <SelectItem value="SQUAD">Specific Group</SelectItem>
-                    </SelectContent>
-                  </Select>
-
-                  {visibility === "GLOBAL" ? (
-                    <Select value={String(level)} onValueChange={(v) => setLevel(Number(v))}>
-                      <SelectTrigger className="h-9 text-xs font-bold">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {AUTHORABLE_LEVELS.map((lvl) => (
-                          <SelectItem key={lvl} value={String(lvl)}>
-                            {levelBadgeLabel(lvl)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Select value={squadId} onValueChange={setSquadId}>
-                      <SelectTrigger className="h-9 text-xs font-bold">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {squadOptions.map((s) => (
-                          <SelectItem key={s.id} value={s.id}>
-                            {s.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                </div>
+              <FormField label="Target Level">
+                <Select value={String(level)} onValueChange={(v) => setLevel(Number(v))}>
+                  <SelectTrigger className="h-9 text-xs font-bold">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {AUTHORABLE_LEVELS.map((lvl) => (
+                      <SelectItem key={lvl} value={String(lvl)}>
+                        {levelBadgeLabel(lvl)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </FormField>
             </div>
 
@@ -494,7 +448,6 @@ export function AdminCodeforcesSheetsManager({
           sheets.map((sheet) => {
             const isExpanded = expandedSheetId === sheet.id;
             const taskCount = sheet.tasks?.length || 0;
-            const isGlobal = sheet.visibility === "GLOBAL";
             const cfSheetUrl = extractCodeforcesSheetUrl(sheet);
 
             return (
@@ -511,15 +464,9 @@ export function AdminCodeforcesSheetsManager({
                         <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
                           {sheet.title}
                         </span>
-                        {isGlobal ? (
-                          <StatusPill color="purple" className="shrink-0">
-                            Level {sheet.level ?? 0}
-                          </StatusPill>
-                        ) : (
-                          <StatusPill color="amber" className="shrink-0">
-                            {sheet.squad?.name || "Group Sheet"}
-                          </StatusPill>
-                        )}
+                        <StatusPill color="purple" className="shrink-0">
+                          Level {sheet.level ?? 0}
+                        </StatusPill>
                       </div>
 
                       {sheet.description && (

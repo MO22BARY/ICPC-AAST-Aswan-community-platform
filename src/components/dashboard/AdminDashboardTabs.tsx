@@ -138,10 +138,7 @@ export function AdminDashboardTabs({
 
       {/* Tab 5: Problem Sheets with Codeforces Links */}
       {tab === "sheets" && (
-        <AdminCodeforcesSheetsManager
-          initialSheets={sheets}
-          squadOptions={squadOptions}
-        />
+        <AdminCodeforcesSheetsManager initialSheets={sheets} />
       )}
 
       {/* Tab 6: Daily Challenge Management */}

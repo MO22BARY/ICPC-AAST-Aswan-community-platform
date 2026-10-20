@@ -73,11 +73,6 @@ export async function getSquadById(id: string) {
           totalXp: true,
         },
       },
-      sheets: {
-        include: {
-          tasks: true,
-        },
-      },
       _count: { select: { members: true } },
     },
   });

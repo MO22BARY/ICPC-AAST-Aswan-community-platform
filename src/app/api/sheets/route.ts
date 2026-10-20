@@ -1,6 +1,8 @@
 // src/app/api/sheets/route.ts
-// Powers WorkspaceContext.fetchSheets() — returns BOTH global and squad-scoped
-// sheets in one call, matching the Dual-Task System's { global, squad } shape.
+// Powers WorkspaceContext.fetchSheets(). A trainee sees ONLY the sheets tagged
+// with their own derived level (from their squad name, e.g. "L1 sat" -> 1) —
+// solving a problem from any other level's sheet never touches their XP.
+// Admins see every sheet.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -8,49 +10,45 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role, Visibility, Platform } from "@prisma/client";
+import { Role, Platform, XpType } from "@prisma/client";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
+import { deriveSquadLevel } from "@/lib/squad-level";
 
-// GET /api/sheets?squadId=xxx
-export async function GET(request: NextRequest) {
+const SHEET_XP_TYPES: XpType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE", "SHEET_COMPLETION"];
+
+// GET /api/sheets
+export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { searchParams } = new URL(request.url);
-  const requestedSquadId = searchParams.get("squadId");
-  let effectiveSquadId: string | undefined = undefined;
-
-  if (requestedSquadId) {
-    if (session.user.role === Role.ADMIN) {
-      effectiveSquadId = requestedSquadId;
-    } else {
-      if (session.user.squadId !== requestedSquadId) {
-        return NextResponse.json(
-          { error: "Forbidden — you do not have access to this squad's sheets" },
-          { status: 403 }
-        );
-      }
-      effectiveSquadId = requestedSquadId;
-    }
-  } else {
-    effectiveSquadId = session.user.squadId ?? undefined;
-  }
-
   const userId = session.user.id;
+  const isAdmin = session.user.role === Role.ADMIN;
 
-  const [globalSheets, squadSheets, solvedCfProblemIds] = await Promise.all([
+  // A trainee's level is inferred from their squad name — the same rule the
+  // scoreboard uses. No squad / no level marker means no visible sheets.
+  const squad =
+    !isAdmin && session.user.squadId
+      ? await prisma.squad.findUnique({
+          where: { id: session.user.squadId },
+          select: { name: true },
+        })
+      : null;
+  const traineeLevel = isAdmin ? null : deriveSquadLevel(squad?.name);
+
+  // A trainee with no derivable level sees nothing; the where-clause below
+  // matches no row in that case.
+  const sheetsWhere = isAdmin
+    ? {}
+    : traineeLevel === null
+      ? { id: "__no_visible_sheets__" }
+      : { level: traineeLevel };
+
+  const [levelSheets, solvedCfProblemIds, sheetXpRows] = await Promise.all([
     prisma.sheet.findMany({
-      where: { visibility: Visibility.GLOBAL },
+      where: sheetsWhere,
       include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
       orderBy: [{ level: "asc" }, { createdAt: "asc" }],
     }),
-    effectiveSquadId
-      ? prisma.sheet.findMany({
-          where: { visibility: Visibility.SQUAD, squadId: effectiveSquadId },
-          include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
-          orderBy: { createdAt: "asc" },
-        })
-      : Promise.resolve([]),
     // The trainee's real, synced Codeforces AC submissions — the single source of
     // truth for whether a CODEFORCES task is "solved". A task is NEVER manually
     // markable as done when it links to Codeforces; it flips automatically the
@@ -62,52 +60,63 @@ export async function GET(request: NextRequest) {
         select: { problemId: true },
       })
       .then((rows) => new Set(rows.map((r) => r.problemId))),
+    // Ledger rows carry the sheet id inside their reason key (`[sheet:<id> ...]`),
+    // so per-sheet XP comes straight from what was actually paid — not from a
+    // count multiplied by the current XP config, which drifts after any rebalance.
+    prisma.xpTransaction.findMany({
+      where: { userId, type: { in: SHEET_XP_TYPES } },
+      select: { amount: true, reason: true },
+    }),
   ]);
 
-  const serialize = (sheets: typeof globalSheets, source: "GLOBAL" | "SQUAD") =>
-    sheets.map((sheet) => ({
-      id: sheet.id,
-      title: sheet.title,
-      source,
-      tasks: sheet.tasks.map((task) => {
-        if (task.platform === Platform.CODEFORCES) {
-          const problemId = buildProblemIdFromUrl(task.problemUrl);
-          return {
-            id: task.id,
-            title: task.title,
-            problemUrl: task.problemUrl,
-            platform: task.platform,
-            rating: task.rating,
-            // Auto-derived from real Codeforces submissions — solving it on CF is
-            // what marks it done, not a manual click.
-            isCompleted: problemId ? solvedCfProblemIds.has(problemId) : false,
-            autoTracked: true,
-          };
-        }
+  const xpEarnedBySheet = new Map<string, number>();
+  for (const sheet of levelSheets) {
+    const marker = `[sheet:${sheet.id}`;
+    const total = sheetXpRows
+      .filter((row) => row.reason.includes(marker))
+      .reduce((sum, row) => sum + row.amount, 0);
+    if (total !== 0) xpEarnedBySheet.set(sheet.id, total);
+  }
+
+  const sheets = levelSheets.map((sheet) => ({
+    id: sheet.id,
+    title: sheet.title,
+    level: sheet.level,
+    xpEarned: xpEarnedBySheet.get(sheet.id) ?? 0,
+    tasks: sheet.tasks.map((task) => {
+      if (task.platform === Platform.CODEFORCES) {
+        const problemId = buildProblemIdFromUrl(task.problemUrl);
         return {
           id: task.id,
           title: task.title,
           problemUrl: task.problemUrl,
           platform: task.platform,
           rating: task.rating,
-          isCompleted: task.progress[0]?.isCompleted ?? false,
-          autoTracked: false,
+          // Auto-derived from real Codeforces submissions — solving it on CF is
+          // what marks it done, not a manual click.
+          isCompleted: problemId ? solvedCfProblemIds.has(problemId) : false,
+          autoTracked: true,
         };
-      }),
-    }));
+      }
+      return {
+        id: task.id,
+        title: task.title,
+        problemUrl: task.problemUrl,
+        platform: task.platform,
+        rating: task.rating,
+        isCompleted: task.progress[0]?.isCompleted ?? false,
+        autoTracked: false,
+      };
+    }),
+  }));
 
-  return NextResponse.json({
-    global: serialize(globalSheets, "GLOBAL"),
-    squad: serialize(squadSheets, "SQUAD"),
-  });
+  return NextResponse.json({ sheets });
 }
 
 const createSheetSchema = z.object({
   title: z.string().min(2).max(120),
   description: z.string().max(500).optional(),
-  visibility: z.nativeEnum(Visibility),
-  level: z.number().multipleOf(0.5).min(0).max(10).optional(),
-  squadId: z.string().cuid().optional(),
+  level: z.number().multipleOf(0.5).min(0).max(10),
   tasks: z
     .array(
       z.object({
@@ -120,9 +129,7 @@ const createSheetSchema = z.object({
     .default([]),
 });
 
-// POST /api/sheets
-// - visibility=GLOBAL  -> Admin only, must include `level`
-// - visibility=SQUAD   -> Admin only, must include `squadId`
+// POST /api/sheets — Admin only. Every sheet is tagged with the level it belongs to.
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -134,20 +141,8 @@ export async function POST(request: NextRequest) {
   }
   const data = parsed.data;
 
-  if (data.visibility === Visibility.GLOBAL) {
-    if (session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Only Admins can create GLOBAL roadmap sheets" }, { status: 403 });
-    }
-    if (data.level == null) {
-      return NextResponse.json({ error: "`level` is required for GLOBAL sheets" }, { status: 400 });
-    }
-  } else {
-    if (session.user.role !== Role.ADMIN) {
-      return NextResponse.json({ error: "Only Admins can create SQUAD sheets" }, { status: 403 });
-    }
-    if (!data.squadId) {
-      return NextResponse.json({ error: "`squadId` is required for SQUAD sheets" }, { status: 400 });
-    }
+  if (session.user.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "Only Admins can create sheets" }, { status: 403 });
   }
 
   for (const t of data.tasks) {
@@ -165,9 +160,7 @@ export async function POST(request: NextRequest) {
     data: {
       title: data.title,
       description: data.description,
-      visibility: data.visibility,
       level: data.level,
-      squadId: data.squadId,
       createdById: session.user.id,
       tasks: {
         create: data.tasks.map((t, index) => ({
@@ -185,7 +178,6 @@ export async function POST(request: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/admin/roadmap");
   revalidatePath("/trainee/roadmap");
-  revalidatePath("/trainee/squad-tasks");
   revalidatePath("/admin");
   revalidatePath("/trainee");
   revalidatePath("/scoreboard");

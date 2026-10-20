@@ -1,7 +1,6 @@
 // src/app/api/tasks/[taskId]/progress/route.ts
-// Manual completion toggle — mirrors what WorkspaceContext.markTaskDone() calls.
-// Kept separate from Submission-driven auto-completion so a user can mark a
-// task done even when it isn't auto-matched to a synced CF submission.
+// Manual completion toggle for VJUDGE/INTERNAL sheet tasks. Codeforces tasks
+// are excluded — their completion comes only from synced AC submissions.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -10,6 +9,9 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Platform, Role } from "@prisma/client";
+import { buildProblemIdFromUrl } from "@/lib/codeforces";
+import { deriveSquadLevel } from "@/lib/squad-level";
+import { awardSheetTaskProgressTx, isChallengeTask } from "@/lib/xp-engine";
 
 const bodySchema = z.object({ isCompleted: z.boolean() });
 
@@ -27,23 +29,31 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
     where: { id: params.taskId },
     include: {
       sheet: {
-        select: {
-          visibility: true,
-          squadId: true,
+        include: {
+          tasks: {
+            include: { progress: { where: { userId: session.user.id } } },
+            orderBy: { order: "asc" },
+          },
         },
       },
     },
   });
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
-  // If task belongs to a SQUAD sheet, ensure the user has access to that squad
-  if (task.sheet.visibility === "SQUAD") {
-    const isMemberTrainee = session.user.squadId === task.sheet.squadId;
-    const isAdmin = session.user.role === Role.ADMIN;
+  // A trainee may only touch tasks on sheets tagged with their own derived
+  // level — ticking another level's sheet can never mint XP.
+  if (session.user.role !== Role.ADMIN) {
+    const squad = session.user.squadId
+      ? await prisma.squad.findUnique({
+          where: { id: session.user.squadId },
+          select: { name: true },
+        })
+      : null;
+    const traineeLevel = deriveSquadLevel(squad?.name);
 
-    if (!isAdmin && !isMemberTrainee) {
+    if (traineeLevel === null || task.sheet.level !== traineeLevel) {
       return NextResponse.json(
-        { error: "Forbidden — you do not have access to this squad task" },
+        { error: "Forbidden — this sheet is not part of your level" },
         { status: 403 }
       );
     }
@@ -59,23 +69,80 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
     );
   }
 
-  const progress = await prisma.taskProgress.upsert({
-    where: { userId_taskId: { userId: session.user.id, taskId: task.id } },
-    update: {
-      isCompleted: parsed.data.isCompleted,
-      completedAt: parsed.data.isCompleted ? new Date() : null,
-    },
-    create: {
+  // Completion is measured over the whole sheet, the same way the Codeforces
+  // sync measures it, so the +50 bonus can't fire at two different thresholds.
+  const sheetTasks = task.sheet.tasks;
+  const cfProblemIds = sheetTasks
+    .map((t) => (t.platform === Platform.CODEFORCES ? buildProblemIdFromUrl(t.problemUrl) : null))
+    .filter((id): id is string => id !== null);
+
+  const solvedCfProblemIds = cfProblemIds.length
+    ? new Set(
+        (
+          await prisma.submission.findMany({
+            where: {
+              userId: session.user.id,
+              platform: Platform.CODEFORCES,
+              problemId: { in: cfProblemIds },
+            },
+            select: { problemId: true },
+          })
+        ).map((row) => row.problemId)
+      )
+    : new Set<string>();
+
+  // A CF task with an unparseable URL can never be solved or ticked, so it is
+  // excluded from the sheet's totals rather than blocking its completion.
+  const countedTasks = sheetTasks.filter(
+    (t) => t.platform !== Platform.CODEFORCES || buildProblemIdFromUrl(t.problemUrl) !== null
+  );
+  const solvedCount = countedTasks.filter((t) => {
+    if (t.id === task.id) return parsed.data.isCompleted;
+    if (t.platform === Platform.CODEFORCES) {
+      return solvedCfProblemIds.has(buildProblemIdFromUrl(t.problemUrl)!);
+    }
+    return t.progress[0]?.isCompleted ?? false;
+  }).length;
+
+  // Progress row and XP are written together: a tick with no ledger row behind
+  // it is exactly the "checked but never paid" state this route used to produce.
+  const { progress, xpDelta } = await prisma.$transaction(async (tx) => {
+    const progress = await tx.taskProgress.upsert({
+      where: { userId_taskId: { userId: session.user.id, taskId: task.id } },
+      update: {
+        isCompleted: parsed.data.isCompleted,
+        completedAt: parsed.data.isCompleted ? new Date() : null,
+      },
+      create: {
+        userId: session.user.id,
+        taskId: task.id,
+        isCompleted: parsed.data.isCompleted,
+        completedAt: parsed.data.isCompleted ? new Date() : null,
+      },
+    });
+
+    const award = await awardSheetTaskProgressTx(tx, {
       userId: session.user.id,
+      sheetId: task.sheet.id,
+      sheetTitle: task.sheet.title,
       taskId: task.id,
+      taskTitle: task.title,
+      isChallenge: isChallengeTask(task.title),
       isCompleted: parsed.data.isCompleted,
-      completedAt: parsed.data.isCompleted ? new Date() : null,
-    },
+      totalProblemsInSheet: countedTasks.length,
+      solvedProblemsInSheet: solvedCount,
+    });
+
+    const xpDelta =
+      (award.progressResult?.transaction.amount ?? 0) +
+      (award.completionResult?.transaction.amount ?? 0);
+
+    return { progress, xpDelta };
   });
 
   revalidatePath("/", "layout");
   revalidatePath("/trainee");
   revalidatePath("/scoreboard");
 
-  return NextResponse.json({ progress });
+  return NextResponse.json({ progress, xpDelta });
 }

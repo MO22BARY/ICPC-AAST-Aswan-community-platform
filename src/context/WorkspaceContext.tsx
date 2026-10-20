@@ -6,7 +6,6 @@ import {
   useContext,
   useReducer,
   useCallback,
-  useMemo,
   ReactNode,
   Dispatch,
 } from "react";
@@ -14,8 +13,6 @@ import {
 /* ============================================================
  * 1. Domain Types
  * ============================================================ */
-
-export type TaskSource = "GLOBAL" | "SQUAD";
 
 export interface WorkspaceTask {
   id: string;
@@ -25,22 +22,21 @@ export interface WorkspaceTask {
   rating?: number | null;
   isCompleted: boolean;
   // true for CODEFORCES tasks: `isCompleted` is derived from a real, synced AC
-  // submission — it can NEVER be toggled by a manual click (see TaskList/markTaskDone).
+  // submission — it can NEVER be toggled by a manual click (see TaskList).
   autoTracked: boolean;
 }
 
 export interface WorkspaceSheet {
   id: string;
   title: string;
-  source: TaskSource;
+  level?: number | null;
+  /** XP this sheet has actually paid out, summed from the ledger. */
+  xpEarned: number;
   tasks: WorkspaceTask[];
 }
 
 interface TaskState {
-  mode: TaskSource; // which sheet-set is currently active
-  activeSquadId: string | null;
-  globalSheets: WorkspaceSheet[];
-  squadSheets: WorkspaceSheet[];
+  sheets: WorkspaceSheet[];
   isLoading: boolean;
   error: string | null;
 }
@@ -54,16 +50,11 @@ interface WorkspaceState {
  * ============================================================ */
 
 type TaskAction =
-  | { type: "TASK/SET_MODE"; payload: TaskSource }
-  | { type: "TASK/SET_ACTIVE_SQUAD"; payload: string | null }
   | { type: "TASK/LOAD_START" }
-  | {
-      type: "TASK/LOAD_SUCCESS";
-      payload: { global: WorkspaceSheet[]; squad: WorkspaceSheet[] };
-    }
+  | { type: "TASK/LOAD_SUCCESS"; payload: WorkspaceSheet[] }
   | { type: "TASK/LOAD_ERROR"; payload: string }
-  | { type: "TASK/MARK_TASK_DONE"; payload: { taskId: string; sheetId: string } }
-  | { type: "TASK/SET_TASK_COMPLETED"; payload: { taskId: string; sheetId: string; isCompleted: boolean } };
+  | { type: "TASK/SET_TASK_COMPLETED"; payload: { taskId: string; sheetId: string; isCompleted: boolean } }
+  | { type: "TASK/ADJUST_SHEET_XP"; payload: { sheetId: string; delta: number } };
 
 type WorkspaceAction = { slice: "task"; action: TaskAction };
 
@@ -73,45 +64,19 @@ type WorkspaceAction = { slice: "task"; action: TaskAction };
 
 function taskReducer(state: TaskState, action: TaskAction): TaskState {
   switch (action.type) {
-    case "TASK/SET_MODE":
-      return { ...state, mode: action.payload };
-    case "TASK/SET_ACTIVE_SQUAD":
-      return { ...state, activeSquadId: action.payload };
     case "TASK/LOAD_START":
       return { ...state, isLoading: true, error: null };
     case "TASK/LOAD_SUCCESS":
-      return {
-        ...state,
-        isLoading: false,
-        globalSheets: action.payload.global,
-        squadSheets: action.payload.squad,
-      };
+      return { ...state, isLoading: false, sheets: action.payload };
     case "TASK/LOAD_ERROR":
       return { ...state, isLoading: false, error: action.payload };
-    case "TASK/MARK_TASK_DONE": {
+    case "TASK/SET_TASK_COMPLETED": {
       // autoTracked (Codeforces) tasks are never manually completable — solving
-      // it on Codeforces is what flips isCompleted (via the /api/sheets sync),
-      // so silently ignore any attempt to toggle one here.
-      const patch = (sheets: WorkspaceSheet[]) =>
-        sheets.map((sheet) =>
-          sheet.id !== action.payload.sheetId
-            ? sheet
-            : {
-                ...sheet,
-                tasks: sheet.tasks.map((t) =>
-                  t.id === action.payload.taskId && !t.autoTracked ? { ...t, isCompleted: true } : t
-                ),
-              }
-        );
+      // it on Codeforces is what flips isCompleted (via the solve sync), so
+      // silently ignore any attempt to toggle one here.
       return {
         ...state,
-        globalSheets: patch(state.globalSheets),
-        squadSheets: patch(state.squadSheets),
-      };
-    }
-    case "TASK/SET_TASK_COMPLETED": {
-      const patch = (sheets: WorkspaceSheet[]) =>
-        sheets.map((sheet) =>
+        sheets: state.sheets.map((sheet) =>
           sheet.id !== action.payload.sheetId
             ? sheet
             : {
@@ -122,11 +87,19 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
                     : t
                 ),
               }
-        );
+        ),
+      };
+    }
+    case "TASK/ADJUST_SHEET_XP": {
+      // The toggle response carries the real ledger delta (including the +50
+      // completion bonus), so the counter moves by exactly what was paid.
       return {
         ...state,
-        globalSheets: patch(state.globalSheets),
-        squadSheets: patch(state.squadSheets),
+        sheets: state.sheets.map((sheet) =>
+          sheet.id === action.payload.sheetId
+            ? { ...sheet, xpEarned: Math.max(0, sheet.xpEarned + action.payload.delta) }
+            : sheet
+        ),
       };
     }
     default:
@@ -145,10 +118,7 @@ function rootReducer(state: WorkspaceState, action: WorkspaceAction): WorkspaceS
 
 const initialState: WorkspaceState = {
   task: {
-    mode: "GLOBAL",
-    activeSquadId: null,
-    globalSheets: [],
-    squadSheets: [],
+    sheets: [],
     isLoading: false,
     error: null,
   },
@@ -161,11 +131,9 @@ const initialState: WorkspaceState = {
 interface WorkspaceContextValue {
   state: WorkspaceState;
   dispatch: Dispatch<WorkspaceAction>;
-  toggleTaskMode: () => void;
-  setActiveSquad: (squadId: string | null) => void;
-  fetchSheets: (squadId?: string) => Promise<void>;
-  markTaskDone: (taskId: string, sheetId: string) => void;
+  fetchSheets: () => Promise<void>;
   setTaskCompleted: (taskId: string, sheetId: string, isCompleted: boolean) => void;
+  adjustSheetXp: (sheetId: string, delta: number) => void;
   activeSheets: WorkspaceSheet[];
 }
 
@@ -174,41 +142,19 @@ const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefi
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(rootReducer, initialState);
 
-  const toggleTaskMode = useCallback(() => {
-    dispatch({
-      slice: "task",
-      action: { type: "TASK/SET_MODE", payload: state.task.mode === "GLOBAL" ? "SQUAD" : "GLOBAL" },
-    });
-  }, [state.task.mode]);
-
-  const setActiveSquad = useCallback((squadId: string | null) => {
-    dispatch({ slice: "task", action: { type: "TASK/SET_ACTIVE_SQUAD", payload: squadId } });
-  }, []);
-
-  const fetchSheets = useCallback(async (squadId?: string) => {
+  const fetchSheets = useCallback(async () => {
     dispatch({ slice: "task", action: { type: "TASK/LOAD_START" } });
     try {
-      const params = squadId ? `?squadId=${squadId}` : "";
-      const res = await fetch(`/api/sheets${params}`);
+      const res = await fetch("/api/sheets");
       if (!res.ok) throw new Error("Failed to load sheets");
       const data = await res.json();
-      dispatch({
-        slice: "task",
-        action: {
-          type: "TASK/LOAD_SUCCESS",
-          payload: { global: data.global, squad: data.squad },
-        },
-      });
+      dispatch({ slice: "task", action: { type: "TASK/LOAD_SUCCESS", payload: data.sheets } });
     } catch (err) {
       dispatch({
         slice: "task",
         action: { type: "TASK/LOAD_ERROR", payload: (err as Error).message },
       });
     }
-  }, []);
-
-  const markTaskDone = useCallback((taskId: string, sheetId: string) => {
-    dispatch({ slice: "task", action: { type: "TASK/MARK_TASK_DONE", payload: { taskId, sheetId } } });
   }, []);
 
   const setTaskCompleted = useCallback((taskId: string, sheetId: string, isCompleted: boolean) => {
@@ -218,20 +164,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const activeSheets = useMemo(
-    () => (state.task.mode === "GLOBAL" ? state.task.globalSheets : state.task.squadSheets),
-    [state.task.mode, state.task.globalSheets, state.task.squadSheets]
-  );
+  const adjustSheetXp = useCallback((sheetId: string, delta: number) => {
+    dispatch({ slice: "task", action: { type: "TASK/ADJUST_SHEET_XP", payload: { sheetId, delta } } });
+  }, []);
 
   const value: WorkspaceContextValue = {
     state,
     dispatch,
-    toggleTaskMode,
-    setActiveSquad,
     fetchSheets,
-    markTaskDone,
     setTaskCompleted,
-    activeSheets,
+    adjustSheetXp,
+    activeSheets: state.task.sheets,
   };
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
@@ -246,10 +189,3 @@ export function useWorkspace() {
   if (!ctx) throw new Error("useWorkspace must be used within a WorkspaceProvider");
   return ctx;
 }
-
-/** Narrow hook the Dual-Task UI actually needs */
-export function useTaskMode() {
-  const { state, toggleTaskMode, activeSheets, fetchSheets } = useWorkspace();
-  return { mode: state.task.mode, toggleTaskMode, activeSheets, isLoading: state.task.isLoading, fetchSheets };
-}
-

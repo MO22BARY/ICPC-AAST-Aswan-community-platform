@@ -18,7 +18,11 @@ import {
   buildProblemIdFromUrl,
 } from "../src/lib/codeforces";
 import { loginSchema } from "../src/lib/validations/auth";
-import { processSheetProblemSolve } from "../src/lib/xp-engine";
+import {
+  awardSheetCompletionBonusTx,
+  processSheetProblemSolve,
+  processSheetTaskProgress,
+} from "../src/lib/xp-engine";
 
 interface TestResult {
   suite: string;
@@ -199,14 +203,14 @@ async function runDatabaseSuites() {
     assert(scoreboardUsers.length > 0, "Prisma", "Scoreboard query aggregates trainees with counts");
   }
 
-  // 4. XP Engine: sheet-solve idempotency (re-synced solves never re-award)
-  console.log("\nSuite 4: XP Engine Sheet Idempotency");
+  // 4. XP Engine: sheet awards — idempotency, manual ticks, completion bonus
+  console.log("\nSuite 4: XP Engine Sheet Awards");
   {
     const uid = `xp_${Date.now()}`;
     const xpUser = await prisma.user.create({
       data: {
         username: uid,
-        name: "Idempotency Test Trainee",
+        name: "Sheet XP Test Trainee",
         email: `${uid}@icpc-aast.com`,
         passwordHash: testHash,
         role: Role.TRAINEE,
@@ -222,7 +226,7 @@ async function runDatabaseSuites() {
       problemName: "To My Critics",
       isChallenge: false,
       totalProblemsInSheet: 1,
-      currentSolvedCount: 0,
+      solvedProblemsInSheet: 1,
     };
 
     const first = await processSheetProblemSolve(solve);
@@ -239,17 +243,116 @@ async function runDatabaseSuites() {
       "Re-sync of the same solve awards nothing again"
     );
 
+    // Manual tick: the sheet above is already at 100%, so tick a separate sheet
+    // and drive the toggle through its full cycle.
+    const manualBase = {
+      userId: xpUser.id,
+      sheetId: "sheet_manual_test",
+      sheetTitle: "Manual Sheet",
+      taskId: "task_manual_1",
+      taskTitle: "Read the editorial",
+      isChallenge: false,
+      totalProblemsInSheet: 2,
+    };
+
+    const ticked = await processSheetTaskProgress({
+      ...manualBase,
+      isCompleted: true,
+      solvedProblemsInSheet: 1,
+    });
+    assert(
+      ticked.progressResult?.transaction.amount === 10 && ticked.completionResult === null,
+      "XP Engine",
+      "Manual tick pays the regular sheet XP"
+    );
+
+    const retick = await processSheetTaskProgress({
+      ...manualBase,
+      isCompleted: true,
+      solvedProblemsInSheet: 1,
+    });
+    assert(
+      retick.progressResult === null,
+      "XP Engine",
+      "Repeating the same tick pays nothing"
+    );
+
+    const untick = await processSheetTaskProgress({
+      ...manualBase,
+      isCompleted: false,
+      solvedProblemsInSheet: 0,
+    });
+    assert(
+      untick.progressResult?.transaction.amount === -10,
+      "XP Engine",
+      "Un-ticking takes the XP back"
+    );
+
+    const retickAgain = await processSheetTaskProgress({
+      ...manualBase,
+      isCompleted: true,
+      solvedProblemsInSheet: 1,
+    });
+    assert(
+      retickAgain.progressResult?.transaction.amount === 10,
+      "XP Engine",
+      "Ticking again pays once, never twice"
+    );
+
+    // A problem shared between two sheets must not pay XP twice, but the second
+    // sheet still gets its completion credit.
+    const shared = await processSheetProblemSolve({
+      userId: xpUser.id,
+      sheetId: "sheet_global_clone",
+      sheetTitle: "Global Roadmap",
+      problemId: "1850A",
+      problemName: "To My Critics",
+      isChallenge: false,
+      totalProblemsInSheet: 1,
+      solvedProblemsInSheet: 1,
+    });
+    assert(
+      shared.problemResult !== null && shared.completionResult !== null,
+      "XP Engine",
+      "Second sheet owning the same problem pays its own award once"
+    );
+
+    const sharedAgain = await prisma.$transaction((tx) =>
+      awardSheetCompletionBonusTx(tx, {
+        userId: xpUser.id,
+        sheetId: "sheet_global_clone",
+        sheetTitle: "Global Roadmap",
+        totalProblemsInSheet: 1,
+        solvedProblemsInSheet: 1,
+      })
+    );
+    assert(sharedAgain === null, "XP Engine", "Completion bonus never repeats for a sheet");
+
     const ledger = await prisma.xpTransaction.findMany({ where: { userId: xpUser.id } });
-    assert(ledger.length === 2, "XP Engine", "Ledger holds exactly one row per award");
+    const sheetXpTotal = ledger
+      .filter((row) => row.type !== "SHEET_COMPLETION")
+      .reduce((sum, row) => sum + row.amount, 0);
+    assert(
+      sheetXpTotal === 30,
+      "XP Engine",
+      `Tick/untick/tick nets one award (expected 30 = 10 per sheet award across three sheets, got ${sheetXpTotal})`
+    );
+
+    const completionRows = ledger.filter((row) => row.type === "SHEET_COMPLETION");
+    assert(
+      completionRows.length === 2,
+      "XP Engine",
+      "Exactly one completion bonus per finished sheet"
+    );
 
     const refreshed = await prisma.user.findUnique({
       where: { id: xpUser.id },
       select: { totalXp: true },
     });
     assert(
-      refreshed?.totalXp === 10 + 50,
+      refreshed?.totalXp === 30 + 2 * 50,
       "XP Engine",
-      "totalXp equals exactly one problem + one completion bonus"
+      `totalXp equals the ledger exactly (got ${refreshed?.totalXp})`
     );
   }
 }

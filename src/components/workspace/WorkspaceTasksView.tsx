@@ -2,34 +2,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useWorkspace, TaskSource } from "@/context/WorkspaceContext";
-import { TaskModeToggle } from "@/components/workspace/TaskModeToggle";
+import { useWorkspace } from "@/context/WorkspaceContext";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 
 /**
- * Shared view for both /trainee/roadmap and /trainee/squad-tasks.
- * `initialMode` just pre-selects which side of the Dual-Task toggle is active
- * on load — the underlying state (and the toggle itself) is fully shared via
- * WorkspaceContext, so switching modes never requires a page navigation.
+ * The trainee's sheets page. /api/sheets already filters down to the sheets
+ * tagged with the trainee's own level, so this view just renders what arrives.
  */
-export function WorkspaceTasksView({
-  initialMode,
-  hideTitle = false,
-}: {
-  initialMode: TaskSource;
-  hideTitle?: boolean;
-}) {
-  const { state, dispatch, activeSheets, fetchSheets, setTaskCompleted } = useWorkspace();
+export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
+  const { state, activeSheets, fetchSheets, setTaskCompleted, adjustSheetXp } = useWorkspace();
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
   useEffect(() => {
-    if (state.task.mode !== initialMode) {
-      dispatch({ slice: "task", action: { type: "TASK/SET_MODE", payload: initialMode } });
-    }
     fetchSheets();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -78,9 +66,22 @@ export function WorkspaceTasksView({
       });
       if (!res.ok) {
         setTaskCompleted(taskId, sheetId, previousStatus); // rollback on error response
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      const xpDelta = typeof data.xpDelta === "number" ? data.xpDelta : 0;
+      if (xpDelta !== 0) {
+        adjustSheetXp(sheetId, xpDelta);
+        setSyncFeedback(
+          xpDelta > 0
+            ? `+${xpDelta} XP awarded for this sheet`
+            : `${xpDelta} XP reversed — task un-ticked`
+        );
       }
     } catch {
       setTaskCompleted(taskId, sheetId, previousStatus); // rollback on network failure
+    } finally {
+      setTimeout(() => setSyncFeedback(null), 4500);
     }
   }
 
@@ -89,23 +90,15 @@ export function WorkspaceTasksView({
       {!hideTitle ? (
         <SectionHeader
           title="Tasks"
-          subtitle="Switch between the global roadmap and your group's custom sheets."
-          actions={
-            <>
-              <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
-              <TaskModeToggle />
-            </>
-          }
+          subtitle="Your level's sheets — solve them on Codeforces and the XP syncs automatically."
+          actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
         />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-200 dark:border-zinc-800">
           <p className="text-xs text-muted-foreground">
-            Switch between the global roadmap and your training group sheets.
+            Sheets for your level. Solve on Codeforces and the XP syncs automatically.
           </p>
-          <div className="flex items-center gap-2">
-            <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
-            <TaskModeToggle />
-          </div>
+          <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
         </div>
       )}
 

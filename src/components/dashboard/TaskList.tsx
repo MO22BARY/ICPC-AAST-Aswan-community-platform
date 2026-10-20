@@ -2,10 +2,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { SheetProgress } from "@/components/data-display/sheet-progress";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { CheckCircle2, Circle, ExternalLink, RefreshCw } from "lucide-react";
 import type { WorkspaceSheet } from "@/context/WorkspaceContext";
@@ -20,18 +20,20 @@ export function TaskList({ sheets, onToggle }: { sheets: WorkspaceSheet[]; onTog
     <div className="space-y-6">
       {sheets.map((sheet) => {
         const completed = sheet.tasks.filter((t) => t.isCompleted).length;
-        const percent = sheet.tasks.length > 0 ? Math.round((completed / sheet.tasks.length) * 100) : 0;
 
         return (
-          <Card key={sheet.id} className="bg-[#fffdf9]">
+          <Card
+            key={sheet.id}
+            className="border-slate-200 bg-[#fffdf9] shadow-sm dark:border-slate-800 dark:bg-slate-900"
+          >
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-base">{sheet.title}</CardTitle>
-                <span className="text-sm text-muted-foreground">
-                  {completed}/{sheet.tasks.length}
-                </span>
-              </div>
-              <Progress value={percent} />
+              <SheetProgress
+                title={sheet.title}
+                level={sheet.level}
+                solved={completed}
+                total={sheet.tasks.length}
+                xpEarned={sheet.xpEarned}
+              />
             </CardHeader>
             <CardContent className="space-y-2">
               {sheet.tasks.map((task) => {

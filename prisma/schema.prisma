@@ -20,11 +20,6 @@ enum Role {
   TRAINEE
 }
 
-enum Visibility {
-  GLOBAL // Standard roadmap set by Admins for a training Level
-  SQUAD  // Custom sheet created by a Mentor for their own Squad only
-}
-
 enum Platform {
   CODEFORCES
   VJUDGE
@@ -172,7 +167,6 @@ model Squad {
   description String?
 
   members User[] @relation("SquadMembers")
-  sheets  Sheet[] @relation("SquadSheets")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -225,18 +219,14 @@ model Submission {
 }
 
 model Sheet {
-  id          String     @id @default(cuid())
+  id          String  @id @default(cuid())
   title       String
   description String?
-  visibility  Visibility
 
-  // Float, not Int: the Level 0.5 (Accelerated) cohort is a real tier, so a
-  // global roadmap sheet can be tagged 0.5 instead of being pushed into
-  // squad-scoped content to dodge an integer column.
-  level Float?
-
-  squadId String?
-  squad   Squad?  @relation("SquadSheets", fields: [squadId], references: [id], onDelete: Cascade)
+  // Float, not Int: the Level 0.5 (Accelerated) cohort is a real tier.
+  // A trainee sees (and earns XP on) exactly the sheets tagged with their
+  // own derived level — see src/lib/squad-level.ts + /api/sheets.
+  level Float
 
   createdById String
   createdBy   User   @relation("SheetAuthor", fields: [createdById], references: [id])
@@ -246,8 +236,7 @@ model Sheet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([visibility, level])
-  @@index([squadId])
+  @@index([level])
 }
 
 model Task {
