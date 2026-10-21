@@ -79,9 +79,20 @@ export function AdminGroupsManager({
   const [deletingSquadId, setDeletingSquadId] = useState<string | null>(null);
 
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<string>("");
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [traineeSearch, setTraineeSearch] = useState("");
   const [isSubmittingTrainee, setIsSubmittingTrainee] = useState(false);
+
+  const closeTraineePicker = () => {
+    setTargetSquad(null);
+    setSelectedUserIds([]);
+    setTraineeSearch("");
+  };
+
+  const toggleTrainee = (userId: string) =>
+    setSelectedUserIds((prev) =>
+      prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
+    );
 
   const handleCreateGroup = async (e: FormEvent) => {
     e.preventDefault();
@@ -213,45 +224,50 @@ export function AdminGroupsManager({
     }
   };
 
-  const handleAssignTrainee = async () => {
-    if (!targetSquad || !selectedUserId) return;
+  const handleAssignTrainees = async () => {
+    if (!targetSquad || selectedUserIds.length === 0) return;
     setIsSubmittingTrainee(true);
 
+    const ids = selectedUserIds;
     try {
-      const res = await fetch(`/api/users/${selectedUserId}`, {
+      const res = await fetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          squadId: targetSquad.id,
-        }),
+        body: JSON.stringify({ ids, squadId: targetSquad.id }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || "Failed to add trainee to group.");
+        showFeedback(
+          typeof data.error === "string" ? data.error : "Could not add the trainees.",
+          false
+        );
         return;
       }
 
+      const added = typeof data.count === "number" ? data.count : ids.length;
+
       setUserList((prev) =>
         prev.map((u) =>
-          u.id === selectedUserId
+          ids.includes(u.id)
             ? { ...u, squadId: targetSquad.id, squad: { id: targetSquad.id, name: targetSquad.name } }
             : u
         )
       );
 
       setSquads((prev) =>
-        prev.map((s) => (s.id === targetSquad.id ? { ...s, memberCount: s.memberCount + 1 } : s))
+        prev.map((s) =>
+          s.id === targetSquad.id ? { ...s, memberCount: s.memberCount + added } : s
+        )
       );
 
-      const assignedUser = userList.find((u) => u.id === selectedUserId);
       router.refresh();
-      setTargetSquad(null);
-      setSelectedUserId("");
-      setTraineeSearch("");
-      showFeedback(`Added ${assignedUser?.name || "Trainee"} to "${targetSquad.name}".`);
+      closeTraineePicker();
+      showFeedback(
+        `Added ${added} ${added === 1 ? "trainee" : "trainees"} to "${targetSquad.name}".`
+      );
     } catch {
-      alert("Network error assigning trainee.");
+      showFeedback("Network error adding trainees.", false);
     } finally {
       setIsSubmittingTrainee(false);
     }
@@ -302,6 +318,10 @@ export function AdminGroupsManager({
       (u.cfHandle && u.cfHandle.toLowerCase().includes(q))
     );
   });
+
+  const allCandidatesSelected =
+    candidateTrainees.length > 0 &&
+    candidateTrainees.every((trainee) => selectedUserIds.includes(trainee.id));
 
   return (
     <div className="space-y-4 font-sans">
@@ -405,9 +425,9 @@ export function AdminGroupsManager({
 
       {targetSquad && (
         <EditorPanel
-          title={`Add Trainee to "${targetSquad.name}"`}
+          title={`Add trainees to "${targetSquad.name}"`}
           accent="sky"
-          onClose={() => setTargetSquad(null)}
+          onClose={closeTraineePicker}
         >
           <SearchInput
             value={traineeSearch}
@@ -415,17 +435,38 @@ export function AdminGroupsManager({
             placeholder="Search trainee by name, email, or handle..."
           />
 
+          <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
+            <span>
+              Tick everyone who attends this group, then add them in one go.
+            </span>
+            {candidateTrainees.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 shrink-0 px-1.5 text-[11px] font-bold"
+                onClick={() =>
+                  setSelectedUserIds(
+                    allCandidatesSelected ? [] : candidateTrainees.map((t) => t.id)
+                  )
+                }
+              >
+                {allCandidatesSelected ? "Clear" : `Select all (${candidateTrainees.length})`}
+              </Button>
+            )}
+          </div>
+
           <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-md border dark:divide-zinc-800">
             {candidateTrainees.length === 0 ? (
               <EmptyState title="No eligible trainees found matching your search." />
             ) : (
               candidateTrainees.map((trainee) => {
-                const isSelected = selectedUserId === trainee.id;
+                const isSelected = selectedUserIds.includes(trainee.id);
 
                 return (
                   <div
                     key={trainee.id}
-                    onClick={() => setSelectedUserId(trainee.id)}
+                    onClick={() => toggleTrainee(trainee.id)}
                     className={`flex cursor-pointer items-center justify-between p-2.5 text-xs transition-colors ${
                       isSelected
                         ? "bg-sky-50 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/40 dark:ring-sky-800"
@@ -452,9 +493,10 @@ export function AdminGroupsManager({
                         </StatusPill>
                       )}
                       <ChoiceInput
-                        type="radio"
+                        type="checkbox"
                         checked={isSelected}
-                        onChange={() => setSelectedUserId(trainee.id)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggleTrainee(trainee.id)}
                         controlClassName="cursor-pointer text-sky-600"
                       />
                     </div>
@@ -469,7 +511,7 @@ export function AdminGroupsManager({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => setTargetSquad(null)}
+              onClick={closeTraineePicker}
               className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
             >
               Cancel
@@ -478,10 +520,14 @@ export function AdminGroupsManager({
               type="button"
               variant="primaryBlue"
               size="sm"
-              disabled={!selectedUserId || isSubmittingTrainee}
-              onClick={handleAssignTrainee}
+              disabled={selectedUserIds.length === 0 || isSubmittingTrainee}
+              onClick={handleAssignTrainees}
             >
-              {isSubmittingTrainee ? "Adding..." : "Add to Group"}
+              {isSubmittingTrainee
+                ? "Adding..."
+                : selectedUserIds.length > 0
+                  ? `Add ${selectedUserIds.length} to group`
+                  : "Add to group"}
             </Button>
           </div>
         </EditorPanel>
@@ -524,9 +570,9 @@ export function AdminGroupsManager({
                     size="sm"
                     onClick={() => {
                       setTargetSquad(squad);
-                      setSelectedUserId("");
+                      setSelectedUserIds([]);
                     }}
-                    title="Add trainee to this group"
+                    title="Add trainees to this group"
                   >
                     <UserPlus className="h-3.5 w-3.5" />
                     <span>Add</span>
