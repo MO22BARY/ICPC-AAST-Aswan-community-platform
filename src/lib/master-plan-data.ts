@@ -29,7 +29,7 @@ export interface TraineeMasterRecord {
   verificationCode?: string;
   
   // XP Breakdown
-  attendanceXp: number; // +30 session, +50 bootcamp, +5 active
+  attendanceXp: number; // +30 session, +50 bootcamp
   sheetsXp: number;     // +10 regular, +20 challenge, +50 completion
   contestsXp: number;   // +40 participation, +15 solve, +10 upsolve, +5 first solve, +podiums
   dailyPuzzleXp: number;// +15 per puzzle
@@ -57,7 +57,6 @@ export interface MasterPlanSession {
   attendees: {
     traineeId: string;
     present: boolean;
-    activeInSession: boolean;
     markedAt: string;
   }[];
 }
@@ -104,7 +103,6 @@ export interface MasterXpTransaction {
   type:
     | "ATTENDANCE_SESSION"
     | "ATTENDANCE_BOOTCAMP"
-    | "ATTENDANCE_ACTIVE"
     | "SHEET_REGULAR"
     | "SHEET_CHALLENGE"
     | "SHEET_COMPLETION"

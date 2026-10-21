@@ -17,7 +17,7 @@ import { getServerTimeDate, SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 
 export const metadata = {
   title: "Admin Attendance Panel | ICPC AAST Aswan",
-  description: "Official Admin Attendance & Active Participation Manager for instructors.",
+  description: "Record which trainees attended each community session.",
 };
 
 export default async function AdminAttendancePage({
@@ -118,7 +118,6 @@ export default async function AdminAttendancePage({
     attendees: communitySession.attendances.map((attendance) => ({
       traineeId: attendance.userId,
       present: attendance.present,
-      activeInSession: attendance.activeInSession,
       markedAt: attendance.markedAt.toISOString(),
     })),
   }));
@@ -133,7 +132,7 @@ export default async function AdminAttendancePage({
               {isAdmin ? "Admin Panel" : "Operations"}
             </StatusPill>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-              Attendance &amp; Participation Manager
+              Attendance Manager
             </h1>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">

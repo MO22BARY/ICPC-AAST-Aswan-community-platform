@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
         : null;
     const records = Array.isArray(body.records)
       ? body.records
-      : [{ userId: body.userId, present: body.present, activeInSession: body.activeInSession }];
+      : [{ userId: body.userId, present: body.present }];
     // Only used when this date has no session yet — an existing session keeps its title.
     const title =
       typeof body.title === "string" && body.title.trim().length >= 3
@@ -128,7 +128,6 @@ export async function POST(req: NextRequest) {
       records: records.map((record: any) => ({
         userId: record.userId,
         present: record.present,
-        activeInSession: record.activeInSession === true,
       })),
       isBootcamp: communitySession.isBootcamp,
     });

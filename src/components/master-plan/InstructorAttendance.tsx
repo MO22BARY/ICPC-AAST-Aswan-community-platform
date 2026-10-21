@@ -3,14 +3,8 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { MasterPlanSession, MasterXpTransaction } from "@/lib/master-plan-data";
-import {
-  Save,
-  Check,
-  Zap,
-  Loader2,
-  CalendarX,
-} from "lucide-react";
+import { MasterPlanSession } from "@/lib/master-plan-data";
+import { Save, Check, Loader2, CalendarX } from "lucide-react";
 import { getServerTimeDate } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -34,7 +28,7 @@ import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
-import { type AttendanceTrainee, type TraineeAttendanceStatus } from "@/types";
+import { type AttendanceTrainee } from "@/types";
 
 interface InstructorAttendanceProps {
   sessions?: MasterPlanSession[];
@@ -42,11 +36,6 @@ interface InstructorAttendanceProps {
   selectedDate?: string;
   /** Only admins may flip the bootcamp tier (it changes the XP of a session). */
   canEditSession?: boolean;
-  onUpdateAttendance?: (
-    sessionId: string,
-    updatedAttendees: { traineeId: string; present: boolean; activeInSession: boolean }[],
-    newTransactions: MasterXpTransaction[]
-  ) => void;
 }
 
 interface DisplayTrainee {
@@ -66,7 +55,6 @@ export function InstructorAttendance({
   trainees: initialTrainees = [],
   selectedDate,
   canEditSession = false,
-  onUpdateAttendance,
 }: InstructorAttendanceProps) {
   // 1. Live database groups & trainees state
   const [dbSquads, setDbSquads] = useState<{ id: string; name: string }[]>([]);
@@ -217,64 +205,31 @@ export function InstructorAttendance({
     }
   };
 
-  // 4. Trainee Status Map (traineeId -> { present, activeInSession })
-  const [statusMap, setStatusMap] = useState<Record<string, TraineeAttendanceStatus>>({});
+  // 4. Who is present, keyed by trainee id
+  const [presentMap, setPresentMap] = useState<Record<string, boolean>>({});
 
-  // Subscribe to live Firestore attendance document. Assign unconditionally: an
-  // empty day must clear the previous day's ticks, not keep them on screen.
+  // Persisted ticks for this session. Assign unconditionally: an empty day must
+  // clear the previous day's ticks, not keep them on screen.
   useEffect(() => {
     const persisted = sessions[0]?.attendees ?? [];
-    setStatusMap(
-      Object.fromEntries(
-        persisted.map((attendee) => [
-          attendee.traineeId,
-          { present: attendee.present, activeInSession: attendee.activeInSession },
-        ])
-      )
+    setPresentMap(
+      Object.fromEntries(persisted.map((attendee) => [attendee.traineeId, attendee.present]))
     );
   }, [sessions]);
 
-  // Initialize status map when active trainees change
+  // Make sure every known trainee has an entry before the first toggle.
   useEffect(() => {
-    setStatusMap((prev) => {
+    setPresentMap((prev) => {
       const next = { ...prev };
       activeTraineesList.forEach((t) => {
-        if (!next[t.id]) {
-          next[t.id] = { present: false, activeInSession: false };
-        }
+        if (next[t.id] === undefined) next[t.id] = false;
       });
       return next;
     });
   }, [activeTraineesList]);
 
-  // Toggle present
   const togglePresent = (traineeId: string) => {
-    setStatusMap((prev) => {
-      const current = prev[traineeId] || { present: false, activeInSession: false };
-      const nextPresent = !current.present;
-      return {
-        ...prev,
-        [traineeId]: {
-          present: nextPresent,
-          activeInSession: nextPresent ? current.activeInSession : false,
-        },
-      };
-    });
-  };
-
-  // Toggle active in session
-  const toggleActive = (traineeId: string) => {
-    setStatusMap((prev) => {
-      const current = prev[traineeId] || { present: false, activeInSession: false };
-      const nextActive = !current.activeInSession;
-      return {
-        ...prev,
-        [traineeId]: {
-          present: nextActive ? true : current.present,
-          activeInSession: nextActive,
-        },
-      };
-    });
+    setPresentMap((prev) => ({ ...prev, [traineeId]: !prev[traineeId] }));
   };
 
   // Filtered trainees list
@@ -289,8 +244,7 @@ export function InstructorAttendance({
   }, [activeTraineesList, selectedGroupKey, dbSquads]);
 
   // Metrics
-  const presentCount = filteredTrainees.filter((t) => statusMap[t.id]?.present).length;
-  const activeCount = filteredTrainees.filter((t) => statusMap[t.id]?.activeInSession).length;
+  const presentCount = filteredTrainees.filter((t) => presentMap[t.id]).length;
   const absentCount = filteredTrainees.length - presentCount;
 
   // Save attendance
@@ -306,68 +260,24 @@ export function InstructorAttendance({
     setSavedNotification(null);
 
     try {
-      const payloadAttendees = filteredTrainees.map((t) => {
-        const st = statusMap[t.id] || { present: false, activeInSession: false };
-        return {
-          traineeId: t.id,
-          present: st.present,
-          activeInSession: st.activeInSession,
-        };
-      });
-
       const response = await fetch("/api/attendance", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sessionId,
-            records: payloadAttendees.map((att) => ({
-              userId: att.traineeId,
-              present: att.present,
-              activeInSession: att.activeInSession,
-            })),
-          }),
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sessionId,
+          records: filteredTrainees.map((t) => ({
+            userId: t.id,
+            present: presentMap[t.id] === true,
+          })),
+        }),
       });
       const responseBody = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(responseBody.error || "Attendance request failed.");
       }
 
-      // Notify parent if provided — with the REAL ledger rows the server just
-      // wrote, never fabricated +30/+5 previews (a repeat save of the same
-      // state awards nothing and must show nothing).
-      if (onUpdateAttendance) {
-        const serverRows: Array<{
-          attendance: { userId: string };
-          transactions: Array<{
-            id: string;
-            amount: number;
-            type: string;
-            reason: string;
-            createdAt: string;
-          }>;
-        }> = responseBody.data || [];
-
-        const newTransactions: MasterXpTransaction[] = [];
-        serverRows.forEach((row) => {
-          const trainee = activeTraineesList.find((t) => t.id === row.attendance.userId);
-          (row.transactions || []).forEach((tx) => {
-            newTransactions.push({
-              id: tx.id,
-              traineeId: row.attendance.userId,
-              traineeName: trainee?.name || "",
-              traineeHandle: trainee?.cfHandle || "",
-              amount: tx.amount,
-              type: tx.type as MasterXpTransaction["type"],
-              reason: tx.reason,
-              createdAt: new Date(tx.createdAt).toISOString(),
-            });
-          });
-        });
-        onUpdateAttendance(sessionId, payloadAttendees, newTransactions);
-      }
-
       router.refresh();
-      setSavedNotification(`Attendance saved successfully! (${presentCount} Present • ${activeCount} Active).`);
+      setSavedNotification(`Attendance saved successfully! (${presentCount} Present)`);
     } catch (err) {
       console.error("Save attendance error:", err);
       setSavedNotification(`Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`);
@@ -433,7 +343,6 @@ export function InstructorAttendance({
               </label>
             )}
             <span>{presentCount} present</span>
-            <span>{activeCount} active</span>
           </div>
         </div>
 
@@ -449,7 +358,7 @@ export function InstructorAttendance({
         )}
       </div>
 
-      {/* 3. Ultra-Clean Trainees Attendance Table */}
+      {/* Trainees Attendance Table */}
       <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         <Table className="text-left border-collapse">
           <TableHeader>
@@ -463,23 +372,18 @@ export function InstructorAttendance({
               <TableHead className="border-gray-200 py-3 text-center text-gray-700 dark:border-zinc-800 dark:text-gray-300">
                 Attendance
               </TableHead>
-              <TableHead className="border-gray-200 py-3 text-center text-gray-700 dark:border-zinc-800 dark:text-gray-300">
-                Active
-              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800">
             {filteredTrainees.length === 0 ? (
-              <TableEmptyRow colSpan={4} className="py-12 text-gray-400 dark:text-gray-500">
+              <TableEmptyRow colSpan={3} className="py-12 text-gray-400 dark:text-gray-500">
                 {isLoadingData
                   ? "Loading trainees list..."
                   : "No trainees found matching the search or selected group filter."}
               </TableEmptyRow>
             ) : (
               filteredTrainees.map((trainee, idx) => {
-                const status = statusMap[trainee.id] || { present: false, activeInSession: false };
-                const isPresent = status.present;
-                const isActive = status.activeInSession;
+                const isPresent = presentMap[trainee.id] === true;
                 return (
                   <TableRow
                     key={trainee.id}
@@ -521,25 +425,6 @@ export function InstructorAttendance({
                         <span>{isPresent ? "Present" : "Attend"}</span>
                       </Button>
                     </TableCell>
-
-                    {/* Active in Session Toggle Button */}
-                    <TableCell className="py-3.5 px-3 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => toggleActive(trainee.id)}
-                        className={cn(
-                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5",
-                          isActive
-                            ? "bg-amber-500 font-extrabold text-gray-950 hover:bg-amber-600 hover:text-gray-950"
-                            : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-amber-950/30 dark:hover:text-gray-300"
-                        )}
-                        title="Click to toggle active participation (+5 XP)"
-                      >
-                        <Zap className={`w-4 h-4 ${isActive ? "fill-gray-950" : "text-amber-500 opacity-50"}`} />
-                        <span>{isActive ? "Active" : "Make active"}</span>
-                      </Button>
-                    </TableCell>
                   </TableRow>
                 );
               })
@@ -552,7 +437,6 @@ export function InstructorAttendance({
           <div className="text-gray-600 dark:text-gray-300 font-medium">
             Showing {filteredTrainees.length} trainees •{" "}
             <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
-            <strong className="text-amber-600 dark:text-amber-400">{activeCount} Active</strong> •{" "}
             <span className="text-gray-400">{absentCount} Absent</span>
           </div>
 

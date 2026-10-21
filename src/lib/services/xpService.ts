@@ -28,7 +28,6 @@ type XpSumColumn = keyof XpBuckets;
 const BUCKET_BY_TYPE: Partial<Record<XpType, XpSumColumn>> = {
   ATTENDANCE_SESSION: "attendanceXp",
   ATTENDANCE_BOOTCAMP: "attendanceXp",
-  ATTENDANCE_ACTIVE: "attendanceXp",
   SHEET_REGULAR: "sheetsXp",
   SHEET_CHALLENGE: "sheetsXp",
   SHEET_COMPLETION: "sheetsXp",

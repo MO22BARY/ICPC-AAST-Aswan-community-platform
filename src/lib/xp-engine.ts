@@ -7,7 +7,6 @@ import type { Prisma } from "@prisma/client";
 export const XP_CONFIG = {
   ATTENDANCE_SESSION: 30,
   ATTENDANCE_BOOTCAMP: 50,
-  ATTENDANCE_ACTIVE: 5,
   SHEET_REGULAR: 10,
   SHEET_CHALLENGE: 20,
   SHEET_COMPLETION: 50,
@@ -26,7 +25,6 @@ export const XP_CONFIG = {
 export type XpEventType =
   | "ATTENDANCE_SESSION"
   | "ATTENDANCE_BOOTCAMP"
-  | "ATTENDANCE_ACTIVE"
   | "SHEET_REGULAR"
   | "SHEET_CHALLENGE"
   | "SHEET_COMPLETION"
@@ -141,14 +139,12 @@ async function findExistingAward(
  * Persist a complete attendance update in one transaction. The XP delta is
  * derived from the previous attendance row, so retries and toggles are safe:
  * the same state produces a zero delta and never creates another award.
- * Base attendance and active-participation are separate ledger rows with
- * their own XP types (ATTENDANCE_SESSION/ATTENDANCE_BOOTCAMP vs ATTENDANCE_ACTIVE).
+ * Attendance pays one flat tier (+30, or +50 for a bootcamp).
  * `isBootcamp` must come from the persisted session record, never the client.
  */
 type AttendanceRecordInput = {
   userId: string;
   present: boolean;
-  activeInSession?: boolean;
 };
 
 export async function processSessionAttendanceBatch({
@@ -170,61 +166,38 @@ export async function processSessionAttendanceBatch({
     async (tx) => {
       const results = [];
       for (const record of records) {
-        const activeInSession = record.activeInSession === true && record.present;
         const previous = await tx.attendance.findUnique({
           where: { sessionId_userId: { sessionId, userId: record.userId } },
         });
 
-        const baseDelta = (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
-        const activeDelta =
-          (activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0) -
-          (previous?.activeInSession ? XP_CONFIG.ATTENDANCE_ACTIVE : 0);
+        const delta =
+          (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
 
         const attendance = await tx.attendance.upsert({
           where: { sessionId_userId: { sessionId, userId: record.userId } },
-          create: {
-            sessionId,
-            userId: record.userId,
-            present: record.present,
-            activeInSession,
-          },
-          update: { present: record.present, activeInSession },
+          create: { sessionId, userId: record.userId, present: record.present },
+          update: { present: record.present },
         });
 
-        const components: { delta: number; type: XpEventType; label: string }[] = [
-          {
-            delta: baseDelta,
-            type:
-              baseDelta > 0
-                ? isBootcamp
-                  ? "ATTENDANCE_BOOTCAMP"
-                  : "ATTENDANCE_SESSION"
-                : "MANUAL_ADJUSTMENT",
-            label: "attendance",
-          },
-          {
-            delta: activeDelta,
-            type: activeDelta > 0 ? "ATTENDANCE_ACTIVE" : "MANUAL_ADJUSTMENT",
-            label: "active participation",
-          },
-        ];
-
         const transactions = [];
-        for (const component of components) {
-          if (component.delta === 0) continue;
-          const direction = component.delta > 0 ? "Awarded" : "Reversed";
+        if (delta !== 0) {
           const transaction = await tx.xpTransaction.create({
             data: {
               userId: record.userId,
-              amount: component.delta,
-              type: component.type,
-              reason: `${direction} ${component.label} for ${sessionTitle} [${sessionId}] (${component.delta > 0 ? "+" : ""}${component.delta} XP)`,
+              amount: delta,
+              type:
+                delta > 0
+                  ? isBootcamp
+                    ? "ATTENDANCE_BOOTCAMP"
+                    : "ATTENDANCE_SESSION"
+                  : "MANUAL_ADJUSTMENT",
+              reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
             },
           });
-          await applyXpDelta(tx, record.userId, component.delta);
+          await applyXpDelta(tx, record.userId, delta);
           transactions.push(transaction);
         }
-        results.push({ attendance, transactions, delta: baseDelta + activeDelta });
+        results.push({ attendance, transactions, delta });
       }
       return results;
     },

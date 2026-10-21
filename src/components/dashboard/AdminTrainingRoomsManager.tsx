@@ -71,7 +71,7 @@ export function AdminTrainingRoomsManager({
   const [activeSessionRoom, setActiveSessionRoom] = useState<TrainingRoomRecord | null>(null);
   const [sessionDate, setSessionDate] = useState(() => cairoDateString());
   const [sessionTopic, setSessionTopic] = useState("");
-  const [attendeeMap, setAttendeeMap] = useState<Record<string, { present: boolean; active: boolean }>>({});
+  const [attendeeMap, setAttendeeMap] = useState<Record<string, boolean>>({});
   const [feedback, setFeedbackState] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const setFeedback = (msg: string, tone: "success" | "error" = "success") => {
@@ -207,9 +207,9 @@ export function AdminTrainingRoomsManager({
     // Nobody starts out present — attendance is a claim the admin must make,
     // and "Mark All Present" is one click away when that is the truth.
     const roster = rosterForRoom(room);
-    const initialMap: Record<string, { present: boolean; active: boolean }> = {};
+    const initialMap: Record<string, boolean> = {};
     (roster.length > 0 ? roster : trainees).forEach((t) => {
-      initialMap[t.id] = { present: false, active: false };
+      initialMap[t.id] = false;
     });
     setAttendeeMap(initialMap);
   };
@@ -220,29 +220,13 @@ export function AdminTrainingRoomsManager({
     relevantTrainees.length > 0 ? relevantTrainees : trainees;
 
   const togglePresent = (id: string) => {
-    setAttendeeMap((prev) => ({
-      ...prev,
-      [id]: {
-        present: !prev[id]?.present,
-        active: !prev[id]?.present ? prev[id]?.active ?? false : false,
-      },
-    }));
-  };
-
-  const toggleActive = (id: string) => {
-    setAttendeeMap((prev) => ({
-      ...prev,
-      [id]: {
-        present: true,
-        active: !prev[id]?.active,
-      },
-    }));
+    setAttendeeMap((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const markAllPresent = () => {
-    const updated: Record<string, { present: boolean; active: boolean }> = {};
+    const updated: Record<string, boolean> = {};
     displayTrainees.forEach((t) => {
-      updated[t.id] = { present: true, active: attendeeMap[t.id]?.active || false };
+      updated[t.id] = true;
     });
     setAttendeeMap(updated);
   };
@@ -259,7 +243,7 @@ export function AdminTrainingRoomsManager({
       setFeedback("Attendance cannot be recorded for a future date.", "error");
       return;
     }
-    const presentCount = Object.values(attendeeMap).filter((a) => a.present).length;
+    const presentCount = Object.values(attendeeMap).filter(Boolean).length;
     if (presentCount === 0) {
       setFeedback("No trainee is marked present — nothing to save.", "error");
       return;
@@ -275,10 +259,9 @@ export function AdminTrainingRoomsManager({
         body: JSON.stringify({
           date: sessionDate,
           title: sessionTopic.trim() || undefined,
-          records: Object.entries(attendeeMap).map(([userId, status]) => ({
+          records: Object.entries(attendeeMap).map(([userId, present]) => ({
             userId,
-            present: status.present,
-            activeInSession: status.active,
+            present,
           })),
         }),
       });
@@ -563,13 +546,13 @@ export function AdminTrainingRoomsManager({
 
             <div className="divide-y divide-gray-100 dark:divide-zinc-800 border rounded-md overflow-hidden max-h-72 overflow-y-auto">
               {displayTrainees.map((trainee) => {
-                const status = attendeeMap[trainee.id] || { present: false, active: false };
+                const isPresent = attendeeMap[trainee.id] === true;
 
                 return (
                   <div
                     key={trainee.id}
                     className={`p-2.5 flex items-center justify-between text-xs transition-colors ${
-                      status.present
+                      isPresent
                         ? "bg-emerald-50/40 dark:bg-emerald-950/20"
                         : "bg-white dark:bg-zinc-900"
                     }`}
@@ -580,15 +563,15 @@ export function AdminTrainingRoomsManager({
                         variant="ghost"
                         size="icon"
                         onClick={() => togglePresent(trainee.id)}
-                        aria-label={`Mark ${trainee.name} ${status.present ? "absent" : "present"}`}
-                        aria-pressed={status.present}
+                        aria-label={`Mark ${trainee.name} ${isPresent ? "absent" : "present"}`}
+                        aria-pressed={isPresent}
                         className={`h-4 w-4 cursor-pointer rounded border transition-colors hover:text-white ${
-                          status.present
+                          isPresent
                             ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-600"
                             : "border-gray-300 hover:bg-transparent dark:border-zinc-700"
                         }`}
                       >
-                        {status.present && <Check className="w-3 h-3" />}
+                        {isPresent && <Check className="w-3 h-3" />}
                       </Button>
 
                       <div className="truncate">
@@ -601,32 +584,15 @@ export function AdminTrainingRoomsManager({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toggleActive(trainee.id)}
-                        title="Award +5 XP bonus for active problem solving"
-                        className={`h-auto cursor-pointer rounded px-2 py-0.5 font-mono text-[10px] font-bold transition-[color,background-color,border-color,box-shadow,transform] ${
-                          status.active
-                            ? "bg-amber-400 text-amber-950 hover:bg-amber-400 hover:text-amber-950"
-                            : "bg-gray-100 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:bg-zinc-800 dark:hover:bg-zinc-800"
-                        }`}
-                      >
-                        {status.active ? "Active +5 XP" : "+ Active"}
-                      </Button>
-
-                      <span
-                        className={`font-mono text-[11px] font-bold ${
-                          status.present
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-gray-400"
-                        }`}
-                      >
-                        {status.present ? `+${30 + (status.active ? 5 : 0)} XP` : "Absent"}
-                      </span>
-                    </div>
+                    <span
+                      className={`font-mono text-[11px] font-bold ${
+                        isPresent
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-gray-400"
+                      }`}
+                    >
+                      {isPresent ? "+30 XP" : "Absent"}
+                    </span>
                   </div>
                 );
               })}
@@ -636,7 +602,7 @@ export function AdminTrainingRoomsManager({
           {/* Commit Session Actions */}
           <div className="flex items-center justify-between pt-2 border-t border-gray-100 dark:border-zinc-800">
             <span className="text-xs font-mono text-gray-500">
-              Present: {Object.values(attendeeMap).filter((a) => a.present).length} of{" "}
+              Present: {Object.values(attendeeMap).filter(Boolean).length} of{" "}
               {displayTrainees.length} trainees
             </span>
 

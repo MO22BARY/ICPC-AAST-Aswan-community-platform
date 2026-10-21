@@ -6,8 +6,3 @@ export interface AttendanceTrainee {
   cfHandle?: string | null;
   group: string;
 }
-
-export interface TraineeAttendanceStatus {
-  present: boolean;
-  activeInSession: boolean;
-}

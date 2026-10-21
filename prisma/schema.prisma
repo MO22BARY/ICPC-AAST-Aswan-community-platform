@@ -40,7 +40,6 @@ enum SubmissionVerdict {
 enum XpType {
   ATTENDANCE_SESSION       // +30 XP
   ATTENDANCE_BOOTCAMP      // +50 XP
-  ATTENDANCE_ACTIVE        // +5 XP
   SHEET_REGULAR            // +10 XP
   SHEET_CHALLENGE          // +20 XP
   SHEET_COMPLETION         // +50 XP
@@ -311,14 +310,13 @@ model CommunitySession {
 }
 
 model Attendance {
-  id              String           @id @default(cuid())
-  sessionId       String
-  session         CommunitySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  userId          String
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  present         Boolean          @default(true)
-  activeInSession Boolean          @default(false)
-  markedAt        DateTime         @default(now())
+  id        String           @id @default(cuid())
+  sessionId String
+  session   CommunitySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  present   Boolean          @default(true)
+  markedAt  DateTime         @default(now())
 
   @@unique([sessionId, userId])
   @@index([sessionId])

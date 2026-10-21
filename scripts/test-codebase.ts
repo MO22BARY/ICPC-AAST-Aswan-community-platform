@@ -21,6 +21,8 @@ import {
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
+  executeXpTransaction,
+  processSessionAttendanceBatch,
   processSheetProblemSolve,
   processSheetTaskProgress,
 } from "../src/lib/xp-engine";
@@ -401,6 +403,97 @@ async function runDatabaseSuites() {
       "XP Engine",
       `totalXp equals the ledger exactly (got ${refreshed?.totalXp})`
     );
+  }
+
+  // 5. Attendance XP (one flat tier) and admin manual adjustments
+  console.log("\nSuite 5: Attendance XP & Manual Adjustments");
+  {
+    const uid = `att_${Date.now()}`;
+    const attUser = await prisma.user.create({
+      data: {
+        username: uid,
+        name: "Attendance XP Test Trainee",
+        email: `${uid}@icpc-aast.com`,
+        passwordHash: testHash,
+        role: Role.TRAINEE,
+      },
+    });
+    createdUserIds.push(attUser.id);
+
+    const session = await prisma.communitySession.create({
+      data: {
+        title: "Attendance Test Session",
+        date: new Date(),
+        instructorId: attUser.id,
+      },
+    });
+
+    try {
+      const awarded = await processSessionAttendanceBatch({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id, present: true }],
+      });
+      assert(
+        awarded[0].delta === 30 && awarded[0].transactions.length === 1,
+        "Attendance XP",
+        "Present trainee earns one +30 attendance award"
+      );
+
+      const resaved = await processSessionAttendanceBatch({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id, present: true }],
+      });
+      assert(
+        resaved[0].delta === 0 && resaved[0].transactions.length === 0,
+        "Attendance XP",
+        "Saving the same attendance again awards nothing"
+      );
+
+      const reversed = await processSessionAttendanceBatch({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id, present: false }],
+      });
+      assert(
+        reversed[0].delta === -30 && reversed[0].transactions[0]?.type === "MANUAL_ADJUSTMENT",
+        "Attendance XP",
+        "Un-marking attendance takes the +30 back"
+      );
+
+      const bootcamp = await prisma.communitySession.update({
+        where: { id: session.id },
+        data: { isBootcamp: true },
+        select: { id: true },
+      });
+      const bootcampAward = await processSessionAttendanceBatch({
+        sessionId: bootcamp.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id, present: true }],
+        isBootcamp: true,
+      });
+      assert(
+        bootcampAward[0].delta === 50 && bootcampAward[0].transactions[0]?.type === "ATTENDANCE_BOOTCAMP",
+        "Attendance XP",
+        "A bootcamp session pays the +50 tier"
+      );
+
+      const { user: afterBootcamp } = await executeXpTransaction({
+        userId: attUser.id,
+        amount: -1000,
+        type: "MANUAL_ADJUSTMENT",
+        reason: "Test: oversized manual take-back",
+      });
+      assert(
+        afterBootcamp.totalXp === 0,
+        "Manual XP",
+        `A manual take-back never drives totalXp below zero (got ${afterBootcamp.totalXp})`
+      );
+    } finally {
+      await prisma.attendance.deleteMany({ where: { sessionId: session.id } });
+      await prisma.communitySession.delete({ where: { id: session.id } });
+    }
   }
 }
 
