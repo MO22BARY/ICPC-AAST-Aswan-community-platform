@@ -14,6 +14,7 @@ import {
   Layers,
   GraduationCap,
   Calendar,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AUTHORABLE_LEVELS, levelBadgeLabel, levelGroupLabel } from "@/lib/squad-level";
@@ -39,6 +40,7 @@ export function LearningHubCard({
   // prop so an external level change (from the manager) is reflected here.
   const [selectedLevel, setSelectedLevel] = useState<number | "all">(currentLevel ?? "all");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
+  const [detailsOpen, setDetailsOpen] = useState(true);
 
   useEffect(() => {
     setSelectedLevel(currentLevel ?? "all");
@@ -158,96 +160,115 @@ export function LearningHubCard({
             {/* Selected Topic Content */}
             {selectedMaterial && (
               <div className="p-5 space-y-5">
-                {/* Topic Title & Description */}
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill color="sky">
-                      {selectedMaterial.group || levelDisplayName}
-                    </StatusPill>
-                    <span className="text-xs text-gray-500 font-mono flex items-center gap-1">
-                      <Calendar className="w-3 h-3" /> Week {selectedMaterial.week}
-                    </span>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusPill color="sky">
+                        {selectedMaterial.group || levelDisplayName}
+                      </StatusPill>
+                      <span className="text-xs text-gray-500 font-mono flex items-center gap-1">
+                        <Calendar className="w-3 h-3" /> Week {selectedMaterial.week}
+                      </span>
+                    </div>
+
+                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                      {selectedMaterial.topic}
+                    </h4>
                   </div>
 
-                  <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                    {selectedMaterial.topic}
-                  </h4>
-
-                  <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
-                    {selectedMaterial.description}
-                  </p>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setDetailsOpen((open) => !open)}
+                    aria-expanded={detailsOpen}
+                    aria-controls="learning-hub-details"
+                    className="shrink-0 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
+                  >
+                    {detailsOpen ? "Hide details" : "Show details"}
+                    <ChevronDown
+                      className={cn("h-4 w-4 transition-transform", !detailsOpen && "-rotate-90")}
+                    />
+                  </Button>
                 </div>
 
-                {/* Simplified Learning Resources (Slides & Video Recordings Only) */}
-                <div className="space-y-2 pt-1">
-                  <h5 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
-                    Session Resources
-                  </h5>
+                {detailsOpen && (
+                  <div id="learning-hub-details" className="space-y-5">
+                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
+                      {selectedMaterial.description}
+                    </p>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {/* Lecture Slides */}
-                    {selectedMaterial.slidesUrl ? (
-                      <a
-                        href={selectedMaterial.slidesUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-amber-400 dark:hover:border-amber-700 cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                              Lecture Slides &amp; Handouts
+                    {/* Simplified Learning Resources (Slides & Video Recordings Only) */}
+                    <div className="space-y-2 pt-1">
+                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
+                        Session Resources
+                      </h5>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {/* Lecture Slides */}
+                        {selectedMaterial.slidesUrl ? (
+                          <a
+                            href={selectedMaterial.slidesUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-amber-400 dark:hover:border-amber-700 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                                  Lecture Slides &amp; Handouts
+                                </div>
+                                <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                  Google Slides presentation &amp; examples
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              Google Slides presentation &amp; examples
+                            <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
+                          </a>
+                        ) : (
+                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
+                            <FileText className="w-5 h-5 text-gray-400 shrink-0" />
+                            <div>
+                              <div className="font-medium text-gray-500 dark:text-gray-400">Lecture Slides</div>
+                              <div className="text-[11px] text-gray-400">No slides uploaded for this week yet.</div>
                             </div>
                           </div>
-                        </div>
-                        <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
-                      </a>
-                    ) : (
-                      <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
-                        <FileText className="w-5 h-5 text-gray-400 shrink-0" />
-                        <div>
-                          <div className="font-medium text-gray-500 dark:text-gray-400">Lecture Slides</div>
-                          <div className="text-[11px] text-gray-400">No slides uploaded for this week yet.</div>
-                        </div>
-                      </div>
-                    )}
+                        )}
 
-                    {/* Session Video Recording */}
-                    {selectedMaterial.recordUrl ? (
-                      <a
-                        href={selectedMaterial.recordUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-sky-400 dark:hover:border-sky-700 cursor-pointer"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Video className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
-                          <div className="min-w-0">
-                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                              Session Video Recording
+                        {/* Session Video Recording */}
+                        {selectedMaterial.recordUrl ? (
+                          <a
+                            href={selectedMaterial.recordUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-sky-400 dark:hover:border-sky-700 cursor-pointer"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <Video className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                                  Session Video Recording
+                                </div>
+                                <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                                  Full coaching walkthrough &amp; explanations
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                              Full coaching walkthrough &amp; explanations
+                            <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
+                          </a>
+                        ) : (
+                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
+                            <Video className="w-5 h-5 text-gray-400 shrink-0" />
+                            <div>
+                              <div className="font-medium text-gray-500 dark:text-gray-400">Session Video Recording</div>
+                              <div className="text-[11px] text-gray-400">No recording uploaded for this week yet.</div>
                             </div>
                           </div>
-                        </div>
-                        <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
-                      </a>
-                    ) : (
-                      <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
-                        <Video className="w-5 h-5 text-gray-400 shrink-0" />
-                        <div>
-                          <div className="font-medium text-gray-500 dark:text-gray-400">Session Video Recording</div>
-                          <div className="text-[11px] text-gray-400">No recording uploaded for this week yet.</div>
-                        </div>
+                        )}
                       </div>
-                    )}
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             )}
           </>
