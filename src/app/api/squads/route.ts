@@ -7,13 +7,14 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { deriveSquadLevel } from "@/lib/squad-level";
+import { canTakeAttendance } from "@/lib/roles";
 
-// GET /api/squads -> list squads (Admin: all, Trainee: own squad only)
+// GET /api/squads -> list squads (Admin & operations: all, Trainee: own squad only)
 export async function GET() {
   const session = await getServerSession(authOptions);
   const where = !session
     ? {}
-    : session.user.role === Role.ADMIN
+    : canTakeAttendance(session.user.role)
       ? {}
       : { id: session.user.squadId ?? "__none__" };
 

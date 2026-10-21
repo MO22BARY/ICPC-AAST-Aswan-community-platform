@@ -7,6 +7,7 @@ import {
   MasterXpTransaction,
 } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
+import { canTakeAttendance } from "@/lib/roles";
 import { Trophy, Zap } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -50,16 +51,9 @@ export function MasterScoreboard({
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
 
-  // Filter and sort trainees strictly by XP — exclude admins
+  // Filter and sort trainees strictly by XP — staff never rank here
   const sortedTrainees = useMemo(() => {
-    // Strictly exclude any admin or super admin from the scoreboard
-    let list = trainees.filter((t) => {
-      const roleStr = String(t.role || "").toUpperCase();
-      if (roleStr === "ADMIN" || roleStr === "SUPER_ADMIN") return false;
-      if (t.email?.toLowerCase().includes("admin")) return false;
-      if (t.cfHandle?.toLowerCase().includes("admin")) return false;
-      return true;
-    });
+    let list = trainees.filter((t) => !canTakeAttendance(t.role));
 
     // Filter by group if selected. `level` is derived server-side and null when a
     // squad name carries no marker, so the group text is the fallback.

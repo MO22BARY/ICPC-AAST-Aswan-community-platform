@@ -5,7 +5,9 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { canTakeAttendance } from "@/lib/roles";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
+import { AdminAttendanceStaff } from "@/components/dashboard/AdminAttendanceStaff";
 import { type AttendanceTrainee } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -24,9 +26,10 @@ export default async function AdminAttendancePage({
   searchParams?: { date?: string };
 }) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== "ADMIN") {
+  if (!session || !canTakeAttendance(session.user.role)) {
     redirect("/login");
   }
+  const isAdmin = session.user.role === Role.ADMIN;
 
   const [users, squads] = await Promise.all([
     prisma.user.findMany({
@@ -54,8 +57,10 @@ export default async function AdminAttendancePage({
   const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
   const totalGroups = squads.length;
 
+  // Attendance is recorded for trainees only — the POST route rejects any
+  // other role, so staff accounts must not appear in this roster either.
   const dbTrainees: AttendanceTrainee[] = users
-    .filter((u) => u.role !== Role.ADMIN && !u.email.toLowerCase().includes("admin"))
+    .filter((u) => u.role === Role.TRAINEE)
     .map((u) => {
       return {
         id: u.id,
@@ -124,8 +129,8 @@ export default async function AdminAttendancePage({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-zinc-800 pb-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
-            <StatusPill color="emerald" uppercase className="dark:border-emerald-800">
-              Admin Panel
+            <StatusPill color={isAdmin ? "emerald" : "sky"} uppercase className={isAdmin ? "dark:border-emerald-800" : undefined}>
+              {isAdmin ? "Admin Panel" : "Operations"}
             </StatusPill>
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
               Attendance &amp; Participation Manager
@@ -143,12 +148,14 @@ export default async function AdminAttendancePage({
         </div>
 
         <div className="flex items-center gap-2">
-          <Button asChild size="sm" variant="outline" className="h-8 text-xs">
-            <Link href="/admin" className="flex items-center gap-1.5">
-              <Settings className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
-              <span>Community Settings</span>
-            </Link>
-          </Button>
+          {isAdmin && (
+            <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+              <Link href="/admin" className="flex items-center gap-1.5">
+                <Settings className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+                <span>Community Settings</span>
+              </Link>
+            </Button>
+          )}
 
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
@@ -164,7 +171,18 @@ export default async function AdminAttendancePage({
         sessions={persistedSessions}
         trainees={dbTrainees}
         selectedDate={requestedDate}
+        canEditSession={isAdmin}
       />
+
+      {isAdmin && (
+        <AdminAttendanceStaff
+          currentUserId={session.user.id}
+          staff={users
+            .filter((u) => u.role !== Role.TRAINEE)
+            .map((u) => ({ id: u.id, name: u.name, role: u.role }))}
+          trainees={dbTrainees.map((u) => ({ id: u.id, name: u.name, role: "TRAINEE" }))}
+        />
+      )}
     </div>
   );
 }

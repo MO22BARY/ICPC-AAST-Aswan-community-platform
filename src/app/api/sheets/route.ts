@@ -136,17 +136,16 @@ const createSheetSchema = z.object({
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session.user.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "Only Admins can create sheets" }, { status: 403 });
+  }
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = createSheetSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
   const data = parsed.data;
-
-  if (session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Only Admins can create sheets" }, { status: 403 });
-  }
 
   for (const t of data.tasks) {
     if (t.platform === "CODEFORCES" && !buildProblemIdFromUrl(t.problemUrl)) {

@@ -286,7 +286,7 @@ export function AdminGroupsManager({
 
   // Filter candidates for Add Trainee modal
   const candidateTrainees = userList.filter((u) => {
-    if (u.role === "ADMIN") return false;
+    if (u.role !== "TRAINEE") return false;
     if (targetSquad && u.squadId === targetSquad.id) return false;
     if (!traineeSearch.trim()) return true;
     const q = traineeSearch.toLowerCase();

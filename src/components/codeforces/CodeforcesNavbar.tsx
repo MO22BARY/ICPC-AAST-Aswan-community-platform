@@ -10,6 +10,7 @@ import { Sun, Moon, Globe, LogIn, UserPlus, LogOut, LayoutDashboard } from "luci
 import { SearchInput } from "@/components/forms/search-input";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
+import { canTakeAttendance } from "@/lib/roles";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
@@ -51,12 +52,20 @@ export function CodeforcesNavbar({
   };
 
   // When not logged in, users can ONLY see HOME and SCOREBOARD
-  const navTabs: { id: NavTab; label: string; href?: string }[] = session?.user
-    ? session.user.role === "ADMIN"
+  const role = session?.user?.role;
+  const isStaff = canTakeAttendance(role);
+  const navTabs: { id: NavTab; label: string; href?: string }[] = !session?.user
+    ? [
+        { id: "HOME", label: "HOME" },
+        { id: "SCOREBOARD", label: "SCOREBOARD" },
+      ]
+    : isStaff
       ? [
           { id: "HOME", label: "HOME" },
           { id: "SCOREBOARD", label: "SCOREBOARD" },
-          { id: "COMMUNITY_SETTINGS", label: "COMMUNITY SETTINGS", href: "/admin" },
+          ...(role === "ADMIN"
+            ? [{ id: "COMMUNITY_SETTINGS" as NavTab, label: "COMMUNITY SETTINGS", href: "/admin" }]
+            : []),
           { id: "ATTENDANCE", label: "ATTENDANCE", href: "/admin/attendance" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]
@@ -66,11 +75,7 @@ export function CodeforcesNavbar({
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
-        ]
-    : [
-        { id: "HOME", label: "HOME" },
-        { id: "SCOREBOARD", label: "SCOREBOARD" },
-      ];
+        ];
 
   return (
     <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors duration-300 ease-in-out">
@@ -120,11 +125,7 @@ export function CodeforcesNavbar({
             {session?.user ? (
               <div className="flex items-center gap-2.5">
                 <Link
-                  href={
-                    session.user.role === "ADMIN"
-                      ? "/admin"
-                      : "/trainee"
-                  }
+                  href={role === "ADMIN" ? "/admin" : isStaff ? "/admin/attendance" : "/trainee"}
                   className="font-bold text-[#0000ee] dark:text-[#38bdf8] hover:underline flex items-center gap-1"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" />

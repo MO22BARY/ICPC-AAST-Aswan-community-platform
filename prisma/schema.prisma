@@ -15,9 +15,11 @@ datasource db {
 // ENUMS
 // ==========================================
 
+// OPERATION is appended last so the Postgres enum ordering stays unchanged.
 enum Role {
   ADMIN
   TRAINEE
+  OPERATION
 }
 
 enum Platform {

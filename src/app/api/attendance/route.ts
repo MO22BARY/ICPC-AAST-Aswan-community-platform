@@ -6,6 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
+import { canTakeAttendance } from "@/lib/roles";
 
 export async function GET() {
   return NextResponse.json({ error: "Use the admin attendance page to load sessions." }, { status: 405 });
@@ -19,10 +20,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Only ADMIN can record attendance
-    if (session.user.role !== "ADMIN") {
+    // Admins and the operations team record attendance.
+    if (!canTakeAttendance(session.user.role)) {
       return NextResponse.json(
-        { error: "Forbidden: Only Admins can log attendance." },
+        { error: "Forbidden: Only admins and operations staff can log attendance." },
         { status: 403 }
       );
     }
@@ -120,7 +121,9 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await processSessionAttendanceBatch({
-      sessionId,
+      // The date-only (room) flow has no sessionId from the client — the
+      // resolved session row is the only valid key for the attendance write.
+      sessionId: communitySession.id,
       sessionTitle: communitySession.title,
       records: records.map((record: any) => ({
         userId: record.userId,

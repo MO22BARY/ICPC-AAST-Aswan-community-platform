@@ -8,8 +8,15 @@ import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
 
 const ROLE_PREFIXES: Record<string, string[]> = {
   "/admin": ["ADMIN"],
+  // Operations staff take attendance but get no other admin surface.
+  "/admin/attendance": ["ADMIN", "OPERATION"],
   "/trainee": ["ADMIN", "TRAINEE"], // any authenticated role can view trainee-facing pages
-  "/settings": ["ADMIN", "TRAINEE"], // account settings — available to every authenticated role
+  "/settings": ["ADMIN", "TRAINEE", "OPERATION"], // account settings — every authenticated role
+};
+
+const ROLE_HOME: Record<string, string> = {
+  ADMIN: "/admin",
+  OPERATION: "/admin/attendance",
 };
 
 export default withAuth(
@@ -17,13 +24,16 @@ export default withAuth(
     const { pathname } = req.nextUrl;
     const token = req.nextauth.token;
 
-    const matchedPrefix = Object.keys(ROLE_PREFIXES).find((prefix) => pathname.startsWith(prefix));
+    // Longest prefix wins, so /admin/attendance is not swallowed by /admin.
+    const matchedPrefix = Object.keys(ROLE_PREFIXES)
+      .filter((prefix) => pathname.startsWith(prefix))
+      .sort((a, b) => b.length - a.length)[0];
 
     if (matchedPrefix && token) {
       const allowedRoles = ROLE_PREFIXES[matchedPrefix];
       if (!allowedRoles.includes(token.role as string)) {
         // Authenticated but wrong role -> bounce to their own dashboard instead of a blank 403
-        const fallback = token.role === "ADMIN" ? "/admin" : "/trainee";
+        const fallback = ROLE_HOME[token.role as string] ?? "/trainee";
         return NextResponse.redirect(new URL(fallback, req.url));
       }
     }

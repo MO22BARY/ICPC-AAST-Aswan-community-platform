@@ -34,7 +34,8 @@ export function DailyPuzzleCard({
   solvedPuzzleIds = [],
 }: DailyPuzzleCardProps) {
   const { data: session } = useSession();
-  const isAdmin = session?.user?.role === "ADMIN";
+  // Staff (admin or operations) get the answer-key preview and never a solve.
+  const isAdmin = session?.user?.role === "ADMIN" || session?.user?.role === "OPERATION";
 
   const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);

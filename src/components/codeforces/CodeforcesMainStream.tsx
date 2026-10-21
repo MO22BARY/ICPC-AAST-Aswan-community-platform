@@ -11,6 +11,7 @@ import {
 } from "@/lib/master-plan-data";
 import { CommunityAnnouncement } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
+import { canTakeAttendance } from "@/lib/roles";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
@@ -252,7 +253,7 @@ export function CodeforcesMainStream({
        * loads real sessions and writes through /api/attendance. This tab links
        * to it rather than hosting a second copy with no session data.
        * ======================================================== */}
-      {activeTab === "ATTENDANCE" && session?.user?.role === "ADMIN" && (
+      {activeTab === "ATTENDANCE" && canTakeAttendance(session?.user?.role) && (
         <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
           <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
             Attendance is taken in the admin dashboard
@@ -285,7 +286,7 @@ export function CodeforcesMainStream({
        * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)
        * ======================================================== */}
       {activeTab === "DAILY_PUZZLE" && (
-        session?.user?.role === "ADMIN" ? (
+        canTakeAttendance(session?.user?.role) ? (
           <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
             <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
               Daily Puzzle is for Trainees Only

@@ -3,12 +3,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import {
-  MasterPlanSession,
-  MasterXpTransaction,
-  TrainingGroup,
-  TraineeMasterRecord,
-} from "@/lib/master-plan-data";
+import { MasterPlanSession, MasterXpTransaction } from "@/lib/master-plan-data";
 import {
   Save,
   Check,
@@ -43,16 +38,14 @@ import { type AttendanceTrainee, type TraineeAttendanceStatus } from "@/types";
 interface InstructorAttendanceProps {
   sessions?: MasterPlanSession[];
   trainees?: AttendanceTrainee[];
-  groups?: TrainingGroup[];
   selectedDate?: string;
+  /** Only admins may flip the bootcamp tier (it changes the XP of a session). */
+  canEditSession?: boolean;
   onUpdateAttendance?: (
     sessionId: string,
     updatedAttendees: { traineeId: string; present: boolean; activeInSession: boolean }[],
     newTransactions: MasterXpTransaction[]
   ) => void;
-  onCreateGroup?: (newGroup: TrainingGroup, initialTraineeIds?: string[]) => void;
-  onAddTrainee?: (newTrainee: Partial<TraineeMasterRecord>) => void;
-  onUpdateTraineeGroup?: (traineeId: string, groupName: string, roomName: string) => void;
 }
 
 interface DisplayTrainee {
@@ -66,10 +59,9 @@ interface DisplayTrainee {
 export function InstructorAttendance({
   sessions = [],
   trainees: initialTrainees = [],
-  groups: initialGroups = [],
   selectedDate,
+  canEditSession = false,
   onUpdateAttendance,
-  onCreateGroup,
 }: InstructorAttendanceProps) {
   // 1. Live database groups & trainees state
   const [dbSquads, setDbSquads] = useState<{ id: string; name: string }[]>([]);
@@ -425,16 +417,18 @@ export function InstructorAttendance({
               </Select>
             </FormField>
           </div>
-          <div className="flex items-center gap-3 text-xs text-gray-500">
-            <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30. Can only be changed before attendance is recorded.">
-              <ChoiceInput
-                type="checkbox"
-                checked={isBootcamp}
-                onChange={handleToggleBootcamp}
-                controlClassName="h-4 w-4 accent-amber-500"
-              />
-              <span className="font-bold text-gray-600 dark:text-gray-300">Bootcamp (+50 XP)</span>
-            </label>
+          <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+            {canEditSession && (
+              <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30. Can only be changed before attendance is recorded.">
+                <ChoiceInput
+                  type="checkbox"
+                  checked={isBootcamp}
+                  onChange={handleToggleBootcamp}
+                  controlClassName="h-4 w-4 accent-amber-500"
+                />
+                <span className="font-bold text-gray-600 dark:text-gray-300">Bootcamp (+50 XP)</span>
+              </label>
+            )}
             <span>{presentCount} present</span>
             <span>{activeCount} active</span>
             <Button

@@ -5,6 +5,7 @@ import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import { type NavTab } from "@/types";
+import { canTakeAttendance } from "@/lib/roles";
 import { CodeforcesSidebar } from "./CodeforcesSidebar";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
 import { CfPage } from "@/components/layout/cf-page";
@@ -24,12 +25,8 @@ export function CodeforcesApp() {
     } else if (tabParam === "HOME") {
       setActiveTab("HOME");
     } else if (tabParam === "ATTENDANCE") {
-      // ONLY Admin can access attendance
-      if (session?.user?.role === "ADMIN") {
-        setActiveTab("ATTENDANCE");
-      } else {
-        setActiveTab("HOME");
-      }
+      // Attendance is a staff tab (admin or operations)
+      setActiveTab(canTakeAttendance(session?.user?.role) ? "ATTENDANCE" : "HOME");
     } else if (session?.user && tabParam === "DAILY_PUZZLE") {
       setActiveTab("DAILY_PUZZLE");
     }
@@ -37,7 +34,7 @@ export function CodeforcesApp() {
 
   // If unauthenticated or trainee lands on forbidden tab, revert to HOME
   useEffect(() => {
-    if (activeTab === "ATTENDANCE" && session?.user?.role !== "ADMIN") {
+    if (activeTab === "ATTENDANCE" && !canTakeAttendance(session?.user?.role)) {
       setActiveTab("HOME");
     }
     if (!session?.user && activeTab !== "HOME" && activeTab !== "SCOREBOARD") {
@@ -59,7 +56,7 @@ export function CodeforcesApp() {
       return;
     }
     if (tab === "ATTENDANCE") {
-      if (session?.user?.role === "ADMIN") {
+      if (canTakeAttendance(session?.user?.role)) {
         window.location.href = "/admin/attendance";
       }
       return;
