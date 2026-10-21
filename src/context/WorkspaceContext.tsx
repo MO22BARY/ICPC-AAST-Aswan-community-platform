@@ -54,9 +54,7 @@ interface WorkspaceState {
 type TaskAction =
   | { type: "TASK/LOAD_START" }
   | { type: "TASK/LOAD_SUCCESS"; payload: WorkspaceSheet[] }
-  | { type: "TASK/LOAD_ERROR"; payload: string }
-  | { type: "TASK/SET_TASK_COMPLETED"; payload: { taskId: string; sheetId: string; isCompleted: boolean } }
-  | { type: "TASK/ADJUST_SHEET_XP"; payload: { sheetId: string; delta: number } };
+  | { type: "TASK/LOAD_ERROR"; payload: string };
 
 type WorkspaceAction = { slice: "task"; action: TaskAction };
 
@@ -72,38 +70,6 @@ function taskReducer(state: TaskState, action: TaskAction): TaskState {
       return { ...state, isLoading: false, sheets: action.payload };
     case "TASK/LOAD_ERROR":
       return { ...state, isLoading: false, error: action.payload };
-    case "TASK/SET_TASK_COMPLETED": {
-      // autoTracked (Codeforces) tasks are never manually completable — solving
-      // it on Codeforces is what flips isCompleted (via the solve sync), so
-      // silently ignore any attempt to toggle one here.
-      return {
-        ...state,
-        sheets: state.sheets.map((sheet) =>
-          sheet.id !== action.payload.sheetId
-            ? sheet
-            : {
-                ...sheet,
-                tasks: sheet.tasks.map((t) =>
-                  t.id === action.payload.taskId && !t.autoTracked
-                    ? { ...t, isCompleted: action.payload.isCompleted }
-                    : t
-                ),
-              }
-        ),
-      };
-    }
-    case "TASK/ADJUST_SHEET_XP": {
-      // The toggle response carries the real ledger delta (including the +50
-      // completion bonus), so the counter moves by exactly what was paid.
-      return {
-        ...state,
-        sheets: state.sheets.map((sheet) =>
-          sheet.id === action.payload.sheetId
-            ? { ...sheet, xpEarned: Math.max(0, sheet.xpEarned + action.payload.delta) }
-            : sheet
-        ),
-      };
-    }
     default:
       return state;
   }
@@ -134,8 +100,6 @@ interface WorkspaceContextValue {
   state: WorkspaceState;
   dispatch: Dispatch<WorkspaceAction>;
   fetchSheets: () => Promise<void>;
-  setTaskCompleted: (taskId: string, sheetId: string, isCompleted: boolean) => void;
-  adjustSheetXp: (sheetId: string, delta: number) => void;
   activeSheets: WorkspaceSheet[];
 }
 
@@ -159,23 +123,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setTaskCompleted = useCallback((taskId: string, sheetId: string, isCompleted: boolean) => {
-    dispatch({
-      slice: "task",
-      action: { type: "TASK/SET_TASK_COMPLETED", payload: { taskId, sheetId, isCompleted } },
-    });
-  }, []);
-
-  const adjustSheetXp = useCallback((sheetId: string, delta: number) => {
-    dispatch({ slice: "task", action: { type: "TASK/ADJUST_SHEET_XP", payload: { sheetId, delta } } });
-  }, []);
-
   const value: WorkspaceContextValue = {
     state,
     dispatch,
     fetchSheets,
-    setTaskCompleted,
-    adjustSheetXp,
     activeSheets: state.task.sheets,
   };
 

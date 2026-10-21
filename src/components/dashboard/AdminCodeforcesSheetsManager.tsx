@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminCodeforcesSheetsManager.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
@@ -12,6 +12,8 @@ import {
   ChevronUp,
   Trash2,
   Download,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,12 @@ export interface SheetRecord {
 
 interface AdminCodeforcesSheetsManagerProps {
   initialSheets: SheetRecord[];
+}
+
+interface Trainee {
+  id: string;
+  name: string;
+  cfHandle: string | null;
 }
 
 // `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
@@ -100,6 +108,76 @@ export function AdminCodeforcesSheetsManager({
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
+  const [trainees, setTrainees] = useState<Trainee[]>([]);
+  const [traineeId, setTraineeId] = useState("");
+  const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(new Set());
+  const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/users?role=TRAINEE")
+      .then((r) => (r.ok ? r.json() : { users: [] }))
+      .then((d) => setTrainees(d.users ?? []))
+      .catch(() => setTrainees([]));
+  }, []);
+
+  useEffect(() => {
+    if (!traineeId || !expandedSheetId) {
+      setCompletedTaskIds(new Set());
+      return;
+    }
+    let alive = true;
+    fetch(`/api/sheets/${expandedSheetId}/progress?userId=${encodeURIComponent(traineeId)}`)
+      .then((r) => (r.ok ? r.json() : { completedTaskIds: [] }))
+      .then((d) => {
+        if (alive) setCompletedTaskIds(new Set<string>(d.completedTaskIds ?? []));
+      })
+      .catch(() => {
+        if (alive) setCompletedTaskIds(new Set());
+      });
+    return () => {
+      alive = false;
+    };
+  }, [traineeId, expandedSheetId]);
+
+  const handleMarkSolved = async (sheet: SheetRecord, taskId: string, next: boolean) => {
+    if (!traineeId) return;
+    setTogglingTaskId(taskId);
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/progress`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isCompleted: next, targetUserId: traineeId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Failed to update this problem.");
+        return;
+      }
+
+      setCompletedTaskIds((prev) => {
+        const ids = new Set(prev);
+        if (next) ids.add(taskId);
+        else ids.delete(taskId);
+        return ids;
+      });
+
+      const name = trainees.find((t) => t.id === traineeId)?.name ?? "Trainee";
+      const xpDelta = typeof data.xpDelta === "number" ? data.xpDelta : 0;
+      setFeedback(
+        xpDelta !== 0
+          ? `${name}: ${xpDelta > 0 ? "+" : ""}${xpDelta} XP on "${sheet.title}".`
+          : `${name} marked ${next ? "solved" : "unsolved"} on "${sheet.title}".`
+      );
+      setTimeout(() => setFeedback(null), 5000);
+      router.refresh();
+    } catch {
+      alert("Network error updating this problem.");
+    } finally {
+      setTogglingTaskId(null);
+    }
+  };
 
   const toggleExpand = (id: string) => {
     setExpandedSheetId((prev) => (prev === id ? null : id));
@@ -213,7 +291,7 @@ export function AdminCodeforcesSheetsManager({
       };
 
       // Group links are invisible to the CF API, so import their problem list
-      // immediately as tickable tasks and tell the admin it's manual tracking.
+      // immediately and let a coach mark solves for each trainee.
       let createFeedback = `Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`;
       if (GROUP_SHEET_URL_RE.test(cleanSheetUrl)) {
         try {
@@ -221,7 +299,7 @@ export function AdminCodeforcesSheetsManager({
           if (imp.tasks.length > 0) {
             newSheet.tasks = [...(newSheet.tasks ?? []), ...imp.tasks];
           }
-          createFeedback = `Sheet "${newSheet.title}" created and imported ${imp.imported} problem(s) from the group link. Trainees tick these manually (Codeforces can't report group solves).`;
+          createFeedback = `Sheet "${newSheet.title}" created and imported ${imp.imported} problem(s) from the group link. Mark problems solved for trainees from this panel (Codeforces can't report group solves).`;
         } catch (err) {
           createFeedback = `Sheet "${newSheet.title}" created, but importing problems failed: ${err instanceof Error ? err.message : "unknown error"}. You can retry with the Import button.`;
         }
@@ -709,42 +787,89 @@ export function AdminCodeforcesSheetsManager({
                   )}
                 </div>
 
-                {/* Expanded Problems */}
+                {/* Expanded Problems + coach mark-solve panel */}
                 {isExpanded && taskCount > 0 && (
                   <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
-                    <div className="grid gap-1.5">
-                      {sheet.tasks?.map((task, idx) => (
-                        <div
-                          key={task.id || idx}
-                          className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono text-gray-400 text-[11px] w-4">
-                              {idx + 1}.
-                            </span>
-                            <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
-                              {task.title}
-                            </span>
-                          </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide shrink-0">
+                        Mark solved for
+                      </span>
+                      <Select value={traineeId} onValueChange={setTraineeId}>
+                        <SelectTrigger className="h-8 w-56 text-xs font-bold">
+                          <SelectValue placeholder="Pick a trainee" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {trainees.map((t) => (
+                            <SelectItem key={t.id} value={t.id}>
+                              {t.name}
+                              {t.cfHandle ? ` (${t.cfHandle})` : ""}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      {!traineeId && (
+                        <span className="text-[11px] text-gray-400">
+                          Pick a trainee, then click a problem to tick it for them.
+                        </span>
+                      )}
+                    </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
-                            {task.rating && (
-                              <Badge variant="secondary" className="text-[10px] font-mono font-bold">
-                                ★ {task.rating}
-                              </Badge>
-                            )}
-                            <a
-                              href={task.problemUrl}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-blue-200 dark:border-blue-900/60 font-bold"
+                    <div className="grid gap-1.5">
+                      {sheet.tasks?.map((task, idx) => {
+                        // Codeforces problems are only ever marked by the handle sync;
+                        // group/imported (INTERNAL) ones are what a coach can tick.
+                        const isCodeforcesTask = task.platform === "CODEFORCES";
+                        const isSolved = completedTaskIds.has(task.id);
+                        return (
+                          <div
+                            key={task.id || idx}
+                            className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
+                          >
+                            <button
+                              type="button"
+                              disabled={isCodeforcesTask || !traineeId || togglingTaskId === task.id}
+                              onClick={() => handleMarkSolved(sheet, task.id, !isSolved)}
+                              title={
+                                isCodeforcesTask
+                                  ? "Synced automatically from Codeforces — not clickable"
+                                  : isSolved
+                                    ? "Mark unsolved"
+                                    : "Mark solved for the selected trainee"
+                              }
+                              className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
                             >
-                              <span>Codeforces</span>
-                              <ExternalLink className="w-2.5 h-2.5" />
-                            </a>
+                              {isSolved ? (
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                              ) : (
+                                <Circle className="h-4 w-4 shrink-0 text-gray-400" />
+                              )}
+                              <span className="font-mono text-gray-400 text-[11px] w-4 shrink-0">
+                                {idx + 1}.
+                              </span>
+                              <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                                {task.title}
+                              </span>
+                            </button>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              {task.rating && (
+                                <Badge variant="secondary" className="text-[10px] font-mono font-bold">
+                                  ★ {task.rating}
+                                </Badge>
+                              )}
+                              <a
+                                href={task.problemUrl}
+                                target="_blank"
+                                rel="noreferrer noopener"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-blue-200 dark:border-blue-900/60 font-bold"
+                              >
+                                <span>Codeforces</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}

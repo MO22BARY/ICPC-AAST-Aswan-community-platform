@@ -13,7 +13,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
  * tagged with the trainee's own level, so this view just renders what arrives.
  */
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
-  const { state, activeSheets, fetchSheets, setTaskCompleted, adjustSheetXp } = useWorkspace();
+  const { state, activeSheets, fetchSheets } = useWorkspace();
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
@@ -47,56 +47,18 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
     }
   }
 
-  async function handleToggle(taskId: string, sheetId: string) {
-    // TaskList already refuses to fire onToggle for autoTracked (Codeforces) tasks,
-    // but guard here too in case that ever changes — never PATCH a CF task manually.
-    const task = activeSheets.find((s) => s.id === sheetId)?.tasks.find((t) => t.id === taskId);
-    if (!task || task.autoTracked) return;
-
-    const previousStatus = task.isCompleted;
-    const nextStatus = !previousStatus;
-
-    setTaskCompleted(taskId, sheetId, nextStatus); // optimistic UI update
-
-    try {
-      const res = await fetch(`/api/tasks/${taskId}/progress`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isCompleted: nextStatus }),
-      });
-      if (!res.ok) {
-        setTaskCompleted(taskId, sheetId, previousStatus); // rollback on error response
-        return;
-      }
-      const data = await res.json().catch(() => ({}));
-      const xpDelta = typeof data.xpDelta === "number" ? data.xpDelta : 0;
-      if (xpDelta !== 0) {
-        adjustSheetXp(sheetId, xpDelta);
-        setSyncFeedback(
-          xpDelta > 0
-            ? `+${xpDelta} XP awarded for this sheet`
-            : `${xpDelta} XP reversed — task un-ticked`
-        );
-      }
-    } catch {
-      setTaskCompleted(taskId, sheetId, previousStatus); // rollback on network failure
-    } finally {
-      setTimeout(() => setSyncFeedback(null), 4500);
-    }
-  }
-
   return (
     <div className="space-y-6">
       {!hideTitle ? (
         <SectionHeader
           title="Tasks"
-          subtitle="Your level's sheets — tick the problems you solved to earn XP."
+          subtitle="Your level's sheets — solves are tracked automatically from Codeforces or marked by a coach."
           actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
         />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-200 dark:border-zinc-800">
           <p className="text-xs text-muted-foreground">
-            Sheets for your level. Tick the problems you solved to earn XP.
+            Sheets for your level — solves come from your Codeforces sync or a coach.
           </p>
           <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
         </div>
@@ -107,7 +69,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       {state.task.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading sheets...</p>
       ) : (
-        <TaskList sheets={activeSheets} onToggle={handleToggle} />
+        <TaskList sheets={activeSheets} />
       )}
 
     </div>

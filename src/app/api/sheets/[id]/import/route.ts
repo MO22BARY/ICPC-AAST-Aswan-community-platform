@@ -2,7 +2,7 @@
 // POST /api/sheets/[id]/import — Admin only.
 // Body: { url: "https://codeforces.com/group/<h>/contest/<id>" }
 // Scrapes the group contest's problem list and appends it as INTERNAL tasks
-// (manually ticked by trainees — the CF API cannot report group solves).
+// (marked solved by a coach — the CF API cannot report group solves).
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
