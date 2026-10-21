@@ -86,7 +86,7 @@ export function CodeforcesNavbar({
           {/* Server Time Display (Authentic CF style) */}
           <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
             <span>Server time:</span>
-            <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "12:00:00 UTC+3"}</span>
+            <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "—"}</span>
           </div>
 
           {/* Theme switcher */}

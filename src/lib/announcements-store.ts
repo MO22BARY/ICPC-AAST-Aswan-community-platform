@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export interface CommunityAnnouncement {
   id: string;
@@ -18,6 +18,10 @@ export interface CommunityAnnouncement {
 export function useRealtimeAnnouncements() {
   const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
   const [isSyncing, setIsSyncing] = useState(true);
+  // Admins edit announcements from the same screen, so the list needs a way to
+  // re-read the database without a full page reload.
+  const [reloadKey, setReloadKey] = useState(0);
+  const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,7 +53,7 @@ export function useRealtimeAnnouncements() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
-  return { announcements, isSyncing };
+  return { announcements, isSyncing, refetch };
 }

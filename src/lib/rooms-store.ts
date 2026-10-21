@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export interface TrainingRoomRecord {
   id: string;
@@ -23,6 +23,10 @@ export interface TrainingRoomRecord {
 export function useRealtimeTrainingRooms() {
   const [rooms, setRooms] = useState<TrainingRoomRecord[]>([]);
   const [isSyncing, setIsSyncing] = useState(true);
+  // Rooms are created, edited and deleted from this same screen, so the list
+  // needs a re-read that does not require reloading the page.
+  const [reloadKey, setReloadKey] = useState(0);
+  const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +47,7 @@ export function useRealtimeTrainingRooms() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
-  return { rooms, isSyncing };
+  return { rooms, isSyncing, refetch };
 }

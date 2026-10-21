@@ -282,7 +282,7 @@ export function AdminDailyPuzzleManager() {
                 <Input
                   type="number"
                   min={10}
-                  max={25}
+                  max={20}
                   value={xpReward}
                   onChange={(e) => setXpReward(Number(e.target.value))}
                   className="font-mono"

@@ -92,9 +92,15 @@ export function CodeforcesSidebar({
                     <div className="font-bold text-xs truncate text-gray-900 dark:text-gray-100">
                       {trainee.name}
                     </div>
-                    <div className="text-[10px] text-sky-600 dark:text-sky-400 truncate">
-                      @{trainee.cfHandle}
-                    </div>
+                    {trainee.cfHandle ? (
+                      <div className="text-[10px] text-sky-600 dark:text-sky-400 truncate">
+                        @{trainee.cfHandle}
+                      </div>
+                    ) : (
+                      <div className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                        Not linked
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="py-2 px-3 text-right">
                     <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">

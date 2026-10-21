@@ -192,15 +192,16 @@ export function InstructorAttendance({
         throw new Error(data.error || "Failed to update the session.");
       }
       setIsBootcamp(next);
-      setSavedNotification(
+      showNotification(
         next
           ? "Session marked as Bootcamp — present trainees earn +50 XP."
           : "Session is a regular training session again — present trainees earn +30 XP."
       );
       router.refresh();
     } catch (err) {
-      setSavedNotification(
-        err instanceof Error ? err.message : "The session could not be updated."
+      showNotification(
+        err instanceof Error ? err.message : "The session could not be updated.",
+        false
       );
     }
   };
@@ -249,15 +250,18 @@ export function InstructorAttendance({
 
   // Save attendance
   const [isSaving, setIsSaving] = useState(false);
-  const [savedNotification, setSavedNotification] = useState<string | null>(null);
+  const [notification, setNotification] = useState<{ text: string; ok: boolean } | null>(
+    null
+  );
+  const showNotification = (text: string, ok = true) => setNotification({ text, ok });
 
   const handleSaveAttendance = async () => {
     if (selectedGroupKey === "all") {
-      setSavedNotification("Select a group before saving attendance.");
+      showNotification("Select a group before saving attendance.", false);
       return;
     }
     setIsSaving(true);
-    setSavedNotification(null);
+    setNotification(null);
 
     try {
       const response = await fetch("/api/attendance", {
@@ -277,10 +281,13 @@ export function InstructorAttendance({
       }
 
       router.refresh();
-      setSavedNotification(`Attendance saved successfully! (${presentCount} Present)`);
+      showNotification(`Attendance saved for this group. ${presentCount} present.`);
     } catch (err) {
       console.error("Save attendance error:", err);
-      setSavedNotification(`Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`);
+      showNotification(
+        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`,
+        false
+      );
     } finally {
       setIsSaving(false);
     }
@@ -346,14 +353,13 @@ export function InstructorAttendance({
           </div>
         </div>
 
-        {/* Success Alert Banner */}
-        {savedNotification && (
+        {notification && (
           <AlertBanner
-            variant="success"
-            onDismiss={() => setSavedNotification(null)}
-            className="mt-3.5 rounded-lg border-emerald-300 bg-emerald-50 font-sans font-medium text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+            variant={notification.ok ? "success" : "error"}
+            onDismiss={() => setNotification(null)}
+            className="mt-3.5 font-sans"
           >
-            {savedNotification}
+            {notification.text}
           </AlertBanner>
         )}
       </div>
@@ -402,9 +408,15 @@ export function InstructorAttendance({
                       <div className="font-bold text-gray-900 dark:text-gray-100 text-xs sm:text-sm">
                         {trainee.name}
                       </div>
-                      <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400">
-                        @{trainee.cfHandle}
-                      </div>
+                      {trainee.cfHandle ? (
+                        <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400">
+                          @{trainee.cfHandle}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500">
+                          Not linked
+                        </div>
+                      )}
                     </TableCell>
 
                     {/* Attendance Toggle Button */}

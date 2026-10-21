@@ -49,7 +49,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const { rooms } = useRealtimeTrainingRooms();
+  const { rooms, refetch } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
@@ -175,6 +175,7 @@ export function AdminTrainingRoomsManager({
       setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
     }
 
+    refetch();
     setIsCreatingRoom(false);
     setEditingRoomId(null);
   };
@@ -186,6 +187,7 @@ export function AdminTrainingRoomsManager({
       setFeedback("Room deletion failed. The database was not changed.", "error");
       return;
     }
+    refetch();
     setFeedback(`Room "${name}" removed.`);
   };
 
@@ -540,7 +542,7 @@ export function AdminTrainingRoomsManager({
                 onClick={markAllPresent}
                 className="h-auto cursor-pointer px-0 py-0 text-[11px] font-bold text-sky-600 underline-offset-0 hover:underline dark:text-sky-400"
               >
-                Mark All Present (+30 XP)
+                Mark All Present
               </Button>
             </div>
 
@@ -578,9 +580,11 @@ export function AdminTrainingRoomsManager({
                         <span className="font-bold text-gray-900 dark:text-gray-100">
                           {trainee.name}
                         </span>
-                        <span className="text-[11px] font-mono text-gray-400 ml-1.5">
-                          @{trainee.cfHandle}
-                        </span>
+                        {trainee.cfHandle && (
+                          <span className="text-[11px] font-mono text-gray-400 ml-1.5">
+                            @{trainee.cfHandle}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -591,7 +595,7 @@ export function AdminTrainingRoomsManager({
                           : "text-gray-400"
                       }`}
                     >
-                      {isPresent ? "+30 XP" : "Absent"}
+                      {isPresent ? "Present" : "Absent"}
                     </span>
                   </div>
                 );

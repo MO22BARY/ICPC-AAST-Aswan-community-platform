@@ -219,9 +219,15 @@ export function MasterScoreboard({
                         <div className="font-bold text-xs text-gray-900 dark:text-zinc-100 truncate">
                           {trainee.name}
                         </div>
-                        <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
-                          @{trainee.cfHandle}
-                        </div>
+                        {trainee.cfHandle ? (
+                          <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
+                            @{trainee.cfHandle}
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500 truncate">
+                            Not linked
+                          </div>
+                        )}
                       </div>
                     </div>
                   </TableCell>

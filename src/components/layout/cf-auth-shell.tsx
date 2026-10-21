@@ -46,7 +46,7 @@ export function CfAuthShell({
               <div className="hidden items-center gap-1 font-mono text-[11px] text-gray-500 lg:flex">
                 <span>Server time:</span>
                 <span className="font-semibold text-gray-700 dark:text-gray-300">
-                  {serverTime || "12:00:00 UTC+3"}
+                  {serverTime || "—"}
                 </span>
               </div>
             )}

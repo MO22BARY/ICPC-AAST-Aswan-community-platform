@@ -406,8 +406,20 @@ export function AdminCodeforcesSheetsManager({
     }
   };
 
-  const handleDeleteSheet = async (sheetId: string, sheetTitle: string) => {
-    if (!confirm(`Are you sure you want to remove the sheet "${sheetTitle}"? This will unassign it from all trainees.`)) {
+  const handleDeleteSheet = async (
+    sheetId: string,
+    sheetTitle: string,
+    problemCount: number
+  ) => {
+    // The sheet row is hard-deleted and its tasks + every trainee's progress on
+    // them cascade with it, so the warning has to say exactly that.
+    if (
+      !confirm(
+        `Delete "${sheetTitle}"? This removes ${problemCount} problem${
+          problemCount === 1 ? "" : "s"
+        } and every trainee's completion record on them. XP already awarded stays. This cannot be undone.`
+      )
+    ) {
       return;
     }
 
@@ -716,7 +728,7 @@ export function AdminCodeforcesSheetsManager({
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={() => handleDeleteSheet(sheet.id, sheet.title)}
+                      onClick={() => handleDeleteSheet(sheet.id, sheet.title, taskCount)}
                       disabled={deletingSheetId === sheet.id}
                       className="border-red-200 px-2.5 font-semibold text-red-600 hover:bg-red-50 hover:text-red-600 dark:border-red-800/60 dark:text-red-400 dark:hover:bg-red-950/40"
                       title="Remove this sheet"

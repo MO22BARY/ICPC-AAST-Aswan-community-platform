@@ -72,7 +72,7 @@ export function XpPodiumCard({ rank, name, cfHandle, group, xp }: XpPodiumCardPr
         )}
         <div>
           <h3 className={v.name}>{name}</h3>
-          <span className={v.handle}>@{cfHandle}</span>
+          {cfHandle ? <span className={v.handle}>@{cfHandle}</span> : null}
         </div>
         <span className={v.group}>{group}</span>
       </div>

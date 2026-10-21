@@ -65,6 +65,9 @@ export async function getTraineeDashboardData(userId: string) {
     }),
     loadAssignedProblemIds(userId),
     prisma.user.findMany({
+      // Trainees only, or the dashboard rank counts staff XP and disagrees with
+      // the public standings, which already filter to TRAINEE.
+      where: { role: Role.TRAINEE },
       select: { id: true, totalXp: true },
       orderBy: { totalXp: "desc" },
     }),

@@ -26,7 +26,7 @@ import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export function AdminAnnouncementsManager() {
   const router = useRouter();
-  const { announcements } = useRealtimeAnnouncements();
+  const { announcements, refetch } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -122,6 +122,7 @@ export function AdminAnnouncementsManager() {
     }
 
     router.refresh();
+    refetch();
     setIsCreating(false);
     setEditingId(null);
     showFeedback(editingId ? "Announcement updated." : "Announcement published to the feed.");
@@ -135,6 +136,7 @@ export function AdminAnnouncementsManager() {
       return;
     }
     router.refresh();
+    refetch();
     showFeedback("Announcement removed.");
   };
 
@@ -149,6 +151,7 @@ export function AdminAnnouncementsManager() {
       return;
     }
     router.refresh();
+    refetch();
   };
 
   return (
