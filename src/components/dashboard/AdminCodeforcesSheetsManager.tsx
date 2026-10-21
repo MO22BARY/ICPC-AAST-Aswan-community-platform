@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FormField } from "@/components/forms/form-field";
+import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Form } from "@/components/forms/form";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -53,6 +54,7 @@ interface Trainee {
   id: string;
   name: string;
   cfHandle: string | null;
+  group: string;
 }
 
 // `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
@@ -118,7 +120,18 @@ export function AdminCodeforcesSheetsManager({
   useEffect(() => {
     fetch("/api/users?role=TRAINEE")
       .then((r) => (r.ok ? r.json() : { users: [] }))
-      .then((d) => setTrainees(d.users ?? []))
+      .then((d: { users?: (Trainee & { squad?: { name?: string } | null })[] }) =>
+        setTrainees(
+          [...(d.users ?? [])]
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              cfHandle: u.cfHandle ?? null,
+              group: u.squad?.name || "Unassigned",
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        )
+      )
       .catch(() => setTrainees([]));
   }, []);
 
@@ -806,29 +819,23 @@ export function AdminCodeforcesSheetsManager({
                 {/* Expanded Problems + coach mark-solve panel */}
                 {isExpanded && taskCount > 0 && (
                   <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide shrink-0">
                         Mark solved for
                       </span>
-                      <Select value={traineeId} onValueChange={setTraineeId}>
-                        <SelectTrigger className="h-8 w-56 text-xs font-bold">
-                          <SelectValue placeholder="Pick a trainee" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {trainees.map((t) => (
-                            <SelectItem key={t.id} value={t.id}>
-                              {t.name}
-                              {t.cfHandle ? ` (${t.cfHandle})` : ""}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {!traineeId && (
-                        <span className="text-[11px] text-gray-400">
-                          Pick a trainee, then click a problem to tick it for them.
-                        </span>
-                      )}
+                      <TraineePicker
+                        trainees={trainees}
+                        value={traineeId}
+                        onChange={setTraineeId}
+                        size="sm"
+                        className="min-w-[300px] flex-1"
+                      />
                     </div>
+                    {!traineeId && (
+                      <p className="text-[11px] text-gray-400">
+                        Pick a trainee, then click a problem to tick it for them.
+                      </p>
+                    )}
 
                     <div className="grid gap-1.5">
                       {sheet.tasks?.map((task, idx) => {

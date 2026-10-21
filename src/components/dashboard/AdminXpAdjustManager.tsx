@@ -7,15 +7,9 @@ import { Coins, Loader2 } from "lucide-react";
 import { SectionHeader } from "@/components/layout/section-header";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { FormField } from "@/components/forms/form-field";
+import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 export interface XpTraineeRecord {
   id: string;
@@ -37,6 +31,10 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
   const sorted = useMemo(
     () => [...trainees].sort((a, b) => a.name.localeCompare(b.name)),
     [trainees]
+  );
+  const pickerOptions = useMemo(
+    () => sorted.map((t) => ({ ...t, detail: `${t.totalXp.toLocaleString()} XP` })),
+    [sorted]
   );
 
   const [userId, setUserId] = useState("");
@@ -107,23 +105,16 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <FormField label="Trainee" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-            <Select value={userId} onValueChange={setUserId} disabled={isSaving}>
-              <SelectTrigger className="h-9 text-xs">
-                <SelectValue placeholder="Choose a trainee" />
-              </SelectTrigger>
-              <SelectContent>
-                {sorted.map((trainee) => (
-                  <SelectItem key={trainee.id} value={trainee.id}>
-                    {trainee.name}
-                    {trainee.cfHandle ? ` (@${trainee.cfHandle})` : ""} — {trainee.totalXp.toLocaleString()} XP
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
+        <FormField label="Trainee" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+          <TraineePicker
+            trainees={pickerOptions}
+            value={userId}
+            onChange={setUserId}
+            disabled={isSaving}
+          />
+        </FormField>
 
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField label="XP change" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
             <Input
               type="number"
