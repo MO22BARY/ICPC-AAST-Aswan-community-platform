@@ -224,7 +224,7 @@ model Sheet {
   title       String
   description String?
 
-  // Float, not Int: the Level 0.5 (Accelerated) cohort is a real tier.
+  // Float, not Int, so historical 0.5-tier rows stay valid. Levels are 1 and 2.
   // A trainee sees (and earns XP on) exactly the sheets tagged with their
   // own derived level — see src/lib/squad-level.ts + /api/sheets.
   level Float
@@ -363,7 +363,7 @@ model PuzzleSolve {
 model Material {
   id          String   @id @default(cuid())
   group       String
-  level       Float    // 0, 0.5, 1, 2
+  level       Float    // 1 or 2
   week        Int      // 1, 2, 3...
   title       String
   description String?

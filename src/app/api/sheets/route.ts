@@ -12,7 +12,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role, Platform, XpType } from "@prisma/client";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { deriveSquadLevel, isAuthorableLevel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 
 const SHEET_XP_TYPES: XpType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE", "SHEET_COMPLETION"];
@@ -119,7 +119,7 @@ export async function GET() {
 const createSheetSchema = z.object({
   title: z.string().min(2).max(120),
   description: z.string().max(500).optional(),
-  level: z.number().multipleOf(0.5).min(0).max(10),
+  level: z.number().refine(isAuthorableLevel, "Level must be 1 or 2"),
   tasks: z
     .array(
       z.object({

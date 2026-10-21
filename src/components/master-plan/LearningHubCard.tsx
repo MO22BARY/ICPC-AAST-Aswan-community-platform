@@ -22,8 +22,8 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { EmptyState } from "@/components/feedback/empty-state";
 
 export interface LearningHubCardProps {
-  currentLevel?: number | null; // e.g. 0, 0.5, 1 — null when the squad carries no level marker
-  groupName?: string; // e.g. "Beginners (Level 0)"
+  currentLevel?: number | null; // 1 or 2 — null shows every level (admin preview) or none (unmarked squad)
+  groupName?: string; // e.g. "Intermediate (Level 1)"
   showLevelSelector?: boolean; // false by default (trainee view shows only current level)
 }
 
@@ -67,6 +67,7 @@ export function LearningHubCard({
   // Level display name
   const levelDisplayName = useMemo(() => {
     if (groupName) return groupName;
+    if (activeLevel === "all") return "All levels";
     const authorable = AUTHORABLE_LEVELS.find((level) => level === activeLevel);
     if (authorable !== undefined) return levelGroupLabel(authorable);
     return "Level not set";
@@ -101,9 +102,9 @@ export function LearningHubCard({
         {showLevelSelector && (
           <div className="px-4 py-2.5 bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-xs">
             <span className="text-[11px] font-semibold text-gray-500 mr-1">Switch Level:</span>
-            {AUTHORABLE_LEVELS.map((level) => (
+            {(["all", ...AUTHORABLE_LEVELS] as const).map((level) => (
               <Button
-                key={level}
+                key={String(level)}
                 onClick={() => {
                   setSelectedLevel(level);
                   setSelectedMaterialId("");
@@ -115,7 +116,7 @@ export function LearningHubCard({
                     "border-gray-300 bg-white text-gray-700 hover:border-sky-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-300 dark:hover:bg-zinc-900 dark:hover:text-gray-300"
                 )}
               >
-                {levelBadgeLabel(level)}
+                {level === "all" ? "All levels" : levelBadgeLabel(level)}
               </Button>
             ))}
           </div>

@@ -10,7 +10,7 @@ import {
 import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import {
   AUTHORABLE_LEVELS,
-  LEVEL_0,
+  LEVEL_1,
   levelBadgeLabel,
   levelGroupLabel,
   type AuthorableLevel,
@@ -31,7 +31,6 @@ import {
   Save,
   Check,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -77,9 +76,9 @@ interface TopicFormData {
 }
 
 const DEFAULT_FORM: TopicFormData = {
-  level: 0,
+  level: LEVEL_1,
   week: 1,
-  group: levelGroupLabel(LEVEL_0),
+  group: levelGroupLabel(LEVEL_1),
   topic: "",
   description: "",
   slidesUrl: "",
@@ -136,6 +135,10 @@ export function AdminLearningHubManager() {
     return true;
   });
 
+  const orderedMaterials = [...filteredMaterials].sort(
+    (a, b) => a.level - b.level || a.week - b.week
+  );
+
   const showFeedback = (msg: string, tone: "success" | "error" = "success") => {
     setFeedback({ msg, tone });
     setTimeout(() => setFeedback(null), 4500);
@@ -143,13 +146,12 @@ export function AdminLearningHubManager() {
 
   const handleOpenAdd = () => {
     setEditingId(null);
+    const levelForNewTopic = selectedLevel === "all" ? LEVEL_1 : selectedLevel;
     setFormData({
       ...DEFAULT_FORM,
-      level: selectedLevel === "all" ? 0 : Number(selectedLevel),
-      week:
-        materials.filter(
-          (m) => m.level === (selectedLevel === "all" ? 0 : Number(selectedLevel))
-        ).length + 1,
+      level: levelForNewTopic,
+      group: levelGroupLabel(levelForNewTopic),
+      week: materials.filter((m) => m.level === levelForNewTopic).length + 1,
     });
     setIsFormOpen(true);
   };
@@ -286,29 +288,26 @@ export function AdminLearningHubManager() {
       )}
 
       {/* Control Card Header */}
-      <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 ">
+      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
         <SectionHeader
-          variant="page"
           icon={BookOpen}
-
           title={
-            <span className="flex flex-wrap items-center gap-2">
-              <span>Learning Hub &amp; Curriculum Manager</span>
-              <Badge variant="outline" className="text-[11px] font-mono">
-                {materials.length} Topics
-              </Badge>
-            </span>
+            <>
+              Curriculum topics
+              <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
+                {materials.length} {materials.length === 1 ? "topic" : "topics"}
+              </span>
+            </>
           }
-          subtitle="Easily access, organize, and edit weekly lecture slides, session recordings, code tips, and check-ins."
           actions={
             <>
               <Button
                 onClick={() => setIsPreviewMode(!isPreviewMode)}
                 variant={isPreviewMode ? "default" : "outline"}
                 size="sm"
-                className="text-xs h-8.5 gap-1.5 cursor-pointer"
+                className="h-8 cursor-pointer gap-1.5 text-xs"
               >
-                <Eye className="w-3.5 h-3.5" />
+                <Eye className="h-3.5 w-3.5" />
                 <span>{isPreviewMode ? "Exit Preview" : "Preview Trainee View"}</span>
               </Button>
 
@@ -316,10 +315,10 @@ export function AdminLearningHubManager() {
                 onClick={handleOpenAdd}
                 variant="primaryBlue"
                 size="sm"
-                className="text-xs h-8.5 gap-1.5 cursor-pointer font-bold"
+                className="h-8 cursor-pointer gap-1.5 text-xs font-bold"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Topic / Week</span>
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add Topic</span>
               </Button>
             </>
           }
@@ -327,18 +326,17 @@ export function AdminLearningHubManager() {
 
         {/* Level Filters & Search Toolbar */}
         {!isPreviewMode && (
-          <div className="mt-4 pt-3.5 border-t border-gray-200 dark:border-zinc-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Level Tabs */}
+          <div className="mt-4 flex flex-col justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800 md:flex-row md:items-center">
             <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="text-[11px] font-bold text-gray-500 mr-1 uppercase tracking-wider font-mono">
-                Level:
+              <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Level
               </span>
               <SegmentedToggle<"all" | AuthorableLevel>
                 ariaLabel="Filter topics by level"
                 value={selectedLevel}
                 onChange={(v) => setSelectedLevel(v)}
                 options={[
-                  { value: "all", label: `All Levels (${materials.length})` },
+                  { value: "all", label: `All (${materials.length})` },
                   ...AUTHORABLE_LEVELS.map((level) => ({
                     value: level,
                     label: `${levelBadgeLabel(level)} (${materials.filter((m) => m.level === level).length})`,
@@ -347,13 +345,11 @@ export function AdminLearningHubManager() {
               />
             </div>
 
-            {/* Keyword Search */}
             <SearchInput
               value={searchQuery}
               onChange={setSearchQuery}
               placeholder="Search topic or concept..."
               className="min-w-[200px] sm:min-w-[240px]"
-              inputClassName="rounded-md border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
             />
           </div>
         )}
@@ -378,7 +374,7 @@ export function AdminLearningHubManager() {
             </Button>
           </div>
           <LearningHubCard
-            currentLevel={selectedLevel === "all" ? 0 : selectedLevel}
+            currentLevel={selectedLevel === "all" ? null : selectedLevel}
             showLevelSelector={true}
           />
         </div>
@@ -386,34 +382,61 @@ export function AdminLearningHubManager() {
         /* Management Cards List */
         <div className="space-y-3">
           {filteredMaterials.length === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 ">
-              <EmptyState
-                icon={BookOpen}
-                title="No Learning Materials Found"
-                hint="No materials match the selected level filter or search keyword. Add a new topic or reset to standard ICPC curriculum."
-                className="p-4"
-              />
-              <div className="flex justify-center pb-2">
-                <Button
-                  onClick={handleOpenAdd}
-                  variant="primaryBlue"
-                  size="sm"
-                  className="text-xs gap-1.5 cursor-pointer font-bold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add First Week Topic</span>
-                </Button>
-              </div>
+            <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+              {materials.length === 0 ? (
+                <>
+                  <EmptyState
+                    icon={BookOpen}
+                    title="No topics yet"
+                    hint="Add the first week: slides, recording, and optionally a code tip and check-in."
+                    className="p-4"
+                  />
+                  <div className="flex justify-center pb-2">
+                    <Button
+                      onClick={handleOpenAdd}
+                      variant="primaryBlue"
+                      size="sm"
+                      className="h-8 cursor-pointer gap-1.5 text-xs font-bold"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add first topic</span>
+                    </Button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <EmptyState
+                    icon={BookOpen}
+                    title="No topic matches this filter"
+                    hint="Pick another level or clear the search."
+                    className="p-4"
+                  />
+                  <div className="flex justify-center pb-2">
+                    <Button
+                      onClick={() => {
+                        setSelectedLevel("all");
+                        setSearchQuery("");
+                      }}
+                      variant="outline"
+                      size="sm"
+                      className="h-8 cursor-pointer text-xs"
+                    >
+                      <span>Clear filters</span>
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           ) : (
-            filteredMaterials.map((m) => {
-              const hasTips = m.tips && m.tips.length > 0;
-              const isTipExpanded = expandedTipId === m.id;
+            orderedMaterials.map((m) => {
+              const hasDetail = (m.tips?.length ?? 0) > 0 || !!m.mcqQuestion;
+              const isDetailExpanded = expandedTipId === m.id;
+              const missing = [!m.slidesUrl && "slides", !m.recordUrl && "recording"].filter(Boolean);
 
               return (
                 <div
                   key={m.id}
-                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 hover:border-sky-400 dark:hover:border-zinc-700 transition-colors"
+                  className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 flex-1 min-w-0">
@@ -431,12 +454,14 @@ export function AdminLearningHubManager() {
                         >
                           Week {m.week}
                         </StatusPill>
-                        <StatusPill
-                          color="emerald"
-                          className="text-[11px] dark:bg-emerald-900/40"
-                        >
-                          +{m.xpReward || 15} XP Check-in
-                        </StatusPill>
+                        {m.mcqQuestion && (
+                          <StatusPill
+                            color="emerald"
+                            className="text-[11px] dark:bg-emerald-900/40"
+                          >
+                            +{m.xpReward || 15} XP check-in
+                          </StatusPill>
+                        )}
                       </div>
 
                       {/* Topic Title */}
@@ -449,61 +474,57 @@ export function AdminLearningHubManager() {
                         {m.description}
                       </p>
 
-                      {/* Resource Links Preview */}
+                      {/* Resource links — what exists; what is still missing is one short note */}
                       <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                        {m.slidesUrl ? (
+                        {m.slidesUrl && (
                           <a
                             href={m.slidesUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-900 hover:border-amber-400 transition-colors cursor-pointer"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:border-amber-400 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
                           >
-                            <FileText className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                            <span>Lecture Slides Link</span>
-                            <ExternalLink className="w-3 h-3 text-amber-500" />
+                            <FileText className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                            <span>Slides</span>
+                            <ExternalLink className="h-3 w-3 text-amber-500" />
                           </a>
-                        ) : (
-                          <span className="text-[11px] text-gray-400 font-mono italic">
-                            No slides link
-                          </span>
                         )}
 
-                        {m.recordUrl ? (
+                        {m.recordUrl && (
                           <a
                             href={m.recordUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-semibold bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-900 hover:border-red-400 transition-colors cursor-pointer"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:border-red-400 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
                           >
-                            <Video className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
-                            <span>Session Recording Link</span>
-                            <ExternalLink className="w-3 h-3 text-red-500" />
+                            <Video className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
+                            <span>Recording</span>
+                            <ExternalLink className="h-3 w-3 text-red-500" />
                           </a>
-                        ) : (
-                          <span className="text-[11px] text-gray-400 font-mono italic">
-                            No video link
+                        )}
+
+                        {missing.length > 0 && (
+                          <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                            No {missing.join(" or ")} yet
                           </span>
                         )}
 
-                        {hasTips && (
+                        {hasDetail && (
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() =>
-                              setExpandedTipId(isTipExpanded ? null : m.id)
+                              setExpandedTipId(isDetailExpanded ? null : m.id)
                             }
                             className="h-auto cursor-pointer gap-1 rounded bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-200 hover:text-gray-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-700 dark:hover:text-gray-300"
                           >
                             <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                            <span>
-                              {isTipExpanded ? "Hide Code Tips" : "View Code Tips & MCQ"}
-                            </span>
+                            <span>{isDetailExpanded ? "Hide details" : "Code tip & check-in"}</span>
                           </Button>
                         )}
                       </div>
 
                       {/* Expandable Pro Tips & MCQ Preview */}
-                      {isTipExpanded && (
+                      {isDetailExpanded && (
                         <div className="mt-3 p-3.5 bg-gray-50 dark:bg-zinc-950 rounded-lg border border-gray-200 dark:border-zinc-800 space-y-3 animate-in fade-in duration-150">
                           {/* Tips */}
                           {m.tips?.map((t, idx) => (
@@ -663,7 +684,7 @@ export function AdminLearningHubManager() {
                     setFormData({ ...formData, group: e.target.value })
                   }
                   className="text-xs border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
-                  placeholder="e.g. Beginners (Level 0)"
+                  placeholder="e.g. Intermediate (Level 1)"
                 />
               </FormField>
             </div>

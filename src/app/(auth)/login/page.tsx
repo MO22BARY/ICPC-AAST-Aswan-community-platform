@@ -211,7 +211,7 @@ export default function LoginPage() {
             bodyClassName="space-y-2 p-3 text-center"
           >
             <p className="text-[10px] text-gray-500">
-              Join our training groups (Beginners, Level 0.5, Intermediate).
+              Join our training groups (Level 1 and Level 2).
             </p>
             <Button asChild variant="outline" size="sm" className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
               <Link href="/register">Create Account</Link>

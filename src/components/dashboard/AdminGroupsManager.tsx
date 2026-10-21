@@ -340,7 +340,7 @@ export function AdminGroupsManager({
                 <Input
                   type="text"
                   required
-                  placeholder="e.g. Beginners (Level 0), Dynamic Programming Squad"
+                  placeholder="e.g. Level 1 (Intermediate), Dynamic Programming Squad"
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
                   className="font-medium"
@@ -487,6 +487,14 @@ export function AdminGroupsManager({
         </EditorPanel>
       )}
 
+      {squads.length === 0 && (
+        <EmptyState
+          icon={Users}
+          title="No training groups yet"
+          hint="Create a group, then add the trainees who attend it."
+        />
+      )}
+
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {squads.map((squad) => {
           const squadMembers = userList.filter(
@@ -499,18 +507,17 @@ export function AdminGroupsManager({
               className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
             >
               <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-zinc-800">
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
                     {squad.name}
                   </h3>
-                  <p className="line-clamp-1 text-[11px] text-gray-500">
-                    {squad.description || "Training group"}
+                  <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                    {squadMembers.length} {squadMembers.length === 1 ? "trainee" : "trainees"}
+                    {squad.description ? ` • ${squad.description}` : ""}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5">
-                  <StatusPill color="sky">{squadMembers.length} trainees</StatusPill>
-
+                <div className="flex shrink-0 items-center gap-1">
                   <Button
                     type="button"
                     variant="primaryBlue"
@@ -527,40 +534,36 @@ export function AdminGroupsManager({
 
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className="border-gray-300 text-gray-700 hover:text-amber-600 dark:border-zinc-700 dark:text-gray-200"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-gray-500 hover:text-amber-600 dark:text-gray-400"
                     onClick={() => handleOpenEdit(squad)}
                     title="Edit group name and description"
+                    aria-label={`Edit ${squad.name}`}
                   >
-                    <Edit2 className="h-3.5 w-3.5 text-amber-500" />
-                    <span>Edit</span>
+                    <Edit2 className="h-3.5 w-3.5" />
                   </Button>
 
                   <Button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className="border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-gray-500 hover:text-red-600 dark:text-gray-400"
                     disabled={deletingSquadId === squad.id}
                     onClick={() => handleDeleteGroup(squad)}
                     title="Remove group"
+                    aria-label={`Remove ${squad.name}`}
                   >
                     {deletingSquadId === squad.id ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Trash2 className="h-3.5 w-3.5" />
                     )}
-                    <span>Remove</span>
                   </Button>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
-                  Enrolled trainees ({squadMembers.length})
-                </span>
-
                 {squadMembers.length === 0 ? (
                   <p className="rounded border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
                     No trainees in this group yet.

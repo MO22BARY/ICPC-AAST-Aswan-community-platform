@@ -28,7 +28,7 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
-import { AUTHORABLE_LEVELS, levelBadgeLabel } from "@/lib/squad-level";
+import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 
 export interface CodeforcesTaskInput {
@@ -103,7 +103,7 @@ export function AdminCodeforcesSheetsManager({
   const [title, setTitle] = useState("");
   const [sheetUrl, setSheetUrl] = useState("");
   const [description, setDescription] = useState("");
-  const [level, setLevel] = useState<number>(0);
+  const [level, setLevel] = useState<number>(LEVEL_1);
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<CodeforcesTaskInput[]>([
     { title: "", problemUrl: "", rating: undefined },
@@ -666,7 +666,7 @@ export function AdminCodeforcesSheetsManager({
                           {sheet.title}
                         </span>
                         <StatusPill color="teal" className="shrink-0">
-                          Level {sheet.level ?? 0}
+                          {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
                         </StatusPill>
                       </div>
 

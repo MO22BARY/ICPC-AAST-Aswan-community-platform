@@ -3,7 +3,7 @@
 
 export interface TrainingGroup {
   id: string;
-  name: string;        // e.g. "Group 1 (Beginners)"
+  name: string;        // e.g. "Level 1 (Intermediate)"
   room: string;        // e.g. "Room 101 (Lab A)"
   instructor: string;  // e.g. "Eng. Ahmed Maher"
   schedule?: string;   // e.g. "Sunday & Tuesday 4:00 PM"
@@ -18,7 +18,7 @@ export interface TraineeMasterRecord {
   email: string;
   role: "TRAINEE" | "ADMIN" | "OPERATION";
   squad?: string; // Optional/legacy
-  group: string; // Beginners (Level 0), Level 0.5 (Accelerated), Intermediate (Level 1)
+  group: string; // Intermediate (Level 1), Advanced (Level 2)
   room?: string; // Room 101 (Lab A), Room 102 (Lab B), Room 201 (Lab C)
   level: number | null; // derived from the squad name; null when it carries no marker
   cfHandle: string;
@@ -76,8 +76,8 @@ export interface MasterDailyPuzzle {
 
 export interface MasterMaterialWeek {
   id: string;
-  group: string; // Group 1, Group 2, Group 3
-  level: number; // 0, 1, 2
+  group: string; // Cohort label stored on the row, e.g. "Intermediate (Level 1)"
+  level: number; // 1 or 2
   week: number;
   topic: string;
   description: string;

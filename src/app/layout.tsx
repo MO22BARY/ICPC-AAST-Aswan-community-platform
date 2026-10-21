@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "ICPC AAST Aswan Community Platform",
   description:
-    "Competitive programming training hub for ICPC AAST Aswan — Beginners, Level 0.5, and Intermediate groups with Codeforces-tracked progress.",
+    "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
   openGraph: {
     title: "ICPC AAST Aswan Community Platform",
     description:
-      "Competitive programming training hub for ICPC AAST Aswan — Beginners, Level 0.5, and Intermediate groups with Codeforces-tracked progress.",
+      "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
   },
 };
 

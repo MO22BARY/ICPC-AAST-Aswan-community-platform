@@ -24,7 +24,7 @@
 
 The **ICPC AAST Aswan Community Platform** is a competitive programming training hub and community portal built for the Arab Academy for Science, Technology, and Maritime Transport (AASTMT) Aswan Campus.
 
-Engineered with the authentic design language and workflows of **Codeforces**, the platform unifies all training cohorts (**Beginners / Level 0**, **Level 0.5 Accelerated**, and **Intermediate / Level 1**), automated problem verification from Codeforces, in-person lab session attendance, and an XP-based community leaderboard.
+Engineered with the authentic design language and workflows of **Codeforces**, the platform unifies the training cohorts (**Level 1 Intermediate** and **Level 2 Advanced**), automated problem verification from Codeforces, in-person lab session attendance, and an XP-based community leaderboard.
 
 ---
 
@@ -39,7 +39,7 @@ Engineered with the authentic design language and workflows of **Codeforces**, t
 
 ### 🏆 Community Scoreboard (XP-Ranked)
 - **Pure Merit Progression**: Trainees are ranked strictly by total XP earned through sheet problem solves, lab attendance, daily puzzles, and contest participation.
-- **Cohort Categorization**: Real-time filtering by training group (Beginners in Room 101, Accelerated in Room 102, Intermediate in Room 201).
+- **Cohort Categorization**: Real-time filtering by training level (Level 1 and Level 2).
 - **Podium Showcase**: Top 3 trainee spotlight featuring total XP and verified Codeforces rank tiers (Newbie to Master).
 
 ### ⚙️ Simplified Community Settings & Admin Control Hub (`/admin`)
@@ -55,18 +55,17 @@ Unified and easy to manage across 6 dedicated sections:
    - Role promotion (Admin ↔ Trainee) with confirmation safety modals.
    - 1-click temporary password generation with copy-to-clipboard.
 3. **🏛️ Cohorts & Physical Training Labs**:
-   - Clear overview of the 3 active labs:
-     - **Beginners (Level 0)** • Room 101 (Lab A) • Coach: Eng. Ahmed Maher
-     - **Level 0.5 (Accelerated)** • Room 102 (Lab B) • Coaches: Eng. Omar Taha & Amr Aswan
-     - **Intermediate (Level 1)** • Room 201 (Lab C) • Coaches: Eng. Sarah Nabil & Ziad El-Sayed
+   - Clear overview of the active cohorts and their labs:
+     - **Intermediate (Level 1)** • assigned room • coach
+     - **Advanced (Level 2)** • assigned room • coach
    - Quick "Create Cohort" modal and lab capacity tracking.
 4. **📅 Live Attendance & XP Engine**:
    - Take attendance for in-person training sessions and bootcamps.
-   - Filter trainees by group and mark presence (+30 XP) & active participation (+5 XP).
+   - Filter trainees by group and mark presence (+30 XP).
    - "Mark All Present" convenience action.
    - Real-time commits to the persistent XP ledger and scoreboard.
 5. **📝 Curriculum Problem Sheets**:
-   - Full visibility into Global Level 0, 0.5, 1, and Cohort-targeted problem sheets.
+   - Full visibility into the Level 1 and Level 2 problem sheets.
    - View assigned problems, platforms, ratings, and direct problem links.
    - Create new Global or Cohort sheets with Codeforces problem URLs.
 6. **⚙️ Platform Configuration & Sync Utilities**:
@@ -230,7 +229,6 @@ The seed creates only the administrator configured by `ADMIN_NAME`, `ADMIN_EMAIL
 `ADMIN_PASSWORD`. Trainees register and log in with a unique username and password.
 Email delivery is not required for account access; Codeforces handles can be linked
 later from Settings.
-| **Trainee (Accelerated)** | `mona_cp` / `trainee2@icpc-aast.com` | `Password123!` | Level 0.5 Trainee in Room 102 tracking solves and attendance |
 
 ---
 
