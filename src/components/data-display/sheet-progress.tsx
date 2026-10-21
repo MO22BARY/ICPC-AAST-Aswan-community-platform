@@ -38,7 +38,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           {total === 0 ? (
-            "Solve it directly on Codeforces — your handle sync tracks progress."
+            "No problems listed yet — they appear here once the coach imports the sheet."
           ) : (
             <>
               {solved} / {total} solved · +{xpEarned} XP earned

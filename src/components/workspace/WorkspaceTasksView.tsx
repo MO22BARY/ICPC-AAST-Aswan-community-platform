@@ -90,13 +90,13 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       {!hideTitle ? (
         <SectionHeader
           title="Tasks"
-          subtitle="Your level's sheets — solve them on Codeforces and the XP syncs automatically."
+          subtitle="Your level's sheets — tick the problems you solved to earn XP."
           actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
         />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-200 dark:border-zinc-800">
           <p className="text-xs text-muted-foreground">
-            Sheets for your level. Solve on Codeforces and the XP syncs automatically.
+            Sheets for your level. Tick the problems you solved to earn XP.
           </p>
           <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
         </div>
