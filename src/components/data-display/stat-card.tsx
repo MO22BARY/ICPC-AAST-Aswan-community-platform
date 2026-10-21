@@ -3,7 +3,7 @@ import { type ReactNode } from "react";
 import { type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type StatAccent = "amber" | "violet" | "teal" | "sky" | "emerald" | "slate";
+export type StatAccent = "amber" | "teal" | "sky" | "emerald" | "neutral";
 
 export interface StatCardProps {
   icon?: LucideIcon;
@@ -16,19 +16,15 @@ export interface StatCardProps {
   action?: ReactNode;
   valueClassName?: string;
   accent?: StatAccent;
-  variant?: "glass" | "gradient";
   className?: string;
 }
 
-const gradientSurface: Record<StatAccent, string> = {
-  amber: "from-white to-amber-50/70 border-amber-200/70 dark:from-zinc-900 dark:to-amber-950/20",
-  violet:
-    "from-white to-violet-50/70 border-violet-200/70 dark:from-zinc-900 dark:to-violet-950/20",
-  teal: "from-white to-teal-50/70 border-teal-200/70 dark:from-zinc-900 dark:to-teal-950/20",
-  sky: "from-white to-sky-50/70 border-sky-200/70 dark:from-zinc-900 dark:to-sky-950/20",
-  emerald:
-    "from-white to-emerald-50/70 border-emerald-200/70 dark:from-zinc-900 dark:to-emerald-950/20",
-  slate: "from-white to-slate-50/70 border-slate-200/70 dark:from-zinc-900 dark:to-slate-950/20",
+const accentIcon: Record<StatAccent, string> = {
+  amber: "text-amber-500",
+  teal: "text-teal-500",
+  sky: "text-sky-500",
+  emerald: "text-emerald-500",
+  neutral: "text-gray-400",
 };
 
 export function StatCard({
@@ -39,31 +35,32 @@ export function StatCard({
   labelTrailing,
   action,
   valueClassName,
-  accent = "slate",
-  variant = "glass",
+  accent = "neutral",
   className,
 }: StatCardProps) {
   return (
     <div
       className={cn(
-        "group rounded-2xl border p-4 shadow-sm",
-        variant === "gradient" && `bg-gradient-to-br ${gradientSurface[accent]}`,
-        variant === "glass" &&
-          "border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900",
+        "rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-gray-500">
         <span className="flex items-center gap-1.5">
-          {Icon && <Icon className="h-3.5 w-3.5" />}
+          {Icon && <Icon className={cn("h-3.5 w-3.5", accentIcon[accent])} />}
           {label}
         </span>
         {labelTrailing}
       </div>
-      <div className={cn("mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white", valueClassName)}>
+      <div
+        className={cn(
+          "mt-1 font-mono text-2xl font-bold text-gray-900 dark:text-gray-100",
+          valueClassName
+        )}
+      >
         {value}
       </div>
-      {hint && <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>}
+      {hint && <p className="mt-0.5 text-[11px] text-gray-500">{hint}</p>}
       {action && <div className="mt-1">{action}</div>}
     </div>
   );

@@ -2,7 +2,6 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { CodeforcesNavbar } from "@/components/codeforces/CodeforcesNavbar";
 import { type NavTab } from "@/types";
 import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
@@ -10,8 +9,6 @@ import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
 export interface CfPageProps {
   activeTab: NavTab;
   onTabChange?: (tab: NavTab) => void;
-  searchQuery?: string;
-  onSearchChange?: (query: string) => void;
   children: ReactNode;
   mainClassName?: string;
 }
@@ -20,25 +17,12 @@ export interface CfPageProps {
 export function CfPage({
   activeTab,
   onTabChange,
-  searchQuery,
-  onSearchChange,
   children,
   mainClassName,
 }: CfPageProps) {
-  const { theme } = useCFTheme();
-
   return (
-    <div
-      className={`flex min-h-screen flex-col font-sans transition-colors duration-300 ease-in-out ${
-        theme === "classic" ? "bg-[#f5f5f5] text-[#222222]" : "bg-[#0d0e12] text-zinc-100"
-      }`}
-    >
-      <CodeforcesNavbar
-        activeTab={activeTab}
-        onTabChange={onTabChange}
-        searchQuery={searchQuery}
-        onSearchChange={onSearchChange}
-      />
+    <div className="flex min-h-screen flex-col bg-background font-sans text-foreground transition-colors duration-300 ease-in-out">
+      <CodeforcesNavbar activeTab={activeTab} onTabChange={onTabChange} />
 
       <main className={`mx-auto w-full max-w-[1240px] flex-1 px-3 py-4 sm:px-4 sm:py-6 ${mainClassName ?? ""}`}>
         {children}

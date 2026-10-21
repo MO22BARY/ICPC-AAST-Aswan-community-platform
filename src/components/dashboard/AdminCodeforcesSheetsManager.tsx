@@ -107,7 +107,7 @@ export function AdminCodeforcesSheetsManager({
     { title: "", problemUrl: "", rating: undefined },
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
   // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
   const [trainees, setTrainees] = useState<Trainee[]>([]);
@@ -165,11 +165,13 @@ export function AdminCodeforcesSheetsManager({
 
       const name = trainees.find((t) => t.id === traineeId)?.name ?? "Trainee";
       const xpDelta = typeof data.xpDelta === "number" ? data.xpDelta : 0;
-      setFeedback(
-        xpDelta !== 0
-          ? `${name}: ${xpDelta > 0 ? "+" : ""}${xpDelta} XP on "${sheet.title}".`
-          : `${name} marked ${next ? "solved" : "unsolved"} on "${sheet.title}".`
-      );
+      setFeedback({
+        ok: true,
+        text:
+          xpDelta !== 0
+            ? `${name}: ${xpDelta > 0 ? "+" : ""}${xpDelta} XP on "${sheet.title}".`
+            : `${name} marked ${next ? "solved" : "unsolved"} on "${sheet.title}".`,
+      });
       setTimeout(() => setFeedback(null), 5000);
       router.refresh();
     } catch {
@@ -226,7 +228,10 @@ export function AdminCodeforcesSheetsManager({
     if (!title.trim()) return;
 
     if (!sheetUrl.trim()) {
-      setFeedback("A Codeforces sheet link is required — paste the contest, group mashup or gym URL.");
+      setFeedback({
+        text: "A Codeforces sheet link is required — paste the contest, group mashup or gym URL.",
+        ok: false,
+      });
       return;
     }
 
@@ -316,7 +321,7 @@ export function AdminCodeforcesSheetsManager({
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
 
-      setFeedback(createFeedback);
+      setFeedback({ text: createFeedback, ok: true });
       setTimeout(() => setFeedback(null), 6000);
     } catch {
       alert("Network error creating sheet.");
@@ -348,9 +353,10 @@ export function AdminCodeforcesSheetsManager({
       setLinkInputSheetId(null);
       setExpandedSheetId(sheet.id);
       router.refresh();
-      setFeedback(
-        `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`
-      );
+      setFeedback({
+        ok: true,
+        text: `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`,
+      });
       setTimeout(() => setFeedback(null), 5000);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to add link and import problems.");
@@ -373,11 +379,12 @@ export function AdminCodeforcesSheetsManager({
       );
       setExpandedSheetId(sheet.id);
       router.refresh();
-      setFeedback(
-        imp.imported > 0
+      setFeedback({
+        ok: true,
+        text: imp.imported > 0
           ? `Imported ${imp.imported} problem(s) into "${sheet.title}"${imp.skipped > 0 ? ` (${imp.skipped} already present, skipped)` : ""}.`
-          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`
-      );
+          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`,
+      });
       setTimeout(() => setFeedback(null), 5000);
     } catch (err) {
       alert(err instanceof Error ? err.message : "Failed to import problems.");
@@ -411,7 +418,7 @@ export function AdminCodeforcesSheetsManager({
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
 
-      setFeedback(`Sheet "${sheetTitle}" has been removed and database synced.`);
+      setFeedback({ text: `Sheet "${sheetTitle}" has been removed and database synced.`, ok: true });
       setTimeout(() => setFeedback(null), 3500);
     } catch {
       alert("Network error deleting sheet.");
@@ -444,13 +451,20 @@ export function AdminCodeforcesSheetsManager({
         }
       />
 
-      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
+      {feedback && (
+        <AlertBanner
+          variant={feedback.ok ? "success" : "error"}
+          onDismiss={() => setFeedback(null)}
+        >
+          {feedback.text}
+        </AlertBanner>
+      )}
 
       {/* Add Sheet Form Modal */}
       {isCreatingSheet && (
         <EditorPanel
           title="Add Sheet from Codeforces"
-          accent="purple"
+          accent="teal"
           onClose={() => setIsCreatingSheet(false)}
         >
           <Form onSubmit={handleCreateSheet} className="space-y-4 text-xs">
@@ -484,10 +498,10 @@ export function AdminCodeforcesSheetsManager({
             {/* Primary Field: Link for Sheet from Codeforces */}
             <FormField
               label="Link for Sheet from Codeforces (Contest / Group Mashup / Gym)"
-              labelClassName="font-bold text-purple-900 dark:text-purple-300"
-              className="rounded-md border border-purple-200 bg-purple-50 p-3 text-xs dark:border-purple-800/60 dark:bg-purple-950/30"
+              labelClassName="font-bold text-teal-900 dark:text-teal-300"
+              className="rounded-md border border-teal-200 bg-teal-50 p-3 text-xs dark:border-teal-800/60 dark:bg-teal-950/30"
               hint={
-                <span className="text-purple-700 dark:text-purple-400">
+                <span className="text-teal-700 dark:text-teal-400">
                   Paste the Codeforces link directly (e.g. Assiut Sheet, Gym contest, or group problemset mashup). Trainees will open and solve the entire sheet on Codeforces.
                 </span>
               }
@@ -498,7 +512,7 @@ export function AdminCodeforcesSheetsManager({
                 placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
                 value={sheetUrl}
                 onChange={(e) => setSheetUrl(e.target.value)}
-                className="border-purple-300 bg-white font-mono text-xs dark:border-purple-700 dark:bg-zinc-900"
+                className="border-teal-300 bg-white font-mono text-xs dark:border-teal-700 dark:bg-zinc-900"
               />
             </FormField>
 
@@ -518,9 +532,9 @@ export function AdminCodeforcesSheetsManager({
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowOptionalProblems(!showOptionalProblems)}
-                className="text-xs text-blue-600 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer hover:bg-transparent justify-start h-auto p-0"
+                className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer hover:bg-transparent justify-start h-auto p-0"
               >
-                <span>{showOptionalProblems ? "▼ Hide problem breakdown" : "▶ Add optional individual problem breakdown"}</span>
+                <span>{showOptionalProblems ? "Hide problem breakdown" : "Add optional individual problem breakdown"}</span>
               </Button>
             </div>
 
@@ -535,7 +549,7 @@ export function AdminCodeforcesSheetsManager({
                     variant="ghost"
                     size="sm"
                     onClick={handleAddProblemRow}
-                    className="text-[11px] font-bold text-blue-600 dark:text-sky-400 hover:underline cursor-pointer hover:bg-transparent h-auto p-0"
+                    className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer hover:bg-transparent h-auto p-0"
                   >
                     + Add Row
                   </Button>
@@ -588,6 +602,7 @@ export function AdminCodeforcesSheetsManager({
                             size="icon"
                             type="button"
                             onClick={() => handleRemoveProblemRow(idx)}
+                            aria-label="Remove this problem"
                             className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -626,18 +641,18 @@ export function AdminCodeforcesSheetsManager({
             return (
               <div
                 key={sheet.id}
-                className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden"
+                className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
               >
                 {/* Header row */}
                 <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <BookOpen className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                    <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
                           {sheet.title}
                         </span>
-                        <StatusPill color="purple" className="shrink-0">
+                        <StatusPill color="teal" className="shrink-0">
                           Level {sheet.level ?? 0}
                         </StatusPill>
                       </div>
@@ -658,11 +673,11 @@ export function AdminCodeforcesSheetsManager({
                         href={cfSheetUrl}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-xs transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors"
                         title="Open this sheet on Codeforces"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Sheet on Codeforces ↗</span>
+                        <span>Open Sheet on Codeforces</span>
                       </a>
                     )}
 
@@ -673,7 +688,7 @@ export function AdminCodeforcesSheetsManager({
                         size="sm"
                         onClick={() => handleImportProblems(sheet)}
                         disabled={importingSheetId === sheet.id}
-                        className="border-purple-200 px-2.5 font-semibold text-purple-700 hover:bg-purple-50 dark:border-purple-800/60 dark:text-purple-300 dark:hover:bg-purple-950/40"
+                        className="border-teal-200 px-2.5 font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-800/60 dark:text-teal-300 dark:hover:bg-teal-950/40"
                         title="Import the problem list from this group link"
                       >
                         <Download className={`w-3.5 h-3.5 ${importingSheetId === sheet.id ? "animate-pulse" : ""}`} />
@@ -703,6 +718,7 @@ export function AdminCodeforcesSheetsManager({
                         size="icon"
                         onClick={() => toggleExpand(sheet.id)}
                         title={isExpanded ? "Collapse problems" : "Expand problems"}
+                        aria-label={isExpanded ? "Collapse problems" : "Expand problems"}
                         className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
                       >
                         {isExpanded ? (
@@ -724,7 +740,7 @@ export function AdminCodeforcesSheetsManager({
                         href={cfSheetUrl}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="text-purple-600 dark:text-purple-400 hover:underline truncate"
+                        className="text-teal-600 dark:text-teal-400 hover:underline truncate"
                       >
                         {cfSheetUrl}
                       </a>
@@ -773,7 +789,7 @@ export function AdminCodeforcesSheetsManager({
                           setLinkInputSheetId(sheet.id);
                           setLinkInputValue("");
                         }}
-                        className="shrink-0 border-purple-200 px-2 text-[11px] font-semibold text-purple-700 hover:bg-purple-50 dark:border-purple-800/60 dark:text-purple-300 dark:hover:bg-purple-950/40"
+                        className="shrink-0 border-teal-200 px-2 text-[11px] font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-800/60 dark:text-teal-300 dark:hover:bg-teal-950/40"
                       >
                         <Plus className="w-3 h-3" />
                         Add Sheet Link
@@ -854,14 +870,14 @@ export function AdminCodeforcesSheetsManager({
                             <div className="flex items-center gap-2 shrink-0">
                               {task.rating && (
                                 <Badge variant="secondary" className="text-[10px] font-mono font-bold">
-                                  ★ {task.rating}
+                                  {task.rating}
                                 </Badge>
                               )}
                               <a
                                 href={task.problemUrl}
                                 target="_blank"
                                 rel="noreferrer noopener"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-blue-200 dark:border-blue-900/60 font-bold"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-sky-200 dark:border-sky-900/60 font-bold"
                               >
                                 <span>Codeforces</span>
                                 <ExternalLink className="w-2.5 h-2.5" />

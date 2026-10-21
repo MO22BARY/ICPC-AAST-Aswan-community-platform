@@ -4,6 +4,10 @@
 import React, { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { StatCard } from "@/components/data-display/stat-card";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { SectionHeader } from "@/components/layout/section-header";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { Button } from "@/components/ui/button";
 import { type RecentSolveItem } from "@/types";
 import {
   Flame,
@@ -12,7 +16,7 @@ import {
   ExternalLink,
   TrendingUp,
   Target,
-  ArrowUpRight,
+  Star,
 } from "lucide-react";
 
 interface ConsistencyHeatmapProps {
@@ -137,10 +141,10 @@ export function ConsistencyHeatmap({
   }, [activityByDate, weeks]);
 
   function getIntensityColor(count: number) {
-    if (count === 0) return "bg-slate-100 dark:bg-slate-800/80 hover:border-slate-400";
-    if (count === 1) return "bg-teal-200 dark:bg-teal-900 hover:bg-teal-300";
-    if (count <= 3) return "bg-teal-400 dark:bg-teal-700 hover:bg-teal-300";
-    return "bg-cyan-600 dark:bg-cyan-500 hover:bg-cyan-400";
+    if (count === 0) return "bg-gray-100 dark:bg-zinc-800/80";
+    if (count === 1) return "bg-teal-200 dark:bg-teal-900";
+    if (count <= 3) return "bg-teal-400 dark:bg-teal-700";
+    return "bg-teal-600 dark:bg-teal-500";
   }
 
   // Only display solves returned by the database/Codeforces sync.
@@ -150,33 +154,30 @@ export function ConsistencyHeatmap({
     <div className="space-y-5 font-sans">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
-          variant="gradient"
           accent="amber"
           icon={Flame}
           label="Current streak"
           value={
             <>
               {stats.currentStreak}
-              <span className="ml-1 text-sm font-bold text-slate-500">days</span>
+              <span className="ml-1 text-sm font-bold text-gray-500">days</span>
             </>
           }
         />
 
         <StatCard
-          variant="gradient"
-          accent="violet"
+          accent="teal"
           icon={Trophy}
           label="Best streak"
           value={
             <>
               {stats.longestStreak}
-              <span className="ml-1 text-sm font-bold text-slate-500">days</span>
+              <span className="ml-1 text-sm font-bold text-gray-500">days</span>
             </>
           }
         />
 
         <StatCard
-          variant="gradient"
           accent="teal"
           icon={CheckCircle2}
           label="Solved"
@@ -185,7 +186,6 @@ export function ConsistencyHeatmap({
         />
 
         <StatCard
-          variant="gradient"
           accent="sky"
           icon={Target}
           label="Active days"
@@ -194,32 +194,25 @@ export function ConsistencyHeatmap({
         />
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
+      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4 dark:border-zinc-800">
           <div>
-            <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-teal-100 p-2 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300">
-                <TrendingUp className="h-4 w-4" />
-              </div>
-              <h3 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
-                Solving Activity &amp; Consistency
-              </h3>
-            </div>
-            <p className="mt-2 text-xs text-slate-500">
-              Accepted solves from your group&apos;s sheets over the last {weeks} weeks.
+            <SectionHeader icon={TrendingUp} title="Solving activity and consistency" />
+            <p className="mt-1 text-xs text-gray-500">
+              Accepted Codeforces solves over the last {weeks} weeks.
             </p>
           </div>
 
-          <div className="flex min-h-7 items-center text-xs font-mono text-slate-600 dark:text-slate-300">
+          <div className="flex min-h-7 items-center font-mono text-xs text-gray-600 dark:text-zinc-300">
             {hoveredDay ? (
-              <span className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1.5 dark:border-teal-900/60 dark:bg-teal-950/40">
+              <span className="rounded border border-teal-200 bg-teal-50 px-2 py-1 dark:border-teal-900/60 dark:bg-teal-950/40">
                 <span className="font-bold text-teal-700 dark:text-teal-300">
                   {hoveredDay.count} solve{hoveredDay.count !== 1 ? "s" : ""}
                 </span>{" "}
                 on {hoveredDay.formattedDate}
               </span>
             ) : (
-              <span className="text-[11px] text-slate-400">Select a day to see details</span>
+              <span className="text-[11px] text-gray-400">Hover a day for details</span>
             )}
           </div>
         </div>
@@ -227,7 +220,7 @@ export function ConsistencyHeatmap({
         <div className="overflow-x-auto pb-1 pt-5">
           <div className="w-full min-w-[620px]">
             <div
-              className="mb-2 grid gap-1.5 pl-8 text-[10px] font-mono font-semibold uppercase tracking-wider text-slate-400"
+              className="mb-2 grid gap-1.5 pl-8 text-[10px] font-mono font-semibold uppercase tracking-wider text-gray-400"
               style={{
                 gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`,
               }}
@@ -243,7 +236,7 @@ export function ConsistencyHeatmap({
             </div>
 
             <div className="flex items-start gap-2">
-              <div className="flex h-[132px] w-6 shrink-0 flex-col justify-between pt-1 text-[9px] font-mono text-slate-400">
+              <div className="flex h-[132px] w-6 shrink-0 flex-col justify-between pt-1 text-[9px] font-mono text-gray-400">
                 <span>Sun</span>
                 <span>Tue</span>
                 <span>Thu</span>
@@ -285,16 +278,16 @@ export function ConsistencyHeatmap({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-[11px] font-mono text-slate-500 dark:border-slate-800">
-              <span className="hidden text-[10px] uppercase tracking-wider text-slate-400 sm:inline">
+            <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px] font-mono text-gray-500 dark:border-zinc-800">
+              <span className="hidden text-[10px] uppercase tracking-wider text-gray-400 sm:inline">
                 Daily accepted solutions
               </span>
               <div className="flex items-center gap-1.5">
                 <span>Less</span>
-              <div className="h-3 w-3 rounded-[3px] bg-slate-100 dark:bg-slate-800" />
-              <div className="h-3 w-3 rounded-[3px] bg-teal-200 dark:bg-teal-900" />
-              <div className="h-3 w-3 rounded-[3px] bg-teal-400 dark:bg-teal-700" />
-              <div className="h-3 w-3 rounded-[3px] bg-cyan-600 dark:bg-cyan-500" />
+                <div className="h-3 w-3 rounded-[3px] bg-gray-100 dark:bg-zinc-800" />
+                <div className="h-3 w-3 rounded-[3px] bg-teal-200 dark:bg-teal-900" />
+                <div className="h-3 w-3 rounded-[3px] bg-teal-400 dark:bg-teal-700" />
+                <div className="h-3 w-3 rounded-[3px] bg-teal-600 dark:bg-teal-500" />
                 <span>More</span>
               </div>
             </div>
@@ -302,93 +295,88 @@ export function ConsistencyHeatmap({
         </div>
       </div>
 
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 dark:border-slate-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-teal-600" />
-            <h4 className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
-              <span>Recent solves</span>
-              <span className="rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-[10px] font-mono font-bold text-teal-700 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300">
-                {displaySolves.length} of 5
-              </span>
-            </h4>
-          </div>
-          <a
-            href="https://codeforces.com/problemset"
-            target="_blank"
-            rel="noreferrer"
-            className="flex items-center gap-1 text-[11px] font-bold text-sky-600 hover:underline dark:text-sky-400"
-          >
-            <span>Codeforces Problemset</span>
-            <ExternalLink className="w-3 h-3" />
-          </a>
-        </div>
+      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
+        <SectionHeader
+          icon={CheckCircle2}
+          title="Recent solves"
+          className="border-b border-gray-100 pb-4 dark:border-zinc-800"
+          actions={
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="text-xs text-sky-600 dark:text-sky-400"
+            >
+              <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Codeforces Problemset
+              </a>
+            </Button>
+          }
+        />
 
         <div className="divide-y divide-gray-100 dark:divide-zinc-800/60">
           {displaySolves.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="mb-3 rounded-full bg-slate-100 p-3 text-slate-400 dark:bg-slate-800">
-                <Target className="h-5 w-5" />
-              </div>
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-200">No synced solves yet</p>
-              <p className="mt-1 max-w-sm text-xs text-slate-500">
-                Link your Codeforces handle in Settings, then sync your accepted submissions to start your activity history.
-              </p>
-            </div>
-          ) : displaySolves.map((solve, idx) => {
-            const dateStr =
-              solve.solvedAt instanceof Date
-                ? solve.solvedAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-                : new Date(solve.solvedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+            <EmptyState
+              icon={Target}
+              title="No synced solves yet"
+              hint="Link your Codeforces handle in Settings, then sync your accepted submissions to build your activity history."
+            />
+          ) : (
+            displaySolves.map((solve, idx) => {
+              const dateStr = new Date(solve.solvedAt).toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+              });
 
-            const problemUrl =
-              solve.problemUrl ||
-              (solve.problemId
-                ? `https://codeforces.com/problemset/problem/${solve.problemId.replace(/[^0-9]/g, "") || "4"}/${solve.problemId.replace(/[^A-Za-z]/g, "") || "A"}`
-                : "https://codeforces.com/problemset");
+              return (
+                <div key={solve.id} className="flex items-center justify-between gap-3 py-3 text-xs">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-gray-400">
+                      #{idx + 1}
+                    </span>
+                    <StatusPill color="emerald" tone="translucent" className="shrink-0">
+                      AC
+                    </StatusPill>
+                    <div className="min-w-0">
+                      <span className="block truncate font-bold text-gray-900 dark:text-zinc-100">
+                        {solve.problemName ?? "Untitled problem"}
+                      </span>
+                      <span className="block text-[10px] font-mono text-gray-400">
+                        Solved on {dateStr}
+                      </span>
+                    </div>
+                  </div>
 
-            return (
-              <div
-                key={solve.id}
-                className="group flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-xs last:border-0 dark:border-slate-800"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-slate-400">
-                    #{idx + 1}
-                  </span>
-                  <span className="shrink-0 rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-mono font-bold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
-                    AC
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block truncate font-bold text-slate-900 dark:text-slate-100">
-                      {solve.problemName || `Problem ${solve.problemId}`}
-                    </span>
-                    <span className="block text-[10px] font-mono text-slate-400">
-                      Solved on {dateStr}
-                    </span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {solve.problemRating != null && (
+                      <StatusPill color="neutral" icon={<Star className="h-3 w-3" />}>
+                        {solve.problemRating}
+                      </StatusPill>
+                    )}
+                    {/* Only link solves the sync actually stored a URL for. */}
+                    {solve.problemUrl && (
+                      <Button
+                        asChild
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-gray-500 dark:text-zinc-400"
+                      >
+                        <a
+                          href={solve.problemUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          aria-label={`Open ${solve.problemName ?? "problem"} on Codeforces`}
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    )}
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  {solve.problemRating && (
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                      ★ {solve.problemRating}
-                    </span>
-                  )}
-                  <a
-                    href={problemUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-sky-600 dark:hover:bg-slate-800 dark:hover:text-sky-400"
-                    title="View Problem on Codeforces"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                  <ArrowUpRight className="h-3.5 w-3.5 text-slate-300 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-slate-600" />
-                </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
       </div>
     </div>

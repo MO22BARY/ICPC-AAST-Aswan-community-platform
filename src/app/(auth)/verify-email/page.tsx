@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { CfAuthShell } from "@/components/layout/cf-auth-shell";
+import { Roundbox } from "@/components/layout/roundbox";
+import { Button } from "@/components/ui/button";
 
 export default function VerifyEmailPage() {
   const params = useSearchParams();
@@ -27,12 +30,17 @@ export default function VerifyEmailPage() {
   }, [params]);
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-950 p-6 text-white">
-      <section className="max-w-md rounded-lg border border-slate-800 bg-slate-900 p-8 text-center">
-        <h1 className="text-xl font-bold">Email verification</h1>
-        <p className="mt-4 text-slate-300">{message}</p>
-        {success && <Link className="mt-6 inline-block text-sky-400 hover:underline" href="/login">Go to login</Link>}
-      </section>
-    </main>
+    <CfAuthShell account="login" mainClassName="max-w-md">
+      <Roundbox title="Email verification">
+        <div className="space-y-5 text-center">
+          <p className="text-sm text-gray-600 dark:text-gray-300">{message}</p>
+          {success && (
+            <Button asChild variant="primaryBlue" size="sm">
+              <Link href="/login">Go to login</Link>
+            </Button>
+          )}
+        </div>
+      </Roundbox>
+    </CfAuthShell>
   );
 }

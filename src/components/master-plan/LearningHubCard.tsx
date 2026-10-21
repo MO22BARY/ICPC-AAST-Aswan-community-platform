@@ -1,7 +1,7 @@
 // src/components/master-plan/LearningHubCard.tsx
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   useLearningMaterials,
   MasterMaterialWeek,
@@ -34,9 +34,16 @@ export function LearningHubCard({
 }: LearningHubCardProps) {
   const { materials } = useLearningMaterials();
 
-  // If level selector is enabled (e.g. for admin preview), allow switching; otherwise lock to currentLevel
+  // If level selector is enabled (e.g. for admin preview), allow switching;
+  // otherwise lock to currentLevel. Keep the local selection in sync with the
+  // prop so an external level change (from the manager) is reflected here.
   const [selectedLevel, setSelectedLevel] = useState<number | "all">(currentLevel ?? "all");
   const [selectedMaterialId, setSelectedMaterialId] = useState<string>("");
+
+  useEffect(() => {
+    setSelectedLevel(currentLevel ?? "all");
+    setSelectedMaterialId("");
+  }, [currentLevel]);
 
   // Determine active level filter
   const activeLevel = showLevelSelector ? selectedLevel : currentLevel;
@@ -67,11 +74,11 @@ export function LearningHubCard({
 
   return (
     <div className="space-y-4 font-sans">
-      <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+      <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         {/* Header */}
-        <div className="bg-[#f0f0f0] dark:bg-zinc-800/80 px-4 py-3 border-b border-gray-300 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+            <BookOpen className="w-4 h-4 text-sky-600 dark:text-sky-400" />
             <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               Learning Hub &amp; Weekly Materials
             </h3>
@@ -79,9 +86,8 @@ export function LearningHubCard({
           
           <div className="flex items-center gap-2 text-xs">
             <StatusPill
-              color="blue"
+              color="sky"
               icon={<GraduationCap className="h-3.5 w-3.5" />}
-              className="border-blue-200 bg-blue-100 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800 dark:bg-blue-950/70 dark:text-sky-300"
             >
               {levelDisplayName}
             </StatusPill>
@@ -106,7 +112,7 @@ export function LearningHubCard({
                 className={cn(
                   "h-auto rounded px-2.5 py-1 font-bold text-xs cursor-pointer",
                   selectedLevel !== level &&
-                    "border-gray-300 bg-white text-gray-700 hover:border-blue-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-300 dark:hover:bg-zinc-900 dark:hover:text-gray-300"
+                    "border-gray-300 bg-white text-gray-700 hover:border-sky-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-300 dark:hover:bg-zinc-900 dark:hover:text-gray-300"
                 )}
               >
                 {levelBadgeLabel(level)}
@@ -125,7 +131,7 @@ export function LearningHubCard({
           <>
             {/* Week Selector Pills */}
             <div className="px-4 py-2.5 border-b border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex items-center gap-2 overflow-x-auto text-[11px] font-mono no-scrollbar">
-              <span className="text-[11px] font-sans font-semibold text-gray-400 shrink-0 uppercase tracking-wider text-[10px]">
+              <span className="text-[10px] font-sans font-semibold text-gray-400 shrink-0 uppercase tracking-wider">
                 Sessions:
               </span>
               {filteredMaterials.map((m) => {
@@ -138,8 +144,8 @@ export function LearningHubCard({
                     className={cn(
                       "h-auto rounded-md px-3 py-1.5 text-xs shrink-0 cursor-pointer",
                       isSelected
-                        ? "font-bold shadow-2xs"
-                        : "border-gray-200 bg-white font-medium text-gray-700 hover:border-blue-400 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-gray-300"
+                        ? "font-bold"
+                        : "border-gray-200 bg-white font-medium text-gray-700 hover:border-sky-400 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-gray-300"
                     )}
                   >
                     Week {m.week}: {m.topic}
@@ -154,10 +160,7 @@ export function LearningHubCard({
                 {/* Topic Title & Description */}
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill
-                      color="blue"
-                      className="rounded bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300"
-                    >
+                    <StatusPill color="sky">
                       {selectedMaterial.group || levelDisplayName}
                     </StatusPill>
                     <span className="text-xs text-gray-500 font-mono flex items-center gap-1">
@@ -187,14 +190,12 @@ export function LearningHubCard({
                         href={selectedMaterial.slidesUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-between p-3.5 rounded-lg border border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20 hover:border-amber-400 hover:shadow-xs transition-[color,background-color,border-color,box-shadow,transform] group cursor-pointer"
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-amber-400 dark:hover:border-amber-700 cursor-pointer"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 rounded-md bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 shrink-0">
-                            <FileText className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100 group-hover:text-amber-600 dark:group-hover:text-amber-400">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
                               Lecture Slides &amp; Handouts
                             </div>
                             <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -202,13 +203,13 @@ export function LearningHubCard({
                             </div>
                           </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-amber-500 shrink-0 ml-2" />
+                        <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
                       </a>
                     ) : (
                       <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
                         <FileText className="w-5 h-5 text-gray-400 shrink-0" />
                         <div>
-                          <div className="font-medium text-gray-500">Lecture Slides</div>
+                          <div className="font-medium text-gray-500 dark:text-gray-400">Lecture Slides</div>
                           <div className="text-[11px] text-gray-400">No slides uploaded for this week yet.</div>
                         </div>
                       </div>
@@ -220,14 +221,12 @@ export function LearningHubCard({
                         href={selectedMaterial.recordUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="flex items-center justify-between p-3.5 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50/50 dark:bg-red-950/20 hover:border-red-400 hover:shadow-xs transition-[color,background-color,border-color,box-shadow,transform] group cursor-pointer"
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-sky-400 dark:hover:border-sky-700 cursor-pointer"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2.5 rounded-md bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-300 shrink-0">
-                            <Video className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100 group-hover:text-red-600 dark:group-hover:text-red-400">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Video className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-gray-900 dark:text-gray-100">
                               Session Video Recording
                             </div>
                             <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
@@ -235,13 +234,13 @@ export function LearningHubCard({
                             </div>
                           </div>
                         </div>
-                        <ExternalLink className="w-4 h-4 text-red-500 shrink-0 ml-2" />
+                        <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
                       </a>
                     ) : (
                       <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
                         <Video className="w-5 h-5 text-gray-400 shrink-0" />
                         <div>
-                          <div className="font-medium text-gray-500">Session Video Recording</div>
+                          <div className="font-medium text-gray-500 dark:text-gray-400">Session Video Recording</div>
                           <div className="text-[11px] text-gray-400">No recording uploaded for this week yet.</div>
                         </div>
                       </div>

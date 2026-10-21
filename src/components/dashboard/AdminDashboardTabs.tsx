@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminDashboardTabs.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { AdminAnnouncementsManager } from "@/components/dashboard/AdminAnnouncementsManager";
 import { AdminLearningHubManager } from "@/components/dashboard/AdminLearningHubManager";
@@ -19,14 +19,20 @@ import {
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
+import {
+  type GroupManagerUserRecord,
+  SquadRecord,
+} from "@/components/dashboard/AdminGroupsManager";
+import { type SheetRecord } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 
 export interface AdminDashboardTabsProps {
-  users: any[];
-  squads: any[];
-  squadOptions: { id: string; name: string; description: string | null; memberCount: number }[];
+  users: GroupManagerUserRecord[];
+  squadOptions: SquadRecord[];
   trainees: TraineeMasterRecord[];
-  groups: any[];
-  sheets?: any[];
+  sheets?: SheetRecord[];
+  // The admin page still passes these; neither tab renders them today.
+  squads?: unknown[];
+  groups?: unknown[];
 }
 
 type AdminTabKey =
@@ -37,46 +43,60 @@ type AdminTabKey =
   | "sheets"
   | "puzzle";
 
+const ADMIN_TABS: AdminTabKey[] = [
+  "announcements",
+  "learning",
+  "rooms",
+  "groups",
+  "sheets",
+  "puzzle",
+];
+
+function parseTabParam(value: string | null | undefined): AdminTabKey | null {
+  const candidate = value?.toLowerCase();
+  return ADMIN_TABS.find((tab) => tab === candidate) ?? null;
+}
+
 export function AdminDashboardTabs({
   users,
-  squads,
   squadOptions,
   trainees,
-  groups,
   sheets = [],
 }: AdminDashboardTabsProps) {
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<AdminTabKey>("announcements");
+
   useEffect(() => {
-    const requestedTab = searchParams.get("tab")?.toLowerCase();
-    if (
-      requestedTab === "learning" ||
-      requestedTab === "rooms" ||
-      requestedTab === "groups" ||
-      requestedTab === "sheets" ||
-      requestedTab === "announcements" ||
-      requestedTab === "puzzle"
-    ) {
-      setTab(requestedTab as AdminTabKey);
-    }
+    const requested = parseTabParam(searchParams.get("tab"));
+    if (requested) setTab(requested);
   }, [searchParams]);
+
+  // pushState below keeps the router from refetching, so Back/Forward must be
+  // read from location directly.
+  useEffect(() => {
+    const restoreFromUrl = () => {
+      const requested = parseTabParam(
+        new URLSearchParams(window.location.search).get("tab")
+      );
+      if (requested) setTab(requested);
+    };
+    window.addEventListener("popstate", restoreFromUrl);
+    return () => window.removeEventListener("popstate", restoreFromUrl);
+  }, []);
 
   const handleTabClick = (newTab: AdminTabKey) => {
     setTab(newTab);
-    const targetUrl = `/admin?tab=${newTab}`;
-    if (typeof window !== "undefined") {
-      window.history.pushState(null, "", targetUrl);
-    }
+    window.history.pushState(null, "", `/admin?tab=${newTab}`);
   };
 
   return (
     <div className="space-y-5">
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+      <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white p-1 dark:border-zinc-800 dark:bg-zinc-900">
         <SegmentedToggle<AdminTabKey>
           ariaLabel="Admin dashboard sections"
           tone="tinted"
           activeClassName="bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-          inactiveClassName="bg-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:hover:bg-slate-800 dark:hover:text-white"
+          inactiveClassName="bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-900 dark:hover:bg-zinc-800 dark:hover:text-white"
           pillClassName="rounded-lg px-3 py-2 whitespace-nowrap transition-colors"
           className="min-w-max flex-nowrap gap-1 whitespace-nowrap"
           value={tab}
@@ -84,12 +104,12 @@ export function AdminDashboardTabs({
           options={[
             {
               value: "announcements",
-              icon: <Megaphone className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              icon: <Megaphone className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />,
               label: <span>Announcements</span>,
             },
             {
               value: "learning",
-              icon: <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              icon: <BookOpen className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />,
               label: <span>Learning hub</span>,
             },
             {
@@ -99,12 +119,14 @@ export function AdminDashboardTabs({
             },
             {
               value: "groups",
-              icon: <Users className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />,
+              icon: <Users className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />,
               label: <span>Groups</span>,
             },
             {
               value: "sheets",
-              icon: <FileSpreadsheet className="w-3.5 h-3.5 text-purple-600" />,
+              icon: (
+                <FileSpreadsheet className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+              ),
               label: <span>Sheets</span>,
             },
             {
@@ -116,32 +138,20 @@ export function AdminDashboardTabs({
         />
       </div>
 
-      {/* Tab 1: Announcements */}
       {tab === "announcements" && <AdminAnnouncementsManager />}
 
-      {/* Tab 2: Learning Hub (Curriculum, Slides, Recordings & MCQ Check-ins) */}
       {tab === "learning" && <AdminLearningHubManager />}
 
-      {/* Tab 3: Training Rooms & Live Sessions */}
       {tab === "rooms" && (
         <AdminTrainingRoomsManager squads={squadOptions} trainees={trainees} />
       )}
 
-      {/* Tab 4: Groups & Enrolling Trainees */}
       {tab === "groups" && (
-        <AdminGroupsManager
-          initialSquads={squadOptions}
-          allUsers={users}
-          trainees={trainees}
-        />
+        <AdminGroupsManager initialSquads={squadOptions} allUsers={users} />
       )}
 
-      {/* Tab 5: Problem Sheets with Codeforces Links */}
-      {tab === "sheets" && (
-        <AdminCodeforcesSheetsManager initialSheets={sheets} />
-      )}
+      {tab === "sheets" && <AdminCodeforcesSheetsManager initialSheets={sheets} />}
 
-      {/* Tab 6: Daily Challenge Management */}
       {tab === "puzzle" && <AdminDailyPuzzleManager />}
     </div>
   );

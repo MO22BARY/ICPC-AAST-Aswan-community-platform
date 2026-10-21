@@ -160,7 +160,7 @@ export default function LoginPage() {
                   defaultChecked
                   label="Use your unique username and password"
                   wrapperClassName="gap-2 sm:col-span-2 sm:col-start-2"
-                  controlClassName="rounded border-gray-300 text-blue-600 focus:ring-0"
+                  controlClassName="rounded border-gray-300 text-sky-600 focus:ring-0"
                   labelClassName="text-[11px] text-gray-600 dark:text-gray-400"
                 />
               </div>
@@ -185,9 +185,9 @@ export default function LoginPage() {
 
                   <Link
                     href="/register"
-                    className="text-[11px] text-blue-600 hover:underline dark:text-sky-400"
+                    className="text-[11px] text-sky-600 hover:underline dark:text-sky-400"
                   >
-                    Register now »
+                    Register now
                   </Link>
                 </div>
               </div>
@@ -198,7 +198,7 @@ export default function LoginPage() {
         {/* Right Sidebar */}
         <aside className="w-full shrink-0 space-y-4 lg:w-72">
           <Roundbox
-            title="→ Pay attention"
+            title="Pay attention"
             bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
             <p>
@@ -214,7 +214,7 @@ export default function LoginPage() {
               Join our training groups (Beginners, Level 0.5, Intermediate).
             </p>
             <Button asChild variant="outline" size="sm" className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700">
-              <Link href="/register">Create Account »</Link>
+              <Link href="/register">Create Account</Link>
             </Button>
           </Roundbox>
         </aside>

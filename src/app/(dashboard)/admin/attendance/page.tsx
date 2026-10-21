@@ -138,7 +138,7 @@ export default async function AdminAttendancePage({
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
             <Badge variant="secondary" className="text-[11px] font-mono px-2 py-0.5">
-              <Users className="w-3 h-3 mr-1 text-blue-600" />
+              <Users className="w-3 h-3 mr-1 text-sky-600" />
               {totalTrainees} Trainees
             </Badge>
             <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
@@ -151,7 +151,7 @@ export default async function AdminAttendancePage({
           {isAdmin && (
             <Button asChild size="sm" variant="outline" className="h-8 text-xs">
               <Link href="/admin" className="flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+                <Settings className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 <span>Community Settings</span>
               </Link>
             </Button>
@@ -159,7 +159,7 @@ export default async function AdminAttendancePage({
 
           <Button asChild size="sm" variant="outline" className="h-8 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <Globe className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Feed</span>
             </Link>
           </Button>

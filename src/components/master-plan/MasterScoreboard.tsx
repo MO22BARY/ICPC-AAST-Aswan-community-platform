@@ -2,10 +2,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import {
-  TraineeMasterRecord,
-  MasterXpTransaction,
-} from "@/lib/master-plan-data";
+import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import { canTakeAttendance } from "@/lib/roles";
 import { Trophy, Zap } from "lucide-react";
@@ -34,16 +31,11 @@ import { cn } from "@/lib/utils";
 
 interface MasterScoreboardProps {
   trainees: TraineeMasterRecord[];
-  transactions?: MasterXpTransaction[];
-  onOpenAttendance?: () => void;
-  onOpenVerify?: () => void;
-  onOpenPuzzle?: () => void;
 }
 
-// Shared slate-dialect classes for the scoreboard header row, preserving
-// the file's original look on top of the ui/table TableHead primitive.
+// Header-row styling layered on top of the ui/table TableHead primitive.
 const headCellClasses =
-  "border-slate-200 bg-slate-50 px-4 py-3 text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300";
+  "border-gray-200 bg-gray-50 px-4 py-3 text-gray-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300";
 
 export function MasterScoreboard({
   trainees,
@@ -85,26 +77,24 @@ export function MasterScoreboard({
       {/* ========================================================
        * 1. HEADER (CLEAN & MINIMALIST)
        * ======================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
-            <Trophy className="w-5 h-5" />
-          </div>
+          <Trophy className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
           <div>
-            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100 flex items-center gap-2">
               Community Standings
               <StatusPill color="amber" tone="translucent" className="text-[11px] font-medium">
                 Ranked by XP
               </StatusPill>
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-gray-500 dark:text-zinc-400">
               Live standings based purely on completed tasks, consistency streaks, and verified solves.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto font-mono text-xs">
-          <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">
+          <span className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-medium">
             {sortedTrainees.length} {sortedTrainees.length === 1 ? "Trainee" : "Trainees"}
           </span>
         </div>
@@ -142,7 +132,7 @@ export function MasterScoreboard({
       {/* ========================================================
        * 3. SIMPLE CONTROLS: SEARCH & GROUP FILTER
        * ======================================================== */}
-      <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+      <div className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           {/* Search bar */}
           <SearchInput
@@ -150,12 +140,12 @@ export function MasterScoreboard({
             onChange={setSearch}
             placeholder="Search by name or CF handle..."
             className="flex-1 max-w-sm"
-            inputClassName="rounded-lg border-slate-200 bg-slate-50/50 py-2 font-mono text-slate-800 placeholder:text-slate-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            inputClassName="rounded-lg border-gray-200 bg-gray-50/50 py-2 font-mono text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
           {/* Group filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500 font-medium">Group:</span>
+            <span className="text-xs text-gray-500 font-medium">Group:</span>
             <Select value={groupFilter} onValueChange={setGroupFilter}>
               <SelectTrigger className="w-48 text-xs font-medium">
                 <SelectValue />
@@ -176,7 +166,7 @@ export function MasterScoreboard({
       {/* ========================================================
        * 4. CLEAN SCOREBOARD TABLE (ONLY: #, TRAINEE, GROUP, XP)
        * ======================================================== */}
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         <Table className="text-left border-collapse">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -190,7 +180,7 @@ export function MasterScoreboard({
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="divide-slate-100 dark:divide-slate-800/80">
+          <TableBody className="divide-gray-100 dark:divide-zinc-800/80">
             {sortedTrainees.map((trainee, idx) => {
               const rank = idx + 1;
 
@@ -198,7 +188,7 @@ export function MasterScoreboard({
                 <TableRow
                   key={trainee.id}
                   className={cn(
-                    "hover:bg-slate-50/70 dark:hover:bg-slate-800/40",
+                    "hover:bg-gray-50/70 dark:hover:bg-zinc-800/40",
                     rank <= 3 && "bg-amber-50/20 dark:bg-amber-950/10"
                   )}
                 >
@@ -208,25 +198,25 @@ export function MasterScoreboard({
                       <RankMedal
                         rank={rank}
                         className={cn(
-                          rank === 2 && "dark:bg-slate-700 dark:text-slate-100",
+                          rank === 2 && "dark:bg-zinc-700 dark:text-zinc-100",
                           rank === 3 && "bg-amber-800 text-white"
                         )}
                       />
                     ) : (
-                      <span className="text-slate-500 dark:text-slate-400">{rank}</span>
+                      <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
                     )}
                   </TableCell>
 
                   {/* Trainee: Name & Handle */}
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8 shrink-0 border border-slate-300 dark:border-slate-700">
-                        <AvatarFallback className="bg-slate-200 font-mono text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      <Avatar className="h-8 w-8 shrink-0 border border-gray-300 dark:border-zinc-700">
+                        <AvatarFallback className="bg-gray-200 font-mono text-xs font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
                           {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-slate-900 dark:text-slate-100 truncate">
+                        <div className="font-bold text-xs text-gray-900 dark:text-zinc-100 truncate">
                           {trainee.name}
                         </div>
                         <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
@@ -239,8 +229,8 @@ export function MasterScoreboard({
                   {/* Group */}
                   <TableCell className="px-4 py-3">
                     <StatusPill
-                      color="slate"
-                      className="border-slate-200 px-2.5 font-sans text-[11px] font-medium dark:border-slate-700 dark:bg-slate-800"
+                      color="neutral"
+                      className="border-gray-200 px-2.5 font-sans text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-800"
                     >
                       {trainee.group}
                     </StatusPill>
@@ -249,7 +239,7 @@ export function MasterScoreboard({
                   {/* Total XP */}
                   <TableCell className="px-4 py-3 text-right font-mono">
                     <div className="inline-flex items-center gap-1.5 font-extrabold text-sm text-amber-600 dark:text-amber-400">
-                      <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                      <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
                       <span>{trainee.totalXp.toLocaleString()} XP</span>
                     </div>
                   </TableCell>
@@ -258,7 +248,7 @@ export function MasterScoreboard({
             })}
 
             {sortedTrainees.length === 0 && (
-              <TableEmptyRow colSpan={4} className="py-10 text-slate-400">
+              <TableEmptyRow colSpan={4} className="py-10 text-gray-400">
                 No trainees found matching your filter.
               </TableEmptyRow>
             )}

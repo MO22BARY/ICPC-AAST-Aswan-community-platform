@@ -70,7 +70,6 @@ export async function POST(request: NextRequest) {
 
   // Invalidate server cache so admin and trainee views immediately reflect the new group
   revalidatePath("/", "layout");
-  revalidatePath("/admin/squads");
   revalidatePath("/admin");
   revalidatePath("/trainee");
   revalidatePath("/scoreboard");

@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminDailyPuzzleManager.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   MasterDailyPuzzle,
@@ -32,9 +32,13 @@ export function AdminDailyPuzzleManager() {
   const router = useRouter();
   const { puzzle, isRealtimeSyncing, savePuzzle } = useRealtimeDailyPuzzle();
   const [isEditing, setIsEditing] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
-  // Edit form state
+  const showFeedback = (text: string, ok = true) => {
+    setFeedback({ text, ok });
+    if (ok) setTimeout(() => setFeedback(null), 4000);
+  };
+
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<MasterDailyPuzzle["category"]>("BUG_HUNT");
   const [question, setQuestion] = useState("");
@@ -57,17 +61,10 @@ export function AdminDailyPuzzleManager() {
     }
   }, [puzzle, isEditing]);
 
+  // With a puzzle saved the effect above already holds the form values, so
+  // opening the editor only has to seed the blank-new-puzzle case.
   const handleOpenEdit = () => {
-    if (puzzle) {
-      setTitle(puzzle.title);
-      setCategory(puzzle.category);
-      setQuestion(puzzle.question);
-      setCodeSnippet(puzzle.codeSnippet || "");
-      setOptions([...puzzle.options]);
-      setCorrectAnswer(puzzle.correctAnswer);
-      setExplanation(puzzle.explanation);
-      setXpReward(puzzle.xpReward || 15);
-    } else {
+    if (!puzzle) {
       setTitle("");
       setCategory("BUG_HUNT");
       setQuestion("");
@@ -80,16 +77,16 @@ export function AdminDailyPuzzleManager() {
     setIsEditing(true);
   };
 
-  const handleSavePuzzle = async (e: React.FormEvent) => {
+  const handleSavePuzzle = async (e: FormEvent) => {
     e.preventDefault();
     setFeedback(null);
     const cleanedOptions = options.map((option) => option.trim()).filter(Boolean);
     if (!title.trim() || !question.trim() || cleanedOptions.length < 2) {
-      setFeedback("Add a title, question, and at least two answer options.");
+      showFeedback("Add a title, question, and at least two answer options.", false);
       return;
     }
     if (!correctAnswer.trim() || !cleanedOptions.includes(correctAnswer.trim())) {
-      setFeedback("Select one of the answer options as the correct answer.");
+      showFeedback("Select one of the answer options as the correct answer.", false);
       return;
     }
 
@@ -108,10 +105,9 @@ export function AdminDailyPuzzleManager() {
       await savePuzzle(updatedPuzzle);
       router.refresh();
       setIsEditing(false);
-      setFeedback("Today's puzzle was saved. Trainees will see the updated challenge now.");
-      setTimeout(() => setFeedback(null), 4000);
+      showFeedback("Today's puzzle saved. Trainees see the new challenge now.");
     } catch (error) {
-      setFeedback(error instanceof Error ? error.message : "Failed to save today's puzzle.");
+      showFeedback(error instanceof Error ? error.message : "Failed to save today's puzzle.", false);
     }
   };
 
@@ -127,17 +123,16 @@ export function AdminDailyPuzzleManager() {
 
   return (
     <div className="space-y-4 font-sans text-xs">
-      {/* Top Header */}
       <SectionHeader
         className="flex-col items-start gap-2 border-b border-gray-200 pb-3 sm:flex-row sm:items-center dark:border-zinc-800"
         title={
           <span className="flex flex-col gap-1">
             <span className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-amber-500" />
-              Daily Puzzle Management (لغز اليوم)
+              Daily Puzzle (لغز اليوم)
             </span>
             <span className="text-[11px] font-normal text-gray-500">
-              Configure today&apos;s daily challenge. Trainees can play and submit answers to earn +15 XP; admins configure and test it here.
+              Set the challenge trainees answer today to earn XP.
             </span>
           </span>
         }
@@ -148,19 +143,21 @@ export function AdminDailyPuzzleManager() {
               {puzzle ? "Edit Today's Puzzle" : "Publish Today's Puzzle"}
             </Button>
           ) : (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsEditing(false)}
-              className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
-            >
+            <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
               Cancel
             </Button>
           )
         }
       />
 
-      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
+      {feedback && (
+        <AlertBanner
+          variant={feedback.ok ? "success" : "error"}
+          onDismiss={() => setFeedback(null)}
+        >
+          {feedback.text}
+        </AlertBanner>
+      )}
 
       {!puzzle &&
         (isRealtimeSyncing ? (
@@ -175,7 +172,6 @@ export function AdminDailyPuzzleManager() {
           />
         ))}
 
-      {/* Edit Form */}
       {isEditing ? (
         <EditorPanel
           title="Edit Today's Challenge Parameters"
@@ -239,7 +235,6 @@ export function AdminDailyPuzzleManager() {
               />
             </FormField>
 
-            {/* Multiple choice options */}
             <FormField
               label="Options (A, B, C, D):"
               labelClassName="font-bold"
@@ -263,13 +258,20 @@ export function AdminDailyPuzzleManager() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setCorrectAnswer(opt)}
-                    className={`h-auto hover:bg-transparent px-2 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${
+                    className={`h-auto rounded px-2 py-1 text-[10px] font-bold transition-colors ${
                       correctAnswer === opt
-                        ? "bg-emerald-600 text-white"
-                        : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-400 hover:bg-emerald-50"
+                        ? "bg-emerald-600 text-white hover:bg-emerald-600 hover:text-white"
+                        : "bg-gray-100 text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-zinc-800 dark:text-gray-400 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
                     }`}
                   >
-                    {correctAnswer === opt ? "✓ Correct Answer" : "Set Correct"}
+                    {correctAnswer === opt ? (
+                      <>
+                        <Check className="h-3 w-3" />
+                        <span>Correct</span>
+                      </>
+                    ) : (
+                      <span>Set Correct</span>
+                    )}
                   </Button>
                 </div>
               ))}
@@ -306,78 +308,71 @@ export function AdminDailyPuzzleManager() {
           </Form>
         </EditorPanel>
       ) : (
-        /* Preview Card */
-        puzzle ? <div className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs overflow-hidden space-y-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-gray-100 dark:border-zinc-800">
-            <div className="flex items-center gap-2">
-              <StatusPill color="blue">{puzzle.category}</StatusPill>
-              <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                {puzzle.title}
-              </h3>
+        puzzle && (
+          <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <StatusPill color="sky">{puzzle.category}</StatusPill>
+                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                  {puzzle.title}
+                </h3>
+              </div>
+
+              <StatusPill color="emerald">+{puzzle.xpReward} XP</StatusPill>
             </div>
 
-            <div className="flex items-center gap-2">
-              <StatusPill color="emerald" className="text-[11px] font-extrabold">
-                +{puzzle.xpReward} XP Reward
-              </StatusPill>
-              <span className="text-[11px] font-mono text-gray-500">
-                Target: Trainees only
+            <p className="text-xs leading-relaxed text-gray-800 dark:text-gray-200">
+              {puzzle.question}
+            </p>
+
+            {puzzle.codeSnippet && (
+              <pre className="overflow-x-auto rounded border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-gray-100">
+                {puzzle.codeSnippet}
+              </pre>
+            )}
+
+            <div className="space-y-1.5">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                Options &amp; answer key
               </span>
-            </div>
-          </div>
+              {puzzle.options.map((opt, idx) => {
+                const isCorrect = opt === puzzle.correctAnswer;
+                return (
+                  <div
+                    key={idx}
+                    className={`flex items-center justify-between gap-2 rounded border p-2.5 text-xs ${
+                      isCorrect
+                        ? "border-emerald-300 bg-emerald-50/70 font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                        : "border-gray-200 bg-gray-50/40 text-gray-700 dark:border-zinc-800 dark:bg-zinc-800/30 dark:text-gray-300"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-bold text-gray-400">
+                        {String.fromCharCode(65 + idx)}.
+                      </span>
+                      <span>{opt}</span>
+                    </div>
 
-          <p className="text-gray-800 dark:text-gray-200 text-xs leading-relaxed">
-            {puzzle.question}
-          </p>
-
-          {puzzle.codeSnippet && (
-            <div className="p-3 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50 dark:bg-zinc-950 font-mono text-xs overflow-x-auto text-gray-900 dark:text-gray-100">
-              <pre className="whitespace-pre">{puzzle.codeSnippet}</pre>
-            </div>
-          )}
-
-          {/* Options with Answer Highlight */}
-          <div className="space-y-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-              Options &amp; Answer Key:
-            </span>
-            {puzzle.options.map((opt, idx) => {
-              const isCorrect = opt === puzzle.correctAnswer;
-              return (
-                <div
-                  key={idx}
-                  className={`p-2.5 rounded border text-xs flex items-center justify-between gap-2 ${
-                    isCorrect
-                      ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-300 font-semibold"
-                      : "bg-gray-50/40 dark:bg-zinc-800/30 border-gray-200 dark:border-zinc-800 text-gray-700 dark:text-gray-300"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-gray-400">
-                      {String.fromCharCode(65 + idx)}.
-                    </span>
-                    <span>{opt}</span>
+                    {isCorrect && (
+                      <StatusPill
+                        tone="solid"
+                        color="emerald"
+                        icon={<Check className="h-3 w-3" />}
+                        className="shrink-0"
+                      >
+                        <span>Correct</span>
+                      </StatusPill>
+                    )}
                   </div>
+                );
+              })}
+            </div>
 
-                  {isCorrect && (
-                    <StatusPill
-                      tone="solid"
-                      color="emerald"
-                      icon={<Check className="h-3 w-3 stroke-[3]" />}
-                      className="shrink-0"
-                    >
-                      <span>Correct Answer</span>
-                    </StatusPill>
-                  )}
-                </div>
-              );
-            })}
+            <AlertBanner variant="info">
+              <strong>Explanation:</strong> {puzzle.explanation}
+            </AlertBanner>
           </div>
-
-          <div className="p-3 rounded-md bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 text-xs text-blue-900 dark:text-sky-300">
-            <strong>Explanation:</strong> {puzzle.explanation}
-          </div>
-        </div> : null
+        )
       )}
     </div>
   );

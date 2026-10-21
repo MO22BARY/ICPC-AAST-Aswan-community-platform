@@ -30,10 +30,10 @@ export function CodeforcesBarsLogo({
   return (
     <Link
       href="/"
-      className="inline-flex items-center gap-3 sm:gap-3.5 group select-none transition-transform hover:-translate-y-0.5 duration-200"
+      className="inline-flex items-center gap-3 sm:gap-3.5 select-none"
     >
       {/* Official Community Logo (221.png Emblem) */}
-      <div className="relative shrink-0 rounded-lg overflow-hidden border border-amber-500/40 shadow-xs transition-transform group-hover:scale-105 flex items-center justify-center bg-black">
+      <div className="relative shrink-0 rounded-lg overflow-hidden border border-amber-500/40 flex items-center justify-center bg-black">
         <AswanEmblem size={emblemDimension} />
       </div>
 
@@ -41,7 +41,7 @@ export function CodeforcesBarsLogo({
       <div className="flex flex-col justify-center leading-none">
         <div className="flex items-center">
           <span
-            className={`font-mono font-black tracking-tight text-[#0038e0] dark:text-[#38bdf8] uppercase ${titleClasses}`}
+            className={`font-mono font-black tracking-tight text-sky-700 dark:text-sky-400 uppercase ${titleClasses}`}
           >
             ICPC AAST ASWAN COMMUNITY
           </span>
@@ -49,7 +49,7 @@ export function CodeforcesBarsLogo({
 
         {showSubtitle && (
           <span
-            className={`font-mono font-bold text-[#dc2626] dark:text-[#f87171] mt-1 tracking-tight ${subtitleClasses}`}
+            className={`font-mono font-bold text-red-600 dark:text-red-400 mt-1 tracking-tight ${subtitleClasses}`}
           >
             Don&apos;t stop trying. Sometimes you will reach.
           </span>

@@ -63,8 +63,8 @@ export function DailyPuzzleCard({
   if (!puzzle) {
     if (isRealtimeSyncing) {
       return (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-5 text-sm text-muted-foreground">
-          {"Loading today&apos;s puzzle..."}
+        <div className="rounded-xl border border-gray-200 dark:border-zinc-800 p-5 text-sm text-muted-foreground">
+          {"Loading today's puzzle..."}
         </div>
       );
     }
@@ -72,7 +72,7 @@ export function DailyPuzzleCard({
       <EmptyState
         icon={Sparkles}
         title="No daily puzzle has been published yet."
-        className="rounded-xl border border-slate-200 dark:border-slate-800 text-sm"
+        className="rounded-xl border border-gray-200 dark:border-zinc-800 text-sm"
       />
     );
   }
@@ -80,11 +80,6 @@ export function DailyPuzzleCard({
   const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
 
   const handleSubmitAnswer = async () => {
-    if (isAdmin) {
-      alert("Only trainees can play and submit answers to earn XP. Admins configure puzzles in Community Settings.");
-      return;
-    }
-
     if (!selectedOption || isSubmitting) return;
 
     setIsSubmitting(true);
@@ -114,17 +109,10 @@ export function DailyPuzzleCard({
         setApiFeedback(data.error || "Incorrect option. Check the explanation and try again!");
       }
     } catch {
-      // Local fallback
-      if (selectedOption === puzzle.correctAnswer) {
-        setFeedback("correct");
-        setApiFeedback(`Correct answer! +${puzzle.xpReward} XP awarded!`);
-        if (!isAlreadySolved) {
-          onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
-        }
-      } else {
-        setFeedback("incorrect");
-        setApiFeedback("Incorrect option. Try another choice!");
-      }
+      // The POST failed: grade only as incorrect. The answer key is not shipped
+      // to trainees, so we can never locally confirm a correct answer here.
+      setFeedback("incorrect");
+      setApiFeedback("Couldn't verify your answer. Check your connection and try again!");
     } finally {
       setIsSubmitting(false);
     }
@@ -132,9 +120,9 @@ export function DailyPuzzleCard({
 
   const categoryPills: Record<string, { label: string; color: PillColor }> = {
     BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "red" },
-    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "blue" },
+    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "sky" },
     CODE_TRACING: { label: "Code Tracing (تتبع المخرجات)", color: "amber" },
-    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "purple" },
+    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "teal" },
   };
 
   return (
@@ -143,29 +131,28 @@ export function DailyPuzzleCard({
       {isAdmin && (
         <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+            <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <div>
               <span className="font-bold">Admin Preview Mode:</span> Only trainees can play and submit answers to earn XP.
               You can configure and edit today&apos;s puzzle in Community Settings.
             </div>
           </div>
 
-          <Link
-            href="/admin?tab=puzzle"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shrink-0 transition-colors shadow-2xs"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>Manage in Community Settings ↗</span>
-          </Link>
+          <Button asChild size="sm" variant="outline" className="shrink-0 gap-1.5 text-xs font-bold">
+            <Link href="/admin?tab=puzzle">
+              <Settings className="w-3.5 h-3.5" />
+              <span>Manage in Community Settings</span>
+            </Link>
+          </Button>
         </div>
       )}
 
       {/* Main Puzzle Card: ONLY PUZZLE FOR TODAY */}
-      <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+      <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
         {/* Title Bar */}
-        <div className="bg-[#f0f0f0] dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-amber-500" />
+            <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400" />
             <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
               لغز اليوم — Today&apos;s Daily Challenge
             </h3>
@@ -174,12 +161,12 @@ export function DailyPuzzleCard({
           <div className="flex items-center gap-3 text-xs font-mono">
             {/* Countdown to UTC+3 midnight */}
             <div className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
-              <Clock className="w-3.5 h-3.5 text-blue-600" />
+              <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Resets in (UTC+3):</span>
               <strong className="text-gray-800 dark:text-gray-200">{utc3TimeRemaining}</strong>
             </div>
 
-            <StatusPill tone="translucent" color="green" className="rounded px-2 py-0.5 text-xs font-extrabold">
+            <StatusPill tone="translucent" color="emerald" className="rounded px-2 py-0.5 text-xs font-extrabold">
               +{puzzle.xpReward} XP
             </StatusPill>
           </div>
@@ -191,7 +178,7 @@ export function DailyPuzzleCard({
           <div className="flex items-center gap-2">
             <StatusPill
               tone="translucent"
-              color={categoryPills[puzzle.category]?.color || "blue"}
+              color={categoryPills[puzzle.category]?.color || "sky"}
               className="rounded px-2 py-0.5"
             >
               {categoryPills[puzzle.category]?.label || puzzle.category}
@@ -223,12 +210,12 @@ export function DailyPuzzleCard({
               const isCorrectOpt = opt === (reveal.correctAnswer ?? puzzle.correctAnswer);
               const showResult = feedback !== "none" || (isAdmin && isCorrectOpt);
 
-              let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-blue-500";
+              let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-sky-500";
               if (isSelected) {
-                optClass = "border-blue-600 bg-blue-50/50 dark:bg-blue-950/40 text-blue-900 dark:text-sky-300 font-semibold";
+                optClass = "border-sky-600 bg-sky-50/50 dark:bg-sky-950/40 text-sky-900 dark:text-sky-300 font-semibold";
               }
               if (showResult && isCorrectOpt) {
-                optClass = "border-green-600 bg-green-50/60 dark:bg-green-950/40 text-green-900 dark:text-green-300 font-semibold";
+                optClass = "border-emerald-600 bg-emerald-50/60 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-300 font-semibold";
               }
               if (showResult && isSelected && !isCorrectOpt) {
                 optClass = "border-red-600 bg-red-50/60 dark:bg-red-950/40 text-red-900 dark:text-red-300";
@@ -236,7 +223,7 @@ export function DailyPuzzleCard({
 
               return (
                 <div
-                  key={idx}
+                  key={opt}
                   onClick={() => {
                     if (!isAdmin && feedback === "none" && !isAlreadySolved) {
                       setSelectedOption(opt);
@@ -251,7 +238,7 @@ export function DailyPuzzleCard({
                   </span>
                   <span className="flex-1 leading-normal">{opt}</span>
                   {isAdmin && isCorrectOpt && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-green-600 text-white shrink-0">
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-600 text-white shrink-0">
                       Correct Key
                     </span>
                   )}
@@ -291,7 +278,7 @@ export function DailyPuzzleCard({
           {isAlreadySolved && feedback === "none" && (
             <div className="p-3 bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700 rounded text-xs text-gray-700 dark:text-gray-300 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Check className="w-4 h-4 text-green-600 stroke-[3]" />
+                <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
                 <span>You have already solved today&apos;s puzzle and claimed your XP.</span>
               </div>
               <span className="font-mono text-gray-500 text-[11px]">Solved</span>
@@ -300,7 +287,7 @@ export function DailyPuzzleCard({
 
           {/* Explanation in Admin Preview */}
           {isAdmin && (
-            <div className="p-3 bg-blue-50/60 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded text-xs text-blue-900 dark:text-sky-300">
+            <div className="p-3 bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 rounded text-xs text-sky-900 dark:text-sky-300">
               <strong>Admin Note / Explanation:</strong> {puzzle.explanation}
             </div>
           )}
@@ -314,22 +301,21 @@ export function DailyPuzzleCard({
             </span>
 
             {isAdmin ? (
-              <Link
-                href="/admin?tab=puzzle"
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded font-bold text-xs transition-colors cursor-pointer flex items-center gap-1.5 shadow-xs"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Edit in Community Settings »</span>
-              </Link>
+              <Button asChild variant="outline" className="gap-1.5 rounded px-4 py-2 text-xs font-bold">
+                <Link href="/admin?tab=puzzle">
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Edit in Community Settings</span>
+                </Link>
+              </Button>
             ) : (
               <Button
                 onClick={handleSubmitAnswer}
                 disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
                 variant="primaryBlue"
-                className="rounded px-5 py-2 font-bold text-xs shadow-xs cursor-pointer"
+                className="rounded px-5 py-2 font-bold text-xs cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5 fill-current" />
-                <span>{isSubmitting ? "Verifying..." : "Submit Answer »"}</span>
+                <span>{isSubmitting ? "Verifying..." : "Submit Answer"}</span>
               </Button>
             )}
           </div>

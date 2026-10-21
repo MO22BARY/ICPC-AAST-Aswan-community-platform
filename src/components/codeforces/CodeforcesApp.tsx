@@ -3,7 +3,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
 import { CodeforcesSidebar } from "./CodeforcesSidebar";
@@ -11,28 +11,41 @@ import { CodeforcesMainStream } from "./CodeforcesMainStream";
 import { CfPage } from "@/components/layout/cf-page";
 import { CfTwoColumn } from "@/components/layout/cf-two-column";
 
+// Tabs that live on their own route rather than as in-page feeds.
+const ROUTE_TABS: Partial<Record<NavTab, string>> = {
+  COMMUNITY_SETTINGS: "/admin",
+  MY_DASHBOARD: "/trainee",
+  SETTINGS: "/settings",
+  ATTENDANCE: "/admin/attendance",
+};
+
 export function CodeforcesApp() {
   const { data: session } = useSession();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavTab>("HOME");
-  const [searchQuery, setSearchQuery] = useState("");
 
-  // Support ?tab=scoreboard, ?tab=attendance, etc. in URL
+  // Support ?tab=scoreboard, ?tab=attendance, etc. in URL. Anything
+  // unrecognised or unavailable for this user falls back to HOME.
   useEffect(() => {
-    const tabParam = searchParams.get("tab")?.toUpperCase();
-    if (tabParam === "SCOREBOARD") {
-      setActiveTab("SCOREBOARD");
-    } else if (tabParam === "HOME") {
+    const tabParam = searchParams.get("tab")?.toUpperCase() as NavTab | undefined;
+    if (!tabParam) {
       setActiveTab("HOME");
+      return;
+    }
+    if (tabParam === "SCOREBOARD" || tabParam === "HOME") {
+      setActiveTab(tabParam);
     } else if (tabParam === "ATTENDANCE") {
-      // Attendance is a staff tab (admin or operations)
       setActiveTab(canTakeAttendance(session?.user?.role) ? "ATTENDANCE" : "HOME");
-    } else if (session?.user && tabParam === "DAILY_PUZZLE") {
+    } else if (tabParam === "DAILY_PUZZLE" && session?.user) {
       setActiveTab("DAILY_PUZZLE");
+    } else {
+      setActiveTab("HOME");
     }
   }, [searchParams, session]);
 
-  // If unauthenticated or trainee lands on forbidden tab, revert to HOME
+  // If unauthenticated or trainee lands on a forbidden in-page tab, revert to HOME.
   useEffect(() => {
     if (activeTab === "ATTENDANCE" && !canTakeAttendance(session?.user?.role)) {
       setActiveTab("HOME");
@@ -43,49 +56,34 @@ export function CodeforcesApp() {
   }, [session, activeTab]);
 
   const handleTabChange = (tab: NavTab) => {
-    if (tab === "COMMUNITY_SETTINGS") {
-      window.location.href = "/admin";
-      return;
-    }
-    if (tab === "MY_DASHBOARD") {
-      window.location.href = "/trainee";
-      return;
-    }
-    if (tab === "SETTINGS") {
-      window.location.href = "/settings";
-      return;
-    }
-    if (tab === "ATTENDANCE") {
-      if (canTakeAttendance(session?.user?.role)) {
-        window.location.href = "/admin/attendance";
+    const route = ROUTE_TABS[tab];
+    if (route) {
+      // Attendance is staff-only; unauthenticated users are sent to login.
+      if (tab === "ATTENDANCE" && !canTakeAttendance(session?.user?.role)) return;
+      if (!session?.user && tab !== "SCOREBOARD" && tab !== "HOME") {
+        router.push("/login");
+        return;
       }
+      router.push(route);
       return;
     }
+
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {
-      // Unauthenticated users can only see HOME and SCOREBOARD
-      window.location.href = "/login";
+      router.push("/login");
       return;
     }
+
     setActiveTab(tab);
-    const targetUrl = tab === "HOME" ? "/" : `/?tab=${tab.toLowerCase()}`;
-    window.history.pushState(null, "", targetUrl);
+    const targetUrl = tab === "HOME" ? pathname : `${pathname}?tab=${tab.toLowerCase()}`;
+    router.replace(targetUrl);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
-    <CfPage
-      activeTab={activeTab}
-      onTabChange={handleTabChange}
-      searchQuery={searchQuery}
-      onSearchChange={setSearchQuery}
-    >
+    <CfPage activeTab={activeTab} onTabChange={handleTabChange}>
       <CfTwoColumn
         main={
-          <CodeforcesMainStream
-            activeTab={activeTab}
-            onTabChange={handleTabChange}
-            searchQuery={searchQuery}
-          />
+          <CodeforcesMainStream activeTab={activeTab} onTabChange={handleTabChange} />
         }
         sidebar={<CodeforcesSidebar onNavigateTab={handleTabChange} />}
       />

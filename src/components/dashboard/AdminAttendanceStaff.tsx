@@ -61,27 +61,27 @@ export function AdminAttendanceStaff({
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <SectionHeader
-        icon={ShieldCheck}
-        title="Attendance staff"
-        subtitle="Operations accounts take attendance only — everything else stays with admins."
-      />
+    <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <SectionHeader icon={ShieldCheck} title="Attendance staff" />
 
-      {error && <AlertBanner variant="error" onDismiss={() => setError(null)}>{error}</AlertBanner>}
+      {error && (
+        <AlertBanner variant="error" onDismiss={() => setError(null)}>
+          {error}
+        </AlertBanner>
+      )}
 
-      <div className="divide-y divide-slate-100 dark:divide-slate-800">
+      <div className="divide-y divide-gray-100 dark:divide-zinc-800">
         {staff.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-3 py-2">
-            <span className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+            <span className="truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
               {member.name}
               {member.id === currentUserId && (
-                <span className="ml-1 text-[10px] font-normal text-slate-400">(you)</span>
+                <span className="ml-1 text-[10px] font-normal text-gray-400">(you)</span>
               )}
             </span>
             <div className="flex items-center gap-2">
               {pendingId === member.id && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-500" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600 dark:text-sky-400" />
               )}
               <Select
                 value={member.role}
@@ -109,8 +109,8 @@ export function AdminAttendanceStaff({
       </div>
 
       {trainees.length > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800">
+          <span className="text-[11px] text-gray-500 dark:text-zinc-400">
             Give a trainee attendance access
           </span>
           <Select

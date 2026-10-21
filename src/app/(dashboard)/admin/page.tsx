@@ -93,15 +93,12 @@ export default async function AdminCommunitySettingsPage() {
 
   return (
     <div className="space-y-6 font-sans">
-      <div className="flex flex-col gap-5 border-b border-slate-200 pb-5 dark:border-slate-800 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-5 border-b border-gray-200 pb-5 dark:border-zinc-800 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-sky-600 dark:text-sky-400">
-            Admin workspace
-          </p>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
             Community settings
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             Manage the essentials your community sees every day.
           </p>
         </div>
@@ -111,31 +108,31 @@ export default async function AdminCommunitySettingsPage() {
 
           <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+              <Globe className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Feed</span>
             </Link>
           </Button>
 
           <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/admin/attendance" className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Admin Attendance</span>
             </Link>
           </Button>
 
           <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-amber-500" />
+              <Trophy className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>Scoreboard</span>
             </Link>
           </Button>
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
-        <StatCard variant="glass" accent="sky" icon={Users} label="Trainees" value={totalTrainees} className="p-3" />
-        <StatCard variant="glass" accent="teal" icon={Layers} label="Groups" value={totalGroups} className="p-3" />
-        <StatCard variant="glass" accent="amber" icon={FileText} label="Sheets" value={totalSheets} className="p-3" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard accent="sky" icon={Users} label="Trainees" value={totalTrainees} className="p-3" />
+        <StatCard accent="teal" icon={Layers} label="Groups" value={totalGroups} className="p-3" />
+        <StatCard accent="amber" icon={FileText} label="Sheets" value={totalSheets} className="p-3" />
       </div>
 
       <AdminDashboardTabs

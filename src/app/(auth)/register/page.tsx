@@ -107,7 +107,7 @@ export default function RegisterPage() {
                   id="agreed"
                   label="I agree to the ICPC AAST Aswan community rules, Codeforces terms of service, and anti-impersonation honor code."
                   wrapperClassName="gap-2 items-start sm:col-span-2 sm:col-start-2"
-                  controlClassName="mt-0.5 rounded border-gray-300 text-blue-600 focus:ring-0"
+                  controlClassName="mt-0.5 rounded border-gray-300 text-sky-600 focus:ring-0"
                   labelClassName="text-[11px] leading-tight text-gray-600 dark:text-gray-400"
                   {...register("agreed")}
                 />
@@ -131,9 +131,9 @@ export default function RegisterPage() {
 
                   <Link
                     href="/login"
-                    className="text-[11px] text-blue-600 hover:underline dark:text-sky-400"
+                    className="text-[11px] text-sky-600 hover:underline dark:text-sky-400"
                   >
-                    Already have an account? Enter »
+                    Already have an account? Enter
                   </Link>
                 </div>
               </div>
@@ -143,7 +143,7 @@ export default function RegisterPage() {
 
         <aside className="w-full shrink-0 space-y-4 lg:w-72">
           <Roundbox
-            title="→ Pay attention"
+            title="Pay attention"
             bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
             <p>Choose a unique username and strong password to create your account.</p>
@@ -162,7 +162,7 @@ export default function RegisterPage() {
               size="sm"
               className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700"
             >
-              <Link href="/login">Login to ICPC Community »</Link>
+              <Link href="/login">Login to ICPC Community</Link>
             </Button>
           </Roundbox>
         </aside>

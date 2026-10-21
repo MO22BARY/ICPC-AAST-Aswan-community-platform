@@ -2,7 +2,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
@@ -33,23 +32,28 @@ export function ChangePasswordForm() {
     }
 
     setLoading(true);
-    const res = await fetch("/api/users/me/password", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ currentPassword, newPassword }),
-    });
-    const data = await res.json();
-    setLoading(false);
+    try {
+      const res = await fetch("/api/users/me/password", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
 
-    if (!res.ok) {
-      setError(data.error?.formErrors?.[0] ?? data.error ?? "Failed to change password.");
-      return;
+      if (!res.ok) {
+        setError(data.error?.formErrors?.[0] ?? data.error ?? "Failed to change password.");
+        return;
+      }
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setSuccess("Password changed successfully.");
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-    setSuccess("Password changed successfully.");
   }
 
   return (
@@ -83,18 +87,10 @@ export function ChangePasswordForm() {
           onChange={(e) => setConfirmPassword(e.target.value)}
         />
       </FormField>
-      <AnimatePresence>
-        {(error || success) && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-          >
-            <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <Button type="submit" disabled={loading}>
+      {(error || success) && (
+        <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
+      )}
+      <Button type="submit" variant="primaryBlue" disabled={loading}>
         <KeyRound className="mr-2 h-4 w-4" />
         {loading ? "Changing..." : "Change password"}
       </Button>

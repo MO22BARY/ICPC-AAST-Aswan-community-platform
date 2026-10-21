@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminAnnouncementsManager.tsx
 "use client";
 
-import React, { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CommunityAnnouncement, useRealtimeAnnouncements } from "@/lib/announcements-store";
 import {
@@ -10,7 +10,6 @@ import {
   Pin,
   Trash2,
   Edit2,
-  Radio,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,12 +26,11 @@ import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export function AdminAnnouncementsManager() {
   const router = useRouter();
-  const { announcements, isSyncing } = useRealtimeAnnouncements();
+  const { announcements } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
-  // Form fields
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<CommunityAnnouncement["category"]>("ANNOUNCEMENT");
   const [author, setAuthor] = useState("");
@@ -41,11 +39,22 @@ export function AdminAnnouncementsManager() {
   const [actionLabel, setActionLabel] = useState("");
   const [actionTab, setActionTab] = useState("");
 
-  const getApiError = (data: any) => {
-    if (typeof data?.error === "string") return data.error;
-    const formErrors = data?.error?.formErrors;
-    if (Array.isArray(formErrors) && formErrors.length > 0) return formErrors.join(" ");
-    const fieldErrors = data?.error?.fieldErrors;
+  const showFeedback = (text: string, ok = true) => {
+    setFeedback({ text, ok });
+    if (ok) setTimeout(() => setFeedback(null), 3000);
+  };
+
+  // Zod flatten() shape from /api/announcements: { formErrors, fieldErrors }.
+  const getApiError = (data: unknown) => {
+    const error = (data as { error?: unknown })?.error as
+      | { formErrors?: string[]; fieldErrors?: Record<string, string[]> }
+      | string
+      | undefined;
+    if (typeof error === "string") return error;
+    if (Array.isArray(error?.formErrors) && error.formErrors.length > 0) {
+      return error.formErrors.join(" ");
+    }
+    const fieldErrors = error?.fieldErrors;
     if (fieldErrors && typeof fieldErrors === "object") {
       const labels: Record<string, string> = {
         title: "Title",
@@ -87,66 +96,46 @@ export function AdminAnnouncementsManager() {
     setIsCreating(true);
   };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim()) return;
 
-    if (editingId) {
-      const response = await fetch("/api/announcements", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: editingId,
-        title: title.trim(),
-        category,
-        author: author.trim() || undefined,
-        content: content.trim(),
-        isPinned,
-        actionLabel: actionLabel.trim() || undefined,
-        actionTab: actionTab.trim() || undefined,
-        }),
-      });
-      if (!response.ok) {
-        setFeedback(getApiError(await response.json().catch(() => ({}))));
-        return;
-      }
-      setFeedback("Announcement updated and live on Feed!");
-    } else {
-      const response = await fetch("/api/announcements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-        title: title.trim(),
-        category,
-        author: author.trim() || undefined,
-        content: content.trim(),
-        isPinned,
-        actionLabel: actionLabel.trim() || undefined,
-        actionTab: actionTab.trim() || undefined,
-        }),
-      });
-      if (!response.ok) {
-        setFeedback(getApiError(await response.json().catch(() => ({}))));
-        return;
-      }
-      setFeedback("Announcement published live to Feed!");
+    const fields = {
+      title: title.trim(),
+      category,
+      author: author.trim() || undefined,
+      content: content.trim(),
+      isPinned,
+      actionLabel: actionLabel.trim() || undefined,
+      actionTab: actionTab.trim() || undefined,
+    };
+
+    const response = await fetch("/api/announcements", {
+      method: editingId ? "PATCH" : "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(editingId ? { id: editingId, ...fields } : fields),
+    });
+
+    if (!response.ok) {
+      showFeedback(getApiError(await response.json().catch(() => ({}))), false);
+      return;
     }
 
     router.refresh();
     setIsCreating(false);
     setEditingId(null);
-    setTimeout(() => setFeedback(null), 3000);
+    showFeedback(editingId ? "Announcement updated." : "Announcement published to the feed.");
   };
 
   const handleDelete = async (id: string, annTitle: string) => {
     if (!confirm(`Delete announcement "${annTitle}"?`)) return;
     const response = await fetch(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     if (!response.ok) {
-      setFeedback("Announcement deletion failed. The database was not changed.");
+      showFeedback("Announcement deletion failed. The database was not changed.", false);
       return;
     }
     router.refresh();
-    setFeedback("Announcement removed.");
-    setTimeout(() => setFeedback(null), 2500);
+    showFeedback("Announcement removed.");
   };
 
   const handleTogglePin = async (ann: CommunityAnnouncement) => {
@@ -156,7 +145,7 @@ export function AdminAnnouncementsManager() {
       body: JSON.stringify({ id: ann.id, isPinned: !ann.isPinned }),
     });
     if (!response.ok) {
-      setFeedback("Announcement update failed. The database was not changed.");
+      showFeedback("Announcement update failed. The database was not changed.", false);
       return;
     }
     router.refresh();
@@ -166,19 +155,7 @@ export function AdminAnnouncementsManager() {
     <div className="space-y-3 font-sans">
       <SectionHeader
         icon={Megaphone}
-        title={
-          <>
-            Announcements ({announcements.length})
-            <StatusPill
-              color="emerald"
-              tone="tinted"
-              icon={<Radio className="h-2.5 w-2.5 animate-pulse" />}
-              className="dark:border-emerald-800"
-            >
-              Live DB Sync
-            </StatusPill>
-          </>
-        }
+        title={`Announcements (${announcements.length})`}
         actions={
           !isCreating && (
             <Button variant="primaryBlue" size="sm" onClick={handleStartCreate}>
@@ -189,7 +166,14 @@ export function AdminAnnouncementsManager() {
         }
       />
 
-      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
+      {feedback && (
+        <AlertBanner
+          variant={feedback.ok ? "success" : "error"}
+          onDismiss={() => setFeedback(null)}
+        >
+          {feedback.text}
+        </AlertBanner>
+      )}
 
       {isCreating && (
         <EditorPanel
@@ -240,9 +224,9 @@ export function AdminAnnouncementsManager() {
                   type="checkbox"
                   checked={isPinned}
                   onChange={(e) => setIsPinned(e.target.checked)}
-                  controlClassName="rounded text-blue-600 cursor-pointer"
+                  controlClassName="rounded text-sky-600 cursor-pointer"
                 />
-                <Pin className="w-3.5 h-3.5 text-amber-500" />
+                <Pin className="h-3.5 w-3.5 text-amber-500" />
                 <span>Pin at top of feed</span>
               </label>
 
@@ -260,73 +244,73 @@ export function AdminAnnouncementsManager() {
           <EmptyState
             icon={Megaphone}
             title="No announcements"
-            hint='Click "New Announcement" to post your first update!'
+            hint="Use New Announcement to post the first update."
             className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
           />
         ) : (
           announcements.map((ann) => (
             <div
               key={ann.id}
-              className={`p-3.5 rounded-lg border bg-white dark:bg-zinc-900 shadow-2xs transition-[color,background-color,border-color,box-shadow,transform] ${
+              className={`rounded-lg border bg-white p-3.5 transition-colors dark:bg-zinc-900 ${
                 ann.isPinned
-                  ? "border-amber-300 dark:border-amber-800/80 bg-amber-50/15 dark:bg-amber-950/10"
+                  ? "border-amber-300 bg-amber-50/15 dark:border-amber-800/80 dark:bg-amber-950/10"
                   : "border-gray-200 dark:border-zinc-800"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {ann.isPinned && (
-                    <StatusPill color="amber" className="px-1.5 py-0.5">
-                      <Pin className="h-2.5 w-2.5 text-amber-600" />
-                      PIN
+                    <StatusPill color="amber" icon={<Pin className="h-2.5 w-2.5" />}>
+                      Pinned
                     </StatusPill>
                   )}
-                  <StatusPill color="blue" className="px-1.5 py-0.5">
-                    {ann.category}
-                  </StatusPill>
-                  <h3 className="text-xs sm:text-sm font-bold text-gray-900 dark:text-gray-100 truncate">
+                  <StatusPill color="sky">{ann.category}</StatusPill>
+                  <h3 className="truncate text-xs font-bold text-gray-900 dark:text-gray-100 sm:text-sm">
                     {ann.title}
                   </h3>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex shrink-0 items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => handleTogglePin(ann)}
                     title={ann.isPinned ? "Unpin" : "Pin"}
+                    aria-label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
                     className={`h-7 w-7 hover:bg-gray-100 dark:hover:bg-zinc-800 ${
-                      ann.isPinned ? "text-amber-600" : "text-gray-400"
+                      ann.isPinned ? "text-amber-600 dark:text-amber-400" : "text-gray-400"
                     }`}
                   >
-                    <Pin className="w-3.5 h-3.5" />
+                    <Pin className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => handleStartEdit(ann)}
                     title="Edit"
-                    className="h-7 w-7 text-gray-500 hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-zinc-800"
+                    aria-label="Edit announcement"
+                    className="h-7 w-7 text-gray-500 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800 dark:hover:text-sky-400"
                   >
-                    <Edit2 className="w-3.5 h-3.5" />
+                    <Edit2 className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => handleDelete(ann.id, ann.title)}
                     title="Delete"
+                    aria-label="Delete announcement"
                     className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
-              <p className="mt-1.5 text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+              <p className="mt-1.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-400">
                 {ann.content}
               </p>
 
-              <div className="mt-2 text-[10px] text-gray-400 font-mono flex items-center justify-between">
+              <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-gray-400">
                 <span>By {ann.author}</span>
                 <span>{ann.date}</span>
               </div>

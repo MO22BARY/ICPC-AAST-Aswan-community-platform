@@ -9,6 +9,7 @@ import {
   Check,
   Zap,
   Loader2,
+  CalendarX,
 } from "lucide-react";
 import { getServerTimeDate } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
-import { TableEmptyRow } from "@/components/feedback/empty-state";
+import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee, type TraineeAttendanceStatus } from "@/types";
 
 interface InstructorAttendanceProps {
@@ -55,6 +56,10 @@ interface DisplayTrainee {
   group: string;
   email?: string;
 }
+
+// Filter key for trainees whose squad is missing or outside the created squads.
+// Not a real squad name, so it can never collide with one in the picker.
+const UNASSIGNED_GROUP_KEY = "__unassigned__";
 
 export function InstructorAttendance({
   sessions = [],
@@ -138,18 +143,18 @@ export function InstructorAttendance({
 
   // Dynamic available groups: strictly the real created squads
   const availableGroups = useMemo(() => {
-    const list: { name: string; count: number }[] = [];
+    const list: { key: string; name: string; count: number }[] = [];
     if (dbSquads.length > 0) {
       dbSquads.forEach((s) => {
         const count = activeTraineesList.filter((t) => t.group === s.name).length;
-        list.push({ name: s.name, count });
+        list.push({ key: s.name, name: s.name, count });
       });
       // Trainees with unassigned or other group
       const otherCount = activeTraineesList.filter(
         (t) => !dbSquads.some((s) => s.name === t.group)
       ).length;
       if (otherCount > 0) {
-        list.push({ name: "Other", count: otherCount });
+        list.push({ key: UNASSIGNED_GROUP_KEY, name: "Other", count: otherCount });
       }
     } else {
       // Derive distinct groups from active trainees
@@ -157,14 +162,14 @@ export function InstructorAttendance({
       activeTraineesList.forEach((t) => set.add(t.group));
       set.forEach((g) => {
         const count = activeTraineesList.filter((t) => t.group === g).length;
-        list.push({ name: g, count });
+        list.push({ key: g, name: g, count });
       });
     }
     return list;
   }, [dbSquads, activeTraineesList]);
 
   // 2. Filter & Search State
-  const [selectedGroupId, setSelectedGroupId] = useState<string>("all");
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>("all");
 
   // 3. Session info state (defaults to today in UTC+3)
   const todayUtc3Date = useMemo(() => {
@@ -215,19 +220,18 @@ export function InstructorAttendance({
   // 4. Trainee Status Map (traineeId -> { present, activeInSession })
   const [statusMap, setStatusMap] = useState<Record<string, TraineeAttendanceStatus>>({});
 
-  // Subscribe to live Firestore attendance document
+  // Subscribe to live Firestore attendance document. Assign unconditionally: an
+  // empty day must clear the previous day's ticks, not keep them on screen.
   useEffect(() => {
     const persisted = sessions[0]?.attendees ?? [];
-    if (persisted.length > 0) {
-      setStatusMap(
-        Object.fromEntries(
-          persisted.map((attendee) => [
-            attendee.traineeId,
-            { present: attendee.present, activeInSession: attendee.activeInSession },
-          ])
-        )
-      );
-    }
+    setStatusMap(
+      Object.fromEntries(
+        persisted.map((attendee) => [
+          attendee.traineeId,
+          { present: attendee.present, activeInSession: attendee.activeInSession },
+        ])
+      )
+    );
   }, [sessions]);
 
   // Initialize status map when active trainees change
@@ -275,19 +279,14 @@ export function InstructorAttendance({
 
   // Filtered trainees list
   const filteredTrainees = useMemo(() => {
-    return activeTraineesList.filter((t) => {
-      // Group filter
-      if (selectedGroupId !== "all") {
-        if (selectedGroupId === "Other") {
-          const isInSquads = dbSquads.some((s) => s.name === t.group);
-          if (isInSquads) return false;
-        } else if (t.group !== selectedGroupId) {
-          return false;
-        }
-      }
-      return true;
-    });
-  }, [activeTraineesList, selectedGroupId, dbSquads]);
+    if (selectedGroupKey === "all") return activeTraineesList;
+    if (selectedGroupKey === UNASSIGNED_GROUP_KEY) {
+      return activeTraineesList.filter(
+        (t) => !dbSquads.some((s) => s.name === t.group)
+      );
+    }
+    return activeTraineesList.filter((t) => t.group === selectedGroupKey);
+  }, [activeTraineesList, selectedGroupKey, dbSquads]);
 
   // Metrics
   const presentCount = filteredTrainees.filter((t) => statusMap[t.id]?.present).length;
@@ -299,7 +298,7 @@ export function InstructorAttendance({
   const [savedNotification, setSavedNotification] = useState<string | null>(null);
 
   const handleSaveAttendance = async () => {
-    if (selectedGroupId === "all") {
+    if (selectedGroupKey === "all") {
       setSavedNotification("Select a group before saving attendance.");
       return;
     }
@@ -379,8 +378,12 @@ export function InstructorAttendance({
 
   if (!sessionId) {
     return (
-      <div className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700 p-8 text-center text-sm text-muted-foreground">
-        No community sessions are available for attendance.
+      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+        <EmptyState
+          icon={CalendarX}
+          title="No community sessions are available for attendance."
+          hint="Create a training session in Community Settings to start recording attendance."
+        />
       </div>
     );
   }
@@ -388,10 +391,10 @@ export function InstructorAttendance({
   return (
     <div className="space-y-4 font-sans text-xs">
       {/* Simple attendance controls */}
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs p-4 sm:p-5">
+      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex flex-wrap items-end gap-3">
-            <FormField label="Day" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-500">
+            <FormField label="Day" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
               <Input
                 type="date"
                 value={sessionDate}
@@ -401,15 +404,15 @@ export function InstructorAttendance({
                 className="w-auto rounded-lg border-gray-300 bg-white py-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-800"
               />
             </FormField>
-            <FormField label="Group" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-500">
-              <Select value={selectedGroupId} onValueChange={(value) => setSelectedGroupId(value)}>
+            <FormField label="Group" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+              <Select value={selectedGroupKey} onValueChange={(value) => setSelectedGroupKey(value)}>
                 <SelectTrigger className="h-9 w-48 text-xs font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Choose a group</SelectItem>
                   {availableGroups.map((group) => (
-                    <SelectItem key={group.name} value={group.name}>
+                    <SelectItem key={group.key} value={group.key}>
                       {group.name} ({group.count})
                     </SelectItem>
                   ))}
@@ -419,7 +422,7 @@ export function InstructorAttendance({
           </div>
           <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
             {canEditSession && (
-              <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30. Can only be changed before attendance is recorded.">
+              <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30.">
                 <ChoiceInput
                   type="checkbox"
                   checked={isBootcamp}
@@ -431,15 +434,6 @@ export function InstructorAttendance({
             )}
             <span>{presentCount} present</span>
             <span>{activeCount} active</span>
-            <Button
-              onClick={handleSaveAttendance}
-              disabled={isSaving || selectedGroupId === "all"}
-              variant="primaryBlue"
-              className="rounded-lg px-4 py-2 font-bold text-xs"
-            >
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Save
-            </Button>
           </div>
         </div>
 
@@ -456,7 +450,7 @@ export function InstructorAttendance({
       </div>
 
       {/* 3. Ultra-Clean Trainees Attendance Table */}
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs overflow-hidden">
+      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
         <Table className="text-left border-collapse">
           <TableHeader>
             <TableRow className="bg-gray-50 font-bold hover:bg-gray-50 dark:bg-zinc-800/80 dark:hover:bg-zinc-800/80">
@@ -491,11 +485,7 @@ export function InstructorAttendance({
                     key={trainee.id}
                     className={cn(
                       "border-b-0 hover:bg-gray-50/80 dark:hover:bg-zinc-800/40",
-                      isPresent
-                        ? "bg-emerald-50/20 dark:bg-emerald-950/10"
-                        : isActive
-                        ? "bg-amber-50/20 dark:bg-amber-950/10"
-                        : ""
+                      isPresent && "bg-emerald-50/20 dark:bg-emerald-950/10"
                     )}
                   >
                     {/* # Index */}
@@ -508,7 +498,7 @@ export function InstructorAttendance({
                       <div className="font-bold text-gray-900 dark:text-gray-100 text-xs sm:text-sm">
                         {trainee.name}
                       </div>
-                      <div className="text-[11px] font-mono text-blue-600 dark:text-sky-400">
+                      <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400">
                         @{trainee.cfHandle}
                       </div>
                     </TableCell>
@@ -520,9 +510,9 @@ export function InstructorAttendance({
                         variant="ghost"
                         onClick={() => togglePresent(trainee.id)}
                         className={cn(
-                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5",
+                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5",
                           isPresent
-                            ? "bg-emerald-600 font-extrabold text-white shadow-2xs hover:bg-emerald-700 hover:text-white"
+                            ? "bg-emerald-600 font-extrabold text-white hover:bg-emerald-700 hover:text-white"
                             : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-emerald-950/30 dark:hover:text-gray-300"
                         )}
                         title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
@@ -539,14 +529,14 @@ export function InstructorAttendance({
                         variant="ghost"
                         onClick={() => toggleActive(trainee.id)}
                         className={cn(
-                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer flex items-center justify-center gap-1.5",
+                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5",
                           isActive
-                            ? "bg-amber-500 font-extrabold text-slate-950 shadow-2xs hover:bg-amber-600 hover:text-slate-950"
+                            ? "bg-amber-500 font-extrabold text-gray-950 hover:bg-amber-600 hover:text-gray-950"
                             : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-amber-400 hover:bg-amber-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-amber-950/30 dark:hover:text-gray-300"
                         )}
                         title="Click to toggle active participation (+5 XP)"
                       >
-                        <Zap className={`w-4 h-4 ${isActive ? "fill-slate-950" : "text-amber-500 opacity-50"}`} />
+                        <Zap className={`w-4 h-4 ${isActive ? "fill-gray-950" : "text-amber-500 opacity-50"}`} />
                         <span>{isActive ? "Active" : "Make active"}</span>
                       </Button>
                     </TableCell>
@@ -568,9 +558,9 @@ export function InstructorAttendance({
 
           <Button
             onClick={handleSaveAttendance}
-            disabled={isSaving || selectedGroupId === "all"}
+            disabled={isSaving || selectedGroupKey === "all"}
             variant="primaryBlue"
-            className="rounded-xl px-5 py-2 font-bold text-xs shadow-2xs cursor-pointer"
+            className="rounded-xl px-5 py-2 font-bold text-xs cursor-pointer"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
             <span>Save Attendance Now</span>

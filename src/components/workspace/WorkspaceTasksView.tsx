@@ -15,7 +15,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
   const { state, activeSheets, fetchSheets } = useWorkspace();
   const [syncing, setSyncing] = useState(false);
-  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [syncFeedback, setSyncFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
     fetchSheets();
@@ -29,49 +29,58 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       const res = await fetch("/api/handles/sync", { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setSyncFeedback(data.error ?? "Failed to sync.");
+        setSyncFeedback({
+          text: typeof data.error === "string" ? data.error : "Failed to sync.",
+          ok: false,
+        });
       } else {
         await fetchSheets();
         const count = data.newSubmissions ?? 0;
-        setSyncFeedback(
-          count > 0
-            ? `Synced ${count} new solve${count === 1 ? "" : "s"} from Codeforces!`
-            : "All solves are up to date."
-        );
+        setSyncFeedback({
+          text: count > 0 ? `Synced ${count} new solve${count === 1 ? "" : "s"}.` : "All solves are up to date.",
+          ok: true,
+        });
       }
     } catch {
-      setSyncFeedback("Network error while syncing.");
+      setSyncFeedback({ text: "Network error while syncing.", ok: false });
     } finally {
       setSyncing(false);
-      setTimeout(() => setSyncFeedback(null), 4500);
     }
   }
 
+  const syncButton = (
+    <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
+  );
+
   return (
-    <div className="space-y-6">
-      {!hideTitle ? (
+    <div className="space-y-4">
+      {hideTitle ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-2 dark:border-zinc-800">
+          <p className="text-xs text-muted-foreground">Solves come from your Codeforces sync or a coach.</p>
+          {syncButton}
+        </div>
+      ) : (
         <SectionHeader
           title="Tasks"
-          subtitle="Your level's sheets — solves are tracked automatically from Codeforces or marked by a coach."
-          actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
+          subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
+          actions={syncButton}
         />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-gray-200 dark:border-zinc-800">
-          <p className="text-xs text-muted-foreground">
-            Sheets for your level — solves come from your Codeforces sync or a coach.
-          </p>
-          <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
-        </div>
       )}
 
-      {syncFeedback && <AlertBanner variant="info">{syncFeedback}</AlertBanner>}
+      {syncFeedback && (
+        <AlertBanner
+          variant={syncFeedback.ok ? "success" : "error"}
+          onDismiss={() => setSyncFeedback(null)}
+        >
+          {syncFeedback.text}
+        </AlertBanner>
+      )}
 
       {state.task.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading sheets...</p>
       ) : (
         <TaskList sheets={activeSheets} />
       )}
-
     </div>
   );
 }

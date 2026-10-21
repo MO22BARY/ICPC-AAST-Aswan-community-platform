@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-export type EditorAccent = "amber" | "purple" | "blue";
+export type EditorAccent = "amber" | "teal" | "sky";
 
 export interface EditorPanelProps {
   title: string;
@@ -16,13 +16,13 @@ export interface EditorPanelProps {
 
 const accentBorder: Record<EditorAccent, string> = {
   amber: "border-amber-300 dark:border-amber-800",
-  purple: "border-purple-300 dark:border-purple-800",
-  blue: "border-blue-300 dark:border-blue-800",
+  teal: "border-teal-300 dark:border-teal-800",
+  sky: "border-sky-300 dark:border-sky-800",
 };
 
 export function EditorPanel({
   title,
-  accent = "blue",
+  accent = "sky",
   onClose,
   children,
   className,
@@ -30,7 +30,7 @@ export function EditorPanel({
   return (
     <div
       className={cn(
-        "space-y-3 rounded-lg border bg-white p-4 shadow-xs dark:bg-zinc-900",
+        "space-y-3 rounded-lg border bg-white p-4 dark:bg-zinc-900",
         accentBorder[accent],
         className
       )}

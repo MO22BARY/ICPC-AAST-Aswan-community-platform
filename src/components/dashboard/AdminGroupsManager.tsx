@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminGroupsManager.tsx
 "use client";
 
-import React, { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -13,7 +13,6 @@ import {
   Edit2,
   Loader2,
 } from "lucide-react";
-import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
@@ -33,40 +32,58 @@ export interface SquadRecord {
   memberCount: number;
 }
 
+// Structural subset of userService.getAllUsers() — only the fields this manager reads.
+export interface GroupManagerUserRecord {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  squadId: string | null;
+  cfHandle: string | null;
+  squad: { id: string; name: string } | null;
+}
+
 interface AdminGroupsManagerProps {
   initialSquads: SquadRecord[];
-  allUsers: any[];
-  trainees: TraineeMasterRecord[];
+  allUsers: GroupManagerUserRecord[];
+}
+
+interface Feedback {
+  text: string;
+  ok: boolean;
 }
 
 export function AdminGroupsManager({
   initialSquads,
   allUsers,
-  trainees,
 }: AdminGroupsManagerProps) {
   const router = useRouter();
   const [squads, setSquads] = useState<SquadRecord[]>(initialSquads);
-  const [userList, setUserList] = useState<any[]>(allUsers);
+  const [userList, setUserList] = useState<GroupManagerUserRecord[]>(allUsers);
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDescription, setNewGroupDescription] = useState("");
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Edit Group state
+  const showFeedback = (text: string, ok = true) => {
+    setFeedback({ text, ok });
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = setTimeout(() => setFeedback(null), 3000);
+  };
+
   const [editingSquad, setEditingSquad] = useState<SquadRecord | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingSquadId, setDeletingSquadId] = useState<string | null>(null);
 
-  // "Add Trainee to Group" Modal state
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [traineeSearch, setTraineeSearch] = useState("");
   const [isSubmittingTrainee, setIsSubmittingTrainee] = useState(false);
 
-  // Create new group
-  const handleCreateGroup = async (e: React.FormEvent) => {
+  const handleCreateGroup = async (e: FormEvent) => {
     e.preventDefault();
     if (!newGroupName.trim()) return;
 
@@ -98,22 +115,19 @@ export function AdminGroupsManager({
       setNewGroupName("");
       setNewGroupDescription("");
       router.refresh();
-      setFeedback(`Group "${created.name}" created.`);
-      setTimeout(() => setFeedback(null), 3000);
+      showFeedback(`Group "${created.name}" created.`);
     } catch {
       alert("Network error creating group.");
     }
   };
 
-  // Open Edit Group modal
   const handleOpenEdit = (squad: SquadRecord) => {
     setEditingSquad(squad);
     setEditName(squad.name);
     setEditDescription(squad.description || "");
   };
 
-  // Save Edited Group
-  const handleSaveEdit = async (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
     if (!editingSquad || !editName.trim()) return;
 
@@ -144,19 +158,17 @@ export function AdminGroupsManager({
         )
       );
 
-      // Update squad name in trainee userList
       setUserList((prev) =>
         prev.map((u) =>
           u.squadId === editingSquad.id
-            ? { ...u, squad: { ...(u.squad || {}), name: updatedName } }
+            ? { ...u, squad: { id: editingSquad.id, name: updatedName } }
             : u
         )
       );
 
       router.refresh();
-      setFeedback(`Group "${updatedName}" updated and synced live!`);
       setEditingSquad(null);
-      setTimeout(() => setFeedback(null), 3500);
+      showFeedback(`Group "${updatedName}" updated.`);
     } catch {
       alert("Network error updating group.");
     } finally {
@@ -164,11 +176,10 @@ export function AdminGroupsManager({
     }
   };
 
-  // Delete Group
   const handleDeleteGroup = async (squad: SquadRecord) => {
     if (
       !confirm(
-        `Are you sure you want to remove the group "${squad.name}"? Enrolled trainees will remain in the community as unassigned.`
+        `Remove the group "${squad.name}"? Enrolled trainees stay in the community as unassigned.`
       )
     ) {
       return;
@@ -183,7 +194,6 @@ export function AdminGroupsManager({
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         alert(data.error || "Failed to delete group.");
-        setDeletingSquadId(null);
         return;
       }
 
@@ -195,8 +205,7 @@ export function AdminGroupsManager({
       );
 
       router.refresh();
-      setFeedback(`Group "${squad.name}" removed.`);
-      setTimeout(() => setFeedback(null), 3500);
+      showFeedback(`Group "${squad.name}" removed.`);
     } catch {
       alert("Network error deleting group.");
     } finally {
@@ -204,7 +213,6 @@ export function AdminGroupsManager({
     }
   };
 
-  // Add trainee to squad
   const handleAssignTrainee = async () => {
     if (!targetSquad || !selectedUserId) return;
     setIsSubmittingTrainee(true);
@@ -221,11 +229,9 @@ export function AdminGroupsManager({
       const data = await res.json();
       if (!res.ok) {
         alert(data.error || "Failed to add trainee to group.");
-        setIsSubmittingTrainee(false);
         return;
       }
 
-      // Update local state
       setUserList((prev) =>
         prev.map((u) =>
           u.id === selectedUserId
@@ -234,20 +240,16 @@ export function AdminGroupsManager({
         )
       );
 
-      // Increment member count
       setSquads((prev) =>
         prev.map((s) => (s.id === targetSquad.id ? { ...s, memberCount: s.memberCount + 1 } : s))
       );
 
       const assignedUser = userList.find((u) => u.id === selectedUserId);
       router.refresh();
-      setFeedback(
-        `Added ${assignedUser?.name || "Trainee"} to "${targetSquad.name}" successfully!`
-      );
       setTargetSquad(null);
       setSelectedUserId("");
       setTraineeSearch("");
-      setTimeout(() => setFeedback(null), 3500);
+      showFeedback(`Added ${assignedUser?.name || "Trainee"} to "${targetSquad.name}".`);
     } catch {
       alert("Network error assigning trainee.");
     } finally {
@@ -255,7 +257,6 @@ export function AdminGroupsManager({
     }
   };
 
-  // Remove trainee from squad
   const handleRemoveTrainee = async (userId: string, userName: string, squadId: string) => {
     if (!confirm(`Remove ${userName} from this group?`)) return;
 
@@ -268,23 +269,28 @@ export function AdminGroupsManager({
         }),
       });
 
-      if (res.ok) {
-        setUserList((prev) =>
-          prev.map((u) => (u.id === userId ? { ...u, squadId: null, squad: null } : u))
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        showFeedback(
+          typeof data.error === "string" ? data.error : `Could not remove ${userName}.`,
+          false
         );
-        setSquads((prev) =>
-          prev.map((s) => (s.id === squadId ? { ...s, memberCount: Math.max(0, s.memberCount - 1) } : s))
-        );
-        router.refresh();
-        setFeedback(`Removed ${userName} from group.`);
-        setTimeout(() => setFeedback(null), 2500);
+        return;
       }
+
+      setUserList((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, squadId: null, squad: null } : u))
+      );
+      setSquads((prev) =>
+        prev.map((s) => (s.id === squadId ? { ...s, memberCount: Math.max(0, s.memberCount - 1) } : s))
+      );
+      router.refresh();
+      showFeedback(`Removed ${userName} from group.`);
     } catch {
       alert("Network error removing trainee.");
     }
   };
 
-  // Filter candidates for Add Trainee modal
   const candidateTrainees = userList.filter((u) => {
     if (u.role !== "TRAINEE") return false;
     if (targetSquad && u.squadId === targetSquad.id) return false;
@@ -301,7 +307,7 @@ export function AdminGroupsManager({
     <div className="space-y-4 font-sans">
       <SectionHeader
         icon={Users}
-        title={`Training Groups & Cohorts (${squads.length})`}
+        title={`Training Groups (${squads.length})`}
         actions={
           !isCreatingGroup && (
             <Button
@@ -316,13 +322,16 @@ export function AdminGroupsManager({
         }
       />
 
-      {feedback && <AlertBanner variant="success">{feedback}</AlertBanner>}
+      {feedback && (
+        <AlertBanner variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
+          {feedback.text}
+        </AlertBanner>
+      )}
 
-      {/* Create Group Form */}
       {isCreatingGroup && (
         <EditorPanel
           title="Create New Training Group"
-          accent="blue"
+          accent="sky"
           onClose={() => setIsCreatingGroup(false)}
         >
           <Form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
@@ -357,10 +366,9 @@ export function AdminGroupsManager({
         </EditorPanel>
       )}
 
-      {/* Edit Group Form */}
       {editingSquad && (
         <EditorPanel
-          title={`Edit Training Group: ${editingSquad.name}`}
+          title={`Edit Group: ${editingSquad.name}`}
           accent="amber"
           onClose={() => setEditingSquad(null)}
         >
@@ -385,41 +393,20 @@ export function AdminGroupsManager({
               </FormField>
             </div>
 
-            <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-2 dark:border-zinc-800">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditingSquad(null)}
-                className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={isSavingEdit}
-                className="cursor-pointer bg-amber-500 font-bold text-slate-950 hover:bg-amber-600"
-              >
-                {isSavingEdit ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Saving...</span>
-                  </>
-                ) : (
-                  <span>Save Changes</span>
-                )}
-              </Button>
-            </div>
+            <EditorActions
+              onCancel={() => setEditingSquad(null)}
+              submitLabel="Save Changes"
+              busy={isSavingEdit}
+              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
+            />
           </Form>
         </EditorPanel>
       )}
 
-      {/* Modal: Add Trainee to Target Group */}
       {targetSquad && (
         <EditorPanel
           title={`Add Trainee to "${targetSquad.name}"`}
-          accent="blue"
+          accent="sky"
           onClose={() => setTargetSquad(null)}
         >
           <SearchInput
@@ -439,9 +426,9 @@ export function AdminGroupsManager({
                   <div
                     key={trainee.id}
                     onClick={() => setSelectedUserId(trainee.id)}
-                    className={`p-2.5 flex items-center justify-between text-xs cursor-pointer transition-colors ${
+                    className={`flex cursor-pointer items-center justify-between p-2.5 text-xs transition-colors ${
                       isSelected
-                        ? "bg-blue-50 dark:bg-blue-950/40 border-l-4 border-blue-600"
+                        ? "bg-sky-50 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/40 dark:ring-sky-800"
                         : "hover:bg-gray-50 dark:hover:bg-zinc-800/50"
                     }`}
                   >
@@ -456,17 +443,19 @@ export function AdminGroupsManager({
 
                     <div className="flex items-center gap-2">
                       {trainee.squad?.name ? (
-                        <span className="text-[10px] text-gray-400">
-                          Current: {trainee.squad.name}
-                        </span>
+                        <StatusPill color="neutral" tone="translucent">
+                          {trainee.squad.name}
+                        </StatusPill>
                       ) : (
-                        <span className="text-[10px] text-amber-600 font-bold">Unassigned</span>
+                        <StatusPill color="amber" tone="translucent">
+                          Unassigned
+                        </StatusPill>
                       )}
                       <ChoiceInput
                         type="radio"
                         checked={isSelected}
                         onChange={() => setSelectedUserId(trainee.id)}
-                        controlClassName="cursor-pointer text-blue-600"
+                        controlClassName="cursor-pointer text-sky-600"
                       />
                     </div>
                   </div>
@@ -489,7 +478,6 @@ export function AdminGroupsManager({
               type="button"
               variant="primaryBlue"
               size="sm"
-              className="cursor-pointer px-4"
               disabled={!selectedUserId || isSubmittingTrainee}
               onClick={handleAssignTrainee}
             >
@@ -499,10 +487,8 @@ export function AdminGroupsManager({
         </EditorPanel>
       )}
 
-      {/* Groups List & Trainee Members */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {squads.map((squad) => {
-          // Trainees belonging to this group
           const squadMembers = userList.filter(
             (u) => u.squadId === squad.id || u.squad?.id === squad.id
           );
@@ -510,51 +496,44 @@ export function AdminGroupsManager({
           return (
             <div
               key={squad.id}
-              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs space-y-3"
+              className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
             >
-              {/* Group Title Bar */}
-              <div className="flex items-center justify-between gap-2 border-b pb-2.5 border-gray-100 dark:border-zinc-800">
+              <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-zinc-800">
                 <div>
-                  <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                  <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
                     {squad.name}
                   </h3>
-                  <p className="text-[11px] text-gray-500 line-clamp-1">
-                    {squad.description || "Training group curriculum & problem sheets."}
+                  <p className="line-clamp-1 text-[11px] text-gray-500">
+                    {squad.description || "Training group"}
                   </p>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <StatusPill
-                    color="blue"
-                    className="dark:border-blue-900/60 dark:text-sky-300"
-                  >
-                    {squadMembers.length} Trainees
-                  </StatusPill>
+                  <StatusPill color="sky">{squadMembers.length} trainees</StatusPill>
 
                   <Button
                     type="button"
                     variant="primaryBlue"
                     size="sm"
-                    className="font-bold shadow-2xs"
                     onClick={() => {
                       setTargetSquad(squad);
                       setSelectedUserId("");
                     }}
                     title="Add trainee to this group"
                   >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>+ Add</span>
+                    <UserPlus className="h-3.5 w-3.5" />
+                    <span>Add</span>
                   </Button>
 
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="border-gray-300 font-semibold text-gray-700 hover:bg-amber-50 hover:text-amber-600 dark:border-zinc-700 dark:text-gray-200 dark:hover:bg-amber-950/40"
+                    className="border-gray-300 text-gray-700 hover:text-amber-600 dark:border-zinc-700 dark:text-gray-200"
                     onClick={() => handleOpenEdit(squad)}
-                    title="Edit Group Name & Description"
+                    title="Edit group name and description"
                   >
-                    <Edit2 className="w-3.5 h-3.5 text-amber-500" />
+                    <Edit2 className="h-3.5 w-3.5 text-amber-500" />
                     <span>Edit</span>
                   </Button>
 
@@ -562,44 +541,43 @@ export function AdminGroupsManager({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="border-red-200 font-semibold text-red-600 hover:bg-red-50 hover:text-red-600 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
+                    className="border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900/60 dark:text-red-400 dark:hover:bg-red-950/40"
                     disabled={deletingSquadId === squad.id}
                     onClick={() => handleDeleteGroup(squad)}
-                    title="Remove Group"
+                    title="Remove group"
                   >
                     {deletingSquadId === squad.id ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin text-red-500" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     )}
                     <span>Remove</span>
                   </Button>
                 </div>
               </div>
 
-              {/* Members List */}
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 block">
-                  Enrolled Trainees ({squadMembers.length}):
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                  Enrolled trainees ({squadMembers.length})
                 </span>
 
                 {squadMembers.length === 0 ? (
-                  <p className="text-xs text-gray-400 italic py-2 text-center bg-gray-50/50 dark:bg-zinc-800/30 rounded border border-dashed border-gray-200 dark:border-zinc-800">
-                    No trainees assigned to this group yet. Click &quot;+ Add Trainee&quot; to enroll members.
+                  <p className="rounded border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
+                    No trainees in this group yet.
                   </p>
                 ) : (
-                  <div className="divide-y divide-gray-100 dark:divide-zinc-800/60 max-h-48 overflow-y-auto">
+                  <div className="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-zinc-800/60">
                     {squadMembers.map((member) => (
                       <div
                         key={member.id}
-                        className="py-1.5 flex items-center justify-between text-xs"
+                        className="flex items-center justify-between py-1.5 text-xs"
                       >
-                        <div className="flex items-center gap-2 truncate">
-                          <GraduationCap className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                          <span className="font-bold text-gray-900 dark:text-gray-100 truncate">
+                        <div className="flex min-w-0 items-center gap-2 truncate">
+                          <GraduationCap className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          <span className="truncate font-bold text-gray-900 dark:text-gray-100">
                             {member.name}
                           </span>
-                          <span className="text-[10px] font-mono text-gray-400 truncate">
+                          <span className="truncate font-mono text-[10px] text-gray-400">
                             {member.cfHandle ? `@${member.cfHandle}` : member.email}
                           </span>
                         </div>
@@ -611,8 +589,9 @@ export function AdminGroupsManager({
                           className="h-7 w-7 text-gray-400 hover:text-red-600"
                           onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
                           title="Remove from group"
+                          aria-label={`Remove ${member.name} from ${squad.name}`}
                         >
-                          <X className="w-3.5 h-3.5" />
+                          <X className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ))}

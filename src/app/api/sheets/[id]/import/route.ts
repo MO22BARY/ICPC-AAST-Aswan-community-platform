@@ -113,7 +113,6 @@ export async function POST(
     }
 
     revalidatePath("/", "layout");
-    revalidatePath("/admin/roadmap");
     revalidatePath("/trainee/roadmap");
     revalidatePath("/admin");
     revalidatePath("/trainee");

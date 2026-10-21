@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { type NavTab } from "@/types";
-import { Trophy, AlertCircle, Clock, Zap, MapPin } from "lucide-react";
+import { Trophy, AlertCircle, Zap, MapPin } from "lucide-react";
 import { Roundbox } from "@/components/layout/roundbox";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,6 @@ import { RankMedal } from "@/components/data-display/rank-medal";
 import { EmptyState } from "@/components/feedback/empty-state";
 
 interface CodeforcesSidebarProps {
-  onSelectUser?: (handle: string) => void;
   onNavigateTab?: (tab: NavTab) => void;
 }
 
@@ -48,7 +47,7 @@ export function CodeforcesSidebar({
       <Roundbox
         title={
           <span className="flex items-center gap-1.5">
-            <Trophy className="w-3.5 h-3.5 text-amber-500" />
+            <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
             <span>Top Trainees (XP Ranked)</span>
           </span>
         }
@@ -99,7 +98,7 @@ export function CodeforcesSidebar({
                   </TableCell>
                   <TableCell className="py-2 px-3 text-right">
                     <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
-                      <Zap className="w-3 h-3 fill-amber-500 text-amber-500" />
+                      <Zap className="w-3 h-3 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
                       <span>{trainee.totalXp.toLocaleString()}</span>
                     </span>
                   </TableCell>
@@ -112,9 +111,9 @@ export function CodeforcesSidebar({
           <Button
             variant="link"
             onClick={() => onNavigateTab?.("SCOREBOARD")}
-            className="h-auto p-0 text-[11px] font-bold text-blue-600 dark:text-sky-400"
+            className="h-auto p-0 text-[11px] font-bold text-sky-600 dark:text-sky-400"
           >
-            View Full Scoreboard »
+            View Full Scoreboard
           </Button>
         </div>
       </Roundbox>
@@ -125,7 +124,7 @@ export function CodeforcesSidebar({
       <Roundbox
         title={
           <span className="flex items-center gap-1.5">
-            <MapPin className="w-3.5 h-3.5 text-blue-600" />
+            <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>Training Labs</span>
           </span>
         }
@@ -138,7 +137,7 @@ export function CodeforcesSidebar({
               <span>{room.assignedGroupName}</span>
               <span className="font-mono text-[10px]">{room.roomNumber}</span>
             </div>
-            <div className="text-[10px] text-gray-500 mt-0.5">{room.days} {room.hours}</div>
+            <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">{room.days} {room.hours}</div>
           </div>
         ))}
         {rooms.length === 0 && (
@@ -152,7 +151,7 @@ export function CodeforcesSidebar({
       <Roundbox
         title={
           <span className="flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5 text-blue-600" />
+            <AlertCircle className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             <span>Notice</span>
           </span>
         }

@@ -36,12 +36,8 @@ export function CfAuthShell({
   const { theme, toggleTheme } = useCFTheme();
 
   return (
-    <div
-      className={`flex min-h-screen flex-col font-sans transition-colors duration-300 ease-in-out ${
-        theme === "classic" ? "bg-[#f5f5f5] text-[#222222]" : "bg-[#0d0e12] text-zinc-100"
-      }`}
-    >
-      <header className="w-full border-b border-gray-300 bg-[#fdfdfd] shadow-xs transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-[#18181b]">
+    <div className="flex min-h-screen flex-col bg-background font-sans text-foreground transition-colors duration-300 ease-in-out">
+      <header className="w-full border-b border-gray-300 bg-gray-50 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-900">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
           <CodeforcesBarsLogo />
 
@@ -60,11 +56,11 @@ export function CfAuthShell({
               size="sm"
               onClick={toggleTheme}
               title="Toggle theme"
-              className="h-auto gap-1 rounded border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:border-blue-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800"
+              className="h-auto gap-1 rounded border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:border-sky-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800"
             >
               {theme === "classic" ? (
                 <>
-                  <Moon className="h-3.5 w-3.5 text-blue-600" />
+                  <Moon className="h-3.5 w-3.5 text-sky-600" />
                   Dark Mode
                 </>
               ) : (
@@ -82,7 +78,7 @@ export function CfAuthShell({
                   <span className="text-gray-400">|</span>
                   <Link
                     href="/register"
-                    className="font-medium text-[#0000ee] hover:underline dark:text-[#38bdf8]"
+                    className="font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Register
                   </Link>
@@ -91,7 +87,7 @@ export function CfAuthShell({
                 <>
                   <Link
                     href="/login"
-                    className="font-medium text-[#0000ee] hover:underline dark:text-[#38bdf8]"
+                    className="font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Enter
                   </Link>
@@ -103,18 +99,18 @@ export function CfAuthShell({
           </div>
         </div>
 
-        <div className="border-t border-[#d4d4d8] bg-[#f0f0f0] transition-colors duration-300 ease-in-out dark:border-[#27272a] dark:bg-[#1f1f23]">
+        <div className="border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800">
           <div className="mx-auto flex max-w-[1240px] items-center gap-4 px-4 py-1 text-xs font-bold text-gray-700 dark:text-gray-300">
             {TABS.map((tab) =>
               tab.label === activeTab ? (
                 <span
                   key={tab.label}
-                  className="border-b-2 border-blue-600 py-1 font-extrabold text-blue-700 dark:text-sky-400"
+                  className="border-b-2 border-sky-600 py-1 font-extrabold text-sky-700 dark:text-sky-400"
                 >
                   {tab.label}
                 </span>
               ) : (
-                <Link key={tab.label} href={tab.href} className="hover:text-blue-600">
+                <Link key={tab.label} href={tab.href} className="hover:text-sky-600">
                   {tab.label}
                 </Link>
               )

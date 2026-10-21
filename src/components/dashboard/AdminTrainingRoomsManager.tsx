@@ -15,7 +15,6 @@ import {
   Calendar,
   MapPin,
   PlayCircle,
-  X,
   Trash2,
   Edit2,
   Zap,
@@ -23,7 +22,7 @@ import {
   Globe,
   Video,
   ExternalLink,
-  Radio,
+  Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +35,11 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
+// Older rows stored the location with a leading globe/building emoji.
+function stripLocationGlyph(value: string) {
+  return value.replace(/[🌐🏢]\s*/g, "").trim();
+}
+
 interface AdminTrainingRoomsManagerProps {
   squads: { id: string; name: string }[];
   trainees: TraineeMasterRecord[];
@@ -45,7 +49,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const { rooms, isSyncing } = useRealtimeTrainingRooms();
+  const { rooms } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
@@ -97,7 +101,7 @@ export function AdminTrainingRoomsManager({
   const handleOpenEdit = (room: TrainingRoomRecord) => {
     setEditingRoomId(room.id);
     setRoomName(room.name);
-    setBuilding(room.building);
+    setBuilding(stripLocationGlyph(room.building));
     setDays(room.days);
     setHours(room.hours);
     setAssignedGroupName(room.assignedGroupName);
@@ -125,7 +129,11 @@ export function AdminTrainingRoomsManager({
     const roomPayload = {
       name: roomName.trim(),
       roomNumber: isOnline ? "Online" : typedRoomNumber || roomName.trim(),
-      building: isOnline ? (building.includes("Virtual") ? building : `🌐 Online (${meetingPlatform})`) : building.trim(),
+      building: isOnline
+        ? building.includes("Virtual")
+          ? building
+          : `Virtual Online (${meetingPlatform})`
+        : building.trim(),
       days: days.trim(),
       hours: hours.trim(),
       assignedGroupId: assignedSquad?.id || "unassigned",
@@ -241,7 +249,7 @@ export function AdminTrainingRoomsManager({
 
   const handleCommitSession = async () => {
     if (!activeSessionRoom) return;
-    const roomName = activeSessionRoom.name;
+    const sessionRoomName = activeSessionRoom.name;
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
       setFeedback("Pick the Cairo calendar day this attendance belongs to.", "error");
@@ -283,7 +291,7 @@ export function AdminTrainingRoomsManager({
       const xpAwarded = results.reduce((sum, record) => sum + record.delta, 0);
 
       setFeedback(
-        `Session saved in ${roomName} on ${sessionDate}: ${presentCount} present • +${xpAwarded} XP awarded.`
+        `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, +${xpAwarded} XP awarded.`
       );
     } catch (err) {
       console.error("Room session attendance error:", err);
@@ -299,29 +307,16 @@ export function AdminTrainingRoomsManager({
 
   return (
     <div className="space-y-4 font-sans">
-      {/* Top Header */}
       <SectionHeader
         icon={Building2}
-        title={
-          <>
-            Training Rooms &amp; Lab Sessions ({rooms.length})
-            <StatusPill
-              color="emerald"
-              tone="tinted"
-              icon={<Radio className="h-2.5 w-2.5 animate-pulse" />}
-              className="dark:border-emerald-800"
-            >
-              Live DB Sync
-            </StatusPill>
-          </>
-        }
+        title={`Training Rooms and Lab Sessions (${rooms.length})`}
         actions={
-          !isCreatingRoom && !activeSessionRoom && (
+          !isCreatingRoom && !activeSessionRoom ? (
             <Button variant="primaryBlue" size="sm" onClick={handleOpenCreate}>
               <Plus className="h-3.5 w-3.5" />
               Add Training Room
             </Button>
-          )
+          ) : null
         }
       />
 
@@ -331,7 +326,6 @@ export function AdminTrainingRoomsManager({
         </AlertBanner>
       )}
 
-      {/* Modal / Form: Add Training Room */}
       {isCreatingRoom && (
         <EditorPanel
           title={editingRoomId ? "Edit Training Room / Session" : "Add New Training Room or Online Session"}
@@ -339,8 +333,7 @@ export function AdminTrainingRoomsManager({
           onClose={() => setIsCreatingRoom(false)}
         >
           <Form onSubmit={handleSaveRoom} className="space-y-3 text-xs">
-            {/* Session Mode Selector: On-Campus vs Online */}
-            <div className="flex items-center gap-2 p-2 rounded-md bg-gray-50 dark:bg-zinc-800/60 border border-gray-200 dark:border-zinc-700">
+            <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 p-2 dark:border-zinc-700 dark:bg-zinc-800/60">
               <span className="text-xs font-bold text-gray-700 dark:text-gray-300">Session Mode:</span>
               <SegmentedToggle<boolean>
                 ariaLabel="Session mode"
@@ -350,21 +343,20 @@ export function AdminTrainingRoomsManager({
                 options={[
                   {
                     value: false,
-                    activeClassName: "bg-amber-500 text-slate-950 shadow-xs",
+                    activeClassName: "bg-amber-500 text-gray-950",
                     icon: <Building2 className="w-3.5 h-3.5" />,
-                    label: "🏢 On-Campus (Physical Lab)",
+                    label: "On-Campus Lab",
                   },
                   {
                     value: true,
-                    activeClassName: "bg-sky-600 text-white shadow-xs",
+                    activeClassName: "bg-sky-600 text-white",
                     icon: <Globe className="w-3.5 h-3.5" />,
-                    label: "🌐 Online Session (Meet / Discord)",
+                    label: "Online Session",
                   },
                 ]}
               />
             </div>
 
-            {/* If Online Session, show Meeting URL & Platform fields */}
             {isOnline && (
               <div className="grid grid-cols-1 gap-3 rounded-md border border-sky-300 bg-sky-50 p-3 text-xs dark:border-sky-800 dark:bg-sky-950/30 sm:grid-cols-2">
                 <FormField
@@ -386,7 +378,7 @@ export function AdminTrainingRoomsManager({
                     value={meetingPlatform}
                     onValueChange={(v) => {
                       setMeetingPlatform(v);
-                      setBuilding(`🌐 Virtual Online (${v})`);
+                      setBuilding(`Virtual Online (${v})`);
                     }}
                   >
                     <SelectTrigger className="h-9 text-xs font-medium">
@@ -492,40 +484,30 @@ export function AdminTrainingRoomsManager({
         </EditorPanel>
       )}
 
-      {/* Interactive "Take Session" Runner in this Room */}
       {activeSessionRoom && (
-        <div className="p-4 rounded-lg border-2 border-blue-500 bg-white dark:bg-zinc-900 shadow-md space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3 border-gray-200 dark:border-zinc-800">
-            <div>
-              <div className="flex items-center gap-2">
-                <StatusPill color="blue" tone="solid" className="shrink-0">
-                  LIVE SESSION
-                </StatusPill>
-                <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
-                  Take Session: {activeSessionRoom.name}
-                </h3>
-              </div>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Group: <strong className="text-gray-800 dark:text-gray-200">{activeSessionRoom.assignedGroupName}</strong> • Schedule: {activeSessionRoom.days} ({activeSessionRoom.hours})
-              </p>
-            </div>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setActiveSessionRoom(null)}
-              className="h-7 w-7 self-start text-gray-400 hover:bg-gray-100 hover:text-gray-600 sm:self-center dark:hover:bg-zinc-800 dark:hover:text-gray-200"
-            >
-              <X className="w-5 h-5" />
-            </Button>
+        <EditorPanel
+          title={`Take Session: ${activeSessionRoom.name}`}
+          accent="sky"
+          onClose={() => setActiveSessionRoom(null)}
+        >
+          <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+            <StatusPill color="sky" tone="solid">
+              Live session
+            </StatusPill>
+            <span>
+              Group:{" "}
+              <strong className="text-gray-800 dark:text-gray-200">
+                {activeSessionRoom.assignedGroupName}
+              </strong>{" "}
+              ({activeSessionRoom.days}, {activeSessionRoom.hours})
+            </span>
           </div>
 
-          {/* Session Details Inputs */}
           {activeSessionRoom.isOnline && activeSessionRoom.meetingUrl && (
             <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold">
                 <Globe className="w-4 h-4 text-sky-600" />
-                <span>🌐 Online Virtual Session Room Active ({activeSessionRoom.meetingPlatform || "Google Meet"})</span>
+                <span>Online virtual session active ({activeSessionRoom.meetingPlatform || "Google Meet"})</span>
               </div>
               <a
                 href={activeSessionRoom.meetingUrl}
@@ -534,7 +516,7 @@ export function AdminTrainingRoomsManager({
                 className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition-colors"
               >
                 <Video className="w-3.5 h-3.5" />
-                <span>Open Live Meeting Link ↗</span>
+                <span>Open live meeting link</span>
               </a>
             </div>
           )}
@@ -573,7 +555,7 @@ export function AdminTrainingRoomsManager({
                 type="button"
                 variant="link"
                 onClick={markAllPresent}
-                className="h-auto cursor-pointer px-0 py-0 text-[11px] font-bold text-blue-600 underline-offset-0 hover:underline dark:text-sky-400"
+                className="h-auto cursor-pointer px-0 py-0 text-[11px] font-bold text-sky-600 underline-offset-0 hover:underline dark:text-sky-400"
               >
                 Mark All Present (+30 XP)
               </Button>
@@ -598,6 +580,8 @@ export function AdminTrainingRoomsManager({
                         variant="ghost"
                         size="icon"
                         onClick={() => togglePresent(trainee.id)}
+                        aria-label={`Mark ${trainee.name} ${status.present ? "absent" : "present"}`}
+                        aria-pressed={status.present}
                         className={`h-4 w-4 cursor-pointer rounded border transition-colors hover:text-white ${
                           status.present
                             ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-600"
@@ -626,11 +610,11 @@ export function AdminTrainingRoomsManager({
                         title="Award +5 XP bonus for active problem solving"
                         className={`h-auto cursor-pointer rounded px-2 py-0.5 font-mono text-[10px] font-bold transition-[color,background-color,border-color,box-shadow,transform] ${
                           status.active
-                            ? "bg-amber-400 text-amber-950 shadow-xs hover:bg-amber-400 hover:text-amber-950"
+                            ? "bg-amber-400 text-amber-950 hover:bg-amber-400 hover:text-amber-950"
                             : "bg-gray-100 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:bg-zinc-800 dark:hover:bg-zinc-800"
                         }`}
                       >
-                        {status.active ? "★ Active (+5 XP)" : "+ Active (+5 XP)"}
+                        {status.active ? "Active +5 XP" : "+ Active"}
                       </Button>
 
                       <span
@@ -672,14 +656,14 @@ export function AdminTrainingRoomsManager({
                 size="sm"
                 disabled={isCommitting}
                 onClick={handleCommitSession}
-                className="h-auto cursor-pointer gap-1.5 rounded bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 hover:text-white"
+                className="h-auto cursor-pointer gap-1.5 rounded bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 hover:text-white"
               >
                 <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
                 <span>{isCommitting ? "Saving Session..." : "Save & Commit Session (+XP)"}</span>
               </Button>
             </div>
           </div>
-        </div>
+        </EditorPanel>
       )}
 
       {/* Rooms Grid */}
@@ -688,7 +672,7 @@ export function AdminTrainingRoomsManager({
           return (
             <div
               key={room.id}
-              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xs space-y-3 hover:border-amber-400/60 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between"
+              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 hover:border-amber-400/60 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between"
             >
               <div className="space-y-2">
                 {/* Header row */}
@@ -706,7 +690,8 @@ export function AdminTrainingRoomsManager({
                       size="icon"
                       onClick={() => handleOpenEdit(room)}
                       title="Edit Room"
-                      className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-zinc-800"
+                      aria-label={`Edit ${room.name}`}
+                      className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </Button>
@@ -715,6 +700,7 @@ export function AdminTrainingRoomsManager({
                       size="icon"
                       onClick={() => handleDeleteRoom(room.id, room.name)}
                       title="Delete Room"
+                      aria-label={`Delete ${room.name}`}
                       className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -737,7 +723,7 @@ export function AdminTrainingRoomsManager({
                     </StatusPill>
                   ) : (
                     <StatusPill
-                      color="slate"
+                      color="neutral"
                       icon={<Building2 className="h-3 w-3 text-amber-500" />}
                     >
                       ON-CAMPUS
@@ -748,7 +734,7 @@ export function AdminTrainingRoomsManager({
                 {/* Day & Hours Schedule */}
                 <div className="space-y-1 text-xs text-gray-600 dark:text-gray-400 pt-1">
                   <div className="flex items-center gap-1.5 font-medium">
-                    <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400 shrink-0" />
+                    <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0" />
                     <span>{room.days}</span>
                   </div>
                   <div className="flex items-center gap-1.5 font-mono text-[11px]">
@@ -761,7 +747,7 @@ export function AdminTrainingRoomsManager({
                     ) : (
                       <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
                     )}
-                    <span className="truncate">{room.building}</span>
+                    <span className="truncate">{stripLocationGlyph(room.building)}</span>
                   </div>
 
                   {room.isOnline && room.meetingUrl && (
@@ -796,7 +782,7 @@ export function AdminTrainingRoomsManager({
                   className="w-full"
                 >
                   <PlayCircle className="w-4 h-4" />
-                  <span>Take Session in this Room »</span>
+                  <span>Take Session</span>
                 </Button>
               </div>
             </div>

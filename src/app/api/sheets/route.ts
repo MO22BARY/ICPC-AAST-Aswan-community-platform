@@ -178,7 +178,6 @@ export async function POST(request: NextRequest) {
   });
 
   revalidatePath("/", "layout");
-  revalidatePath("/admin/roadmap");
   revalidatePath("/trainee/roadmap");
   revalidatePath("/admin");
   revalidatePath("/trainee");

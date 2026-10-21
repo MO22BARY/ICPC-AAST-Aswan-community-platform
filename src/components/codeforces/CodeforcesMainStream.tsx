@@ -4,7 +4,6 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { getRankTier } from "@/lib/codeforces-data";
 import {
   TraineeMasterRecord,
   TrainingGroup,
@@ -14,25 +13,7 @@ import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
-import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
-import {
-  Trophy,
-  Users,
-  Check,
-  ArrowUp,
-  ArrowDown,
-  MessageSquare,
-  Clock,
-  ExternalLink,
-  ChevronRight,
-  BookOpen,
-  Award,
-  Zap,
-  ShieldCheck,
-  Calendar,
-  Sparkles,
-  MapPin,
-} from "lucide-react";
+import { Trophy, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -40,13 +21,11 @@ import { EmptyState } from "@/components/feedback/empty-state";
 interface CodeforcesMainStreamProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
-  searchQuery?: string;
 }
 
 export function CodeforcesMainStream({
   activeTab,
   onTabChange,
-  searchQuery = "",
 }: CodeforcesMainStreamProps) {
   const { data: session } = useSession();
   // Master Plan State
@@ -157,7 +136,7 @@ export function CodeforcesMainStream({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               {groups.map((group) => (
-                <div key={group.id} className="p-3.5 rounded border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs space-y-2">
+                <div key={group.id} className="p-3.5 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2">
                   <div className="font-bold text-gray-900 dark:text-gray-100">{group.name}</div>
                   <p className="text-[11px] text-gray-600 dark:text-gray-400">{group.description || "No description published."}</p>
                 </div>
@@ -175,7 +154,7 @@ export function CodeforcesMainStream({
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
-                → Announcements &amp; Training Updates
+                Announcements &amp; Training Updates
               </h3>
               <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
             </div>
@@ -183,30 +162,22 @@ export function CodeforcesMainStream({
             {announcements.map((ann) => (
               <article
                 key={ann.id}
-                className={`rounded border bg-white dark:bg-zinc-900 shadow-xs overflow-hidden transition-[color,background-color,border-color,box-shadow,transform] ${
+                className={`rounded border bg-white dark:bg-zinc-900 overflow-hidden ${
                   ann.isPinned
                     ? "border-amber-300 dark:border-amber-800/80"
                     : "border-gray-300 dark:border-zinc-700"
                 }`}
               >
-                <div className="bg-[#f8f8f8] dark:bg-zinc-800/80 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
+                <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     {ann.isPinned && (
-                      <StatusPill
-                        color="amber"
-                        className="rounded border-0 px-1.5 dark:bg-amber-900/60"
-                      >
-                        PINNED
-                      </StatusPill>
+                      <StatusPill color="amber">PINNED</StatusPill>
                     )}
                     <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
                     </h2>
                   </div>
-                  <StatusPill
-                    color="blue"
-                    className="rounded border-0 bg-blue-100 dark:bg-blue-900/60"
-                  >
+                  <StatusPill color="sky">
                     {ann.category}
                   </StatusPill>
                 </div>
@@ -214,7 +185,7 @@ export function CodeforcesMainStream({
                 <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60 flex items-center justify-between">
                   <div>
                     <span>By</span>{" "}
-                    <span className="font-bold text-blue-600 dark:text-sky-400 font-mono">
+                    <span className="font-bold text-sky-600 dark:text-sky-400 font-mono">
                       {ann.author}
                     </span>{" "}
                     <span>· {ann.date} {ann.location ? `· ${ann.location}` : ""}</span>
@@ -233,9 +204,9 @@ export function CodeforcesMainStream({
                             onTabChange(ann.actionTab as NavTab);
                           }
                         }}
-                        className="h-auto cursor-pointer rounded border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-700 shadow-none hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300 dark:hover:text-amber-300"
+                        className="h-auto gap-1.5 px-3 py-1.5 text-xs font-bold"
                       >
-                        <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                        <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         <span>{ann.actionLabel}</span>
                       </Button>
                     </div>
@@ -263,7 +234,7 @@ export function CodeforcesMainStream({
           </p>
           <Button asChild size="sm" variant="outline">
             <Link href="/admin/attendance" className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+              <Calendar className="w-3.5 h-3.5" />
               <span>Open attendance</span>
             </Link>
           </Button>
@@ -273,14 +244,7 @@ export function CodeforcesMainStream({
       {/* ========================================================
        * 3. TAB: SCOREBOARD (COMMUNITY LEADERBOARD)
        * ======================================================== */}
-      {activeTab === "SCOREBOARD" && (
-        <MasterScoreboard
-          trainees={trainees}
-          onOpenAttendance={() => onTabChange("ATTENDANCE")}
-          onOpenVerify={() => onTabChange("VERIFY_HANDLE")}
-          onOpenPuzzle={() => onTabChange("DAILY_PUZZLE")}
-        />
-      )}
+      {activeTab === "SCOREBOARD" && <MasterScoreboard trainees={trainees} />}
 
       {/* ========================================================
        * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)
@@ -302,11 +266,6 @@ export function CodeforcesMainStream({
           />
         )
       )}
-
-      {/* ========================================================
-       * 5. TAB: VERIFY HANDLE (ANTI-IMPERSONATION FLOW)
-       * ======================================================== */}
-      {activeTab === "VERIFY_HANDLE" && <HandleVerificationWizard />}
     </div>
   );
 }

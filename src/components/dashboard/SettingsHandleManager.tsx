@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
-import { ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Button } from "@/components/ui/button";
 import { SyncButton } from "@/components/data-display/sync-button";
 
 interface SettingsHandleManagerProps {
@@ -25,7 +24,7 @@ export function SettingsHandleManager({
   const router = useRouter();
   const [verified, setVerified] = useState(isVerified);
   const [syncing, setSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [syncMessage, setSyncMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
   async function syncSolvedProblems() {
     setSyncing(true);
@@ -34,18 +33,23 @@ export function SettingsHandleManager({
       const response = await fetch("/api/handles/sync", { method: "POST" });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setSyncMessage(data.error ?? "Could not sync Codeforces submissions.");
+        setSyncMessage({
+          text: typeof data.error === "string" ? data.error : "Could not sync Codeforces submissions.",
+          ok: false,
+        });
         return;
       }
       const count = data.newSubmissions ?? 0;
-      setSyncMessage(
-        count > 0
-          ? `Synced ${count} new solved problem${count === 1 ? "" : "s"}.`
-          : "Your solved problems are already up to date."
-      );
+      setSyncMessage({
+        text:
+          count > 0
+            ? `Synced ${count} new solved problem${count === 1 ? "" : "s"}.`
+            : "Your solved problems are already up to date.",
+        ok: true,
+      });
       router.refresh();
     } catch {
-      setSyncMessage("Could not reach the sync service. Please try again.");
+      setSyncMessage({ text: "Could not reach the sync service. Please try again.", ok: false });
     } finally {
       setSyncing(false);
     }
@@ -57,33 +61,44 @@ export function SettingsHandleManager({
         <AlertBanner variant="success">
           <span className="font-bold">Codeforces handle verified</span>
         </AlertBanner>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 dark:border-slate-800">
-          <div>
-            <p className="font-mono text-sm font-bold">{initialHandle.handle}</p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Rating {initialHandle.currentRating ?? "—"} · Max {initialHandle.maxRating ?? "—"}
-            </p>
+
+        <div className="rounded-lg border border-gray-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-sm font-bold text-gray-900 dark:text-gray-100">
+                {initialHandle.handle}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Rating {initialHandle.currentRating ?? "—"} · Max {initialHandle.maxRating ?? "—"}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href={`https://codeforces.com/profile/${encodeURIComponent(initialHandle.handle)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Profile
+                </a>
+              </Button>
+              <SyncButton
+                onClick={syncSolvedProblems}
+                busy={syncing}
+                label="Sync solved problems"
+                busyLabel="Syncing..."
+              />
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" asChild className="font-semibold text-blue-600 dark:text-sky-400">
-              <a
-                href={`https://codeforces.com/profile/${encodeURIComponent(initialHandle.handle)}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Profile
-              </a>
-            </Button>
-            <SyncButton
-              onClick={syncSolvedProblems}
-              busy={syncing}
-              label="Sync solved problems"
-              busyLabel="Syncing..."
-              className="bg-teal-600 text-white hover:bg-teal-700 border-transparent"
-            />
-          </div>
+
           {syncMessage && (
-            <p className="w-full text-[11px] text-muted-foreground">{syncMessage}</p>
+            <AlertBanner
+              variant={syncMessage.ok ? "success" : "error"}
+              onDismiss={() => setSyncMessage(null)}
+              className="mt-3"
+            >
+              {syncMessage.text}
+            </AlertBanner>
           )}
         </div>
       </div>
@@ -92,12 +107,9 @@ export function SettingsHandleManager({
 
   return (
     <div className="space-y-3 font-sans text-xs">
-      <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span className="font-semibold">Verify your Codeforces handle to connect your profile.</span>
-        </div>
-      </div>
+      <AlertBanner variant="info">
+        Verify your Codeforces handle to connect your profile.
+      </AlertBanner>
 
       <HandleVerificationWizard
         onVerificationComplete={() => {

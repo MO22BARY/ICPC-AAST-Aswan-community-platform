@@ -41,7 +41,7 @@ export function SegmentedToggle<T>({
   value,
   onChange,
   tone = "tinted",
-  activeClassName = "bg-blue-600 text-white shadow-2xs",
+  activeClassName = "bg-sky-600 text-white ",
   inactiveClassName,
   pillClassName,
   ariaLabel,

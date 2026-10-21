@@ -15,13 +15,13 @@ export function Roundbox({ title, aside, children, bodyClassName, className }: R
   return (
     <div
       className={cn(
-        "overflow-hidden rounded border border-gray-300 bg-white shadow-xs transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-900",
+        "overflow-hidden rounded border border-gray-300 bg-white transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-900",
         className
       )}
     >
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-2 border-b border-gray-300 bg-[#f0f0f0] px-4 py-2.5 text-xs font-bold tracking-tight text-gray-900 transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-100 sm:text-sm",
+          "flex flex-wrap items-center justify-between gap-2 border-b border-gray-300 bg-gray-100 px-4 py-2.5 text-xs font-bold tracking-tight text-gray-900 transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-100 sm:text-sm",
           aside === undefined && "px-3 py-1.5 text-xs"
         )}
       >

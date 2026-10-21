@@ -286,11 +286,11 @@ export function AdminLearningHubManager() {
       )}
 
       {/* Control Card Header */}
-      <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 shadow-xs">
+      <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 ">
         <SectionHeader
           variant="page"
           icon={BookOpen}
-          iconClassName="rounded-md bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-sky-400"
+
           title={
             <span className="flex flex-wrap items-center gap-2">
               <span>Learning Hub &amp; Curriculum Manager</span>
@@ -362,9 +362,9 @@ export function AdminLearningHubManager() {
       {/* Trainee View Live Preview */}
       {isPreviewMode ? (
         <div className="space-y-2">
-          <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 p-3 rounded-lg flex items-center justify-between text-xs text-blue-900 dark:text-blue-200">
+          <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 p-3 rounded-lg flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
             <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-blue-600 dark:text-sky-400" />
+              <Eye className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               <span>
                 <strong>Live Trainee View:</strong> This is the exact interactive Learning Hub trainees see on their dashboard.
               </span>
@@ -372,7 +372,7 @@ export function AdminLearningHubManager() {
             <Button
               onClick={() => setIsPreviewMode(false)}
               variant="link"
-              className="h-auto cursor-pointer px-0 py-0 text-xs font-bold text-blue-700 underline-offset-0 hover:underline dark:text-sky-400"
+              className="h-auto cursor-pointer px-0 py-0 text-xs font-bold text-sky-700 underline-offset-0 hover:underline dark:text-sky-400"
             >
               Back to Edit Mode
             </Button>
@@ -386,7 +386,7 @@ export function AdminLearningHubManager() {
         /* Management Cards List */
         <div className="space-y-3">
           {filteredMaterials.length === 0 ? (
-            <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 shadow-xs">
+            <div className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 ">
               <EmptyState
                 icon={BookOpen}
                 title="No Learning Materials Found"
@@ -413,20 +413,20 @@ export function AdminLearningHubManager() {
               return (
                 <div
                   key={m.id}
-                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 shadow-xs hover:border-blue-400 dark:hover:border-zinc-700 transition-colors"
+                  className="bg-white dark:bg-zinc-900 border border-gray-300 dark:border-zinc-800 rounded-lg p-4 sm:p-5 hover:border-sky-400 dark:hover:border-zinc-700 transition-colors"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 flex-1 min-w-0">
                       {/* Top Badges */}
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <StatusPill
-                          color="blue"
-                          className="text-[11px] dark:bg-blue-900/40 dark:text-sky-300"
+                          color="sky"
+                          className="text-[11px] dark:bg-sky-900/40 dark:text-sky-300"
                         >
                           {m.group}
                         </StatusPill>
                         <StatusPill
-                          color="slate"
+                          color="neutral"
                           className="text-[11px] dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300"
                         >
                           Week {m.week}
@@ -509,7 +509,7 @@ export function AdminLearningHubManager() {
                           {m.tips?.map((t, idx) => (
                             <div key={idx} className="space-y-1.5">
                               <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-gray-100">
-                                <Code2 className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+                                <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                                 <span>{t.title}</span>
                               </div>
                               {t.codeSnippet && (
@@ -518,7 +518,7 @@ export function AdminLearningHubManager() {
                                 </pre>
                               )}
                               {t.notes && (
-                                <p className="text-[11px] text-gray-600 dark:text-gray-400 pl-3 border-l-2 border-blue-400 dark:border-sky-500">
+                                <p className="text-[11px] text-gray-600 dark:text-gray-400 pl-3 border-l-2 border-sky-400 dark:border-sky-500">
                                   {t.notes}
                                 </p>
                               )}
@@ -571,9 +571,9 @@ export function AdminLearningHubManager() {
                         onClick={() => handleOpenEdit(m)}
                         size="sm"
                         variant="outline"
-                        className="text-xs h-8 gap-1.5 cursor-pointer hover:border-blue-500 hover:text-blue-600 dark:hover:text-sky-400"
+                        className="text-xs h-8 gap-1.5 cursor-pointer hover:border-sky-500 hover:text-sky-600 dark:hover:text-sky-400"
                       >
-                        <Edit2 className="w-3.5 h-3.5 text-blue-600 dark:text-sky-400" />
+                        <Edit2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                         <span>Edit</span>
                       </Button>
 
@@ -603,7 +603,7 @@ export function AdminLearningHubManager() {
         >
           <DialogHeader className="pr-6">
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100">
-              <BookOpen className="w-4 h-4 shrink-0 text-blue-600 dark:text-sky-400" />
+              <BookOpen className="w-4 h-4 shrink-0 text-sky-600 dark:text-sky-400" />
               <span>{editingId ? `Edit Week ${formData.week} Topic` : "Add New Learning Hub Week Topic"}</span>
             </DialogTitle>
           </DialogHeader>

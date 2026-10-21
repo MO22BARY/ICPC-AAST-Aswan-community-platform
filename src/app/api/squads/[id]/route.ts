@@ -39,7 +39,6 @@ export async function PATCH(
     });
 
     revalidatePath("/", "layout");
-    revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");
@@ -78,7 +77,6 @@ export async function DELETE(
     });
 
     revalidatePath("/", "layout");
-    revalidatePath("/admin/squads");
     revalidatePath("/admin");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");

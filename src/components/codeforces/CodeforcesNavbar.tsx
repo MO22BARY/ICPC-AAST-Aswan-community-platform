@@ -7,7 +7,6 @@ import { useSession, signOut } from "next-auth/react";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
 import { Sun, Moon, Globe, LogIn, UserPlus, LogOut, LayoutDashboard } from "lucide-react";
-import { SearchInput } from "@/components/forms/search-input";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
 import { canTakeAttendance } from "@/lib/roles";
@@ -16,15 +15,11 @@ import { type NavTab } from "@/types";
 interface CodeforcesNavbarProps {
   activeTab: NavTab;
   onTabChange?: (tab: NavTab) => void;
-  searchQuery?: string;
-  onSearchChange?: (q: string) => void;
 }
 
 export function CodeforcesNavbar({
   activeTab,
   onTabChange,
-  searchQuery = "",
-  onSearchChange,
 }: CodeforcesNavbarProps) {
   const { data: session } = useSession();
   const { theme, toggleTheme } = useCFTheme();
@@ -78,7 +73,7 @@ export function CodeforcesNavbar({
         ];
 
   return (
-    <header className="w-full bg-[#fdfdfd] dark:bg-[#18181b] border-b border-[#d4d4d8] dark:border-[#27272a] shadow-xs transition-colors duration-300 ease-in-out">
+    <header className="w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
       {/* Upper Utility Bar */}
       <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {/* Left: Codeforces 3-Bar Brand Logo */}
@@ -101,24 +96,14 @@ export function CodeforcesNavbar({
             size="icon"
             title="Toggle between Classic Light & Dark Edition"
             aria-label="Toggle theme"
-            className="h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-blue-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
+            className="h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
           >
             {theme === "classic" ? (
-              <Moon className="w-3.5 h-3.5 text-blue-600" />
+              <Moon className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             ) : (
-              <Sun className="w-3.5 h-3.5 text-amber-500" />
+              <Sun className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
             )}
           </Button>
-
-          {/* Top Search Input */}
-          <SearchInput
-            value={searchQuery}
-            onChange={(q) => onSearchChange?.(q)}
-            clearable={false}
-            className="w-32 sm:w-44"
-            iconClassName="left-2 top-1.5 translate-y-0 text-gray-400"
-            inputClassName="rounded border-gray-300 bg-white text-xs text-gray-800 shadow-none placeholder:text-gray-400 focus-visible:ring-0 focus-visible:outline-none focus:border-blue-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-gray-100 dark:focus:border-blue-400 pl-7 pr-2 py-1"
-          />
 
           {/* Auth links: Enter | Register */}
           <div className="flex items-center gap-2 border-l border-gray-300 dark:border-zinc-700 pl-3">
@@ -126,7 +111,7 @@ export function CodeforcesNavbar({
               <div className="flex items-center gap-2.5">
                 <Link
                   href={role === "ADMIN" ? "/admin" : isStaff ? "/admin/attendance" : "/trainee"}
-                  className="font-bold text-[#0000ee] dark:text-[#38bdf8] hover:underline flex items-center gap-1"
+                  className="font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
                   <LayoutDashboard className="w-3.5 h-3.5" />
                   <span>{session.user.name ?? "My Dashboard"}</span>
@@ -145,14 +130,14 @@ export function CodeforcesNavbar({
               <div className="flex items-center gap-1.5 font-bold">
                 <Link
                   href="/login"
-                  className="text-[#0000ee] dark:text-[#38bdf8] hover:underline"
+                  className="text-sky-700 dark:text-sky-400 hover:underline"
                 >
                   Enter
                 </Link>
                 <span className="text-gray-400 font-normal">|</span>
                 <Link
                   href="/register"
-                  className="text-[#0000ee] dark:text-[#38bdf8] hover:underline"
+                  className="text-sky-700 dark:text-sky-400 hover:underline"
                 >
                   Register
                 </Link>
@@ -163,7 +148,7 @@ export function CodeforcesNavbar({
       </div>
 
       {/* Iconic Codeforces Tab Navigation Menu */}
-      <div className="bg-[#f0f0f0] dark:bg-[#1f1f23] border-t border-[#d4d4d8] dark:border-[#27272a] transition-colors duration-300 ease-in-out">
+      <div className="bg-gray-100 dark:bg-zinc-800 border-t border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
         <div className="max-w-[1240px] mx-auto px-4">
           <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
             {navTabs.map((tab) => {
@@ -182,10 +167,10 @@ export function CodeforcesNavbar({
                     key={tab.id}
                     variant="ghost"
                     onClick={() => onTabChange?.(tab.id)}
-                    className={`h-auto cursor-pointer whitespace-nowrap rounded-none border-b-2 px-3 py-2 text-xs font-bold tracking-tight text-gray-700 transition-[color,background-color,border-color,box-shadow,transform] sm:px-4 sm:text-[13px] dark:text-gray-300 ${
+                    className={`h-auto cursor-pointer whitespace-nowrap rounded-none border-b-2 px-3 py-2 text-xs font-bold tracking-tight text-gray-700 sm:px-4 sm:text-[13px] dark:text-gray-300 ${
                       isActive
-                        ? "border-blue-600 bg-white text-blue-700 shadow-xs hover:bg-white hover:text-blue-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400"
-                        : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-blue-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
+                        ? "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400"
+                        : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
                     }`}
                   >
                     {tab.label}
@@ -197,10 +182,10 @@ export function CodeforcesNavbar({
                 <Link
                   key={tab.id}
                   href={tab.href || getTabHref(tab.id)}
-                  className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 transition-[color,background-color,border-color,box-shadow,transform] cursor-pointer ${
+                  className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 cursor-pointer ${
                     isActive
-                      ? "border-blue-600 text-blue-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900 shadow-xs"
-                      : "border-transparent text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
+                      ? "border-sky-600 text-sky-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900"
+                      : "border-transparent text-gray-700 dark:text-gray-300 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
                   }`}
                 >
                   {tab.label}
