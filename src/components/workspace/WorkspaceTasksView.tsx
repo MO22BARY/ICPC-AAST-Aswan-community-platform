@@ -7,6 +7,8 @@ import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Button } from "@/components/ui/button";
+import { apiErrorMessage } from "@/lib/api-error";
 
 /**
  * The trainee's sheets page. /api/sheets already filters down to the sheets
@@ -30,7 +32,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSyncFeedback({
-          text: typeof data.error === "string" ? data.error : "Failed to sync.",
+          text: apiErrorMessage(data, "Failed to sync your Codeforces solves."),
           ok: false,
         });
       } else {
@@ -78,6 +80,15 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
 
       {state.task.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading sheets...</p>
+      ) : state.task.error ? (
+        <div className="space-y-2">
+          <AlertBanner variant="error">
+            We couldn&apos;t load your sheets. Check your connection and try again.
+          </AlertBanner>
+          <Button variant="outline" size="sm" onClick={() => fetchSheets()}>
+            Try again
+          </Button>
+        </div>
       ) : (
         <TaskList sheets={activeSheets} />
       )}

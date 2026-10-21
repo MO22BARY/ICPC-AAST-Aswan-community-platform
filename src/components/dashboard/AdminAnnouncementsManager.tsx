@@ -23,10 +23,28 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
+import { apiErrorMessage } from "@/lib/api-error";
+
+// Tabs an announcement button can jump the reader to (see CodeforcesMainStream).
+const ACTION_TABS: { value: string; label: string }[] = [
+  { value: "", label: "No button" },
+  { value: "HOME", label: "Home feed" },
+  { value: "SCOREBOARD", label: "Scoreboard" },
+  { value: "DAILY_PUZZLE", label: "Daily puzzle" },
+  { value: "MY_DASHBOARD", label: "My dashboard" },
+  { value: "ATTENDANCE", label: "Attendance" },
+];
+
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  category: "Category",
+  author: "Author",
+  content: "Message",
+};
 
 export function AdminAnnouncementsManager() {
   const router = useRouter();
-  const { announcements, refetch } = useRealtimeAnnouncements();
+  const { announcements, isSyncing, refetch } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -38,38 +56,12 @@ export function AdminAnnouncementsManager() {
   const [isPinned, setIsPinned] = useState(false);
   const [actionLabel, setActionLabel] = useState("");
   const [actionTab, setActionTab] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
     if (ok) setTimeout(() => setFeedback(null), 3000);
-  };
-
-  // Zod flatten() shape from /api/announcements: { formErrors, fieldErrors }.
-  const getApiError = (data: unknown) => {
-    const error = (data as { error?: unknown })?.error as
-      | { formErrors?: string[]; fieldErrors?: Record<string, string[]> }
-      | string
-      | undefined;
-    if (typeof error === "string") return error;
-    if (Array.isArray(error?.formErrors) && error.formErrors.length > 0) {
-      return error.formErrors.join(" ");
-    }
-    const fieldErrors = error?.fieldErrors;
-    if (fieldErrors && typeof fieldErrors === "object") {
-      const labels: Record<string, string> = {
-        title: "Title",
-        category: "Category",
-        author: "Author",
-        content: "Message",
-      };
-      const [field, messages] = Object.entries(fieldErrors).find(
-        ([, value]) => Array.isArray(value) && value.length > 0
-      ) ?? [];
-      if (field && Array.isArray(messages)) {
-        return `${labels[field] ?? field}: ${messages.join(" ")}`;
-      }
-    }
-    return "The announcement could not be saved.";
   };
 
   const handleStartCreate = () => {
@@ -98,60 +90,105 @@ export function AdminAnnouncementsManager() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+    if (!title.trim() || !content.trim() || isSaving) return;
 
-    const fields = {
-      title: title.trim(),
-      category,
-      author: author.trim() || undefined,
-      content: content.trim(),
-      isPinned,
-      actionLabel: actionLabel.trim() || undefined,
-      actionTab: actionTab.trim() || undefined,
-    };
+    setIsSaving(true);
+    try {
+      const fields = {
+        title: title.trim(),
+        category,
+        author: author.trim() || undefined,
+        content: content.trim(),
+        isPinned,
+        actionLabel: actionLabel.trim() || undefined,
+        actionTab: actionTab.trim() || undefined,
+      };
 
-    const response = await fetch("/api/announcements", {
-      method: editingId ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editingId ? { id: editingId, ...fields } : fields),
-    });
+      const response = await fetch("/api/announcements", {
+        method: editingId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(editingId ? { id: editingId, ...fields } : fields),
+      });
 
-    if (!response.ok) {
-      showFeedback(getApiError(await response.json().catch(() => ({}))), false);
-      return;
+      if (!response.ok) {
+        showFeedback(
+          apiErrorMessage(
+            await response.json().catch(() => ({})),
+            "The announcement could not be saved.",
+            FIELD_LABELS
+          ),
+          false
+        );
+        return;
+      }
+
+      router.refresh();
+      refetch();
+      setIsCreating(false);
+      setEditingId(null);
+      showFeedback(editingId ? "Announcement updated." : "Announcement published to the feed.");
+    } catch {
+      showFeedback("Network error. The announcement was not saved.", false);
+    } finally {
+      setIsSaving(false);
     }
-
-    router.refresh();
-    refetch();
-    setIsCreating(false);
-    setEditingId(null);
-    showFeedback(editingId ? "Announcement updated." : "Announcement published to the feed.");
   };
 
   const handleDelete = async (id: string, annTitle: string) => {
-    if (!confirm(`Delete announcement "${annTitle}"?`)) return;
-    const response = await fetch(`/api/announcements?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (!response.ok) {
-      showFeedback("Announcement deletion failed. The database was not changed.", false);
-      return;
+    if (!confirm(`Delete announcement "${annTitle}"?`) || busyId) return;
+
+    setBusyId(id);
+    try {
+      const response = await fetch(`/api/announcements?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        showFeedback(
+          apiErrorMessage(
+            await response.json().catch(() => ({})),
+            "Announcement deletion failed. The database was not changed."
+          ),
+          false
+        );
+        return;
+      }
+      router.refresh();
+      refetch();
+      showFeedback("Announcement removed.");
+    } catch {
+      showFeedback("Network error. The announcement was not deleted.", false);
+    } finally {
+      setBusyId(null);
     }
-    router.refresh();
-    refetch();
-    showFeedback("Announcement removed.");
   };
 
   const handleTogglePin = async (ann: CommunityAnnouncement) => {
-    const response = await fetch("/api/announcements", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: ann.id, isPinned: !ann.isPinned }),
-    });
-    if (!response.ok) {
-      showFeedback("Announcement update failed. The database was not changed.", false);
-      return;
+    if (busyId) return;
+
+    setBusyId(ann.id);
+    try {
+      const response = await fetch("/api/announcements", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: ann.id, isPinned: !ann.isPinned }),
+      });
+      if (!response.ok) {
+        showFeedback(
+          apiErrorMessage(
+            await response.json().catch(() => ({})),
+            "Announcement update failed. The database was not changed."
+          ),
+          false
+        );
+        return;
+      }
+      router.refresh();
+      refetch();
+    } catch {
+      showFeedback("Network error. The pin was not changed.", false);
+    } finally {
+      setBusyId(null);
     }
-    router.refresh();
-    refetch();
   };
 
   return (
@@ -221,6 +258,36 @@ export function AdminAnnouncementsManager() {
               />
             </FormField>
 
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormField label="Button label" hint="Optional — adds a call-to-action button to the card.">
+                <Input
+                  type="text"
+                  maxLength={120}
+                  placeholder="e.g. Open the sheet"
+                  value={actionLabel}
+                  onChange={(e) => setActionLabel(e.target.value)}
+                />
+              </FormField>
+
+              <FormField label="Button opens">
+                <Select
+                  value={actionTab || "_none"}
+                  onValueChange={(v) => setActionTab(v === "_none" ? "" : v)}
+                >
+                  <SelectTrigger className="h-9 font-bold text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ACTION_TABS.map((tab) => (
+                      <SelectItem key={tab.value || "_none"} value={tab.value || "_none"}>
+                        {tab.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-2 dark:border-zinc-800">
               <label className="flex cursor-pointer items-center gap-1.5 font-medium text-gray-700 dark:text-gray-300">
                 <ChoiceInput
@@ -236,6 +303,7 @@ export function AdminAnnouncementsManager() {
               <EditorActions
                 onCancel={() => setIsCreating(false)}
                 submitLabel={editingId ? "Save Changes" : "Post Announcement"}
+                busy={isSaving}
               />
             </div>
           </Form>
@@ -246,8 +314,12 @@ export function AdminAnnouncementsManager() {
         {announcements.length === 0 ? (
           <EmptyState
             icon={Megaphone}
-            title="No announcements"
-            hint="Use New Announcement to post the first update."
+            title={isSyncing ? "Loading announcements" : "No announcements"}
+            hint={
+              isSyncing
+                ? "Reading the community feed…"
+                : "Use New Announcement to post the first update."
+            }
             className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
           />
         ) : (
@@ -277,6 +349,7 @@ export function AdminAnnouncementsManager() {
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={busyId !== null}
                     onClick={() => handleTogglePin(ann)}
                     title={ann.isPinned ? "Unpin" : "Pin"}
                     aria-label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
@@ -299,6 +372,7 @@ export function AdminAnnouncementsManager() {
                   <Button
                     variant="ghost"
                     size="icon"
+                    disabled={busyId !== null}
                     onClick={() => handleDelete(ann.id, ann.title)}
                     title="Delete"
                     aria-label="Delete announcement"

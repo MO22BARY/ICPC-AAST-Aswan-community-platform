@@ -83,13 +83,7 @@ export function MasterScoreboard({
           <div>
             <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100 flex items-center gap-2">
               Community Standings
-              <StatusPill color="amber" tone="translucent" className="text-[11px] font-medium">
-                Ranked by XP
-              </StatusPill>
             </h1>
-            <p className="text-xs text-gray-500 dark:text-zinc-400">
-              Live standings based purely on completed tasks, consistency streaks, and verified solves.
-            </p>
           </div>
         </div>
 

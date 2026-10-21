@@ -111,6 +111,8 @@ export function AdminLearningHubManager() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState<TopicFormData>(DEFAULT_FORM);
+  const [isSavingTopic, setIsSavingTopic] = useState(false);
+  const [deletingTopicId, setDeletingTopicId] = useState<string | null>(null);
   const [expandedTipId, setExpandedTipId] = useState<string | null>(null);
 
   // Level options — the editable group label mirrors what deriveSquadLevel() reads
@@ -189,8 +191,9 @@ export function AdminLearningHubManager() {
 
   const handleSaveForm = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingTopic) return;
     if (!formData.topic.trim()) {
-      showFeedback("Please provide a topic title.");
+      showFeedback("Please provide a topic title.", "error");
       return;
     }
 
@@ -200,15 +203,15 @@ export function AdminLearningHubManager() {
     // The check-in answer is a grading key — never default or invent one.
     if (mcqQuestion || cleanedOptions.length > 0) {
       if (!mcqQuestion) {
-        showFeedback("An MCQ check-in needs a question, not only options.");
+        showFeedback("An MCQ check-in needs a question, not only options.", "error");
         return;
       }
       if (cleanedOptions.length < 2) {
-        showFeedback("An MCQ check-in needs at least two non-empty options.");
+        showFeedback("An MCQ check-in needs at least two non-empty options.", "error");
         return;
       }
       if (!cleanedOptions.includes(formData.mcqAnswer.trim())) {
-        showFeedback("Select the correct answer with the radio button next to one of the options.");
+        showFeedback("Select the correct answer with the radio button next to one of the options.", "error");
         return;
       }
     }
@@ -239,6 +242,7 @@ export function AdminLearningHubManager() {
     };
 
     const weekLabel = `Week ${formData.week}: "${formData.topic.trim()}"`;
+    setIsSavingTopic(true);
     try {
       if (editingId) {
         await updateMaterial(editingId, payload);
@@ -250,6 +254,8 @@ export function AdminLearningHubManager() {
     } catch (error) {
       showFeedback(error instanceof Error ? error.message : "Failed to save the topic.", "error");
       return;
+    } finally {
+      setIsSavingTopic(false);
     }
 
     router.refresh();
@@ -260,15 +266,18 @@ export function AdminLearningHubManager() {
     if (
       !confirm(
         `Are you sure you want to delete Week ${m.week} (${m.topic})? This cannot be undone.`
-      )
+      ) || deletingTopicId
     ) {
       return;
     }
+    setDeletingTopicId(m.id);
     try {
       await deleteMaterial(m.id);
     } catch (error) {
       showFeedback(error instanceof Error ? error.message : "Failed to delete the topic.", "error");
       return;
+    } finally {
+      setDeletingTopicId(null);
     }
     router.refresh();
     showFeedback(`Deleted Week ${m.week} topic.`);
@@ -383,7 +392,14 @@ export function AdminLearningHubManager() {
         <div className="space-y-3">
           {filteredMaterials.length === 0 ? (
             <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-              {materials.length === 0 ? (
+              {!isLoaded ? (
+                <EmptyState
+                  icon={BookOpen}
+                  title="Loading topics"
+                  hint="Reading the saved weeks…"
+                  className="p-4"
+                />
+              ) : materials.length === 0 ? (
                 <>
                   <EmptyState
                     icon={BookOpen}
@@ -600,6 +616,7 @@ export function AdminLearningHubManager() {
 
                       <Button
                         onClick={() => handleDelete(m)}
+                        disabled={deletingTopicId !== null}
                         size="sm"
                         variant="ghost"
                         className="text-xs h-8 gap-1.5 cursor-pointer text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
@@ -887,6 +904,7 @@ export function AdminLearningHubManager() {
                 type="submit"
                 variant="primaryBlue"
                 size="sm"
+                disabled={isSavingTopic}
                 className="text-xs cursor-pointer font-bold gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />

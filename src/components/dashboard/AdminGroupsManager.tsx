@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
+import { apiErrorMessage } from "@/lib/api-error";
 
 export interface SquadRecord {
   id: string;
@@ -61,15 +62,18 @@ export function AdminGroupsManager({
   const [squads, setSquads] = useState<SquadRecord[]>(initialSquads);
   const [userList, setUserList] = useState<GroupManagerUserRecord[]>(allUsers);
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+  const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDescription, setNewGroupDescription] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Successes fade on their own; failures stay until dismissed so a validation
+  // message isn't gone before it can be read.
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-    feedbackTimer.current = setTimeout(() => setFeedback(null), 3000);
+    if (ok) feedbackTimer.current = setTimeout(() => setFeedback(null), 3000);
   };
 
   const [editingSquad, setEditingSquad] = useState<SquadRecord | null>(null);
@@ -82,6 +86,7 @@ export function AdminGroupsManager({
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [traineeSearch, setTraineeSearch] = useState("");
   const [isSubmittingTrainee, setIsSubmittingTrainee] = useState(false);
+  const [isRemovingTrainee, setIsRemovingTrainee] = useState(false);
 
   const closeTraineePicker = () => {
     setTargetSquad(null);
@@ -96,8 +101,9 @@ export function AdminGroupsManager({
 
   const handleCreateGroup = async (e: FormEvent) => {
     e.preventDefault();
-    if (!newGroupName.trim()) return;
+    if (!newGroupName.trim() || isSavingGroup) return;
 
+    setIsSavingGroup(true);
     try {
       const res = await fetch("/api/squads", {
         method: "POST",
@@ -108,9 +114,12 @@ export function AdminGroupsManager({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error?.name?._errors?.[0] || data.error || "Failed to create group.");
+        showFeedback(
+          apiErrorMessage(data, "Failed to create group.", { name: "Group name" }),
+          false
+        );
         return;
       }
 
@@ -128,7 +137,9 @@ export function AdminGroupsManager({
       router.refresh();
       showFeedback(`Group "${created.name}" created.`);
     } catch {
-      alert("Network error creating group.");
+      showFeedback("Network error creating group. Nothing was saved.", false);
+    } finally {
+      setIsSavingGroup(false);
     }
   };
 
@@ -140,7 +151,7 @@ export function AdminGroupsManager({
 
   const handleSaveEdit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editingSquad || !editName.trim()) return;
+    if (!editingSquad || !editName.trim() || isSavingEdit) return;
 
     setIsSavingEdit(true);
     try {
@@ -153,10 +164,12 @@ export function AdminGroupsManager({
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error?.name?._errors?.[0] || data.error || "Failed to update group.");
-        setIsSavingEdit(false);
+        showFeedback(
+          apiErrorMessage(data, "Failed to update group.", { name: "Group name" }),
+          false
+        );
         return;
       }
 
@@ -181,7 +194,7 @@ export function AdminGroupsManager({
       setEditingSquad(null);
       showFeedback(`Group "${updatedName}" updated.`);
     } catch {
-      alert("Network error updating group.");
+      showFeedback("Network error updating group. Nothing was saved.", false);
     } finally {
       setIsSavingEdit(false);
     }
@@ -204,7 +217,7 @@ export function AdminGroupsManager({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Failed to delete group.");
+        showFeedback(apiErrorMessage(data, "Failed to delete group."), false);
         return;
       }
 
@@ -218,14 +231,14 @@ export function AdminGroupsManager({
       router.refresh();
       showFeedback(`Group "${squad.name}" removed.`);
     } catch {
-      alert("Network error deleting group.");
+      showFeedback("Network error deleting group. The group is still there.", false);
     } finally {
       setDeletingSquadId(null);
     }
   };
 
   const handleAssignTrainees = async () => {
-    if (!targetSquad || selectedUserIds.length === 0) return;
+    if (!targetSquad || selectedUserIds.length === 0 || isSubmittingTrainee) return;
     setIsSubmittingTrainee(true);
 
     const ids = selectedUserIds;
@@ -238,10 +251,7 @@ export function AdminGroupsManager({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showFeedback(
-          typeof data.error === "string" ? data.error : "Could not add the trainees.",
-          false
-        );
+        showFeedback(apiErrorMessage(data, "Could not add the trainees."), false);
         return;
       }
 
@@ -274,8 +284,9 @@ export function AdminGroupsManager({
   };
 
   const handleRemoveTrainee = async (userId: string, userName: string, squadId: string) => {
-    if (!confirm(`Remove ${userName} from this group?`)) return;
+    if (!confirm(`Remove ${userName} from this group?`) || isRemovingTrainee) return;
 
+    setIsRemovingTrainee(true);
     try {
       const res = await fetch(`/api/users/${userId}`, {
         method: "PATCH",
@@ -288,7 +299,7 @@ export function AdminGroupsManager({
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         showFeedback(
-          typeof data.error === "string" ? data.error : `Could not remove ${userName}.`,
+          apiErrorMessage(data, `Could not remove ${userName}.`),
           false
         );
         return;
@@ -303,7 +314,9 @@ export function AdminGroupsManager({
       router.refresh();
       showFeedback(`Removed ${userName} from group.`);
     } catch {
-      alert("Network error removing trainee.");
+      showFeedback(`Network error removing ${userName}. They are still in the group.`, false);
+    } finally {
+      setIsRemovingTrainee(false);
     }
   };
 
@@ -380,6 +393,7 @@ export function AdminGroupsManager({
             <EditorActions
               onCancel={() => setIsCreatingGroup(false)}
               submitLabel="Save Group"
+              busy={isSavingGroup}
               className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
@@ -464,9 +478,8 @@ export function AdminGroupsManager({
                 const isSelected = selectedUserIds.includes(trainee.id);
 
                 return (
-                  <div
+                  <label
                     key={trainee.id}
-                    onClick={() => toggleTrainee(trainee.id)}
                     className={`flex cursor-pointer items-center justify-between p-2.5 text-xs transition-colors ${
                       isSelected
                         ? "bg-sky-50 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/40 dark:ring-sky-800"
@@ -495,12 +508,11 @@ export function AdminGroupsManager({
                       <ChoiceInput
                         type="checkbox"
                         checked={isSelected}
-                        onClick={(e) => e.stopPropagation()}
                         onChange={() => toggleTrainee(trainee.id)}
                         controlClassName="cursor-pointer text-sky-600"
                       />
                     </div>
-                  </div>
+                  </label>
                 );
               })
             )}
@@ -636,6 +648,7 @@ export function AdminGroupsManager({
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-gray-400 hover:text-red-600"
+                          disabled={isRemovingTrainee}
                           onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
                           title="Remove from group"
                           aria-label={`Remove ${member.name} from ${squad.name}`}

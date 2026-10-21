@@ -54,7 +54,7 @@ export default function LoginPage() {
     const err = params.get("error");
     if (err) {
       if (err === "CredentialsSignin") {
-        setError("Invalid credentials, or your email has not been verified yet. Check your email before signing in.");
+        setError("Invalid username or password.");
       } else if (err === "SessionRequired") {
         setError("Please enter your account to access that page.");
       } else {

@@ -8,6 +8,7 @@ import {
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { cairoDateString } from "@/lib/server-time";
 import { AUTHORABLE_LEVELS, levelGroupLabel } from "@/lib/squad-level";
+import { apiErrorMessage } from "@/lib/api-error";
 import {
   Building2,
   Plus,
@@ -31,6 +32,7 @@ import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
@@ -49,7 +51,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const { rooms, refetch } = useRealtimeTrainingRooms();
+  const { rooms, isSyncing, refetch } = useRealtimeTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
@@ -80,6 +82,8 @@ export function AdminTrainingRoomsManager({
     feedbackTimer.current = setTimeout(() => setFeedbackState(null), 5000);
   };
   const [isCommitting, setIsCommitting] = useState(false);
+  const [isSavingRoom, setIsSavingRoom] = useState(false);
+  const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
 
   // Set default group when opening create form
   const handleOpenCreate = () => {
@@ -116,6 +120,7 @@ export function AdminTrainingRoomsManager({
 
   const handleSaveRoom = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSavingRoom) return;
     if (!roomName.trim() || !days.trim() || !hours.trim() || !building.trim() || !coachName.trim()) {
       setFeedback("Fill in the room name, building, days, hours and coach — none of them can be guessed for you.", "error");
       return;
@@ -151,44 +156,70 @@ export function AdminTrainingRoomsManager({
       return;
     }
 
-    if (editingRoomId) {
-      const response = await fetch(`/api/rooms/${editingRoomId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(roomPayload),
-      });
-      if (!response.ok) {
-        setFeedback("Room update failed. The database was not changed.", "error");
+    setIsSavingRoom(true);
+    try {
+      const endpoint = editingRoomId ? `/api/rooms/${editingRoomId}` : "/api/rooms";
+      let response: Response;
+      try {
+        response = await fetch(endpoint, {
+          method: editingRoomId ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(roomPayload),
+        });
+      } catch {
+        setFeedback("Network error. The room was not saved.", "error");
         return;
       }
-      setFeedback(`Training session room "${roomName}" updated!`);
-    } else {
-      const response = await fetch("/api/rooms", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(roomPayload),
-      });
-      if (!response.ok) {
-        setFeedback("Room creation failed. The database was not changed.", "error");
-        return;
-      }
-      setFeedback(`New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`);
-    }
 
-    refetch();
-    setIsCreatingRoom(false);
-    setEditingRoomId(null);
+      if (!response.ok) {
+        setFeedback(
+          apiErrorMessage(
+            await response.json().catch(() => ({})),
+            editingRoomId
+              ? "Room update failed. The database was not changed."
+              : "Room creation failed. The database was not changed."
+          ),
+          "error"
+        );
+        return;
+      }
+
+      setFeedback(
+        editingRoomId
+          ? `Training session room "${roomName}" updated!`
+          : `New ${isOnline ? "online session room" : "training room"} "${roomName}" created successfully!`
+      );
+      refetch();
+      setIsCreatingRoom(false);
+      setEditingRoomId(null);
+    } finally {
+      setIsSavingRoom(false);
+    }
   };
 
   const handleDeleteRoom = async (id: string, name: string) => {
-    if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
-    const response = await fetch(`/api/rooms/${id}`, { method: "DELETE" });
-    if (!response.ok) {
-      setFeedback("Room deletion failed. The database was not changed.", "error");
-      return;
+    if (!confirm(`Are you sure you want to delete "${name}"?`) || deletingRoomId) return;
+
+    setDeletingRoomId(id);
+    try {
+      const response = await fetch(`/api/rooms/${id}`, { method: "DELETE" });
+      if (!response.ok) {
+        setFeedback(
+          apiErrorMessage(
+            await response.json().catch(() => ({})),
+            "Room deletion failed. The database was not changed."
+          ),
+          "error"
+        );
+        return;
+      }
+      refetch();
+      setFeedback(`Room "${name}" removed.`);
+    } catch {
+      setFeedback("Network error. The room was not deleted.", "error");
+    } finally {
+      setDeletingRoomId(null);
     }
-    refetch();
-    setFeedback(`Room "${name}" removed.`);
   };
 
   // Trainees belonging to a room: matched on its room number or its cohort name.
@@ -463,6 +494,7 @@ export function AdminTrainingRoomsManager({
             <EditorActions
               onCancel={() => setIsCreatingRoom(false)}
               submitLabel={editingRoomId ? "Save Room" : "Create Room"}
+              busy={isSavingRoom}
               className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
@@ -637,6 +669,18 @@ export function AdminTrainingRoomsManager({
       )}
 
       {/* Rooms Grid */}
+      {rooms.length === 0 ? (
+        <EmptyState
+          icon={Building2}
+          title={isSyncing ? "Loading training rooms" : "No training rooms yet"}
+          hint={
+            isSyncing
+              ? "Reading the saved rooms…"
+              : "Use Add Room to create the first training room or online session link."
+          }
+          className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
+        />
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {rooms.map((room) => {
           return (
@@ -669,6 +713,7 @@ export function AdminTrainingRoomsManager({
                       variant="ghost"
                       size="icon"
                       onClick={() => handleDeleteRoom(room.id, room.name)}
+                      disabled={deletingRoomId !== null}
                       title="Delete Room"
                       aria-label={`Delete ${room.name}`}
                       className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
@@ -759,6 +804,7 @@ export function AdminTrainingRoomsManager({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

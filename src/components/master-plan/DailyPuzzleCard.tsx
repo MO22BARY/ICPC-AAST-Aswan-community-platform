@@ -221,15 +221,16 @@ export function DailyPuzzleCard({
                 optClass = "border-red-600 bg-red-50/60 dark:bg-red-950/40 text-red-900 dark:text-red-300";
               }
 
+              const canPick = !isAdmin && feedback === "none" && !isAlreadySolved;
+
               return (
-                <div
+                <button
                   key={opt}
-                  onClick={() => {
-                    if (!isAdmin && feedback === "none" && !isAlreadySolved) {
-                      setSelectedOption(opt);
-                    }
-                  }}
-                  className={`p-3 rounded border text-xs ${
+                  type="button"
+                  disabled={!canPick}
+                  aria-pressed={isSelected}
+                  onClick={() => canPick && setSelectedOption(opt)}
+                  className={`w-full p-3 rounded border text-left text-xs ${
                     isAdmin ? "cursor-default" : "cursor-pointer"
                   } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
@@ -242,7 +243,7 @@ export function DailyPuzzleCard({
                       Correct Key
                     </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>

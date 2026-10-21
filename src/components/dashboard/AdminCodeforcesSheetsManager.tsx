@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminCodeforcesSheetsManager.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
@@ -30,6 +30,7 @@ import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { apiErrorMessage } from "@/lib/api-error";
 
 export interface CodeforcesTaskInput {
   title: string;
@@ -83,7 +84,7 @@ async function runGroupImport(sheetId: string, url: string): Promise<ImportResul
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || "Failed to import problems from Codeforces.");
+    throw new Error(apiErrorMessage(data, "Failed to import problems from Codeforces."));
   }
   return data as ImportResult;
 }
@@ -110,6 +111,15 @@ export function AdminCodeforcesSheetsManager({
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Successes fade on their own; failures stay on screen until dismissed, so a
+  // validation message can't disappear before it's read.
+  const showFeedback = (text: string, ok = true) => {
+    setFeedback({ text, ok });
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    if (ok) feedbackTimer.current = setTimeout(() => setFeedback(null), 5000);
+  };
 
   // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
   const [trainees, setTrainees] = useState<Trainee[]>([]);
@@ -155,7 +165,7 @@ export function AdminCodeforcesSheetsManager({
   }, [traineeId, expandedSheetId]);
 
   const handleMarkSolved = async (sheet: SheetRecord, taskId: string, next: boolean) => {
-    if (!traineeId) return;
+    if (!traineeId || togglingTaskId) return;
     setTogglingTaskId(taskId);
     try {
       const res = await fetch(`/api/tasks/${taskId}/progress`, {
@@ -165,7 +175,7 @@ export function AdminCodeforcesSheetsManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || "Failed to update this problem.");
+        showFeedback(apiErrorMessage(data, `Could not update this problem on "${sheet.title}".`), false);
         return;
       }
 
@@ -178,17 +188,14 @@ export function AdminCodeforcesSheetsManager({
 
       const name = trainees.find((t) => t.id === traineeId)?.name ?? "Trainee";
       const xpDelta = typeof data.xpDelta === "number" ? data.xpDelta : 0;
-      setFeedback({
-        ok: true,
-        text:
-          xpDelta !== 0
-            ? `${name}: ${xpDelta > 0 ? "+" : ""}${xpDelta} XP on "${sheet.title}".`
-            : `${name} marked ${next ? "solved" : "unsolved"} on "${sheet.title}".`,
-      });
-      setTimeout(() => setFeedback(null), 5000);
+      showFeedback(
+        xpDelta !== 0
+          ? `${name}: ${xpDelta > 0 ? "+" : ""}${xpDelta} XP on "${sheet.title}".`
+          : `${name} marked ${next ? "solved" : "unsolved"} on "${sheet.title}".`
+      );
       router.refresh();
     } catch {
-      alert("Network error updating this problem.");
+      showFeedback("Network error updating this problem. Nothing was saved.", false);
     } finally {
       setTogglingTaskId(null);
     }
@@ -238,13 +245,13 @@ export function AdminCodeforcesSheetsManager({
 
   const handleCreateSheet = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || isSubmitting) return;
 
     if (!sheetUrl.trim()) {
-      setFeedback({
-        text: "A Codeforces sheet link is required — paste the contest, group mashup or gym URL.",
-        ok: false,
-      });
+      showFeedback(
+        "A Codeforces sheet link is required — paste the contest, group mashup or gym URL.",
+        false
+      );
       return;
     }
 
@@ -278,10 +285,12 @@ export function AdminCodeforcesSheetsManager({
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error?.title?._errors?.[0] || data.error || "Failed to create sheet.");
-        setIsSubmitting(false);
+        showFeedback(
+          apiErrorMessage(data, "Failed to create sheet.", { title: "Sheet title" }),
+          false
+        );
         return;
       }
 
@@ -311,6 +320,7 @@ export function AdminCodeforcesSheetsManager({
       // Group links are invisible to the CF API, so import their problem list
       // immediately and let a coach mark solves for each trainee.
       let createFeedback = `Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`;
+      let createOk = true;
       if (GROUP_SHEET_URL_RE.test(cleanSheetUrl)) {
         try {
           const imp = await runGroupImport(newSheet.id, cleanSheetUrl);
@@ -319,7 +329,8 @@ export function AdminCodeforcesSheetsManager({
           }
           createFeedback = `Sheet "${newSheet.title}" created and imported ${imp.imported} problem(s) from the group link. Mark problems solved for trainees from this panel (Codeforces can't report group solves).`;
         } catch (err) {
-          createFeedback = `Sheet "${newSheet.title}" created, but importing problems failed: ${err instanceof Error ? err.message : "unknown error"}. You can retry with the Import button.`;
+          createOk = false;
+          createFeedback = `Sheet "${newSheet.title}" was created, but importing its problems failed: ${err instanceof Error ? err.message : "unknown error"}. Retry with the Import button.`;
         }
       }
 
@@ -334,10 +345,9 @@ export function AdminCodeforcesSheetsManager({
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
 
-      setFeedback({ text: createFeedback, ok: true });
-      setTimeout(() => setFeedback(null), 6000);
+      showFeedback(createFeedback, createOk);
     } catch {
-      alert("Network error creating sheet.");
+      showFeedback("Network error creating sheet. Nothing was saved.", false);
     } finally {
       setIsSubmitting(false);
     }
@@ -350,7 +360,7 @@ export function AdminCodeforcesSheetsManager({
 
   const handleAddLinkAndImport = async (sheet: SheetRecord) => {
     const url = linkInputValue.trim();
-    if (!url) return;
+    if (!url || importingSheetId) return;
 
     setImportingSheetId(sheet.id);
     try {
@@ -366,13 +376,14 @@ export function AdminCodeforcesSheetsManager({
       setLinkInputSheetId(null);
       setExpandedSheetId(sheet.id);
       router.refresh();
-      setFeedback({
-        ok: true,
-        text: `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`,
-      });
-      setTimeout(() => setFeedback(null), 5000);
+      showFeedback(
+        `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`
+      );
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to add link and import problems.");
+      showFeedback(
+        err instanceof Error ? err.message : "Failed to add the link and import problems.",
+        false
+      );
     } finally {
       setImportingSheetId(null);
     }
@@ -380,7 +391,7 @@ export function AdminCodeforcesSheetsManager({
 
   const handleImportProblems = async (sheet: SheetRecord) => {
     const url = extractCodeforcesSheetUrl(sheet);
-    if (!url) return;
+    if (!url || importingSheetId) return;
 
     setImportingSheetId(sheet.id);
     try {
@@ -392,15 +403,16 @@ export function AdminCodeforcesSheetsManager({
       );
       setExpandedSheetId(sheet.id);
       router.refresh();
-      setFeedback({
-        ok: true,
-        text: imp.imported > 0
+      showFeedback(
+        imp.imported > 0
           ? `Imported ${imp.imported} problem(s) into "${sheet.title}"${imp.skipped > 0 ? ` (${imp.skipped} already present, skipped)` : ""}.`
-          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`,
-      });
-      setTimeout(() => setFeedback(null), 5000);
+          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`
+      );
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to import problems.");
+      showFeedback(
+        err instanceof Error ? err.message : "Failed to import problems.",
+        false
+      );
     } finally {
       setImportingSheetId(null);
     }
@@ -431,7 +443,7 @@ export function AdminCodeforcesSheetsManager({
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Failed to remove sheet.");
+        showFeedback(apiErrorMessage(data, "Failed to remove the sheet."), false);
         return;
       }
 
@@ -443,10 +455,9 @@ export function AdminCodeforcesSheetsManager({
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
 
-      setFeedback({ text: `Sheet "${sheetTitle}" has been removed and database synced.`, ok: true });
-      setTimeout(() => setFeedback(null), 3500);
+      showFeedback(`Sheet "${sheetTitle}" removed.`);
     } catch {
-      alert("Network error deleting sheet.");
+      showFeedback("Network error deleting the sheet. It is still listed.", false);
     } finally {
       setDeletingSheetId(null);
     }

@@ -33,6 +33,7 @@ export function AdminDailyPuzzleManager() {
   const { puzzle, isRealtimeSyncing, savePuzzle } = useRealtimeDailyPuzzle();
   const [isEditing, setIsEditing] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
@@ -79,6 +80,7 @@ export function AdminDailyPuzzleManager() {
 
   const handleSavePuzzle = async (e: FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
     setFeedback(null);
     const cleanedOptions = options.map((option) => option.trim()).filter(Boolean);
     if (!title.trim() || !question.trim() || cleanedOptions.length < 2) {
@@ -102,12 +104,15 @@ export function AdminDailyPuzzleManager() {
     };
 
     try {
+      setIsSaving(true);
       await savePuzzle(updatedPuzzle);
       router.refresh();
       setIsEditing(false);
       showFeedback("Today's puzzle saved. Trainees see the new challenge now.");
     } catch (error) {
       showFeedback(error instanceof Error ? error.message : "Failed to save today's puzzle.", false);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -240,17 +245,21 @@ export function AdminDailyPuzzleManager() {
               labelClassName="font-bold"
               className="space-y-2 border-t border-gray-100 pt-1 dark:border-zinc-800"
             >
-              {options.map((opt, idx) => (
+              {options.map((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                const isChosen = correctAnswer === opt && opt.trim() !== "";
+                return (
                 <div key={idx} className="flex items-center gap-2">
                   <span className="w-5 font-mono font-bold text-gray-400">
-                    {String.fromCharCode(65 + idx)}.
+                    {letter}.
                   </span>
                   <Input
                     type="text"
                     required
                     value={opt}
                     onChange={(e) => handleOptionChange(idx, e.target.value)}
-                    placeholder={`Option ${String.fromCharCode(65 + idx)}`}
+                    placeholder={`Option ${letter}`}
+                    aria-label={`Answer option ${letter}`}
                     className="h-8 flex-1 text-xs"
                   />
                   <Button
@@ -258,13 +267,19 @@ export function AdminDailyPuzzleManager() {
                     variant="ghost"
                     size="sm"
                     onClick={() => setCorrectAnswer(opt)}
+                    aria-pressed={isChosen}
+                    aria-label={
+                      isChosen
+                        ? `Option ${letter} is the correct answer`
+                        : `Set option ${letter} as the correct answer`
+                    }
                     className={`h-auto rounded px-2 py-1 text-[10px] font-bold transition-colors ${
-                      correctAnswer === opt
+                      isChosen
                         ? "bg-emerald-600 text-white hover:bg-emerald-600 hover:text-white"
                         : "bg-gray-100 text-gray-600 hover:bg-emerald-50 hover:text-emerald-700 dark:bg-zinc-800 dark:text-gray-400 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-300"
                     }`}
                   >
-                    {correctAnswer === opt ? (
+                    {isChosen ? (
                       <>
                         <Check className="h-3 w-3" />
                         <span>Correct</span>
@@ -274,7 +289,8 @@ export function AdminDailyPuzzleManager() {
                     )}
                   </Button>
                 </div>
-              ))}
+                );
+              })}
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
@@ -303,6 +319,7 @@ export function AdminDailyPuzzleManager() {
             <EditorActions
               onCancel={() => setIsEditing(false)}
               submitLabel="Save Today's Puzzle"
+              busy={isSaving}
               className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>

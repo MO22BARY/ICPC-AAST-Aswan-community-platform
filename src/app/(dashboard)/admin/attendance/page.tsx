@@ -141,7 +141,7 @@ export default async function AdminAttendancePage({
               {totalTrainees} Trainees
             </Badge>
             <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {totalGroups} Active Cohorts
+              {totalGroups} {totalGroups === 1 ? "Group" : "Groups"}
             </Badge>
           </div>
         </div>
