@@ -19,9 +19,16 @@ import {
 import {
   awardSheetCompletionBonusTx,
   awardSheetProblemSolveTx,
+  awardSheetTaskProgressTx,
   isChallengeTask,
 } from "@/lib/xp-engine";
 import { deriveSquadLevel } from "@/lib/squad-level";
+import {
+  cfSessionCookie,
+  parseGroupContestUrl,
+} from "@/lib/cf-sheet-import";
+import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
+import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { Platform, Prisma, SubmissionVerdict } from "@prisma/client";
 
 function mapVerdict(cfVerdict?: string): SubmissionVerdict {
@@ -121,6 +128,125 @@ async function loadAssignedTasks(userId: string): Promise<{
   return { byProblemId, sheetsByProblemId, sheets };
 }
 
+/** Problem index ("A", "B2") from a group-contest task URL, if parseable. */
+function taskProblemIndex(url: string): string | null {
+  const m = url.match(/\/problem\/([A-Za-z0-9]+)\/?$/);
+  return m ? m[1].toUpperCase() : null;
+}
+
+/**
+ * Private-group-sheet solve detection: for every level sheet whose link points
+ * at a Codeforces GROUP contest, scrape the contest standings (with the admin
+ * session cookie) and auto-complete this trainee's ticked-pending tasks whose
+ * problem they accepted. XP flows through the same ledger keys as a manual
+ * tick, so it is idempotent and can never double-pay.
+ */
+async function syncGroupSheetSolves(
+  userId: string,
+  handle: string
+): Promise<{ groupSolvesSynced: number; xpAwarded: number }> {
+  const result = { groupSolvesSynced: 0, xpAwarded: 0 };
+  if (!cfSessionCookie()) return result;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { squad: { select: { name: true } } },
+  });
+  const level = deriveSquadLevel(user?.squad?.name);
+  if (level === null) return result;
+
+  const sheets = await prisma.sheet.findMany({
+    where: { level },
+    include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
+  });
+
+  for (const sheet of sheets) {
+    const link = codeforcesUrlFromDescription(sheet.description);
+    const parsed = link ? parseGroupContestUrl(link) : null;
+    if (!parsed) continue;
+
+    const pending = sheet.tasks.filter(
+      (t) =>
+        t.platform !== Platform.CODEFORCES &&
+        !(t.progress[0]?.isCompleted) &&
+        taskProblemIndex(t.problemUrl) !== null
+    );
+    if (pending.length === 0) continue;
+
+    let solves: Map<string, Set<string>>;
+    try {
+      solves = await fetchGroupContestSolves(parsed.groupHandle, parsed.contestId);
+    } catch (err) {
+      console.warn("[GROUP_SYNC_WARN]", sheet.id, (err as Error).message);
+      continue;
+    }
+    const solvedIndexes = solves.get(handle.toLowerCase());
+    if (!solvedIndexes || solvedIndexes.size === 0) continue;
+
+    // Completion totals mirror the manual-tick route exactly, so the +50 bonus
+    // fires at the same threshold no matter which path marked the tasks done.
+    const cfProblemIds = sheet.tasks
+      .map((t) => (t.platform === Platform.CODEFORCES ? buildProblemIdFromUrl(t.problemUrl) : null))
+      .filter((id): id is string => id !== null);
+    const solvedCf = cfProblemIds.length
+      ? new Set(
+          (
+            await prisma.submission.findMany({
+              where: { userId, platform: Platform.CODEFORCES, problemId: { in: cfProblemIds } },
+              select: { problemId: true },
+            })
+          ).map((row) => row.problemId)
+        )
+      : new Set<string>();
+    const counted = sheet.tasks.filter(
+      (t) => t.platform !== Platform.CODEFORCES || buildProblemIdFromUrl(t.problemUrl) !== null
+    );
+    const justTicked = new Set<string>();
+    const solvedWith = (taskId: string) =>
+      counted.filter((t) => {
+        if (t.id === taskId || justTicked.has(t.id)) return true;
+        if (t.platform === Platform.CODEFORCES) {
+          return solvedCf.has(buildProblemIdFromUrl(t.problemUrl)!);
+        }
+        return t.progress[0]?.isCompleted ?? false;
+      }).length;
+
+    for (const task of pending) {
+      const index = taskProblemIndex(task.problemUrl)!;
+      if (!solvedIndexes.has(index)) continue;
+
+      const xpDelta = await prisma.$transaction(async (tx) => {
+        await tx.taskProgress.upsert({
+          where: { userId_taskId: { userId, taskId: task.id } },
+          update: { isCompleted: true, completedAt: new Date() },
+          create: { userId, taskId: task.id, isCompleted: true, completedAt: new Date() },
+        });
+        const award = await awardSheetTaskProgressTx(tx, {
+          userId,
+          sheetId: sheet.id,
+          sheetTitle: sheet.title,
+          taskId: task.id,
+          taskTitle: task.title,
+          isChallenge: isChallengeTask(task.title),
+          isCompleted: true,
+          totalProblemsInSheet: counted.length,
+          solvedProblemsInSheet: solvedWith(task.id),
+        });
+        return (
+          (award.progressResult?.transaction.amount ?? 0) +
+          (award.completionResult?.transaction.amount ?? 0)
+        );
+      });
+
+      result.groupSolvesSynced++;
+      result.xpAwarded += xpDelta;
+      justTicked.add(task.id);
+    }
+  }
+
+  return result;
+}
+
 /**
  * Fetches a single Codeforces handle's submissions and records ONLY the
  * accepted (AC) solves of problems assigned to the user through their
@@ -133,7 +259,12 @@ export async function syncHandleSubmissions(handleRecord: {
   id: string;
   userId: string;
   handle: string;
-}): Promise<{ newSubmissions: number; ignoredSubmissions: number; xpAwarded: number }> {
+}): Promise<{
+  newSubmissions: number;
+  ignoredSubmissions: number;
+  xpAwarded: number;
+  groupSolvesSynced: number;
+}> {
   const [submissions, assigned] = await Promise.all([
     fetchUserStatus(handleRecord.handle),
     loadAssignedTasks(handleRecord.userId),
@@ -283,10 +414,19 @@ export async function syncHandleSubmissions(handleRecord: {
     }
   }
 
+  // Private-group sheets: standings-scraped solves pay XP through the manual
+  // tick keys, independent of user.status (which never sees group submissions).
+  const groupSync = await syncGroupSheetSolves(handleRecord.userId, handleRecord.handle);
+
   await prisma.platformHandle.update({
     where: { id: handleRecord.id },
     data: { lastSyncedAt: new Date() },
   });
 
-  return { newSubmissions: recorded, ignoredSubmissions, xpAwarded };
+  return {
+    newSubmissions: recorded,
+    ignoredSubmissions,
+    xpAwarded: xpAwarded + groupSync.xpAwarded,
+    groupSolvesSynced: groupSync.groupSolvesSynced,
+  };
 }

@@ -63,14 +63,14 @@ export async function POST() {
 
   // Sync accepted submissions
   try {
-    const { newSubmissions } = await syncHandleSubmissions(platformHandle);
+    const { newSubmissions, groupSolvesSynced } = await syncHandleSubmissions(platformHandle);
     revalidatePath("/", "layout");
     revalidatePath("/settings");
     revalidatePath("/trainee");
     revalidatePath("/scoreboard");
     return NextResponse.json({
       success: true,
-      newSubmissions,
+      newSubmissions: newSubmissions + groupSolvesSynced,
       handle: platformHandle.handle,
     });
   } catch (syncErr) {

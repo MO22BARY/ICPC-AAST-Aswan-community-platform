@@ -4,8 +4,9 @@
 //
 // The public Codeforces API cannot see group contests at all — contest.standings
 // returns "Contest not found" and user.status never reports group submissions —
-// so the problem list is scraped from the group's /problems page and imported
-// as manually ticked tasks. Trainees open the real group link to solve.
+// so the problem list is scraped from the group's /problems page. With a group
+// member's session cookie (CODEFORCES_SESSION_COOKIE) even PRIVATE contests are
+// readable; otherwise they stay login-gated and the admin gets a clear error.
 //
 // NOTE: Codeforces HTML pages sit behind a Cloudflare TLS-fingerprint challenge
 // that Node global fetch fails ("Just a moment…", HTTP 403) while curl passes.
@@ -46,6 +47,17 @@ function decodeEntities(text: string): string {
 const BROWSER_UA =
   "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0";
 
+/**
+ * Optional Codeforces session cookie (the group owner's own browser session,
+ * e.g. `JSESSIONID=...; XSRF-TOKEN=...`) stored ONLY in the server env. It
+ * lets the server read private group contests — problems and submissions —
+ * exactly as the owner sees them. Never sent to any client.
+ */
+export function cfSessionCookie(): string | null {
+  const value = process.env.CODEFORCES_SESSION_COOKIE?.trim();
+  return value ? value : null;
+}
+
 // Legit problem pages reference challenges.cloudflare.com too — only the
 // interstitial's <title> is a reliable block marker.
 function isCfChallenge(html: string): boolean {
@@ -53,10 +65,11 @@ function isCfChallenge(html: string): boolean {
 }
 
 const PRIVATE_CONTEST_MSG =
-  "This Codeforces contest is members-only (it asks to log in). Set the contest visibility to public, or add the problems manually.";
+  "This Codeforces contest is members-only (it asks to log in). Save a valid CODEFORCES_SESSION_COOKIE on the server (a group member's session), or add the problems manually.";
 
-/** Fetch the group /problems page HTML: Node fetch first, curl fallback for the Cloudflare fingerprint check. Detects login-gated (private) contests. */
-async function fetchProblemsHtml(url: string): Promise<string> {
+/** Fetch a Codeforces HTML page: Node fetch first, curl fallback for the Cloudflare fingerprint check. Detects login-gated (private) pages. */
+export async function fetchCfHtml(url: string): Promise<string> {
+  const cookie = cfSessionCookie();
   try {
     const res = await fetch(url, {
       cache: "no-store",
@@ -65,6 +78,7 @@ async function fetchProblemsHtml(url: string): Promise<string> {
         "User-Agent": BROWSER_UA,
         "Accept-Language": "en-US,en;q=0.9",
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        ...(cookie ? { Cookie: cookie } : {}),
       },
       signal: AbortSignal.timeout(15_000),
     });
@@ -93,6 +107,7 @@ async function fetchProblemsHtml(url: string): Promise<string> {
         BROWSER_UA,
         "-H",
         "Accept-Language: en-US,en;q=0.9",
+        ...(cookie ? ["-H", `Cookie: ${cookie}`] : []),
         url,
       ],
       { maxBuffer: 30 * 1024 * 1024, timeout: 25_000 }
@@ -105,7 +120,7 @@ async function fetchProblemsHtml(url: string): Promise<string> {
     if (/location:.*\/enter/i.test(headers)) throw new Error(PRIVATE_CONTEST_MSG);
     if (!/HTTP\/[\d.]+ 200/.test(headers) || isCfChallenge(body)) {
       throw new Error(
-        "Could not read the Codeforces problems page (Cloudflare blocked the server or the link is invalid)."
+        "Could not read the Codeforces page (Cloudflare blocked the server or the link is invalid)."
       );
     }
     return body;
@@ -114,7 +129,7 @@ async function fetchProblemsHtml(url: string): Promise<string> {
       throw err;
     }
     throw new Error(
-      "Could not read the Codeforces problems page (Cloudflare blocked the server or the link is invalid)."
+      "Could not read the Codeforces page (Cloudflare blocked the server or the link is invalid)."
     );
   }
 }
@@ -129,7 +144,7 @@ export async function fetchGroupSheetProblems(
   contestId: number
 ): Promise<GroupSheetProblem[]> {
   const base = `https://codeforces.com/group/${groupHandle}/contest/${contestId}`;
-  const html = await fetchProblemsHtml(`${base}/problems`);
+  const html = await fetchCfHtml(`${base}/problems`);
 
   const blocks = html.split('<div class="problem-statement">').slice(1);
   const problems: GroupSheetProblem[] = [];
