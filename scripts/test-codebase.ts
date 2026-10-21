@@ -16,6 +16,7 @@ import {
   parseCfProblemUrl,
   buildProblemId,
   buildProblemIdFromUrl,
+  buildSignedCfUrl,
 } from "../src/lib/codeforces";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
@@ -97,6 +98,52 @@ async function runLogicSuites() {
 
     const wrongPasswordMatches = await bcrypt.compare("WrongPassword", validHash);
     assert(!wrongPasswordMatches, "Auth Security", "Bcrypt rejects incorrect password");
+  }
+
+  // 3. Signed Codeforces request suite — the scheme that unlocks private group
+  //    contests, so its shape is pinned here instead of against a live key.
+  console.log("\nSuite 2b: Signed Codeforces Request Builder");
+  {
+    const prevKey = process.env.CODEFORCES_API_KEY;
+    const prevSecret = process.env.CODEFORCES_API_SECRET;
+    process.env.CODEFORCES_API_KEY = "test-key";
+    process.env.CODEFORCES_API_SECRET = "test-secret";
+    try {
+      const params = new URL(
+        buildSignedCfUrl("contest.status", { contestId: 1100, from: 1, count: 5 })
+      ).searchParams;
+      const names = [...params.keys()];
+
+      assert(
+        names.slice(0, -1).join(",") === "apiKey,contestId,count,from,time",
+        "CF Signing",
+        "Sorts every signed parameter lexicographically by name"
+      );
+      assert(
+        /^[^=]{6}[0-9a-f]{128}$/.test(params.get("apiSig") ?? ""),
+        "CF Signing",
+        "apiSig is a 6-char random prefix plus a 128-char SHA-512 hex digest"
+      );
+      assert(
+        params.get("contestId") === "1100" && params.get("apiKey") === "test-key",
+        "CF Signing",
+        "Keeps method parameters and the api key unencoded in the query"
+      );
+    } finally {
+      if (prevKey === undefined) delete process.env.CODEFORCES_API_KEY;
+      else process.env.CODEFORCES_API_KEY = prevKey;
+      if (prevSecret === undefined) delete process.env.CODEFORCES_API_SECRET;
+      else process.env.CODEFORCES_API_SECRET = prevSecret;
+    }
+
+    delete process.env.CODEFORCES_API_KEY;
+    let threw = false;
+    try {
+      buildSignedCfUrl("contest.status", { contestId: 1 });
+    } catch {
+      threw = true;
+    }
+    assert(threw, "CF Signing", "Throws instead of sending an unsigned request when no key is set");
   }
 }
 

@@ -2,6 +2,13 @@
 // Vercel Cron entry point — periodically syncs Codeforces ratings + accepted
 // submissions for every linked handle into the Prisma database.
 //
+// Two passes share each run:
+//   - user.status (anonymous) records accepted solves of public problems;
+//   - contest.status (signed with CODEFORCES_API_KEY/SECRET) records the solves
+//     made inside our community's PRIVATE group contests.
+// Both live in `src/lib/syncSubmissions.ts` so the daily job and the
+// on-verification sync in `/api/handles/verify` run the same logic.
+//
 // Schedule is declared in vercel.json:
 //   { "crons": [{ "path": "/api/cron/fetch-solves", "schedule": "0 3 * * *" }] }
 //
@@ -11,9 +18,6 @@
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
-//
-// The actual per-handle fetch+upsert logic lives in `src/lib/syncSubmissions.ts`
-// so it can be shared with the on-verification sync in `/api/handles/verify`.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -21,7 +25,7 @@ import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { fetchUserInfo } from "@/lib/codeforces";
+import { fetchUserInfo, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { Platform } from "@prisma/client";
 
@@ -30,10 +34,10 @@ export const maxDuration = 60; // Vercel function budget for the whole batch
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Vercel Hobby kills functions at 60s: process a bounded batch that comfortably
-// fits — 12 handles, each a handful of fast CF calls plus a 1s courtesy sleep.
-const BATCH_SIZE = 12;
-const HANDLE_THROTTLE_MS = 1000;
+// Vercel Hobby kills functions at 60s: process a bounded batch that fits even
+// with Codeforces' one-request-per-second courtesy spacing.
+const BATCH_SIZE = 10;
+const HANDLE_THROTTLE_MS = CF_REQUEST_SPACING_MS;
 
 function timingSafeEqualString(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -80,6 +84,7 @@ async function executeSolveSync(request: NextRequest) {
     handlesProcessed: 0,
     newSubmissions: 0,
     ignoredSubmissions: 0,
+    groupSolvesSynced: 0,
     xpAwarded: 0,
     ratingsUpdated: 0,
     failures: [] as { handle: string; error: string }[],
@@ -150,10 +155,11 @@ async function executeSolveSync(request: NextRequest) {
     // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects CF's rate limit)
     for (const handleRecord of cfHandles) {
       try {
-        const { newSubmissions, ignoredSubmissions, xpAwarded } =
+        const { newSubmissions, ignoredSubmissions, xpAwarded, groupSolvesSynced } =
           await syncHandleSubmissions(handleRecord);
         summary.newSubmissions += newSubmissions;
         summary.ignoredSubmissions += ignoredSubmissions;
+        summary.groupSolvesSynced += groupSolvesSynced;
         summary.xpAwarded += xpAwarded;
         summary.handlesProcessed++;
         await sleep(HANDLE_THROTTLE_MS); // stay comfortably under CF's rate limit before the next handle

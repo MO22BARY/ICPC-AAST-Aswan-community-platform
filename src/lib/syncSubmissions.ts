@@ -15,6 +15,7 @@ import {
   buildProblemId,
   buildProblemUrl,
   buildProblemIdFromUrl,
+  hasCfApiAccess,
 } from "@/lib/codeforces";
 import {
   awardSheetCompletionBonusTx,
@@ -23,10 +24,7 @@ import {
   isChallengeTask,
 } from "@/lib/xp-engine";
 import { deriveSquadLevel } from "@/lib/squad-level";
-import {
-  cfSessionCookie,
-  parseGroupContestUrl,
-} from "@/lib/cf-sheet-import";
+import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { Platform, Prisma, SubmissionVerdict } from "@prisma/client";
@@ -136,9 +134,9 @@ function taskProblemIndex(url: string): string | null {
 
 /**
  * Private-group-sheet solve detection: for every level sheet whose link points
- * at a Codeforces GROUP contest, scrape the contest standings (with the admin
- * session cookie) and auto-complete this trainee's ticked-pending tasks whose
- * problem they accepted. XP flows through the same ledger keys as a manual
+ * at a Codeforces GROUP contest, read that contest's submissions through the
+ * signed official API and auto-complete this trainee's ticked-pending tasks
+ * whose problem they accepted. XP flows through the same ledger keys as a manual
  * tick, so it is idempotent and can never double-pay.
  */
 async function syncGroupSheetSolves(
@@ -146,7 +144,7 @@ async function syncGroupSheetSolves(
   handle: string
 ): Promise<{ groupSolvesSynced: number; xpAwarded: number }> {
   const result = { groupSolvesSynced: 0, xpAwarded: 0 };
-  if (!cfSessionCookie()) return result;
+  if (!hasCfApiAccess()) return result;
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -175,7 +173,7 @@ async function syncGroupSheetSolves(
 
     let solves: Map<string, Set<string>>;
     try {
-      solves = await fetchGroupContestSolves(parsed.groupHandle, parsed.contestId);
+      solves = await fetchGroupContestSolves(parsed.contestId);
     } catch (err) {
       console.warn("[GROUP_SYNC_WARN]", sheet.id, (err as Error).message);
       continue;
@@ -414,8 +412,9 @@ export async function syncHandleSubmissions(handleRecord: {
     }
   }
 
-  // Private-group sheets: standings-scraped solves pay XP through the manual
-  // tick keys, independent of user.status (which never sees group submissions).
+  // Private-group sheets are not visible to user.status (it only reports
+  // problemset submissions), so their solves come from a signed contest.status
+  // pass and pay XP through the manual tick keys.
   const groupSync = await syncGroupSheetSolves(handleRecord.userId, handleRecord.handle);
 
   await prisma.platformHandle.update({

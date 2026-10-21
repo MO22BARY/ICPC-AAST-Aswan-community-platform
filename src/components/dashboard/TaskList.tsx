@@ -9,7 +9,8 @@ import type { WorkspaceSheet } from "@/context/WorkspaceContext";
 /**
  * The trainee's sheet cards. The problem list itself is intentionally NOT
  * shown here — solves are detected automatically (Codeforces sync / group
- * standings) or marked by an admin, so trainees only see progress, not ticks.
+ * contest submissions) or marked by an admin, so trainees only see progress,
+ * not ticks.
  */
 export function TaskList({ sheets }: { sheets: WorkspaceSheet[] }) {
   if (sheets.length === 0) {

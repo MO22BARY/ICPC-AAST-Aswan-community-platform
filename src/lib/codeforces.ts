@@ -1,7 +1,15 @@
 // src/lib/codeforces.ts
-// Thin, isolated client around the public Codeforces API.
-// Kept dependency-free (native fetch) so it works identically in
+// Thin, isolated client around the Codeforces API.
+// Kept dependency-free (native fetch + node:crypto) so it works identically in
 // Route Handlers, Server Components, and the Vercel Cron function.
+//
+// Two kinds of calls:
+//   - anonymous  -> public data only (user.status, user.info)
+//   - signed     -> adds apiKey/time/apiSig and unlocks data that is private to
+//     a group, i.e. submissions and problems of PRIVATE group contests. This is
+//     the only supported route to that data; no HTML scraping and no session
+//     cookies are used anywhere.
+import crypto from "node:crypto";
 
 const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
 
@@ -13,12 +21,19 @@ export interface CFProblem {
   tags: string[];
 }
 
+/** A submission is credited to a party: one handle, or every member of a team. */
+export interface CFParty {
+  handle?: string;
+  members?: { handle?: string }[];
+}
+
 export interface CFSubmission {
   id: number;
   contestId?: number;
   creationTimeSeconds: number;
   problem: CFProblem;
   verdict?: string;
+  author?: CFParty;
 }
 
 export interface CFUserInfo {
@@ -41,6 +56,9 @@ export class CodeforcesApiError extends Error {
 
 const CF_TIMEOUT_MS = 10_000;
 const CF_RETRY_DELAY_MS = 800;
+
+/** Codeforces asks callers for at most one request per second; 1.5s keeps us safely under it. */
+export const CF_REQUEST_SPACING_MS = 1500;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -98,6 +116,7 @@ export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<
     )) as CFSubmission[];
     all.push(...page);
     if (page.length < PAGE_SIZE) break;
+    await sleep(CF_REQUEST_SPACING_MS); // next page is a second request: respect the 1/s courtesy limit
   }
   return all;
 }
@@ -156,4 +175,77 @@ export function parseCfProblemUrl(url: string): { contestId: number; index: stri
 export function buildProblemIdFromUrl(url: string): string | null {
   const parsed = parseCfProblemUrl(url);
   return parsed ? buildProblemId(parsed.contestId, parsed.index) : null;
+}
+
+/** True when a Codeforces API key pair is configured — required to read private group contests. */
+export function hasCfApiAccess(): boolean {
+  return Boolean(process.env.CODEFORCES_API_KEY && process.env.CODEFORCES_API_SECRET);
+}
+
+/**
+ * Build a signed Codeforces API URL (the official apiKey/apiSecret scheme).
+ *
+ * apiSig = <rand> + hex(SHA-512("<rand>/<methodName>?<all params>#<secret>")),
+ * where the params are apiKey, time (unix seconds) and the method-specific ones,
+ * sorted lexicographically by name and joined with `&` exactly as they are sent —
+ * so values stay unencoded here (ids and handles are alphanumeric by construction).
+ * Codeforces rejects a `time` more than 5 minutes away from its clock.
+ */
+export function buildSignedCfUrl(
+  methodName: string,
+  params: Record<string, string | number> = {}
+): string {
+  const apiKey = process.env.CODEFORCES_API_KEY;
+  const apiSecret = process.env.CODEFORCES_API_SECRET;
+  if (!apiKey || !apiSecret) {
+    throw new CodeforcesApiError(
+      "CODEFORCES_API_KEY / CODEFORCES_API_SECRET are not set, so signed Codeforces requests are unavailable."
+    );
+  }
+
+  const rand = String(Math.floor(Math.random() * 1_000_000)).padStart(6, "0");
+  const query = Object.entries({ apiKey, time: Math.floor(Date.now() / 1000), ...params })
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
+  const digest = crypto
+    .createHash("sha512")
+    .update(`${rand}/${methodName}?${query}#${apiSecret}`)
+    .digest("hex");
+
+  return `${CF_BASE}/${methodName}?${query}&apiSig=${rand}${digest}`;
+}
+
+/** Handles credited with a submission: an individual party, or every member of a team. */
+export function submissionHandles(submission: CFSubmission): string[] {
+  return [submission.author?.handle, ...(submission.author?.members ?? []).map((m) => m.handle)].filter(
+    (handle): handle is string => Boolean(handle)
+  );
+}
+
+/**
+ * Page through a contest's submissions with a signed `contest.status`.
+ * This is what makes a PRIVATE group contest readable server-side; team
+ * submissions arrive credited to the party, so use submissionHandles().
+ */
+export async function fetchContestStatus(contestId: number, maxCount = 2000): Promise<CFSubmission[]> {
+  const PAGE_SIZE = 500;
+  const all: CFSubmission[] = [];
+  for (let from = 1; from <= maxCount; from += PAGE_SIZE) {
+    const page = (await cfFetchResult(
+      buildSignedCfUrl("contest.status", { contestId, from, count: PAGE_SIZE })
+    )) as CFSubmission[];
+    all.push(...page);
+    if (page.length < PAGE_SIZE) break;
+    await sleep(CF_REQUEST_SPACING_MS);
+  }
+  return all;
+}
+
+/** Authoritative problem list of a (possibly private) contest, via signed `contest.standings`. */
+export async function fetchContestProblems(contestId: number): Promise<CFProblem[]> {
+  const result = (await cfFetchResult(
+    buildSignedCfUrl("contest.standings", { contestId, from: 1, count: 1 })
+  )) as { problems?: CFProblem[] };
+  return result.problems ?? [];
 }

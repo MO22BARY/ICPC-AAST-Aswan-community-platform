@@ -1,8 +1,9 @@
 // src/app/api/sheets/[id]/import/route.ts
 // POST /api/sheets/[id]/import — Admin only.
 // Body: { url: "https://codeforces.com/group/<h>/contest/<id>" }
-// Scrapes the group contest's problem list and appends it as INTERNAL tasks
-// (marked solved by a coach — the CF API cannot report group solves).
+// Reads the group contest's problem list through the signed Codeforces API and
+// appends it as INTERNAL tasks. A trainee who accepts one of them is ticked
+// automatically by the signed contest.status pass in the solve sync.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
@@ -61,14 +62,14 @@ export async function POST(
       problems = await fetchGroupSheetProblems(parsed.groupHandle, parsed.contestId);
     } catch (err) {
       return NextResponse.json(
-        { error: `Could not read the problems page: ${err instanceof Error ? err.message : "unknown error"}` },
+        { error: `Could not read the contest problems: ${err instanceof Error ? err.message : "unknown error"}` },
         { status: 502 }
       );
     }
 
     if (problems.length === 0) {
       return NextResponse.json(
-        { error: "No problems found on that page — check the link or that the contest is visible." },
+        { error: "No problems found in that contest — check the link or that the contest is visible." },
         { status: 422 }
       );
     }
