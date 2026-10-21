@@ -9,6 +9,7 @@ import { AdminTrainingRoomsManager } from "@/components/dashboard/AdminTrainingR
 import { AdminGroupsManager } from "@/components/dashboard/AdminGroupsManager";
 import { AdminCodeforcesSheetsManager } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 import { AdminDailyPuzzleManager } from "@/components/dashboard/AdminDailyPuzzleManager";
+import { AdminXpAdjustManager } from "@/components/dashboard/AdminXpAdjustManager";
 import {
   Megaphone,
   BookOpen,
@@ -16,6 +17,7 @@ import {
   Users,
   FileSpreadsheet,
   Sparkles,
+  Coins,
 } from "lucide-react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
@@ -41,6 +43,7 @@ type AdminTabKey =
   | "rooms"
   | "groups"
   | "sheets"
+  | "xp"
   | "puzzle";
 
 const ADMIN_TABS: AdminTabKey[] = [
@@ -49,6 +52,7 @@ const ADMIN_TABS: AdminTabKey[] = [
   "rooms",
   "groups",
   "sheets",
+  "xp",
   "puzzle",
 ];
 
@@ -130,6 +134,11 @@ export function AdminDashboardTabs({
               label: <span>Sheets</span>,
             },
             {
+              value: "xp",
+              icon: <Coins className="w-3.5 h-3.5 text-amber-500" />,
+              label: <span>XP</span>,
+            },
+            {
               value: "puzzle",
               icon: <Sparkles className="w-3.5 h-3.5 text-amber-500" />,
               label: <span>Challenge</span>,
@@ -151,6 +160,8 @@ export function AdminDashboardTabs({
       )}
 
       {tab === "sheets" && <AdminCodeforcesSheetsManager initialSheets={sheets} />}
+
+      {tab === "xp" && <AdminXpAdjustManager trainees={trainees} />}
 
       {tab === "puzzle" && <AdminDailyPuzzleManager />}
     </div>

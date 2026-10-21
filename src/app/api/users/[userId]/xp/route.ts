@@ -1,0 +1,81 @@
+// src/app/api/users/[userId]/xp/route.ts
+// Admin-only manual XP correction for one trainee. The amount is never written
+// straight onto User: it goes through the XP ledger, so the scoreboard
+// breakdown, the audit trail, and the atomic increment all stay truthful.
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { Role } from "@prisma/client";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { executeXpTransaction } from "@/lib/xp-engine";
+
+const MAX_ADJUSTMENT = 1000;
+
+const xpAdjustmentSchema = z.object({
+  amount: z
+    .number()
+    .int("Enter a whole number of XP.")
+    .refine((value) => value !== 0, "Enter a non-zero XP change.")
+    .refine(
+      (value) => Math.abs(value) <= MAX_ADJUSTMENT,
+      `One adjustment is limited to ${MAX_ADJUSTMENT} XP.`
+    ),
+  reason: z
+    .string()
+    .trim()
+    .min(3, "Say why — the reason is stored in the XP ledger.")
+    .max(200, "Keep the reason under 200 characters."),
+});
+
+// POST /api/users/[userId]/xp -> { amount, reason }
+export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
+  const session = await getServerSession(authOptions);
+  if (!session || session.user.role !== Role.ADMIN) {
+    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+  }
+
+  const parsed = xpAdjustmentSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: params.userId },
+    select: { id: true, name: true, role: true },
+  });
+  if (!target) {
+    return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+  if (target.role !== Role.TRAINEE) {
+    return NextResponse.json(
+      { error: "XP adjustments are for trainees only." },
+      { status: 400 }
+    );
+  }
+
+  const { amount, reason } = parsed.data;
+  const { transaction, user } = await executeXpTransaction({
+    userId: target.id,
+    amount,
+    type: "MANUAL_ADJUSTMENT",
+    reason: `Manual adjustment by ${session.user.name || "admin"} for ${target.name}: "${reason}" (${
+      amount > 0 ? "+" : ""
+    }${amount} XP)`,
+  });
+
+  revalidatePath("/", "layout");
+  revalidatePath("/admin");
+  revalidatePath("/trainee");
+  revalidatePath("/scoreboard");
+
+  return NextResponse.json({ ok: true, totalXp: user.totalXp, transactionId: transaction.id });
+}
