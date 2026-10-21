@@ -56,12 +56,9 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
 
   return (
     <div className="space-y-4">
-      {hideTitle ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-2 dark:border-zinc-800">
-          <p className="text-xs text-muted-foreground">Solves come from your Codeforces sync or a coach.</p>
-          {syncButton}
-        </div>
-      ) : (
+      {/* Inside the trainee dashboard tabs the sheet list needs no header of its
+          own; the standalone /trainee/roadmap route keeps it. */}
+      {!hideTitle && (
         <SectionHeader
           title="Tasks"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
