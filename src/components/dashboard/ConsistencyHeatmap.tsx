@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
+import { cairoDayDate, dayKeyOf } from "@/lib/server-time";
 import { type RecentSolveItem } from "@/types";
 import {
   Flame,
@@ -21,20 +22,31 @@ import {
 
 interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
+  /** Weeks to draw. Omit to span the trainee's whole synced history. */
   weeks?: number;
   recentSolves?: RecentSolveItem[];
 }
 
-function toLocalDateKey(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+const MIN_WEEKS = 24;
+const MAX_WEEKS = 104;
+/** Below this a cell is unreadable, so long histories scroll instead of shrinking. */
+const MIN_CELL_PX = 16;
+const CELL_GAP_PX = 6;
+const GUTTER_PX = 32;
+
+/** Rows carry the weekday name; the blank slots keep every row the same height. */
+const ROW_LABELS = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
+
+interface DayCell {
+  date: string;
+  count: number;
+  formattedDate: string;
+  month: string;
 }
 
 export function ConsistencyHeatmap({
   activityByDate,
-  weeks = 24,
+  weeks: weeksProp,
   recentSolves = [],
 }: ConsistencyHeatmapProps) {
   const [hoveredDay, setHoveredDay] = useState<{
@@ -43,28 +55,35 @@ export function ConsistencyHeatmap({
     formattedDate: string;
   } | null>(null);
 
-  // Generate date array for the heatmap grid (columns = weeks, rows = 7 days: Sun to Sat)
-  const { days, months, stats } = useMemo(() => {
-    const today = new Date();
-    const dayOfWeek = today.getDay(); // 0 = Sun, 6 = Sat
-    const totalDays = (weeks - 1) * 7 + (dayOfWeek + 1);
+  const { days, weeks, monthLabels, stats, rangeLabel } = useMemo(() => {
+    const today = cairoDayDate();
+    const solvedKeys = Object.keys(activityByDate)
+      .filter((key) => activityByDate[key] > 0)
+      .sort();
+    const firstSolved = solvedKeys.length
+      ? cairoDayDate(new Date(`${solvedKeys[0]}T12:00:00Z`))
+      : null;
 
-    const dayList: { date: string; count: number; dayIndex: number; formattedDate: string }[] = [];
+    const weeksNeeded = firstSolved
+      ? Math.ceil((Math.round((today.getTime() - firstSolved.getTime()) / 86_400_000) + 1) / 7) + 1
+      : MIN_WEEKS;
+    const weeks = Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, weeksProp ?? weeksNeeded));
+
+    // Columns run oldest to newest, each starting on Sunday so the newest row is today.
+    const dayList: DayCell[] = [];
     let totalSolves = 0;
     let activeDays = 0;
-
-    for (let i = totalDays - 1; i >= 0; i--) {
+    for (let i = (weeks - 1) * 7 + today.getDay(); i >= 0; i--) {
       const d = new Date(today);
       d.setDate(d.getDate() - i);
-      const key = toLocalDateKey(d);
+      const key = dayKeyOf(d);
       const count = activityByDate[key] ?? 0;
       totalSolves += count;
       if (count > 0) activeDays++;
-
       dayList.push({
         date: key,
         count,
-        dayIndex: d.getDay(),
+        month: d.toLocaleDateString("en-US", { month: "short" }),
         formattedDate: d.toLocaleDateString("en-US", {
           weekday: "short",
           month: "short",
@@ -74,71 +93,63 @@ export function ConsistencyHeatmap({
       });
     }
 
-    // Calculate streaks
-    let currentStreak = 0;
-    let longestStreak = 0;
-    let tempStreak = 0;
-
-    // Check backwards from today for current streak
-    const checkDate = new Date(today);
-    let checkingCurrent = true;
-
-    while (checkingCurrent) {
-      const key = toLocalDateKey(checkDate);
-      const count = activityByDate[key] ?? 0;
-      if (count > 0) {
-        currentStreak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      } else {
-        // Allow today to not be solved yet if yesterday was solved
-        if (currentStreak === 0 && checkDate.toDateString() === today.toDateString()) {
-          checkDate.setDate(checkDate.getDate() - 1);
-          const yestKey = toLocalDateKey(checkDate);
-          if ((activityByDate[yestKey] ?? 0) > 0) {
-            checkDate.setDate(checkDate.getDate() - 1);
-            currentStreak = 1;
-            continue;
-          }
-        }
-        checkingCurrent = false;
-      }
-    }
-
-    // Longest streak
-    for (const item of dayList) {
-      if (item.count > 0) {
-        tempStreak++;
-        if (tempStreak > longestStreak) longestStreak = tempStreak;
-      } else {
-        tempStreak = 0;
-      }
-    }
-
-    // Extract month labels with positions
-    const monthLabels: { label: string; colIndex: number }[] = [];
+    // One label per column that opens a new month, kept as a sparse array so the
+    // header can reuse the exact same column tracks as the cells.
+    const monthSlots: (string | null)[] = [];
     let lastMonth = "";
-
-    dayList.forEach((d, idx) => {
-      const colIndex = Math.floor(idx / 7);
-      const mName = new Date(d.date).toLocaleDateString("en-US", { month: "short" });
-      if (mName !== lastMonth && d.dayIndex === 0) {
-        monthLabels.push({ label: mName, colIndex });
-        lastMonth = mName;
-      }
+    dayList.forEach((cell, idx) => {
+      if (idx % 7 !== 0) return;
+      const isNewMonth = cell.month !== lastMonth;
+      if (isNewMonth) lastMonth = cell.month;
+      monthSlots.push(isNewMonth ? cell.month : null);
     });
+
+    // Today without a solve yet must not break a streak that runs through yesterday.
+    let currentStreak = 0;
+    const cursor = new Date(today);
+    if ((activityByDate[dayKeyOf(cursor)] ?? 0) === 0) cursor.setDate(cursor.getDate() - 1);
+    while ((activityByDate[dayKeyOf(cursor)] ?? 0) > 0) {
+      currentStreak++;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    // The best streak is the trainee's record, so it scans every solved day
+    // rather than the visible window. Stepping between solved keys keeps this
+    // O(solved days) whatever a bad timestamp looks like.
+    let longestStreak = 0;
+    let run = 0;
+    let previousKey = "";
+    for (const key of solvedKeys) {
+      const gap = previousKey
+        ? Math.round(
+            (Date.parse(`${key}T12:00:00Z`) - Date.parse(`${previousKey}T12:00:00Z`)) / 86_400_000
+          )
+        : 0;
+      run = gap === 1 ? run + 1 : 1;
+      if (run > longestStreak) longestStreak = run;
+      previousKey = key;
+    }
+    longestStreak = Math.max(longestStreak, currentStreak);
+
+    const coversHistory = !!firstSolved && dayKeyOf(firstSolved) >= dayList[0].date;
+    const windowLabel = coversHistory
+      ? `since ${firstSolved!.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
+      : `in the last ${weeks} weeks`;
 
     return {
       days: dayList,
-      months: monthLabels,
+      weeks,
+      monthLabels: monthSlots,
+      rangeLabel: windowLabel,
       stats: {
         totalSolves,
         activeDays,
         currentStreak,
-        longestStreak: Math.max(longestStreak, currentStreak),
+        longestStreak,
         averagePerActiveDay: activeDays ? Math.round((totalSolves / activeDays) * 10) / 10 : 0,
       },
     };
-  }, [activityByDate, weeks]);
+  }, [activityByDate, weeksProp]);
 
   function getIntensityColor(count: number) {
     if (count === 0) return "bg-gray-100 dark:bg-zinc-800/80";
@@ -147,6 +158,7 @@ export function ConsistencyHeatmap({
     return "bg-teal-600 dark:bg-teal-500";
   }
 
+  const trackWidth = weeks * (MIN_CELL_PX + CELL_GAP_PX) - CELL_GAP_PX;
   // Only display solves returned by the database/Codeforces sync.
   const displaySolves = recentSolves.slice(0, 5);
 
@@ -163,6 +175,7 @@ export function ConsistencyHeatmap({
               <span className="ml-1 text-sm font-bold text-gray-500">days</span>
             </>
           }
+          hint="days in a row, up to today"
         />
 
         <StatCard
@@ -175,6 +188,7 @@ export function ConsistencyHeatmap({
               <span className="ml-1 text-sm font-bold text-gray-500">days</span>
             </>
           }
+          hint="all time"
         />
 
         <StatCard
@@ -182,7 +196,7 @@ export function ConsistencyHeatmap({
           icon={CheckCircle2}
           label="Solved"
           value={stats.totalSolves}
-          hint={`in the last ${weeks} weeks`}
+          hint={`${stats.totalSolves === 1 ? "solve" : "solves"} ${rangeLabel}`}
         />
 
         <StatCard
@@ -199,7 +213,7 @@ export function ConsistencyHeatmap({
           <div>
             <SectionHeader icon={TrendingUp} title="Solving activity and consistency" />
             <p className="mt-1 text-xs text-gray-500">
-              Accepted Codeforces solves over the last {weeks} weeks.
+              Accepted solves on your level&apos;s sheet problems, {rangeLabel}.
             </p>
           </div>
 
@@ -218,42 +232,57 @@ export function ConsistencyHeatmap({
         </div>
 
         <div className="overflow-x-auto pb-1 pt-5">
-          <div className="w-full min-w-[620px]">
-            <div
-              className="mb-2 grid gap-1.5 pl-8 text-[10px] font-mono font-semibold uppercase tracking-wider text-gray-400"
-              style={{
-                gridTemplateColumns: `repeat(${weeks}, minmax(0, 1fr))`,
-              }}
-            >
-              {Array.from({ length: weeks }).map((_, col) => {
-                const found = months.find((m) => m.colIndex === col);
-                return (
-                  <div key={col} className="truncate">
-                    {found?.label || ""}
+          <div style={{ minWidth: GUTTER_PX + trackWidth }}>
+            <div className="mb-2 flex gap-2">
+              <div className="w-6 shrink-0" />
+              {/* Same column tracks as the cells, so each label sits over its week. */}
+              <div
+                className="grid min-w-0 flex-1 grid-flow-col"
+                style={{ gridAutoColumns: "minmax(0, 1fr)", columnGap: `${CELL_GAP_PX}px` }}
+              >
+                {monthLabels.map((label, col) => (
+                  <div key={col} className="relative h-4 min-w-0">
+                    {label && (
+                      <span className="absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                        {label}
+                      </span>
+                    )}
                   </div>
-                );
-              })}
+                ))}
+              </div>
             </div>
 
-            <div className="flex items-start gap-2">
-              <div className="flex h-[132px] w-6 shrink-0 flex-col justify-between pt-1 text-[9px] font-mono text-gray-400">
-                <span>Sun</span>
-                <span>Tue</span>
-                <span>Thu</span>
-                <span>Sat</span>
+            <div className="flex items-stretch gap-2">
+              {/* Same 7 rows and gaps as the cells grid, so labels line up exactly. */}
+              <div
+                className="grid w-6 shrink-0"
+                style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", gap: `${CELL_GAP_PX}px` }}
+              >
+                {ROW_LABELS.map((label, row) => (
+                  <span
+                    key={row}
+                    className="flex items-center justify-end font-mono text-[9px] text-gray-400"
+                  >
+                    {label}
+                  </span>
+                ))}
               </div>
 
               {/* Day blocks grid: 7 rows x weeks columns */}
               <div
-                className="grid min-w-0 flex-1 grid-flow-col gap-1.5"
+                role="img"
+                aria-label={`${stats.totalSolves} solves across ${stats.activeDays} active days, ${rangeLabel}. Use the stats above for streaks and the recent solves list for details.`}
+                className="grid min-w-0 flex-1 grid-flow-col"
                 style={{
                   gridTemplateRows: "repeat(7, minmax(0, 1fr))",
                   gridAutoColumns: "minmax(0, 1fr)",
+                  gap: `${CELL_GAP_PX}px`,
                 }}
               >
                 {days.map((d) => (
                   <div
                     key={d.date}
+                    title={`${d.count} solve${d.count !== 1 ? "s" : ""} on ${d.formattedDate}`}
                     onMouseEnter={() =>
                       setHoveredDay({
                         date: d.date,
@@ -262,15 +291,8 @@ export function ConsistencyHeatmap({
                       })
                     }
                     onMouseLeave={() => setHoveredDay(null)}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`${d.count} solve${d.count !== 1 ? "s" : ""} on ${d.formattedDate}`}
-                    onFocus={() =>
-                      setHoveredDay({ date: d.date, count: d.count, formattedDate: d.formattedDate })
-                    }
-                    onBlur={() => setHoveredDay(null)}
                     className={cn(
-                      "aspect-square w-full max-w-7 cursor-pointer rounded-[4px] border border-transparent transition-colors focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-500/30",
+                      "aspect-square w-full max-w-7 rounded-[4px] transition-colors",
                       getIntensityColor(d.count)
                     )}
                   />
@@ -278,7 +300,7 @@ export function ConsistencyHeatmap({
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-3 text-[11px] font-mono text-gray-500 dark:border-zinc-800">
+            <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-3 font-mono text-[11px] text-gray-500 dark:border-zinc-800">
               <span className="hidden text-[10px] uppercase tracking-wider text-gray-400 sm:inline">
                 Daily accepted solutions
               </span>
@@ -319,12 +341,13 @@ export function ConsistencyHeatmap({
           {displaySolves.length === 0 ? (
             <EmptyState
               icon={Target}
-              title="No synced solves yet"
-              hint="Link your Codeforces handle in Settings, then sync your accepted submissions to build your activity history."
+              title="No solves recorded yet"
+              hint="Link your Codeforces handle in Settings and sync, or have your coaches tick the group-sheet problems you solved."
             />
           ) : (
             displaySolves.map((solve, idx) => {
-              const dateStr = new Date(solve.solvedAt).toLocaleDateString("en-US", {
+              const solvedDay = cairoDayDate(new Date(solve.solvedAt));
+              const dateStr = solvedDay.toLocaleDateString("en-US", {
                 month: "short",
                 day: "numeric",
               });
@@ -335,15 +358,21 @@ export function ConsistencyHeatmap({
                     <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-gray-400">
                       #{idx + 1}
                     </span>
-                    <StatusPill color="emerald" tone="translucent" className="shrink-0">
-                      AC
-                    </StatusPill>
+                    {solve.source === "ticked" ? (
+                      <StatusPill color="neutral" tone="translucent" className="shrink-0">
+                        Ticked
+                      </StatusPill>
+                    ) : (
+                      <StatusPill color="emerald" tone="translucent" className="shrink-0">
+                        AC
+                      </StatusPill>
+                    )}
                     <div className="min-w-0">
                       <span className="block truncate font-bold text-gray-900 dark:text-zinc-100">
                         {solve.problemName ?? "Untitled problem"}
                       </span>
                       <span className="block text-[10px] font-mono text-gray-400">
-                        Solved on {dateStr}
+                        {solve.source === "ticked" ? "Marked on" : "Solved on"} {dateStr}
                       </span>
                     </div>
                   </div>

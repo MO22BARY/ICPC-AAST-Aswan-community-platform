@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Link2, Trophy, Building2, UserCheck, Zap, CheckCircle2 } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
+import { cairoDateString } from "@/lib/server-time";
 
 export const dynamic = "force-dynamic";
 
@@ -19,9 +20,9 @@ export default async function TraineeDashboardPage() {
   if (!session) redirect("/login");
   const userId = session.user.id;
 
-  const { user, handle, submissions, allUsers } = await getTraineeDashboardData(userId);
+  const { user, handle, solves, allUsers } = await getTraineeDashboardData(userId);
 
-  const solvesCount = submissions.length || 0;
+  const solvesCount = solves.length;
   const totalXp = user?.totalXp ?? 0;
 
   // Compute ranking strictly by XP
@@ -29,9 +30,10 @@ export default async function TraineeDashboardPage() {
   const userRankIndex = sortedUsers.findIndex((u) => u.id === userId);
   const communityRank = userRankIndex !== -1 ? userRankIndex + 1 : null;
 
+  // Bucket on the same UTC+3 calendar the chart reads, not the browser's.
   const activityByDate: Record<string, number> = {};
-  for (const s of submissions) {
-    const key = s.solvedAt.toISOString().slice(0, 10);
+  for (const s of solves) {
+    const key = cairoDateString(s.solvedAt);
     activityByDate[key] = (activityByDate[key] ?? 0) + 1;
   }
 
@@ -110,7 +112,7 @@ export default async function TraineeDashboardPage() {
               <CheckCircle2 className="h-4 w-4 text-emerald-500" />
             </span>
           }
-          hint="Accepted solves from your group's sheets"
+          hint="On your level's sheets — synced or ticked by a coach"
         />
 
         <StatCard
@@ -129,7 +131,7 @@ export default async function TraineeDashboardPage() {
       {/* Trainee Interactive Workspace Tabs (Solve Activity, Learning Hub) */}
       <TraineeDashboardClient
         activityByDate={activityByDate}
-        recentSolves={submissions}
+        recentSolves={solves}
         initialTab="sheets"
         currentLevel={traineeLevel}
         groupName={groupName}

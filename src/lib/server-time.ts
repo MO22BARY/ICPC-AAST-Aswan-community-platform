@@ -51,12 +51,30 @@ export function formatServerTime(
 }
 
 /**
- * Cairo calendar day as "YYYY-MM-DD" — the form value attendance pickers use.
+ * The UTC+3 calendar day as a Date frozen at local noon.
+ * Noon keeps `setDate` arithmetic immune to daylight-saving jumps, so callers can
+ * walk a range of days without drifting a date. Use with `dayKeyOf` only — the
+ * fields are already shifted, so re-shifting would move them again.
+ */
+export function cairoDayDate(baseDate: Date = new Date()): Date {
+  const d = getServerTimeDate(baseDate);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+}
+
+/**
+ * Cairo calendar day as "YYYY-MM-DD" — the form value attendance pickers use,
+ * and the key activity charts bucket solves by.
  */
 export function cairoDateString(baseDate: Date = new Date()): string {
-  const d = getServerTimeDate(baseDate);
+  const d = cairoDayDate(baseDate);
   const pad = (n: number) => n.toString().padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** "YYYY-MM-DD" for a Date already produced by `cairoDayDate`. */
+export function dayKeyOf(dayDate: Date): string {
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${dayDate.getFullYear()}-${pad(dayDate.getMonth() + 1)}-${pad(dayDate.getDate())}`;
 }
 
 /**

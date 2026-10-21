@@ -177,6 +177,24 @@ export function buildProblemIdFromUrl(url: string): string | null {
   return parsed ? buildProblemId(parsed.contestId, parsed.index) : null;
 }
 
+/**
+ * Problem id for every Codeforces problem URL shape, private-group contests
+ * (`/group/<hash>/contest/<id>/problem/<index>`) included.
+ *
+ * `buildProblemIdFromUrl` deliberately skips group links: no synced submission
+ * can carry that id, so treating a group task as auto-tracked would leave it
+ * permanently unticked. Anything that also counts coach ticks needs the wider
+ * match, so it gets this function instead.
+ */
+export function buildProblemIdFromAnyUrl(url: string): string | null {
+  const known = buildProblemIdFromUrl(url);
+  if (known) return known;
+  const group = url.match(
+    /codeforces\.com\/group\/[^/]+\/contest\/(\d+)\/problem\/([A-Za-z0-9]+)\/?$/i
+  );
+  return group ? buildProblemId(Number(group[1]), group[2]) : null;
+}
+
 /** True when a Codeforces API key pair is configured — required to read private group contests. */
 export function hasCfApiAccess(): boolean {
   return Boolean(process.env.CODEFORCES_API_KEY && process.env.CODEFORCES_API_SECRET);

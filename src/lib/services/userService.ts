@@ -4,7 +4,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { loadAssignedProblemIds } from "@/lib/sheet-assignment";
+import { loadAssignedProblemIds, loadTickedCfSolves } from "@/lib/sheet-assignment";
+import { type TraineeSolve } from "@/types";
 
 /**
  * Fetch all users for Admin management.
@@ -50,9 +51,13 @@ export async function getUserById(id: string) {
  */
 /**
  * Fetch complete dashboard data for a trainee.
- * Solve activity is scoped to the trainee's group: only accepted solves of
+ * Solve activity is scoped to the trainee's curriculum: only accepted solves of
  * problems assigned through their level's sheets count — public Codeforces
  * activity outside the curriculum is ignored, matching the XP rules.
+ *
+ * A curriculum solve arrives two ways and both belong in the activity record:
+ * a synced Codeforces submission, and a coach's tick on a private-group sheet
+ * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
   const [user, handle, assignedProblemIds, allUsers] = await Promise.all([
@@ -73,20 +78,39 @@ export async function getTraineeDashboardData(userId: string) {
     }),
   ]);
 
-  const submissions = await prisma.submission.findMany({
-    where: { userId, problemId: { in: assignedProblemIds } },
-    orderBy: { solvedAt: "desc" },
-    select: {
-      id: true,
-      problemId: true,
-      problemName: true,
-      problemUrl: true,
-      problemRating: true,
-      solvedAt: true,
-    },
-  });
+  const [submissions, ticks] = await Promise.all([
+    prisma.submission.findMany({
+      where: { userId, problemId: { in: assignedProblemIds } },
+      orderBy: { solvedAt: "desc" },
+      select: {
+        id: true,
+        problemId: true,
+        problemName: true,
+        problemUrl: true,
+        problemRating: true,
+        solvedAt: true,
+      },
+    }),
+    loadTickedCfSolves(userId),
+  ]);
 
-  return { user, handle, submissions, allUsers };
+  const syncedProblemIds = new Set(submissions.map((s) => s.problemId));
+  const solves: TraineeSolve[] = [
+    ...submissions.map((s) => ({ ...s, source: "synced" as const })),
+    ...ticks
+      .filter((t) => !syncedProblemIds.has(t.problemId))
+      .map((t) => ({
+        id: t.taskId,
+        problemId: t.problemId,
+        problemName: t.problemName,
+        problemUrl: t.problemUrl,
+        problemRating: t.problemRating,
+        solvedAt: t.solvedAt,
+        source: "ticked" as const,
+      })),
+  ].sort((a, b) => b.solvedAt.getTime() - a.solvedAt.getTime());
+
+  return { user, handle, solves, allUsers };
 }
 
 /**
