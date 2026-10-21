@@ -22,6 +22,7 @@ import { useServerClock } from "@/hooks/use-server-clock";
 export default function LoginPage() {
   const { data: session, status } = useSession();
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
   const serverTime = useServerClock();
@@ -49,10 +50,12 @@ export default function LoginPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("registered") === "true") {
-      setError("Account created. Sign in with your username and password.");
+      setSuccess("Account created. Sign in with your username and password.");
+      setError("");
     }
     const err = params.get("error");
     if (err) {
+      setSuccess("");
       if (err === "CredentialsSignin") {
         setError("Invalid username or password.");
       } else if (err === "SessionRequired") {
@@ -123,7 +126,7 @@ export default function LoginPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("registered") === "true") setError("Account created. Sign in with your username and password.");
+    if (params.get("registered") === "true") setSuccess("Account created. Sign in with your username and password.");
   }, []);
 
 
@@ -134,6 +137,11 @@ export default function LoginPage() {
         <section className="mx-auto w-full max-w-2xl flex-1">
           <Roundbox title="Login to ICPC AAST Community" aside="ICPC AAST Aswan" bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
+            {success && (
+    <AlertBanner variant="success" className="bg-green-50 text-green-700 border-green-200">
+      {success}
+    </AlertBanner>
+  )}
 
             <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
               <FormField layout="grid" label="Username:" error={errors.username?.message}>

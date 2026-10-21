@@ -129,7 +129,7 @@ export function CodeforcesMainStream({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                Community Training Groups & Labs
+                Community Training Groups
               </h3>
               <span className="text-[11px] font-mono text-gray-400">{groups.length} Active Groups</span>
             </div>

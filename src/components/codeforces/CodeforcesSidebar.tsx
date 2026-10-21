@@ -48,7 +48,7 @@ export function CodeforcesSidebar({
         title={
           <span className="flex items-center gap-1.5">
             <Trophy className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            <span>Top Trainees (XP Ranked)</span>
+            <span> Top Trainees </span>
           </span>
         }
         aside={<span className="font-semibold text-amber-600 dark:text-amber-400">XP</span>}
@@ -131,7 +131,7 @@ export function CodeforcesSidebar({
         title={
           <span className="flex items-center gap-1.5">
             <MapPin className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            <span>Training Labs</span>
+            <span>Training Rooms</span>
           </span>
         }
         aside={<span className="text-[10px]">{rooms.length} Labs</span>}
@@ -167,7 +167,7 @@ export function CodeforcesSidebar({
           Welcome to the ICPC AAST Aswan community! Submit weekly sheets on Codeforces to earn XP and qualify for official contest teams.
         </p>
         <div className="pt-1.5 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-400">
-          ICPC AAST Aswan Training Team
+          ICPC AAST Aswan Community
         </div>
       </Roundbox>
     </aside>

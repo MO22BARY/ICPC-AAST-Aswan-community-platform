@@ -41,7 +41,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
             "No problems listed yet — they appear here once the coach imports the sheet."
           ) : (
             <>
-              {solved} / {total} solved · +{xpEarned} XP earned
+              {solved} / {total} solved 
             </>
           )}
         </p>
