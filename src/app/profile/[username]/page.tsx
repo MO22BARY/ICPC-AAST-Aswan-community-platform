@@ -1,0 +1,91 @@
+// src/app/profile/[username]/page.tsx
+import type { Metadata } from "next";
+import { getServerSession } from "next-auth";
+import { notFound } from "next/navigation";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { CfPage } from "@/components/layout/cf-page";
+import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
+import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
+import { SectionHeader } from "@/components/layout/section-header";
+import { TrendingUp } from "lucide-react";
+import { getTraineeDashboardData } from "@/lib/services/userService";
+import { deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
+import {
+  activityBySolveDay,
+  communityRank,
+  formatCairoDay,
+  memberSince,
+} from "@/lib/profile-fields";
+
+export const dynamic = "force-dynamic";
+
+interface PublicProfilePageProps {
+  params: { username: string };
+}
+
+export async function generateMetadata({ params }: PublicProfilePageProps): Promise<Metadata> {
+  const user = await prisma.user.findUnique({
+    where: { username: params.username },
+    select: { name: true, username: true },
+  });
+  if (!user) return { title: "Profile not found" };
+  return {
+    title: `${user.name} (@${user.username})`,
+    description: `${user.name}'s ICPC AAST Aswan training profile — Codeforces handle, XP and solved problems.`,
+  };
+}
+
+export default async function PublicProfilePage({ params }: PublicProfilePageProps) {
+  const account = await prisma.user.findUnique({
+    where: { username: params.username },
+    select: { id: true },
+  });
+  if (!account) notFound();
+
+  const [dashboardData, viewer] = await Promise.all([
+    getTraineeDashboardData(account.id),
+    getServerSession(authOptions),
+  ]);
+  const { user, handle, solves, allUsers } = dashboardData;
+  if (!user) notFound();
+
+  // Only the owner gets the editing controls; the card itself is what everyone sees.
+  const isOwner = viewer?.user.id === user.id;
+  const groupName = user.squad?.name || "Unassigned";
+  const level = deriveSquadLevel(user.squad?.name);
+
+  return (
+    <CfPage activeTab="SCOREBOARD">
+      <div className="space-y-6 font-sans">
+        <TraineeProfile
+          username={user.username}
+          fullName={user.name}
+          canEdit={isOwner}
+          avatarUrl={user.image}
+          coverUrl={user.coverImage}
+          cfHandle={handle?.handle ?? null}
+          cfRating={handle?.currentRating ?? null}
+          cfAvatar={user.cfAvatar}
+          lastSyncedAt={handle?.lastSyncedAt ? formatCairoDay(handle.lastSyncedAt) : null}
+          totalXp={user.totalXp}
+          communityRank={communityRank(allUsers, user.id)}
+          solvesCount={solves.length}
+          groupName={groupName}
+          levelLabel={level === null ? null : levelBadgeLabel(level)}
+          memberSince={memberSince(user.createdAt)}
+        />
+
+        {/* The solve record is public too, so a visitor sees the same activity
+         *  chart the trainee sees under their own "Solve activity" tab. */}
+        <section className="space-y-3">
+          <SectionHeader icon={TrendingUp} title="Solve activity" />
+          <ConsistencyHeatmap
+            activityByDate={activityBySolveDay(solves)}
+            recentSolves={solves}
+          />
+        </section>
+      </div>
+    </CfPage>
+  );
+}

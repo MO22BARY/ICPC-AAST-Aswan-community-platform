@@ -58,8 +58,10 @@ export default async function AdminCommunitySettingsPage() {
     const buckets = bucketsByUser.get(u.id);
     return {
       id: u.id,
+      username: u.username,
       name: u.name,
       email: u.email,
+      image: u.image,
       role: u.role,
       group: groupName,
       room: (u.squad?.id && roomByGroupId.get(u.squad.id)) || "Unassigned",

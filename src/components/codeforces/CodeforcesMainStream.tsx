@@ -77,8 +77,10 @@ export function CodeforcesMainStream({
             const squadName = u.group || u.squad?.name || "Unassigned";
             return {
               id: u.id,
+              username: u.username,
               name: u.name || "Trainee",
               email: u.email,
+              image: u.image ?? null,
               role: "TRAINEE",
               squad: squadName,
               group: squadName,

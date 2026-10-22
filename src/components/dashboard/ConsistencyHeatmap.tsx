@@ -1,341 +1,285 @@
 // src/components/dashboard/ConsistencyHeatmap.tsx
 "use client";
 
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { StatCard } from "@/components/data-display/stat-card";
+import { cairoDayDate, dayKeyOf } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
-import { SectionHeader } from "@/components/layout/section-header";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
-import { cairoDayDate, dayKeyOf } from "@/lib/server-time";
-import { type RecentSolveItem } from "@/types";
 import {
-  Flame,
-  Trophy,
-  CheckCircle2,
-  ExternalLink,
-  TrendingUp,
-  Target,
-  Star,
-} from "lucide-react";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CheckCircle2, ExternalLink, Star, Target } from "lucide-react";
+import { type RecentSolveItem } from "@/types";
 
 interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
-  /** Weeks to draw. Omit to span the trainee's whole synced history. */
-  weeks?: number;
   recentSolves?: RecentSolveItem[];
 }
 
-const MIN_WEEKS = 24;
-const MAX_WEEKS = 104;
-/** Below this a cell is unreadable, so long histories scroll instead of shrinking. */
-const MIN_CELL_PX = 16;
-const CELL_GAP_PX = 6;
-const GUTTER_PX = 32;
+const DAY_MS = 86_400_000;
+const DEFAULT_WEEKS = 52;
+/** Below this a cell is unreadable, so a long window scrolls instead of shrinking. */
+const MIN_CELL_PX = 11;
+const GAP_PX = 3;
+const GUTTER_PX = 34;
+/** Codeforces leaves Sunday, Tuesday, Thursday and Saturday unlabeled. */
+const ROW_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
+const LEVEL_CLASS = [
+  "bg-gray-100 dark:bg-zinc-800",
+  "bg-green-200 dark:bg-green-900",
+  "bg-green-400 dark:bg-green-700",
+  "bg-green-600 dark:bg-green-500",
+  "bg-green-800 dark:bg-green-400",
+];
 
-/** Rows carry the weekday name; the blank slots keep every row the same height. */
-const ROW_LABELS = ["Sun", "", "Tue", "", "Thu", "", "Sat"];
+function levelOf(count: number): number {
+  if (count <= 0) return 0;
+  if (count <= 2) return 1;
+  if (count <= 5) return 2;
+  if (count <= 9) return 3;
+  return 4;
+}
 
-interface DayCell {
-  date: string;
+function shiftDay(day: Date, days: number): Date {
+  const d = new Date(day);
+  d.setDate(d.getDate() + days);
+  return d;
+}
+
+interface HeatCell {
+  key: string;
   count: number;
-  formattedDate: string;
   month: string;
+  label: string;
+}
+
+/** Columns start on Sunday so the weekday rows line up like Codeforces'. */
+function buildCells(start: Date, end: Date, activity: Record<string, number>): HeatCell[] {
+  const cursor = shiftDay(start, -start.getDay());
+  const cells: HeatCell[] = [];
+  while (cursor.getTime() <= end.getTime()) {
+    const key = dayKeyOf(cursor);
+    cells.push({
+      key,
+      count: activity[key] ?? 0,
+      month: cursor.toLocaleDateString("en-US", { month: "short" }),
+      label: cursor.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      }),
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return cells;
+}
+
+function sumThrough(cutoff: string, entries: [string, number][]): number {
+  return entries.reduce((total, [key, count]) => (key >= cutoff ? total + count : total), 0);
+}
+
+function longestRunThrough(cutoff: string, solvedKeys: string[]): number {
+  let best = 0;
+  let run = 0;
+  let previous = 0;
+  for (const key of solvedKeys) {
+    const at = Date.parse(`${key}T12:00:00Z`);
+    run = previous && at - previous === DAY_MS ? run + 1 : 1;
+    if (key >= cutoff && run > best) best = run;
+    previous = at;
+  }
+  return best;
 }
 
 export function ConsistencyHeatmap({
   activityByDate,
-  weeks: weeksProp,
   recentSolves = [],
 }: ConsistencyHeatmapProps) {
-  const [hoveredDay, setHoveredDay] = useState<{
-    date: string;
-    count: number;
-    formattedDate: string;
-  } | null>(null);
+  const [year, setYear] = useState("recent");
 
-  const { days, weeks, monthLabels, stats, rangeLabel } = useMemo(() => {
+  const { cells, monthSlots, columns, years, stats } = useMemo(() => {
     const today = cairoDayDate();
-    const solvedKeys = Object.keys(activityByDate)
-      .filter((key) => activityByDate[key] > 0)
+    const entries = Object.entries(activityByDate);
+    const solvedKeys = entries
+      .filter(([, count]) => count > 0)
+      .map(([key]) => key)
       .sort();
-    const firstSolved = solvedKeys.length
-      ? cairoDayDate(new Date(`${solvedKeys[0]}T12:00:00Z`))
-      : null;
 
-    const weeksNeeded = firstSolved
-      ? Math.ceil((Math.round((today.getTime() - firstSolved.getTime()) / 86_400_000) + 1) / 7) + 1
-      : MIN_WEEKS;
-    const weeks = Math.min(MAX_WEEKS, Math.max(MIN_WEEKS, weeksProp ?? weeksNeeded));
+    const firstKey = solvedKeys[0];
+    const years = firstKey
+      ? Array.from(
+          { length: today.getFullYear() - Number(firstKey.slice(0, 4)) + 1 },
+          (_, i) => String(today.getFullYear() - i)
+        )
+      : [];
 
-    // Columns run oldest to newest, each starting on Sunday so the newest row is today.
-    const dayList: DayCell[] = [];
-    let totalSolves = 0;
-    let activeDays = 0;
-    for (let i = (weeks - 1) * 7 + today.getDay(); i >= 0; i--) {
-      const d = new Date(today);
-      d.setDate(d.getDate() - i);
-      const key = dayKeyOf(d);
-      const count = activityByDate[key] ?? 0;
-      totalSolves += count;
-      if (count > 0) activeDays++;
-      dayList.push({
-        date: key,
-        count,
-        month: d.toLocaleDateString("en-US", { month: "short" }),
-        formattedDate: d.toLocaleDateString("en-US", {
-          weekday: "short",
-          month: "short",
-          day: "numeric",
-          year: "numeric",
-        }),
-      });
-    }
+    const windowStart =
+      year === "recent"
+        ? shiftDay(today, -(DEFAULT_WEEKS * 7 - 1))
+        : new Date(Number(year), 0, 1, 12);
+    const yearEnd = new Date(Number(year), 11, 31, 12);
+    const windowEnd = yearEnd < today ? yearEnd : today;
+    const built = buildCells(windowStart, windowEnd, activityByDate);
 
-    // One label per column that opens a new month, kept as a sparse array so the
-    // header can reuse the exact same column tracks as the cells.
-    const monthSlots: (string | null)[] = [];
+    const columnCount = Math.ceil(built.length / 7);
+    const slots: (string | null)[] = [];
     let lastMonth = "";
-    dayList.forEach((cell, idx) => {
-      if (idx % 7 !== 0) return;
-      const isNewMonth = cell.month !== lastMonth;
-      if (isNewMonth) lastMonth = cell.month;
-      monthSlots.push(isNewMonth ? cell.month : null);
-    });
-
-    // Today without a solve yet must not break a streak that runs through yesterday.
-    let currentStreak = 0;
-    const cursor = new Date(today);
-    if ((activityByDate[dayKeyOf(cursor)] ?? 0) === 0) cursor.setDate(cursor.getDate() - 1);
-    while ((activityByDate[dayKeyOf(cursor)] ?? 0) > 0) {
-      currentStreak++;
-      cursor.setDate(cursor.getDate() - 1);
+    for (let col = 0; col < columnCount; col++) {
+      const month = built[col * 7]?.month ?? "";
+      const isNew = month !== lastMonth;
+      if (isNew) lastMonth = month;
+      slots.push(isNew ? month : null);
     }
 
-    // The best streak is the trainee's record, so it scans every solved day
-    // rather than the visible window. Stepping between solved keys keeps this
-    // O(solved days) whatever a bad timestamp looks like.
-    let longestStreak = 0;
-    let run = 0;
-    let previousKey = "";
-    for (const key of solvedKeys) {
-      const gap = previousKey
-        ? Math.round(
-            (Date.parse(`${key}T12:00:00Z`) - Date.parse(`${previousKey}T12:00:00Z`)) / 86_400_000
-          )
-        : 0;
-      run = gap === 1 ? run + 1 : 1;
-      if (run > longestStreak) longestStreak = run;
-      previousKey = key;
-    }
-    longestStreak = Math.max(longestStreak, currentStreak);
-
-    const coversHistory = !!firstSolved && dayKeyOf(firstSolved) >= dayList[0].date;
-    const windowLabel = coversHistory
-      ? `since ${firstSolved!.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`
-      : `in the last ${weeks} weeks`;
+    const yearCutoff = dayKeyOf(shiftDay(today, -364));
+    const monthCutoff = dayKeyOf(shiftDay(today, -29));
 
     return {
-      days: dayList,
-      weeks,
-      monthLabels: monthSlots,
-      rangeLabel: windowLabel,
-      stats: {
-        totalSolves,
-        activeDays,
-        currentStreak,
-        longestStreak,
-        averagePerActiveDay: activeDays ? Math.round((totalSolves / activeDays) * 10) / 10 : 0,
-      },
+      cells: built,
+      monthSlots: slots,
+      columns: columnCount,
+      years,
+      stats: [
+        {
+          value: entries.reduce((total, [, count]) => total + count, 0),
+          word: "problem",
+          caption: "solved for all time",
+        },
+        { value: sumThrough(yearCutoff, entries), word: "problem", caption: "solved for the last year" },
+        { value: sumThrough(monthCutoff, entries), word: "problem", caption: "solved for the last month" },
+        { value: longestRunThrough("0000-01-01", solvedKeys), word: "day", caption: "in a row max." },
+        { value: longestRunThrough(yearCutoff, solvedKeys), word: "day", caption: "in a row for the last year" },
+        { value: longestRunThrough(monthCutoff, solvedKeys), word: "day", caption: "in a row for the last month" },
+      ].map((stat) => ({
+        ...stat,
+        unit: stat.value === 1 ? stat.word : `${stat.word}s`,
+      })),
     };
-  }, [activityByDate, weeksProp]);
+  }, [activityByDate, year]);
 
-  function getIntensityColor(count: number) {
-    if (count === 0) return "bg-gray-100 dark:bg-zinc-800/80";
-    if (count === 1) return "bg-teal-200 dark:bg-teal-900";
-    if (count <= 3) return "bg-teal-400 dark:bg-teal-700";
-    return "bg-teal-600 dark:bg-teal-500";
-  }
-
-  const trackWidth = weeks * (MIN_CELL_PX + CELL_GAP_PX) - CELL_GAP_PX;
-  // Only display solves returned by the database/Codeforces sync.
+  const trackWidth = columns * (MIN_CELL_PX + GAP_PX) - GAP_PX;
+  const solvedTotal = stats[0].value;
   const displaySolves = recentSolves.slice(0, 5);
 
   return (
     <div className="space-y-5 font-sans">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          accent="amber"
-          icon={Flame}
-          label="Current streak"
-          value={
-            <>
-              {stats.currentStreak}
-              <span className="ml-1 text-sm font-bold text-gray-500">days</span>
-            </>
-          }
-          hint="days in a row, up to today"
-        />
-
-        <StatCard
-          accent="teal"
-          icon={Trophy}
-          label="Best streak"
-          value={
-            <>
-              {stats.longestStreak}
-              <span className="ml-1 text-sm font-bold text-gray-500">days</span>
-            </>
-          }
-          hint="all time"
-        />
-
-        <StatCard
-          accent="teal"
-          icon={CheckCircle2}
-          label="Solved"
-          value={stats.totalSolves}
-          hint={`${stats.totalSolves === 1 ? "solve" : "solves"} ${rangeLabel}`}
-        />
-
-        <StatCard
-          accent="sky"
-          icon={Target}
-          label="Active days"
-          value={stats.activeDays}
-          hint={`${stats.averagePerActiveDay} solves / active day`}
-        />
-      </div>
-
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-100 pb-4 dark:border-zinc-800">
-          <div>
-            <SectionHeader icon={TrendingUp} title="Solving activity and consistency" />
-            <p className="mt-1 text-xs text-gray-500">
-              Accepted solves on your level&apos;s sheet problems, {rangeLabel}.
-            </p>
-          </div>
-
-          <div className="flex min-h-7 items-center font-mono text-xs text-gray-600 dark:text-zinc-300">
-            {hoveredDay ? (
-              <span className="rounded border border-teal-200 bg-teal-50 px-2 py-1 dark:border-teal-900/60 dark:bg-teal-950/40">
-                <span className="font-bold text-teal-700 dark:text-teal-300">
-                  {hoveredDay.count} solve{hoveredDay.count !== 1 ? "s" : ""}
-                </span>{" "}
-                on {hoveredDay.formattedDate}
-              </span>
-            ) : (
-              <span className="text-[11px] text-gray-400">Hover a day for details</span>
-            )}
-          </div>
+      <div className="rounded border border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
+        <div className="flex justify-end">
+          <Select value={year} onValueChange={setYear}>
+            <SelectTrigger
+              aria-label="Choose the period shown on the chart"
+              className="h-8 w-[150px] rounded border-gray-300 text-xs font-medium dark:border-zinc-700"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="recent">Last 12 months</SelectItem>
+              {years.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {option}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
-        <div className="overflow-x-auto pb-1 pt-5">
+        <div className="overflow-x-auto pt-2">
           <div style={{ minWidth: GUTTER_PX + trackWidth }}>
-            <div className="mb-2 flex gap-2">
+            <div className="flex gap-1.5">
               <div className="w-6 shrink-0" />
               {/* Same column tracks as the cells, so each label sits over its week. */}
               <div
                 className="grid min-w-0 flex-1 grid-flow-col"
-                style={{ gridAutoColumns: "minmax(0, 1fr)", columnGap: `${CELL_GAP_PX}px` }}
+                style={{ gridAutoColumns: "minmax(0, 1fr)", columnGap: `${GAP_PX}px` }}
               >
-                {monthLabels.map((label, col) => (
-                  <div key={col} className="relative h-4 min-w-0">
-                    {label && (
-                      <span className="absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                {monthSlots.map((label, col) => (
+                  <div key={col} className="relative h-3.5 min-w-0">
+                    {label ? (
+                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-400 dark:text-zinc-500">
                         {label}
                       </span>
-                    )}
+                    ) : null}
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="flex items-stretch gap-2">
-              {/* Same 7 rows and gaps as the cells grid, so labels line up exactly. */}
+            <div className="flex items-stretch gap-1.5">
+              {/* Same 7 rows and gaps as the cells grid, so the labels line up. */}
               <div
                 className="grid w-6 shrink-0"
-                style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", gap: `${CELL_GAP_PX}px` }}
+                style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))", rowGap: `${GAP_PX}px` }}
               >
                 {ROW_LABELS.map((label, row) => (
                   <span
                     key={row}
-                    className="flex items-center justify-end font-mono text-[9px] text-gray-400"
+                    className="flex items-center justify-end text-[9px] leading-none text-gray-400 dark:text-zinc-500"
                   >
                     {label}
                   </span>
                 ))}
               </div>
 
-              {/* Day blocks grid: 7 rows x weeks columns */}
               <div
                 role="img"
-                aria-label={`${stats.totalSolves} solves across ${stats.activeDays} active days, ${rangeLabel}. Use the stats above for streaks and the recent solves list for details.`}
+                aria-label={`${solvedTotal} accepted solves in total. Longest streak ${stats[3].value} days.`}
                 className="grid min-w-0 flex-1 grid-flow-col"
                 style={{
                   gridTemplateRows: "repeat(7, minmax(0, 1fr))",
                   gridAutoColumns: "minmax(0, 1fr)",
-                  gap: `${CELL_GAP_PX}px`,
+                  gap: `${GAP_PX}px`,
                 }}
               >
-                {days.map((d) => (
+                {cells.map((cell) => (
                   <div
-                    key={d.date}
-                    title={`${d.count} solve${d.count !== 1 ? "s" : ""} on ${d.formattedDate}`}
-                    onMouseEnter={() =>
-                      setHoveredDay({
-                        date: d.date,
-                        count: d.count,
-                        formattedDate: d.formattedDate,
-                      })
-                    }
-                    onMouseLeave={() => setHoveredDay(null)}
+                    key={cell.key}
+                    title={`${cell.count} solve${cell.count === 1 ? "" : "s"} on ${cell.label}`}
                     className={cn(
-                      "aspect-square w-full max-w-7 rounded-[4px] transition-colors",
-                      getIntensityColor(d.count)
+                      "aspect-square w-full rounded-[2px]",
+                      LEVEL_CLASS[levelOf(cell.count)]
                     )}
                   />
                 ))}
               </div>
             </div>
-
-            <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-3 font-mono text-[11px] text-gray-500 dark:border-zinc-800">
-              <span className="hidden text-[10px] uppercase tracking-wider text-gray-400 sm:inline">
-                Daily accepted solutions
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span>Less</span>
-                <div className="h-3 w-3 rounded-[3px] bg-gray-100 dark:bg-zinc-800" />
-                <div className="h-3 w-3 rounded-[3px] bg-teal-200 dark:bg-teal-900" />
-                <div className="h-3 w-3 rounded-[3px] bg-teal-400 dark:bg-teal-700" />
-                <div className="h-3 w-3 rounded-[3px] bg-teal-600 dark:bg-teal-500" />
-                <span>More</span>
-              </div>
-            </div>
           </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+          {stats.map((stat) => (
+            <div key={stat.caption}>
+              <div className="text-xl text-gray-900 dark:text-gray-100">
+                <span className="font-bold">{stat.value}</span> {stat.unit}
+              </div>
+              <div className="text-xs text-gray-500 dark:text-zinc-400">{stat.caption}</div>
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-        <SectionHeader
-          icon={CheckCircle2}
-          title="Recent solves"
-          className="border-b border-gray-100 pb-4 dark:border-zinc-800"
-          actions={
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-xs text-sky-600 dark:text-sky-400"
-            >
-              <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer">
-                <ExternalLink className="h-3.5 w-3.5" />
-                Codeforces Problemset
-              </a>
-            </Button>
-          }
-        />
+        <div className="flex items-center gap-2 border-b border-gray-100 pb-4 dark:border-zinc-800">
+          <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
+          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Recent solves</h3>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="ml-auto h-7 text-xs text-sky-600 dark:text-sky-400"
+          >
+            <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer">
+              <ExternalLink className="h-3.5 w-3.5" />
+              Codeforces Problemset
+            </a>
+          </Button>
+        </div>
 
         <div className="divide-y divide-gray-100 dark:divide-zinc-800/60">
           {displaySolves.length === 0 ? (
@@ -347,10 +291,7 @@ export function ConsistencyHeatmap({
           ) : (
             displaySolves.map((solve, idx) => {
               const solvedDay = cairoDayDate(new Date(solve.solvedAt));
-              const dateStr = solvedDay.toLocaleDateString("en-US", {
-                month: "short",
-                day: "numeric",
-              });
+              const dateStr = solvedDay.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
               return (
                 <div key={solve.id} className="flex items-center justify-between gap-3 py-3 text-xs">
@@ -383,7 +324,6 @@ export function ConsistencyHeatmap({
                         {solve.problemRating}
                       </StatusPill>
                     )}
-                    {/* Only link solves the sync actually stored a URL for. */}
                     {solve.problemUrl && (
                       <Button
                         asChild

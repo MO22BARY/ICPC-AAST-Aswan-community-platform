@@ -2,11 +2,13 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
+import Link from "next/link";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import { canTakeAttendance } from "@/lib/roles";
 import { Trophy, Zap } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import {
   Select,
   SelectTrigger,
@@ -26,6 +28,7 @@ import { SearchInput } from "@/components/forms/search-input";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { RankMedal } from "@/components/data-display/rank-medal";
 import { XpPodiumCard } from "@/components/data-display/podium-card";
+import { podiumFrameClass } from "@/lib/podium-frame";
 import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { cn } from "@/lib/utils";
 
@@ -102,21 +105,30 @@ export function MasterScoreboard({
           <XpPodiumCard
             rank={2}
             name={topThree[1].name}
+            username={topThree[1].username}
             cfHandle={topThree[1].cfHandle}
+            image={topThree[1].image}
+            cfAvatar={topThree[1].cfAvatar}
             group={topThree[1].group}
             xp={topThree[1].totalXp}
           />
           <XpPodiumCard
             rank={1}
             name={topThree[0].name}
+            username={topThree[0].username}
             cfHandle={topThree[0].cfHandle}
+            image={topThree[0].image}
+            cfAvatar={topThree[0].cfAvatar}
             group={topThree[0].group}
             xp={topThree[0].totalXp}
           />
           <XpPodiumCard
             rank={3}
             name={topThree[2].name}
+            username={topThree[2].username}
             cfHandle={topThree[2].cfHandle}
+            image={topThree[2].image}
+            cfAvatar={topThree[2].cfAvatar}
             group={topThree[2].group}
             xp={topThree[2].totalXp}
           />
@@ -201,22 +213,37 @@ export function MasterScoreboard({
                     )}
                   </TableCell>
 
-                  {/* Trainee: Name & Handle */}
+                  {/* Trainee: Photo, Name & Handle */}
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar className="h-8 w-8 shrink-0 border border-gray-300 dark:border-zinc-700">
+                      <Avatar
+                        className={cn(
+                          "h-8 w-8 shrink-0 border border-gray-300 dark:border-zinc-700",
+                          podiumFrameClass(rank)
+                        )}
+                      >
+                        {/* A dead Codeforces userpic URL falls back to the initials. */}
+                        <AvatarImage
+                          src={trainee.image || trainee.cfAvatar || undefined}
+                          alt={`${trainee.name}'s profile photo`}
+                        />
                         <AvatarFallback className="bg-gray-200 font-mono text-xs font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
                           {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
                       <div className="min-w-0">
-                        <div className="font-bold text-xs text-gray-900 dark:text-zinc-100 truncate">
+                        <Link
+                          href={`/profile/${encodeURIComponent(trainee.username)}`}
+                          title="Open profile"
+                          className="cf-nav-tab block truncate text-xs font-bold text-gray-900 hover:text-sky-600 dark:text-zinc-100 dark:hover:text-sky-400"
+                        >
                           {trainee.name}
-                        </div>
+                        </Link>
                         {trainee.cfHandle ? (
-                          <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400 truncate">
-                            @{trainee.cfHandle}
-                          </div>
+                          <CfHandleLink
+                            handle={trainee.cfHandle}
+                            className="text-[11px] text-sky-600 dark:text-sky-400"
+                          />
                         ) : (
                           <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500 truncate">
                             Not linked

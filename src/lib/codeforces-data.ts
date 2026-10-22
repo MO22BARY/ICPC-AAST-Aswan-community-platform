@@ -1,6 +1,11 @@
 // src/lib/codeforces-data.ts
-// Codeforces rank-tier colours, shared by the scoreboard rows and the
-// handle-verification wizard. Ratings themselves always come from the database.
+// Codeforces rank-tier colours and profile URLs, shared by the scoreboard rows
+// and the handle-verification wizard. Ratings themselves always come from the
+// database.
+
+export function cfProfileUrl(handle: string): string {
+  return `https://codeforces.com/profile/${encodeURIComponent(handle)}`;
+}
 
 export function getRankTier(rating: number | null | undefined): {
   title: string;

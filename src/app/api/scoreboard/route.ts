@@ -13,7 +13,9 @@ export async function GET() {
       where: { role: Role.TRAINEE },
       select: {
         id: true,
+        username: true,
         name: true,
+        image: true,
         role: true,
         cfHandle: true,
         cfAvatar: true,

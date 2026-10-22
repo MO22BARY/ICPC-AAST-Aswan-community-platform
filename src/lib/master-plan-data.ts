@@ -14,8 +14,11 @@ export interface TrainingGroup {
 
 export interface TraineeMasterRecord {
   id: string;
+  username: string;
   name: string;
   email: string;
+  /** The trainee's own uploaded photo, shown on the standings and profiles. */
+  image: string | null;
   role: "TRAINEE" | "ADMIN" | "OPERATION";
   squad?: string; // Optional/legacy
   group: string; // Intermediate (Level 1), Advanced (Level 2)

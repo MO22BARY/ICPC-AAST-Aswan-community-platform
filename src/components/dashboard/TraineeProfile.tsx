@@ -1,0 +1,463 @@
+// src/components/dashboard/TraineeProfile.tsx
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
+import Link from "next/link";
+import {
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  Eye,
+  Globe,
+  ImagePlus,
+  Pencil,
+  RefreshCw,
+  Settings2,
+  Star,
+  Trophy,
+  X,
+  Zap,
+} from "lucide-react";
+import { AlertBanner } from "@/components/feedback/alert-banner";
+import { CfHandleLink } from "@/components/data-display/cf-handle-link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getRankTier } from "@/lib/codeforces-data";
+import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, isFounder } from "@/lib/founder";
+import { podiumFrameClass } from "@/lib/podium-frame";
+import { cn } from "@/lib/utils";
+
+export interface TraineeProfileProps {
+  username: string;
+  fullName: string;
+  /** The owner edits their own card; everyone else only reads it. */
+  canEdit: boolean;
+  avatarUrl: string | null;
+  coverUrl: string | null;
+  cfHandle: string | null;
+  /** Only drives the rank tier colour and title — the number itself is not shown. */
+  cfRating: number | null;
+  cfAvatar: string | null;
+  lastSyncedAt: string | null;
+  totalXp: number;
+  communityRank: number | null;
+  solvesCount: number;
+  groupName: string;
+  levelLabel: string | null;
+  memberSince: string;
+}
+
+type Kind = "avatar" | "cover";
+
+/** Avatars and covers are re-encoded in the browser so a phone photo does not
+ *  turn into a multi-megabyte upload. GIFs pass through to keep their animation. */
+async function toStoredBlob(file: File, kind: Kind): Promise<Blob> {
+  if (file.type === "image/gif") return file;
+  const maxW = kind === "avatar" ? 512 : 1600;
+  const maxH = kind === "avatar" ? 512 : 400;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxW / bitmap.width, maxH / bitmap.height);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    const encoded = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.85)
+    );
+    return encoded ?? file;
+  } catch {
+    return file;
+  }
+}
+
+function readError(data: unknown, fallback: string): string {
+  const error = (data as { error?: unknown })?.error;
+  if (typeof error === "string") return error;
+  const fieldErrors = (error as { fieldErrors?: Record<string, string[]> })?.fieldErrors;
+  const first = fieldErrors && Object.values(fieldErrors).flat()[0];
+  return first ?? fallback;
+}
+
+function ProfileRow({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof Star;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-2 py-1">
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-zinc-500" aria-hidden />
+      <span className="text-gray-700 dark:text-gray-300">
+        {label}:{" "}
+        <span className="font-semibold text-gray-900 dark:text-gray-100">{children}</span>
+      </span>
+    </div>
+  );
+}
+
+export function TraineeProfile(props: TraineeProfileProps) {
+  const {
+    username,
+    fullName,
+    canEdit,
+    avatarUrl,
+    coverUrl,
+    cfHandle,
+    cfRating,
+    cfAvatar,
+    lastSyncedAt,
+    totalXp,
+    communityRank,
+    solvesCount,
+    groupName,
+    levelLabel,
+    memberSince,
+  } = props;
+
+  const router = useRouter();
+  const { update } = useSession();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pendingKind = useRef<Kind>("avatar");
+
+  const [busy, setBusy] = useState<Kind | "name" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [draftName, setDraftName] = useState(fullName);
+
+  const rank = getRankTier(cfRating);
+  const founder = isFounder(username);
+  const titleClass = founder ? FOUNDER_TEXT_CLASS : rank.textClass;
+  const titleText = founder ? FOUNDER_TITLE : rank.title;
+  const podiumFrame = podiumFrameClass(communityRank);
+  const shownAvatar = avatarUrl ?? cfAvatar;
+  // The Codeforces userpic CDN refuses hotlinked requests, so a dead URL degrades to initials.
+  const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
+  const showAvatarImage = shownAvatar !== null && shownAvatar !== failedAvatar;
+  const avatarRef = useRef<HTMLImageElement>(null);
+  const initials = fullName.trim().slice(0, 2).toUpperCase() || username.slice(0, 2).toUpperCase();
+
+  // A server-rendered image that already failed fires `error` before hydration,
+  // so the broken state has to be read from the element on mount too.
+  useEffect(() => {
+    const img = avatarRef.current;
+    if (img && img.complete && img.naturalWidth === 0) setFailedAvatar(shownAvatar);
+  }, [shownAvatar]);
+
+  function openPicker(kind: Kind) {
+    pendingKind.current = kind;
+    setError(null);
+    fileInput.current?.click();
+  }
+
+  /** The photo control is a `<label htmlFor>`, so the browser already forwards
+   *  the click to the input — only the pending kind has to be recorded here. */
+  function pickAvatar() {
+    pendingKind.current = "avatar";
+    setError(null);
+  }
+
+  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+
+    const kind = pendingKind.current;
+    setBusy(kind);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.set("kind", kind);
+      body.set("file", await toStoredBlob(file, kind), kind === "avatar" ? "avatar.jpg" : "cover.jpg");
+      const res = await fetch("/api/users/me/profile", { method: "POST", body });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(readError(data, "Upload failed. Please try again."));
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function removeImage(kind: Kind) {
+    setBusy(kind);
+    setError(null);
+    try {
+      const res = await fetch(`/api/users/me/profile?kind=${kind}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(readError(data, "Could not remove the image."));
+        return;
+      }
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function saveName() {
+    setBusy("name");
+    setError(null);
+    try {
+      const res = await fetch("/api/users/me/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: draftName }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(readError(data, "Could not save the name."));
+        return;
+      }
+      // The navbar reads the name from the JWT, so it needs an explicit refresh.
+      await update({ name: data.name });
+      setEditingName(false);
+      router.refresh();
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="overflow-hidden rounded border border-gray-300 bg-white transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-900">
+      <div
+        className="h-24 bg-gray-100 bg-cover bg-center dark:bg-zinc-800 sm:h-32"
+        style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
+        aria-hidden
+      />
+
+      <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-start sm:gap-6 sm:px-6">
+        <div className="-mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
+          {showAvatarImage ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              ref={avatarRef}
+              src={shownAvatar ?? undefined}
+              alt={`${fullName}'s profile photo`}
+              onError={() => setFailedAvatar(shownAvatar)}
+              className={cn(
+                "h-24 w-24 rounded border-4 border-white bg-gray-100 object-cover shadow-sm dark:border-zinc-900 dark:bg-zinc-800 sm:h-28 sm:w-28",
+                podiumFrame
+              )}
+            />
+          ) : (
+            <div
+              className={cn(
+                "flex h-24 w-24 items-center justify-center rounded border-4 border-white bg-gray-100 font-mono text-2xl font-bold text-gray-400 dark:border-zinc-900 dark:bg-zinc-800 dark:text-zinc-500 sm:h-28 sm:w-28",
+                podiumFrame
+              )}
+            >
+              {initials}
+            </div>
+          )}
+          {canEdit ? (
+            <>
+              <input
+                id="trainee-profile-file"
+                ref={fileInput}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleFile}
+                className="peer sr-only"
+              />
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-400">
+                <label
+                  htmlFor="trainee-profile-file"
+                  onClick={pickAvatar}
+                  className="cursor-pointer rounded hover:underline peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-500"
+                >
+                  <ImagePlus className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
+                  Change photo
+                </label>
+                <span className="text-gray-400">|</span>
+                <Button
+                  variant="link"
+                  disabled={busy !== null || !avatarUrl}
+                  onClick={() => removeImage("avatar")}
+                  className="h-auto p-0 text-[11px] font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
+                >
+                  Remove
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </div>
+
+        <div className="min-w-0 flex-1 space-y-1 pt-1">
+          <div className={cn("text-xs font-bold", titleClass)}>{titleText}</div>
+          <h1 className={cn("text-2xl font-bold tracking-tight", titleClass)}>{username}</h1>
+
+          {canEdit && editingName ? (
+            <div className="flex flex-wrap items-center gap-2 py-1">
+              <Input
+                autoFocus
+                value={draftName}
+                maxLength={60}
+                onChange={(e) => setDraftName(e.target.value)}
+                aria-label="Full name"
+                className="h-auto max-w-xs border-gray-300 bg-white py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+              />
+              <Button size="sm" variant="primaryBlue" disabled={busy === "name"} onClick={saveName}>
+                {busy === "name" ? "Saving..." : "Save"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy === "name"}
+                onClick={() => {
+                  setDraftName(fullName);
+                  setEditingName(false);
+                }}
+                className="text-gray-500 hover:bg-transparent hover:text-gray-900 dark:hover:bg-transparent dark:hover:text-gray-100"
+              >
+                <X className="mr-1 h-3.5 w-3.5" />
+                Cancel
+              </Button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 py-1">
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                {fullName}
+              </span>
+              {canEdit ? (
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => {
+                    setDraftName(fullName);
+                    setEditingName(true);
+                  }}
+                  className="h-auto p-0 text-[11px] font-bold text-sky-700 dark:text-sky-400"
+                >
+                  <Pencil className="mr-1 inline h-3 w-3" />
+                  Edit full name
+                </Button>
+              ) : null}
+            </div>
+          )}
+        </div>
+
+        <div className="shrink-0 space-y-2 pt-1 sm:w-44">
+          <Link
+            href="/?tab=scoreboard"
+            className="cf-nav-tab flex items-center gap-2 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-700 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-gray-200"
+          >
+            <Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden />
+            {communityRank ? `Scoreboard rank #${communityRank}` : "Scoreboard"}
+          </Link>
+          {canEdit ? (
+            <Link
+              href={`/profile/${encodeURIComponent(username)}`}
+              className="cf-nav-tab flex items-center gap-2 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-700 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-gray-200"
+            >
+              <Eye className="h-3.5 w-3.5 text-sky-500" aria-hidden />
+              View public profile
+            </Link>
+          ) : null}
+          {busy ? (
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">Saving…</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="space-y-0.5 px-4 pb-4 text-xs sm:px-6">
+        <ProfileRow icon={Globe} label="Codeforces">
+          {cfHandle ? (
+            <CfHandleLink handle={cfHandle} className="text-sky-700 dark:text-sky-400" />
+          ) : (
+            <span className="font-normal text-gray-500 dark:text-gray-400">Not linked</span>
+          )}
+        </ProfileRow>
+
+        <ProfileRow icon={Zap} label="Community XP">
+          {totalXp.toLocaleString()} XP
+          {communityRank !== null ? (
+            <span className="font-normal text-gray-500 dark:text-gray-400">
+              {" "}
+              (rank #{communityRank})
+            </span>
+          ) : null}
+        </ProfileRow>
+
+        <ProfileRow icon={CheckCircle2} label="Problems solved">
+          {solvesCount}
+        </ProfileRow>
+
+        <ProfileRow icon={Building2} label="Training lab">
+          {groupName}
+          {levelLabel ? ` · ${levelLabel}` : ""}
+        </ProfileRow>
+
+        <ProfileRow icon={CalendarClock} label="Registered">
+          {memberSince}
+        </ProfileRow>
+
+        {lastSyncedAt ? (
+          <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-400 dark:text-gray-500">
+            <RefreshCw className="h-3 w-3" aria-hidden />
+            Handle last synced {lastSyncedAt}
+          </div>
+        ) : null}
+
+        {canEdit ? (
+          <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-bold">
+            <Link
+              href="/settings"
+              className="cf-nav-tab flex items-center gap-1 text-sky-700 hover:underline dark:text-sky-400"
+            >
+              <Settings2 className="h-3.5 w-3.5" aria-hidden />
+              Change settings
+            </Link>
+            <span className="text-gray-400">|</span>
+            <Button
+              variant="link"
+              disabled={busy !== null}
+              onClick={() => openPicker("cover")}
+              className="h-auto p-0 text-xs font-bold text-sky-700 dark:text-sky-400"
+            >
+              <ImagePlus className="mr-1 h-3.5 w-3.5" />
+              {coverUrl ? "Change background" : "Add background"}
+            </Button>
+            {coverUrl ? (
+              <>
+                <span className="text-gray-400">|</span>
+                <Button
+                  variant="link"
+                  disabled={busy !== null}
+                  onClick={() => removeImage("cover")}
+                  className="h-auto p-0 text-xs font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
+                >
+                  Remove background
+                </Button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {error ? (
+        <div className="px-4 pb-4 sm:px-6">
+          <AlertBanner variant="error">{error}</AlertBanner>
+        </div>
+      ) : null}
+    </section>
+  );
+}

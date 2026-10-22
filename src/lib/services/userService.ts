@@ -15,8 +15,10 @@ export async function getAllUsers(roleFilter?: Role) {
     where: roleFilter ? { role: roleFilter } : undefined,
     select: {
       id: true,
+      username: true,
       name: true,
       email: true,
+      image: true,
       role: true,
       squadId: true,
       cfHandle: true,

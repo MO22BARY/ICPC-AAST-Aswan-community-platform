@@ -2,6 +2,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { type NavTab } from "@/types";
 import { Trophy, AlertCircle, Zap, MapPin } from "lucide-react";
 import { Roundbox } from "@/components/layout/roundbox";
@@ -14,17 +15,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { RankMedal } from "@/components/data-display/rank-medal";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { podiumFrameClass } from "@/lib/podium-frame";
+import { cn } from "@/lib/utils";
 
 interface CodeforcesSidebarProps {
   onNavigateTab?: (tab: NavTab) => void;
 }
 
+interface TopTrainee {
+  id: string;
+  username: string;
+  name: string;
+  image: string | null;
+  cfAvatar: string;
+  cfHandle: string;
+  totalXp: number;
+}
+
 export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
-  const [topTrainees, setTopTrainees] = useState<Array<{ id: string; name: string; cfHandle: string; totalXp: number }>>([]);
+  const [topTrainees, setTopTrainees] = useState<TopTrainee[]>([]);
   const [rooms, setRooms] = useState<Array<{ id: string; assignedGroupName: string; roomNumber: string; days: string; hours: string }>>([]);
 
   useEffect(() => {
@@ -89,18 +104,40 @@ export function CodeforcesSidebar({
                     )}
                   </TableCell>
                   <TableCell className="py-2 px-2">
-                    <div className="font-bold text-xs truncate text-gray-900 dark:text-gray-100">
-                      {trainee.name}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <Avatar
+                        className={cn(
+                          "h-6 w-6 shrink-0 border border-gray-200 dark:border-zinc-700",
+                          podiumFrameClass(rank)
+                        )}
+                      >
+                        <AvatarImage
+                          src={trainee.image || trainee.cfAvatar || undefined}
+                          alt={`${trainee.name}'s profile photo`}
+                        />
+                        <AvatarFallback className="bg-gray-100 font-mono text-[9px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                          {trainee.name.slice(0, 2).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <Link
+                          href={`/profile/${encodeURIComponent(trainee.username)}`}
+                          className="cf-nav-tab block truncate text-xs font-bold text-gray-900 hover:text-sky-600 dark:text-gray-100 dark:hover:text-sky-400"
+                        >
+                          {trainee.name}
+                        </Link>
+                        {trainee.cfHandle ? (
+                          <CfHandleLink
+                            handle={trainee.cfHandle}
+                            className="text-[10px] text-sky-600 dark:text-sky-400"
+                          />
+                        ) : (
+                          <div className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
+                            Not linked
+                          </div>
+                        )}
+                      </div>
                     </div>
-                    {trainee.cfHandle ? (
-                      <div className="text-[10px] text-sky-600 dark:text-sky-400 truncate">
-                        @{trainee.cfHandle}
-                      </div>
-                    ) : (
-                      <div className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
-                        Not linked
-                      </div>
-                    )}
                   </TableCell>
                   <TableCell className="py-2 px-3 text-right">
                     <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">

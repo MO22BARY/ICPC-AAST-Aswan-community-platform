@@ -7,7 +7,6 @@ import { type RecentSolveItem } from "@/types";
 import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
-import { Calendar, BookOpen, ClipboardList } from "lucide-react";
 
 type DashboardTab = "sheets" | "activity" | "learning";
 
@@ -34,30 +33,16 @@ export function TraineeDashboardClient({
         <SegmentedToggle<DashboardTab>
           ariaLabel="Trainee dashboard sections"
           tone="tinted"
-          activeClassName="bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-          inactiveClassName="bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-900 dark:hover:bg-zinc-800 dark:hover:text-white"
-          pillClassName="rounded-lg px-3 py-2 whitespace-nowrap transition-colors"
-          className="min-w-max flex-nowrap gap-1 whitespace-nowrap"
+          activeClassName="bg-gray-200 text-gray-900 dark:bg-zinc-800 dark:text-gray-100"
+          inactiveClassName="bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-800 dark:text-gray-400 dark:hover:bg-zinc-800/70 dark:hover:text-gray-100"
+          pillClassName="-mb-px whitespace-nowrap rounded-t-md rounded-b-none px-3 py-2 text-xs font-bold uppercase tracking-tight transition-colors"
+          className="-mb-px min-w-max flex-nowrap gap-0.5 whitespace-nowrap"
           value={activeTab}
           onChange={setActiveTab}
           options={[
-            {
-              value: "sheets",
-              icon: (
-                <ClipboardList className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-              ),
-              label: <span>My sheets</span>,
-            },
-            {
-              value: "activity",
-              icon: <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />,
-              label: <span>Solve activity</span>,
-            },
-            {
-              value: "learning",
-              icon: <BookOpen className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />,
-              label: <span>Learning hub</span>,
-            },
+            { value: "sheets", label: <span>Sheets</span> },
+            { value: "activity", label: <span>Solve activity</span> },
+            { value: "learning", label: <span>Materials</span> },
           ]}
         />
       </div>
