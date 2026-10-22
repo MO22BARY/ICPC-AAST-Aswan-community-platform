@@ -9,7 +9,9 @@ import { Platform } from "@prisma/client";
 import { fetchUserInfo } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
-export const maxDuration = 30;
+// On-demand solve sync pages the CF API at 1.5s spacing — one request per
+// 1000 submissions, plus a contest read per sheet before its cache warms.
+export const maxDuration = 300;
 
 export async function POST() {
   const session = await getServerSession(authOptions);

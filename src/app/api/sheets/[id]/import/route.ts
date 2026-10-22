@@ -12,6 +12,11 @@ import { prisma } from "@/lib/prisma";
 import { Role, Platform } from "@prisma/client";
 import { parseGroupContestUrl, fetchGroupSheetProblems } from "@/lib/cf-sheet-import";
 
+// When contest.problems cannot see a private group contest this import falls
+// back to paging contest.status — up to 20 spaced requests. The function has to
+// outlive that paging or the import dies mid-read with nothing written.
+export const maxDuration = 300;
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }

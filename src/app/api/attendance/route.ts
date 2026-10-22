@@ -8,6 +8,11 @@ import { SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 import { canTakeAttendance } from "@/lib/roles";
 
+// A whole group (up to 200 trainees, several queries each) is written here, in
+// retried chunks. Without an explicit ceiling this route runs on the platform
+// default and a long save is killed mid-write, after some chunks already landed.
+export const maxDuration = 300;
+
 export async function GET() {
   return NextResponse.json({ error: "Use the admin attendance page to load sessions." }, { status: 405 });
 }

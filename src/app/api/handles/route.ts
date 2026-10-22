@@ -8,7 +8,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 
-export const maxDuration = 30; // link involves an immediate CF submission-history sync; give it headroom
+export const maxDuration = 300; // linking runs an immediate solve sync: spaced CF paging plus XP writes
 
 // GET /api/handles -> list the current user's linked platform handles
 export async function GET() {

@@ -10,6 +10,10 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+// The image bytes pass through this function on their way to Blob, so a 4 MB
+// cover from a phone needs more than the platform default to finish uploading.
+export const maxDuration = 60;
+
 const IMAGE_EXTENSIONS: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",

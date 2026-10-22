@@ -24,6 +24,11 @@ import { executeXpTransaction } from "@/lib/xp-engine";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 
+// Confirming a handle reads the CF profile back and then syncs that handle's
+// solves, so one request can chain several spaced Codeforces calls and a
+// multi-write transaction. Give it the same ceiling as the sync cron.
+export const maxDuration = 300;
+
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
 
 // Generates a readable-but-random temporary code, e.g. "AAST-K4T9M"
