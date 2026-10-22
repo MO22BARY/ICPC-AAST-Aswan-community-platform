@@ -2,7 +2,8 @@
 // ICPC AAST Aswan Master Plan — XP Ledger Engine & Business Logic (Option A)
 
 import { prisma } from "@/lib/prisma";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { Attendance, XpTransaction } from "@prisma/client";
 
 export const XP_CONFIG = {
   ATTENDANCE_SESSION: 30,
@@ -136,16 +137,106 @@ async function findExistingAward(
 
 /**
  * Instructor Attendance Processing:
- * Persist a complete attendance update in one transaction. The XP delta is
- * derived from the previous attendance row, so retries and toggles are safe:
- * the same state produces a zero delta and never creates another award.
- * Attendance pays one flat tier (+30, or +50 for a bootcamp).
+ * Persist an attendance update as a series of small Serializable transactions.
+ * The XP delta is derived from the previous attendance row, so retries and
+ * toggles are safe: the same state produces a zero delta and never creates
+ * another award. Attendance pays one flat tier (+30, or +50 for a bootcamp).
  * `isBootcamp` must come from the persisted session record, never the client.
  */
 type AttendanceRecordInput = {
   userId: string;
   present: boolean;
 };
+
+export interface AttendanceRecordResult {
+  userId: string;
+  attendance: Attendance;
+  transactions: XpTransaction[];
+  delta: number;
+}
+
+export interface AttendanceBatchOutcome {
+  saved: AttendanceRecordResult[];
+  failed: { userId: string; error: string }[];
+}
+
+/**
+ * A whole-class save used to be one Serializable transaction over ~200 rows:
+ * the first write conflict aborted everything and the admin got one generic
+ * error with nothing written. 25 rows keeps the lock window short, and only
+ * the chunk that failed is reported back instead of the whole group.
+ */
+const ATTENDANCE_CHUNK_SIZE = 25;
+const ATTENDANCE_MAX_ATTEMPTS = 3;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Postgres 40001 (serialization failure) and 40P01 (deadlock) both surface as P2034. */
+function isWriteConflict(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+}
+
+async function saveAttendanceChunk(
+  sessionId: string,
+  sessionTitle: string,
+  baseAmount: number,
+  isBootcamp: boolean,
+  records: AttendanceRecordInput[]
+): Promise<AttendanceRecordResult[]> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= ATTENDANCE_MAX_ATTEMPTS; attempt++) {
+    try {
+      return await prisma.$transaction(
+        async (tx) => {
+          const results: AttendanceRecordResult[] = [];
+          for (const record of records) {
+            const previous = await tx.attendance.findUnique({
+              where: { sessionId_userId: { sessionId, userId: record.userId } },
+            });
+
+            const delta =
+              (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
+
+            const attendance = await tx.attendance.upsert({
+              where: { sessionId_userId: { sessionId, userId: record.userId } },
+              create: { sessionId, userId: record.userId, present: record.present },
+              update: { present: record.present },
+            });
+
+            const transactions = [];
+            if (delta !== 0) {
+              const transaction = await tx.xpTransaction.create({
+                data: {
+                  userId: record.userId,
+                  amount: delta,
+                  type:
+                    delta > 0
+                      ? isBootcamp
+                        ? "ATTENDANCE_BOOTCAMP"
+                        : "ATTENDANCE_SESSION"
+                      : "MANUAL_ADJUSTMENT",
+                  reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
+                },
+              });
+              await applyXpDelta(tx, record.userId, delta);
+              transactions.push(transaction);
+            }
+            results.push({ userId: record.userId, attendance, transactions, delta });
+          }
+          return results;
+        },
+        { isolationLevel: "Serializable" }
+      );
+    } catch (error) {
+      if (!isWriteConflict(error)) throw error;
+      lastError = error;
+      // Re-running a chunk that may in fact have committed is safe: every
+      // record is re-derived from the persisted attendance row, so a
+      // committed chunk yields delta 0 and writes no second ledger row.
+      if (attempt < ATTENDANCE_MAX_ATTEMPTS) await sleep(100 * attempt);
+    }
+  }
+  throw lastError;
+}
 
 export async function processSessionAttendanceBatch({
   sessionId,
@@ -157,52 +248,41 @@ export async function processSessionAttendanceBatch({
   sessionTitle: string;
   records: AttendanceRecordInput[];
   isBootcamp?: boolean;
-}) {
+}): Promise<AttendanceBatchOutcome> {
   const baseAmount = isBootcamp
     ? XP_CONFIG.ATTENDANCE_BOOTCAMP
     : XP_CONFIG.ATTENDANCE_SESSION;
 
-  return prisma.$transaction(
-    async (tx) => {
-      const results = [];
-      for (const record of records) {
-        const previous = await tx.attendance.findUnique({
-          where: { sessionId_userId: { sessionId, userId: record.userId } },
-        });
+  const saved: AttendanceRecordResult[] = [];
+  const failed: { userId: string; error: string }[] = [];
 
-        const delta =
-          (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
-
-        const attendance = await tx.attendance.upsert({
-          where: { sessionId_userId: { sessionId, userId: record.userId } },
-          create: { sessionId, userId: record.userId, present: record.present },
-          update: { present: record.present },
-        });
-
-        const transactions = [];
-        if (delta !== 0) {
-          const transaction = await tx.xpTransaction.create({
-            data: {
-              userId: record.userId,
-              amount: delta,
-              type:
-                delta > 0
-                  ? isBootcamp
-                    ? "ATTENDANCE_BOOTCAMP"
-                    : "ATTENDANCE_SESSION"
-                  : "MANUAL_ADJUSTMENT",
-              reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
-            },
-          });
-          await applyXpDelta(tx, record.userId, delta);
-          transactions.push(transaction);
-        }
-        results.push({ attendance, transactions, delta });
+  for (let start = 0; start < records.length; start += ATTENDANCE_CHUNK_SIZE) {
+    const chunk = records.slice(start, start + ATTENDANCE_CHUNK_SIZE);
+    try {
+      saved.push(
+        ...(await saveAttendanceChunk(
+          sessionId,
+          sessionTitle,
+          baseAmount,
+          isBootcamp,
+          chunk
+        ))
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      console.error(
+        "[ATTENDANCE_CHUNK_FAILED]",
+        sessionId,
+        `${chunk.length} record(s)`,
+        message
+      );
+      for (const record of chunk) {
+        failed.push({ userId: record.userId, error: message });
       }
-      return results;
-    },
-    { isolationLevel: "Serializable" }
-  );
+    }
+  }
+
+  return { saved, failed };
 }
 
 /**

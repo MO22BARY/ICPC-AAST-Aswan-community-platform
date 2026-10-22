@@ -10,7 +10,7 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
-import { Platform, Role, SubmissionVerdict } from "@prisma/client";
+import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import {
   parseCfProblemUrl,
@@ -248,6 +248,128 @@ async function runLogicSuites() {
     } finally {
       global.setTimeout = realSetTimeout;
       global.fetch = realFetch;
+    }
+  }
+
+  // 2e. Attendance chunking — prisma.$transaction stubbed, nothing is written.
+  console.log("\nSuite 2e: Attendance Chunking & Conflict Retry");
+  {
+    const realTransaction = prisma.$transaction.bind(prisma);
+    const conflict = () =>
+      new Prisma.PrismaClientKnownRequestError(
+        "Transaction failed due to a write conflict or a deadlock.",
+        { code: "P2034", clientVersion: "5.22.0" }
+      );
+
+    let mode: "ok" | "retry-then-ok" | "first-chunk-fails" | "always-conflict" = "ok";
+    let attemptsForCurrentChunk = 0;
+    let totalAttempts = 0;
+    let upsertsInCurrentTransaction = 0;
+    const chunkSizes: number[] = [];
+
+    const fakeTx = {
+      attendance: {
+        findUnique: async () => null,
+        upsert: async ({ where }: any) => {
+          upsertsInCurrentTransaction += 1;
+          return {
+            id: `att_${where.userId}`,
+            sessionId: where.sessionId,
+            userId: where.userId,
+            present: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+          };
+        },
+      },
+      xpTransaction: {
+        create: async ({ data }: any) => ({ id: `tx_${data.userId}`, createdAt: new Date(), ...data }),
+      },
+      user: {
+        update: async ({ where }: any) => ({
+          id: where.id,
+          totalXp: 30,
+          name: "Trainee",
+          cfHandle: null,
+        }),
+      },
+    };
+
+    const startChunk = () => {
+      attemptsForCurrentChunk = 0;
+      totalAttempts = 0;
+      chunkSizes.length = 0;
+    };
+
+    try {
+      prisma.$transaction = (async (fn: any) => {
+        attemptsForCurrentChunk += 1;
+        totalAttempts += 1;
+        if (mode === "always-conflict") throw conflict();
+        if (mode === "first-chunk-fails" && totalAttempts <= 3) throw conflict();
+        if (mode === "retry-then-ok" && attemptsForCurrentChunk < 3) throw conflict();
+        upsertsInCurrentTransaction = 0;
+        const rows = await fn(fakeTx);
+        chunkSizes.push(upsertsInCurrentTransaction);
+        return rows;
+      }) as unknown as typeof prisma.$transaction;
+
+      const save = (count: number) =>
+        processSessionAttendanceBatch({
+          sessionId: "sess_stub",
+          sessionTitle: "Stub session",
+          records: Array.from({ length: count }, (_, index) => ({
+            userId: `u${index}`,
+            present: true,
+          })),
+        });
+
+      mode = "ok";
+      startChunk();
+      const sixty = await save(60);
+      assert(
+        sixty.saved.length === 60 && sixty.failed.length === 0,
+        "Attendance Chunks",
+        "Reports every record of a 60-trainee save"
+      );
+      assert(
+        chunkSizes.join(",") === "25,25,10",
+        "Attendance Chunks",
+        "Writes in chunks of 25 instead of one class-wide transaction"
+      );
+
+      mode = "retry-then-ok";
+      startChunk();
+      const retried = await save(1);
+      assert(
+        retried.saved.length === 1 &&
+          retried.failed.length === 0 &&
+          attemptsForCurrentChunk === 3,
+        "Attendance Chunks",
+        "Re-runs a chunk that hit a write conflict instead of losing it"
+      );
+
+      mode = "first-chunk-fails";
+      startChunk();
+      const partial = await save(26);
+      assert(
+        partial.failed.length === 25 &&
+          partial.saved.length === 1 &&
+          partial.failed.every((record) => record.error.includes("conflict")),
+        "Attendance Chunks",
+        "A conflict costs one chunk, not the whole class"
+      );
+
+      mode = "always-conflict";
+      startChunk();
+      const lost = await save(5);
+      assert(
+        lost.saved.length === 0 && lost.failed.length === 5 && attemptsForCurrentChunk === 3,
+        "Attendance Chunks",
+        "Gives up after three attempts and names every unrecorded trainee"
+      );
+    } finally {
+      prisma.$transaction = realTransaction;
     }
   }
 }
@@ -532,18 +654,20 @@ async function runDatabaseSuites() {
     });
 
     try {
-      const awarded = await processSessionAttendanceBatch({
+      const { saved: awarded, failed: awardFailures } = await processSessionAttendanceBatch({
         sessionId: session.id,
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: true }],
       });
       assert(
-        awarded[0].delta === 30 && awarded[0].transactions.length === 1,
+        awardFailures.length === 0 &&
+          awarded[0].delta === 30 &&
+          awarded[0].transactions.length === 1,
         "Attendance XP",
         "Present trainee earns one +30 attendance award"
       );
 
-      const resaved = await processSessionAttendanceBatch({
+      const { saved: resaved } = await processSessionAttendanceBatch({
         sessionId: session.id,
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: true }],
@@ -554,7 +678,7 @@ async function runDatabaseSuites() {
         "Saving the same attendance again awards nothing"
       );
 
-      const reversed = await processSessionAttendanceBatch({
+      const { saved: reversed } = await processSessionAttendanceBatch({
         sessionId: session.id,
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: false }],
@@ -570,7 +694,7 @@ async function runDatabaseSuites() {
         data: { isBootcamp: true },
         select: { id: true },
       });
-      const bootcampAward = await processSessionAttendanceBatch({
+      const { saved: bootcampAward } = await processSessionAttendanceBatch({
         sessionId: bootcamp.id,
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: true }],

@@ -304,7 +304,17 @@ export function AdminTrainingRoomsManager({
       }
 
       const results: Array<{ delta: number }> = responseBody.data || [];
+      const failed: unknown[] = responseBody.failed || [];
       const xpAwarded = results.reduce((sum, record) => sum + record.delta, 0);
+
+      if (failed.length > 0) {
+        setFeedback(
+          responseBody.message ||
+            `Attendance saved for only ${results.length} of ${results.length + failed.length} trainees.`,
+          "error"
+        );
+        return;
+      }
 
       setFeedback(
         `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, +${xpAwarded} XP awarded.`

@@ -281,7 +281,13 @@ export function InstructorAttendance({
       }
 
       router.refresh();
-      showNotification(`Attendance saved for this group. ${presentCount} present.`);
+      // A chunked save can be partly applied, so report the server's counts
+      // rather than the tick counts still on screen.
+      if (responseBody.failed?.length) {
+        showNotification(responseBody.message, false);
+      } else {
+        showNotification(`Attendance saved for this group. ${presentCount} present.`);
+      }
     } catch (err) {
       console.error("Save attendance error:", err);
       showNotification(

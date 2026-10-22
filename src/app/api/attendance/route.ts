@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = await processSessionAttendanceBatch({
+    const { saved, failed } = await processSessionAttendanceBatch({
       // The date-only (room) flow has no sessionId from the client — the
       // resolved session row is the only valid key for the attendance write.
       sessionId: communitySession.id,
@@ -132,6 +132,21 @@ export async function POST(req: NextRequest) {
       isBootcamp: communitySession.isBootcamp,
     });
 
+    // A chunked write can be partly applied. If nothing landed, this is a plain
+    // failure; otherwise say exactly how many trainees were not recorded.
+    if (saved.length === 0 && failed.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Attendance was not recorded for ${failed.length} trainee${
+            failed.length === 1 ? "" : "s"
+          }. ${failed[0].error}`,
+          saved: 0,
+          failed,
+        },
+        { status: 500 }
+      );
+    }
+
     revalidatePath("/", "layout");
     revalidatePath("/admin/attendance");
     revalidatePath("/admin");
@@ -140,8 +155,13 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Updated attendance for ${result.length} trainee${result.length === 1 ? "" : "s"}.`,
-      data: result,
+      partial: failed.length > 0,
+      message:
+        failed.length > 0
+          ? `Attendance saved for ${saved.length} of ${saved.length + failed.length} trainees — ${failed.length} not recorded.`
+          : `Updated attendance for ${saved.length} trainee${saved.length === 1 ? "" : "s"}.`,
+      data: saved,
+      failed,
     });
   } catch (error: any) {
     console.error("Attendance API Error:", error);
