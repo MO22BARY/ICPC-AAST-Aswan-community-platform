@@ -106,14 +106,15 @@
   }
 
   /* Authentic CF link blue — but never override an anchor that carries its
-   * own color utility (filled/outline buttons rendered `asChild`, badges…). */
+   * own color utility (filled/outline buttons rendered `asChild`, badges…) or
+   * a navigation tab, which must match its sibling tab buttons. */
   .cf-theme-classic
-    a:not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]) {
+    a:not(.cf-nav-tab):not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]) {
     color: #0000ee;
   }
 
   .cf-theme-classic
-    a:not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]):hover {
+    a:not(.cf-nav-tab):not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]):hover {
     color: #0000ee;
     text-decoration: underline;
   }

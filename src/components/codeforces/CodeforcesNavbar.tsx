@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
-import { Sun, Moon, Globe, LogIn, UserPlus, LogOut, LayoutDashboard } from "lucide-react";
+import { Sun, Moon, Globe, LogIn, UserPlus, LogOut } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
 import { canTakeAttendance } from "@/lib/roles";
@@ -113,7 +113,6 @@ export function CodeforcesNavbar({
                   href={role === "ADMIN" ? "/admin" : isStaff ? "/admin/attendance" : "/trainee"}
                   className="font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
-                  <LayoutDashboard className="w-3.5 h-3.5" />
                   <span>{session.user.name ?? "My Dashboard"}</span>
                 </Link>
                 <span className="text-gray-400">|</span>
@@ -182,7 +181,7 @@ export function CodeforcesNavbar({
                 <Link
                   key={tab.id}
                   href={tab.href || getTabHref(tab.id)}
-                  className={`px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 cursor-pointer ${
+                  className={`cf-nav-tab px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 cursor-pointer ${
                     isActive
                       ? "border-sky-600 text-sky-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900"
                       : "border-transparent text-gray-700 dark:text-gray-300 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"

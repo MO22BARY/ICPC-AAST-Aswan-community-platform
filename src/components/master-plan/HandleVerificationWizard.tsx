@@ -7,16 +7,13 @@ import {
   Copy,
   Check,
   ExternalLink,
-  ShieldCheck,
 } from "lucide-react";
 import { getRankTier } from "@/lib/codeforces-data";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { AlertBanner } from "@/components/feedback/alert-banner";
-import { StatusPill } from "@/components/data-display/status-pill";
 import { SyncButton } from "@/components/data-display/sync-button";
-import { SectionHeader } from "@/components/layout/section-header";
 
 interface HandleVerificationWizardProps {
   onVerificationComplete?: (
@@ -142,23 +139,8 @@ export function HandleVerificationWizard({
   return (
     <div className="space-y-4 font-sans">
       <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 space-y-4">
-        {/* Header */}
-        <SectionHeader
-          variant="page"
-          icon={ShieldCheck}
-
-          title="توثيق حساب كودفورسز — Codeforces Anti-Impersonation Wizard"
-          subtitle="Securely verify ownership of your Codeforces handle to prevent impersonation and earn +20 XP."
-          actions={
-            <StatusPill color="emerald" tone="translucent">
-              +20 XP Bonus
-            </StatusPill>
-          }
-          className="border-b border-gray-200 pb-3 dark:border-zinc-800"
-        />
-
         {/* 4 Steps Visual Guide */}
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 1</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Enter Handle</div>

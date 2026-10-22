@@ -52,7 +52,7 @@ export function CodeforcesSidebar({
           </span>
         }
         aside={<span className="font-semibold text-amber-600 dark:text-amber-400">XP</span>}
-        bodyClassName="p-0"
+        bodyClassName="p-0 sm:p-0"
       >
         <Table className="text-left text-xs">
           <TableHeader>
@@ -134,8 +134,8 @@ export function CodeforcesSidebar({
             <span>Training Rooms</span>
           </span>
         }
-        aside={<span className="text-[10px]">{rooms.length} Labs</span>}
-        bodyClassName="space-y-2.5 p-3 text-[11px]"
+        aside={<span className="text-[10px]">{rooms.length} Rooms</span>}
+        bodyClassName="space-y-2.5 p-3 sm:p-0 text-[11px]"
       >
         {rooms.map((room) => (
           <div key={room.id} className="p-2 rounded bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-900/40">
@@ -161,7 +161,7 @@ export function CodeforcesSidebar({
             <span>Notice</span>
           </span>
         }
-        bodyClassName="space-y-1.5 p-3 text-[11px] leading-relaxed text-gray-600 dark:text-gray-300"
+        bodyClassName="space-y-1.5 p-3 sm:p-2 text-[11px] leading-relaxed text-gray-600 dark:text-gray-300"
       >
         <p>
           Welcome to the ICPC AAST Aswan community! Submit weekly sheets on Codeforces to earn XP and qualify for official contest teams.

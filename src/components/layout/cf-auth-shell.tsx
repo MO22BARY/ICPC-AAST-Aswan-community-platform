@@ -61,12 +61,10 @@ export function CfAuthShell({
               {theme === "classic" ? (
                 <>
                   <Moon className="h-3.5 w-3.5 text-sky-600" />
-                  Dark Mode
                 </>
               ) : (
                 <>
                   <Sun className="h-3.5 w-3.5 text-amber-500" />
-                  Classic CF
                 </>
               )}
             </Button>
@@ -110,7 +108,7 @@ export function CfAuthShell({
                   {tab.label}
                 </span>
               ) : (
-                <Link key={tab.label} href={tab.href} className="hover:text-sky-600">
+                <Link key={tab.label} href={tab.href} className="cf-nav-tab hover:text-sky-600">
                   {tab.label}
                 </Link>
               )
