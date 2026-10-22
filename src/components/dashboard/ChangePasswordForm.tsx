@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/forms/password-input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { AlertBanner } from "@/components/feedback/alert-banner";
@@ -59,18 +59,16 @@ export function ChangePasswordForm() {
   return (
     <Form onSubmit={handleSubmit} className="space-y-4">
       <FormField label="Current password" htmlFor="current-password">
-        <Input
+        <PasswordInput
           id="current-password"
-          type="password"
           required
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
         />
       </FormField>
       <FormField label="New password" htmlFor="new-password">
-        <Input
+        <PasswordInput
           id="new-password"
-          type="password"
           required
           minLength={8}
           value={newPassword}
@@ -78,9 +76,8 @@ export function ChangePasswordForm() {
         />
       </FormField>
       <FormField label="Confirm new password" htmlFor="confirm-password">
-        <Input
+        <PasswordInput
           id="confirm-password"
-          type="password"
           required
           minLength={8}
           value={confirmPassword}

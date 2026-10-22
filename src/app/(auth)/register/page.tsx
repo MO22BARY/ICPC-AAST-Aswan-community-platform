@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
+import { PasswordInput } from "@/components/forms/password-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
@@ -85,8 +86,7 @@ export default function RegisterPage() {
               </FormField>
 
               <FormField layout="grid" label="Password:" error={errors.password?.message}>
-                <Input
-                  type="password"
+                <PasswordInput
                   placeholder="At least 8 characters"
                   {...register("password")}
                   className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
@@ -94,8 +94,7 @@ export default function RegisterPage() {
               </FormField>
 
               <FormField layout="grid" label="Confirm Password:" error={errors.confirmPassword?.message}>
-                <Input
-                  type="password"
+                <PasswordInput
                   placeholder="Repeat your password"
                   {...register("confirmPassword")}
                   className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
