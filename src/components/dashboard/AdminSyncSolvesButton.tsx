@@ -20,10 +20,21 @@ export function AdminSyncSolvesButton() {
       const res = await fetch("/api/cron/fetch-solves", { method: "POST" });
       const data = await res.json();
       if (res.ok && data.ok) {
-        setStatus("success");
-        setMsg(
-          `Synced ${data.summary?.handlesProcessed || 0} handles (+${data.summary?.newSubmissions || 0} AC)`
-        );
+        const s = data.summary ?? {};
+        const failures = Array.isArray(s.failures) ? s.failures.length : 0;
+        // Zero-valued counters are omitted: a private-group sheet run records
+        // ticks and XP, never AC submission rows, so "+0 AC" would be noise.
+        const bits = [
+          `Synced ${s.handlesProcessed ?? 0} handle${s.handlesProcessed === 1 ? "" : "s"}`,
+          s.newSubmissions ? `+${s.newSubmissions} AC` : null,
+          s.groupSolvesSynced
+            ? `+${s.groupSolvesSynced} sheet ${s.groupSolvesSynced === 1 ? "tick" : "ticks"}`
+            : null,
+          s.xpAwarded ? `+${s.xpAwarded} XP` : null,
+          failures ? `${failures} handle${failures === 1 ? "" : "s"} failed` : null,
+        ].filter(Boolean);
+        setStatus(failures ? "error" : "success");
+        setMsg(bits.join(" · "));
         router.refresh();
       } else {
         setStatus("error");
