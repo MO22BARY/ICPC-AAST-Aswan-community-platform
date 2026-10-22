@@ -4,10 +4,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import {
-  TraineeMasterRecord,
-  TrainingGroup,
-} from "@/lib/master-plan-data";
+import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { CommunityAnnouncement } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
@@ -16,7 +13,6 @@ import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { Trophy, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
-import { EmptyState } from "@/components/feedback/empty-state";
 
 interface CodeforcesMainStreamProps {
   activeTab: NavTab;
@@ -30,7 +26,6 @@ export function CodeforcesMainStream({
   const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
-  const [groups, setGroups] = useState<TrainingGroup[]>([]);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
 
@@ -52,25 +47,13 @@ export function CodeforcesMainStream({
       .catch((error) => console.error("Failed to load announcements:", error));
   }, []);
 
-  // Synchronize real squads and trainees from database
+  // Synchronize real trainees from database
   useEffect(() => {
     async function loadRealData() {
       try {
-        const [squadsRes, usersRes] = await Promise.all([
-          fetch("/api/squads").then((r) => r.json()).catch(() => ({ squads: [] })),
-          fetch("/api/scoreboard").then((r) => r.json()).catch(() => ({ trainees: [] })),
-        ]);
-        if (squadsRes.squads && squadsRes.squads.length > 0) {
-          setGroups(
-            squadsRes.squads.map((s: any) => ({
-              id: s.id,
-              name: s.name,
-              room: s.room || "Unassigned",
-              description: s.description || "",
-              level: s.level ?? null,
-            }))
-          );
-        }
+        const usersRes = await fetch("/api/scoreboard")
+          .then((r) => r.json())
+          .catch(() => ({ trainees: [] }));
         if (usersRes.trainees && usersRes.trainees.length > 0) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
@@ -107,7 +90,7 @@ export function CodeforcesMainStream({
           setTrainees(mapped);
         }
       } catch (e) {
-        console.error("Failed to load real squads/users in MainStream", e);
+        console.error("Failed to load real trainees in MainStream", e);
       }
     }
     loadRealData();
@@ -127,31 +110,6 @@ export function CodeforcesMainStream({
        * ======================================================== */}
       {activeTab === "HOME" && (
         <div className="space-y-5">
-          {/* Database-backed training groups */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                Community Training Groups
-              </h3>
-              <span className="text-[11px] font-mono text-gray-400">{groups.length} Active Groups</span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              {groups.map((group) => (
-                <div key={group.id} className="p-3.5 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-2">
-                  <div className="font-bold text-gray-900 dark:text-gray-100">{group.name}</div>
-                  <p className="text-[11px] text-gray-600 dark:text-gray-400">{group.description || "No description published."}</p>
-                </div>
-              ))}
-              {groups.length === 0 && (
-                <EmptyState
-                  title="No training groups published yet."
-                  className="p-1 font-normal"
-                />
-              )}
-            </div>
-          </div>
-
           {/* Community Announcements & Updates */}
           <div className="space-y-3">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
