@@ -37,7 +37,8 @@ export async function fetchGroupSheetProblems(
     problems = await fetchContestProblems(contestId);
   } catch {
     const seen = new Map<string, string>();
-    for (const submission of await fetchContestStatus(contestId)) {
+    const { submissions } = await fetchContestStatus(contestId);
+    for (const submission of submissions) {
       const index = submission.problem?.index?.toUpperCase();
       if (index && !seen.has(index)) seen.set(index, submission.problem.name);
     }

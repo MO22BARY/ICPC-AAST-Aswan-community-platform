@@ -17,7 +17,9 @@ import {
   buildProblemId,
   buildProblemIdFromUrl,
   buildSignedCfUrl,
+  fetchContestStatus,
 } from "../src/lib/codeforces";
+import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
@@ -170,6 +172,83 @@ async function runLogicSuites() {
     assert(deriveSquadLevel("Group (2)") === null, "Squad Level", "A bare digit is not a level marker");
     assert(deriveSquadLevel("Saturday crew") === null, "Squad Level", "Unmarked names derive no level");
     assert(deriveSquadLevel(null) === null, "Squad Level", "Missing squad name derives no level");
+  }
+
+  // 2d. Group-contest paging. `contest.status` answers newest-first, so paging that
+  //     stops early drops the OLDEST submissions of a round — the solves trainees
+  //     made while it was still running. Nothing may stop early without saying so.
+  console.log("\nSuite 2d: Group Contest Paging");
+  {
+    process.env.CODEFORCES_API_KEY = "test-key";
+    process.env.CODEFORCES_API_SECRET = "test-secret";
+    const realSetTimeout = global.setTimeout;
+    const realFetch = global.fetch;
+    // The client waits 1.5s between pages for Codeforces' sake; a test proving the
+    // paging contract does not have to pay that.
+    global.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout;
+
+    const rows = (count: number, withTeam: boolean) =>
+      Array.from({ length: count }, (_, i) => ({
+        id: 1000 + i,
+        verdict: "OK",
+        problem: { index: "A", contestId: 42, name: "Problem" },
+        author: { handle: `user${i}`, ...(withTeam && i === 0 ? { members: [{ handle: "Teammate" }] } : {}) },
+      }));
+
+    try {
+      let pageSizes: number[] = [];
+      const requested: string[] = [];
+      global.fetch = (async (url: string) => {
+        const index = requested.length;
+        requested.push(String(url));
+        return {
+          ok: true,
+          json: async () => ({ status: "OK", result: rows(pageSizes[index] ?? 0, index === 0) }),
+        };
+      }) as typeof fetch;
+
+      pageSizes = [500, 500, 7];
+      const paged = await fetchContestStatus(42, 5);
+      assert(
+        paged.submissions.length === 1007,
+        "CF Paging",
+        "Keeps paging past a full page until the list runs out"
+      );
+      assert(paged.truncatedAfter === null, "CF Paging", "A short page is the real end, not a truncation");
+      assert(
+        requested.some((u) => u.includes("from=1001")),
+        "CF Paging",
+        "Requests another page whenever the last one came back full"
+      );
+
+      pageSizes = [500, 500, 500];
+      requested.length = 0;
+      const capped = await fetchContestStatus(42, 3);
+      assert(capped.submissions.length === 1500, "CF Paging", "Stops at the page cap, not before");
+      assert(capped.truncatedAfter === 1500, "CF Paging", "Reports what it read when the cap stopped it");
+      assert(requested.length === 3, "CF Paging", "Makes exactly the capped number of requests");
+
+      pageSizes = [3];
+      requested.length = 0;
+      const warm = await fetchGroupContestSolves(777);
+      const requestsAfterWarm = requested.length;
+      const again = await fetchGroupContestSolves(777);
+      assert(warm.solves.get("user1")?.has("A") === true, "Group Solves", "Credits an accepted index to its handle");
+      assert(
+        warm.solves.get("teammate")?.has("A") === true,
+        "Group Solves",
+        "Credits every member of a team party"
+      );
+      assert(again.solves === warm.solves, "Group Cache", "A warmed contest is read from the cache");
+      assert(
+        requested.length === requestsAfterWarm,
+        "Group Cache",
+        "The second trainee on the same sheet costs no request"
+      );
+    } finally {
+      global.setTimeout = realSetTimeout;
+      global.fetch = realFetch;
+    }
   }
 }
 

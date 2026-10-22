@@ -173,7 +173,7 @@ async function syncGroupSheetSolves(
 
     let solves: Map<string, Set<string>>;
     try {
-      solves = await fetchGroupContestSolves(parsed.contestId);
+      solves = (await fetchGroupContestSolves(parsed.contestId)).solves;
     } catch (err) {
       console.warn("[GROUP_SYNC_WARN]", sheet.id, (err as Error).message);
       continue;

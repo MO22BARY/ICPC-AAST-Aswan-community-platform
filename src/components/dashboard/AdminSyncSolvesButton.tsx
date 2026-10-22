@@ -30,6 +30,13 @@ export function AdminSyncSolvesButton() {
           s.groupSolvesSynced
             ? `+${s.groupSolvesSynced} sheet ${s.groupSolvesSynced === 1 ? "tick" : "ticks"}`
             : null,
+          // Not a failure, but not a complete run either: a contest bigger than the
+          // paging cap holds solves we never fetched, so some ticks can still be missing.
+          s.groupContestsTruncated
+            ? `group solves capped in ${s.groupContestsTruncated} contest${
+                s.groupContestsTruncated === 1 ? "" : "s"
+              }`
+            : null,
           s.xpAwarded ? `+${s.xpAwarded} XP` : null,
           failures ? `${failures} handle${failures === 1 ? "" : "s"} failed` : null,
         ].filter(Boolean);

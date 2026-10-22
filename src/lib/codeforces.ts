@@ -245,19 +245,46 @@ export function submissionHandles(submission: CFSubmission): string[] {
  * Page through a contest's submissions with a signed `contest.status`.
  * This is what makes a PRIVATE group contest readable server-side; team
  * submissions arrive credited to the party, so use submissionHandles().
+ *
+ * `contest.status` is newest-first, so stopping early drops the OLDEST
+ * submissions of the round — i.e. the solves made while the contest was still
+ * running, which is exactly what a sheet tick needs to see. Paging therefore
+ * runs to the short page that means "no more", and the page cap only exists so
+ * one enormous round cannot swallow the whole cron budget. When the cap bites it
+ * is reported, never hidden.
  */
-export async function fetchContestStatus(contestId: number, maxCount = 2000): Promise<CFSubmission[]> {
+export const MAX_CONTEST_STATUS_PAGES = 20; // 10,000 submissions ≈ 200 trainees × 50 attempts
+
+export interface ContestStatus {
+  submissions: CFSubmission[];
+  /** How far paging got, when the cap stopped it rather than the API. */
+  truncatedAfter: number | null;
+}
+
+export async function fetchContestStatus(
+  contestId: number,
+  maxPages = MAX_CONTEST_STATUS_PAGES
+): Promise<ContestStatus> {
   const PAGE_SIZE = 500;
-  const all: CFSubmission[] = [];
-  for (let from = 1; from <= maxCount; from += PAGE_SIZE) {
-    const page = (await cfFetchResult(
-      buildSignedCfUrl("contest.status", { contestId, from, count: PAGE_SIZE })
+  const submissions: CFSubmission[] = [];
+  for (let page = 0; page < maxPages; page++) {
+    const rows = (await cfFetchResult(
+      buildSignedCfUrl("contest.status", {
+        contestId,
+        from: page * PAGE_SIZE + 1,
+        count: PAGE_SIZE,
+      })
     )) as CFSubmission[];
-    all.push(...page);
-    if (page.length < PAGE_SIZE) break;
+    submissions.push(...rows);
+    // Only space out a request that is actually going to happen: a short page or
+    // the cap ends the pass, and 1.5s of dead sleep is one handle's worth of sweep.
+    if (rows.length < PAGE_SIZE || page + 1 === maxPages) break;
     await sleep(CF_REQUEST_SPACING_MS);
   }
-  return all;
+  return {
+    submissions,
+    truncatedAfter: submissions.length === maxPages * PAGE_SIZE ? submissions.length : null,
+  };
 }
 
 /** Authoritative problem list of a (possibly private) contest, via signed `contest.standings`. */

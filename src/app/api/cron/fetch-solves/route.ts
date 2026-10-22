@@ -2,13 +2,16 @@
 // Vercel Cron entry point — periodically syncs Codeforces ratings + accepted
 // submissions for every linked handle into the Prisma database.
 //
-// Two passes share each run:
+// Three passes share each run:
 //   - user.info refreshes rating/rank/cover for the WHOLE roster. It is cheap
-//     (fifty handles per request), so standings never wait on the pass below.
+//     (fifty handles per request), so standings never wait on the passes below.
+//   - Every group contest our sheets point at is read ONCE, up front, with a
+//     signed contest.status (CODEFORCES_API_KEY/SECRET) — that is what makes the
+//     solves made inside our community's PRIVATE group contests visible. Warming
+//     the cache here is deliberate: the paging is many requests per contest, and
+//     every trainee on a sheet needs the same answers.
 //   - The solve sweep is one request per handle, so it is rationed by the clock:
-//     user.status (anonymous) records accepted solves of public problems, and
-//     contest.status (signed with CODEFORCES_API_KEY/SECRET) records the solves
-//     made inside our community's PRIVATE group contests.
+//     user.status (anonymous) records accepted solves of public problems.
 // Both solve passes live in `src/lib/syncSubmissions.ts` so the daily job and the
 // on-verification sync in `/api/handles/verify` run the same logic.
 //
@@ -31,8 +34,11 @@ import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { fetchUserInfo, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
+import { fetchUserInfo, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
+import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
+import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
+import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { Platform } from "@prisma/client";
 
 export const dynamic = "force-dynamic"; // never statically cache a cron endpoint
@@ -109,6 +115,10 @@ async function executeSolveSync(request: NextRequest) {
     newSubmissions: 0,
     ignoredSubmissions: 0,
     groupSolvesSynced: 0,
+    // Group contests whose paging hit the cap, so some solves were never seen.
+    groupContestsTruncated: 0,
+    // Contests the clock would not let us warm; their first trainee pays the fetch.
+    groupContestsCold: 0,
     xpAwarded: 0,
     ratingsUpdated: 0,
     elapsedMs: 0,
@@ -198,7 +208,47 @@ async function executeSolveSync(request: NextRequest) {
       summary.failures.push({ handle: "BULK_RATING_FETCH", error: ratingErrors.join(" | ") });
     }
 
-    // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects
+    // 3. Warm the private-group caches before rationing anything. One contest is a
+    //    signed contest.status pass of up to twenty paged requests, and every
+    //    trainee sharing that sheet needs the same answers — so the run pays for it
+    //    once here instead of charging a whole contest's paging to whichever handle
+    //    happens to come first. Warming gets half the sweep window; a contest left
+    //    cold still syncs, its first trainee simply pays as before.
+    if (hasCfApiAccess()) {
+      const sheets = await prisma.sheet.findMany({ select: { description: true } });
+      const contestIds = [
+        ...new Set(
+          sheets
+            .map((sheet) => {
+              const link = codeforcesUrlFromDescription(sheet.description);
+              return link ? parseGroupContestUrl(link)?.contestId : null;
+            })
+            .filter((id): id is number => typeof id === "number")
+        ),
+      ];
+      for (const [index, contestId] of contestIds.entries()) {
+        if (Date.now() - startedAt > SWEEP_BUDGET_MS / 2) {
+          summary.groupContestsCold = contestIds.length - index;
+          break;
+        }
+        // Paging spaces its own pages, but not the jump between two contests —
+        // Codeforces wants one request per second across the whole process.
+        if (index > 0) await sleep(CF_REQUEST_SPACING_MS);
+        try {
+          const { truncatedAfter } = await fetchGroupContestSolves(contestId);
+          // A capped pass means solves we never saw, so ticks that are really there
+          // may not appear — say so rather than reporting a clean run.
+          if (truncatedAfter !== null) {
+            summary.groupContestsTruncated++;
+            console.warn("[GROUP_TRUNCATED]", contestId, `paged ${truncatedAfter} submissions`);
+          }
+        } catch (err) {
+          console.warn("[GROUP_WARM_WARN]", contestId, (err as Error).message);
+        }
+      }
+    }
+
+    // 4. Fetch + upsert submissions per handle (sequential + throttled -> respects
     //    CF's rate limit) until the clock runs out. A claim is not a lease: whatever
     //    the budget cuts off keeps its old lastSyncedAt and is simply picked up again
     //    next run, so stopping early costs freshness, never data.

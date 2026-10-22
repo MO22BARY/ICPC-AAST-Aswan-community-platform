@@ -11,20 +11,26 @@ import { fetchContestStatus, submissionHandles } from "@/lib/codeforces";
 
 const CACHE_MS = 5 * 60 * 1000;
 
-const solveCache = new Map<number, { at: number; byHandle: Map<string, Set<string>> }>();
+export interface GroupContestSolves {
+  /** handle(lowercased) → accepted problem indexes ("A", "B2", …). */
+  solves: Map<string, Set<string>>;
+  /** Non-null when Codeforces has more submissions than we paged through. */
+  truncatedAfter: number | null;
+}
+
+const solveCache = new Map<number, { at: number; solves: GroupContestSolves }>();
 
 /**
- * Returns handle(lowercased) → set of accepted problem indexes ("A", "B2", …)
- * for one group contest.
+ * Accepted solves per handle for one group contest. The result is cached so a
+ * whole cron pass reads each contest once — which is why the run warms these
+ * caches up front instead of letting the first trainee pay for the paging.
  */
-export async function fetchGroupContestSolves(
-  contestId: number
-): Promise<Map<string, Set<string>>> {
+export async function fetchGroupContestSolves(contestId: number): Promise<GroupContestSolves> {
   const cached = solveCache.get(contestId);
-  if (cached && Date.now() - cached.at < CACHE_MS) return cached.byHandle;
+  if (cached && Date.now() - cached.at < CACHE_MS) return cached.solves;
 
-  const submissions = await fetchContestStatus(contestId);
-  const byHandle = new Map<string, Set<string>>();
+  const { submissions, truncatedAfter } = await fetchContestStatus(contestId);
+  const solves = new Map<string, Set<string>>();
 
   for (const submission of submissions) {
     if (submission.verdict !== "OK") continue;
@@ -32,12 +38,13 @@ export async function fetchGroupContestSolves(
     if (!index) continue;
     for (const handle of submissionHandles(submission)) {
       const key = handle.toLowerCase();
-      const solved = byHandle.get(key) ?? new Set<string>();
+      const solved = solves.get(key) ?? new Set<string>();
       solved.add(index);
-      byHandle.set(key, solved);
+      solves.set(key, solved);
     }
   }
 
-  solveCache.set(contestId, { at: Date.now(), byHandle });
-  return byHandle;
+  const entry = { solves, truncatedAfter };
+  solveCache.set(contestId, { at: Date.now(), solves: entry });
+  return entry;
 }
