@@ -26,6 +26,7 @@ import {
   processSheetProblemSolve,
   processSheetTaskProgress,
 } from "../src/lib/xp-engine";
+import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
 
 interface TestResult {
   suite: string;
@@ -146,6 +147,29 @@ async function runLogicSuites() {
       threw = true;
     }
     assert(threw, "CF Signing", "Throws instead of sending an unsigned request when no key is set");
+  }
+
+  // 2c. Squad level derivation — a trainee only sees (and earns XP on) the sheets
+  //     of their squad's derived level, so a name the parser misreads silently
+  //     unassigns the whole cohort.
+  console.log("\nSuite 2c: Squad Level Derivation");
+  {
+    assert(deriveSquadLevel("L1 sat") === LEVEL_1, "Squad Level", "Reads the L1 short marker");
+    assert(deriveSquadLevel("L2 thur") === LEVEL_2, "Squad Level", "Reads the L2 short marker");
+    assert(deriveSquadLevel("Level 1") === LEVEL_1, "Squad Level", "Reads the spelled-out level");
+    assert(deriveSquadLevel("level2") === LEVEL_2, "Squad Level", "Reads level without a space");
+    assert(deriveSquadLevel("Lvl 1 Saturday (2)") === LEVEL_1, "Squad Level", "Reads the Lvl spelling");
+    assert(deriveSquadLevel("Lvl 2 Thurusday") === LEVEL_2, "Squad Level", "Reads Lvl 2 as advanced");
+    assert(deriveSquadLevel("Intermediate") === LEVEL_1, "Squad Level", "Reads the Intermediate label");
+    assert(deriveSquadLevel("Advanced") === LEVEL_2, "Squad Level", "Reads the Advanced label");
+    assert(
+      deriveSquadLevel("Lvl 1 Saturday (2)") !== LEVEL_2,
+      "Squad Level",
+      "Ignores the duplicate-name disambiguator"
+    );
+    assert(deriveSquadLevel("Group (2)") === null, "Squad Level", "A bare digit is not a level marker");
+    assert(deriveSquadLevel("Saturday crew") === null, "Squad Level", "Unmarked names derive no level");
+    assert(deriveSquadLevel(null) === null, "Squad Level", "Missing squad name derives no level");
   }
 }
 

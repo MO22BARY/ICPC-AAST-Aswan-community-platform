@@ -27,16 +27,24 @@ export function isAuthorableLevel(level: number): level is AuthorableLevel {
 }
 
 /**
- * Most-specific marker wins: 2 is checked before 1 so "L2" is never read as the
- * "L1"-family. Returns null when the name carries no level marker at all —
- * callers must not render an inferred level they do not have.
+ * The level marker is the first `level|lvl|l` + digit in the name, so renaming a
+ * squad to "Lvl 1 Saturday" keeps its cohort. A bare trailing digit is NOT a
+ * marker — "(2)" is how the admin UI disambiguates duplicate squad names, and
+ * reading it as a level would silently reassign a cohort.
+ * Returns null when the name carries no level marker at all — callers must not
+ * render an inferred level they do not have.
  */
+const LEVEL_MARKER = /\b(?:level|lvl|l)\s*([12])\b/i;
+
 export function deriveSquadLevel(squadName?: string | null): SquadLevel | null {
   if (!squadName) return null;
-  const name = squadName.toLowerCase();
 
-  if (/\blevel\s*2\b|\bl2\b|advanced/.test(name)) return LEVEL_2;
-  if (/\blevel\s*1\b|\bl1\b|intermediate/.test(name)) return LEVEL_1;
+  const marker = squadName.match(LEVEL_MARKER);
+  if (marker) return Number(marker[1]) === LEVEL_2 ? LEVEL_2 : LEVEL_1;
+
+  const name = squadName.toLowerCase();
+  if (name.includes("advanced")) return LEVEL_2;
+  if (name.includes("intermediate")) return LEVEL_1;
 
   return null;
 }
