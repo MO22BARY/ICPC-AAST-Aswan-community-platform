@@ -10,6 +10,8 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import {
@@ -18,7 +20,16 @@ import {
   buildProblemIdFromUrl,
   buildSignedCfUrl,
   fetchContestStatus,
+  CF_REQUEST_SPACING_MS,
 } from "../src/lib/codeforces";
+import {
+  FUNCTION_CEILING_S,
+  MAX_HANDLES_PER_RUN,
+  SWEEP_BUDGET_MS,
+  parseLimit,
+  planBatch,
+  projectRoster,
+} from "../src/lib/sync-budget";
 import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
@@ -371,6 +382,96 @@ async function runLogicSuites() {
     } finally {
       prisma.$transaction = realTransaction;
     }
+  }
+
+  // 2f. The 200-handle dry run: walk the sync budget on paper, no requests, no rows.
+  console.log("\nSuite 2f: Solve-Sync Budget at 200 Handles");
+  {
+    const routeSource = readFileSync(
+      join(process.cwd(), "src/app/api/cron/fetch-solves/route.ts"),
+      "utf8"
+    );
+    const declaredCeiling = Number(routeSource.match(/export const maxDuration = (\d+)/)?.[1]);
+    assert(
+      declaredCeiling === FUNCTION_CEILING_S,
+      "Sync Budget",
+      `The route's literal ceiling and the budget module agree (route ${declaredCeiling}, module ${FUNCTION_CEILING_S})`
+    );
+    assert(
+      MAX_HANDLES_PER_RUN === 120,
+      "Sync Budget",
+      `One run claims ${MAX_HANDLES_PER_RUN} handles inside the ${SWEEP_BUDGET_MS / 1000}s sweep window`
+    );
+    assert(
+      200 * (CF_REQUEST_SPACING_MS + 500) > FUNCTION_CEILING_S * 1000,
+      "Sync Budget",
+      "A 200-handle sweep cannot fit in one function, so batching is load-bearing"
+    );
+
+    assert(parseLimit(null) === MAX_HANDLES_PER_RUN, "Sync Limit", "No limit means the full batch");
+    assert(parseLimit("40") === 40, "Sync Limit", "A whole-number limit is honoured");
+    assert(
+      [0, -5, 1.5, MAX_HANDLES_PER_RUN + 1, 999, NaN].every((v) => parseLimit(String(v)) === null),
+      "Sync Limit",
+      "Anything outside 1..batch size is refused instead of becoming a full run"
+    );
+    assert(parseLimit("abc") === null, "Sync Limit", "A non-number is refused");
+
+    const full = planBatch(MAX_HANDLES_PER_RUN);
+    assert(
+      full.freshShare === 90 && full.staleShare === 30,
+      "Sync Split",
+      "A full batch keeps 90 fresh / 30 reserved for already-synced handles"
+    );
+    assert(
+      planBatch(8).staleShare > 0,
+      "Sync Split",
+      "Even the smallest manual batch reserves room for existing handles"
+    );
+
+    const launchDay = projectRoster(200, 0);
+    assert(
+      launchDay.freshWaitDays === 3 && launchDay.passesForFullCoverage === 2,
+      "Sync Split",
+      "A 200-handle launch backlog clears in 3 days, not 20"
+    );
+    const settled = projectRoster(0, 200);
+    assert(
+      settled.staleWaitDays === 7,
+      "Sync Split",
+      `At 200 synced handles the reserved quarter gives each one a solve pass every ${settled.staleWaitDays} days`
+    );
+
+    // Simulate the "Sync all" loop the admin button runs: it must terminate on a
+    // roster of any size, including one bigger than the batch it asks for.
+    const walkRoster = (rosterSize: number, batch: number) => {
+      let queue = rosterSize;
+      let claimed = 0;
+      let batches = 0;
+      while (batches < 40) {
+        const want = Math.min(batch, queue);
+        queue -= want;
+        claimed += want;
+        batches++;
+        if (want < batch) break; // the stop rule the component uses
+      }
+      return { batches, claimed };
+    };
+    assert(
+      walkRoster(200, 40).batches === 6 && walkRoster(200, 40).claimed === 200,
+      "Sync All Loop",
+      "Six batches of forty walk a 200-handle roster and then stop"
+    );
+    assert(
+      walkRoster(0, 40).batches === 1 && walkRoster(0, 40).claimed === 0,
+      "Sync All Loop",
+      "An empty backlog stops after one batch instead of looping"
+    );
+    assert(
+      walkRoster(1000, 40).batches === 26 && walkRoster(1000, 40).claimed === 1000,
+      "Sync All Loop",
+      "A thousand handles stops on its own short batch, not on the hard stop"
+    );
   }
 }
 

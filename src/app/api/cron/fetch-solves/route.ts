@@ -24,6 +24,9 @@
 // One daily invocation sweeps ~120 handles (see MAX_HANDLES_PER_RUN): a bigger
 // roster is covered over more than one day, three quarters of each batch going to
 // never-synced handles and the rest to the least-recently-synced ones.
+// `?limit=N` (admin or CRON_SECRET only) claims N handles instead, which is how
+// the dashboard's "Sync all" loop walks a big roster in batches it can report
+// progress on. A limited batch rates only the handles it claims.
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
@@ -39,11 +42,14 @@ import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { MAX_HANDLES_PER_RUN, SWEEP_BUDGET_MS, parseLimit, planBatch } from "@/lib/sync-budget";
 import { Platform } from "@prisma/client";
 
 export const dynamic = "force-dynamic"; // never statically cache a cron endpoint
 // Hobby's ceiling is 300s (5 min) once fluid compute is on — this used to say 60,
 // which is what made one pass over the roster take weeks, not the plan itself.
+// Keep this literal: Vercel reads it statically, and src/lib/sync-budget.ts
+// derives the sweep window from the same number.
 export const maxDuration = 300;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -54,16 +60,6 @@ function chunk<T>(items: T[], size: number): T[][] {
   return groups;
 }
 
-// The sweep owns the wall clock, so it stops short of maxDuration and leaves the
-// tail of the budget for its own writes, revalidation and the response.
-const SWEEP_BUDGET_MS = maxDuration * 1000 - 60_000;
-// One handle costs a single Codeforces request plus the courtesy spacing, which is
-// how many rows are worth claiming; the loop still stops on the clock, not here.
-const MAX_HANDLES_PER_RUN = Math.floor(SWEEP_BUDGET_MS / (CF_REQUEST_SPACING_MS + 500));
-// Handles waiting on their FIRST sync are the ones a trainee can see being wrong,
-// so they get three quarters of the batch. The other quarter is reserved: without
-// it, a launch-day flood of new signups would freeze every existing rating.
-const FRESH_SHARE = Math.ceil(MAX_HANDLES_PER_RUN * 0.75);
 const USER_INFO_CHUNK = 50; // Codeforces caps the handles list per user.info call
 const DB_WRITE_CHUNK = 10; // a 240-way update fan-out would swamp the pooled connection
 
@@ -108,8 +104,22 @@ async function executeSolveSync(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const limitParam = request.nextUrl.searchParams.get("limit");
+  const limit = parseLimit(limitParam);
+  if (limit === null) {
+    return NextResponse.json(
+      { error: `limit must be a whole number between 1 and ${MAX_HANDLES_PER_RUN}.` },
+      { status: 400 }
+    );
+  }
+  const isLimitedRun = limitParam !== null;
+  const { freshShare } = planBatch(limit);
+
   const summary = {
     handlesProcessed: 0,
+    // The batch size this run was asked to claim, so a looping client knows
+    // whether a short run means "nothing left" or "the clock ran out".
+    batchLimit: limit,
     // Claimed but left for the next run because the clock ran out.
     handlesDeferred: 0,
     newSubmissions: 0,
@@ -138,33 +148,34 @@ async function executeSolveSync(request: NextRequest) {
       user: { isVerified: true },
     };
     const selectFields = { id: true, handle: true, userId: true };
-    // The whole roster is read for the rating pass: that refresh costs one request
-    // per fifty handles, so it does not need rationing the way the sweep does.
-    const roster = await prisma.platformHandle.findMany({
-      where: whereBase,
-      select: selectFields,
-    });
     // Oldest signup first, so a handle cannot be overtaken day after day by newer
     // joiners and wait forever behind a backlog bigger than one batch.
     const neverSynced = await prisma.platformHandle.findMany({
       where: { ...whereBase, lastSyncedAt: null },
       orderBy: { createdAt: "asc" },
       select: selectFields,
-      take: FRESH_SHARE,
+      take: freshShare,
     });
     const stalest = await prisma.platformHandle.findMany({
       where: { ...whereBase, lastSyncedAt: { not: null } },
       orderBy: { lastSyncedAt: "asc" },
       select: selectFields,
-      take: MAX_HANDLES_PER_RUN - neverSynced.length,
+      take: limit - neverSynced.length,
     });
     const cfHandles = [...neverSynced, ...stalest];
 
-    // 2. Refresh ratings and cover photos for the whole roster. Chunked for
-    //    Codeforces' handles cap, spaced for its per-second limit, and the writes go
-    //    out in small groups so the pooled connection never sees a full-roster burst.
+    // 2. Refresh ratings and cover photos. A full run reads the WHOLE roster
+    //    because that pass costs one request per fifty handles and the standings
+    //    should not wait on the sweep; a limited manual batch refreshes only the
+    //    handles it actually claims, so looping "Sync all" never re-reads the
+    //    same 200 profiles once per batch. Chunked for Codeforces' handles cap,
+    //    spaced for its per-second limit, and the writes go out in small groups
+    //    so the pooled connection never sees a full-roster burst.
+    const ratingScope = isLimitedRun
+      ? cfHandles
+      : await prisma.platformHandle.findMany({ where: whereBase, select: selectFields });
     const ratingErrors: string[] = [];
-    for (const [groupIndex, group] of chunk(roster, USER_INFO_CHUNK).entries()) {
+    for (const [groupIndex, group] of chunk(ratingScope, USER_INFO_CHUNK).entries()) {
       if (groupIndex > 0) await sleep(CF_REQUEST_SPACING_MS);
       try {
         const infos = await fetchUserInfo(group.map((h) => h.handle));
@@ -276,11 +287,14 @@ async function executeSolveSync(request: NextRequest) {
 
     summary.elapsedMs = Date.now() - startedAt;
 
-    // Invalidate caches so scoreboard, trainee dashboards, and stats immediately update
-    revalidatePath("/", "layout");
+    // Invalidate only the pages that show synced data. Revalidating the root
+    // layout marks every page in the app stale, which at a full roster means
+    // regenerating pages that never read a rating or a sheet tick.
+    revalidatePath("/");
     revalidatePath("/scoreboard");
-    revalidatePath("/admin");
     revalidatePath("/trainee");
+    revalidatePath("/trainee/roadmap");
+    revalidatePath("/admin");
 
     // A run where every single handle failed is an outage, not a success —
     // report it as 500 so cron monitoring/alerting can see it. A batch cut off
