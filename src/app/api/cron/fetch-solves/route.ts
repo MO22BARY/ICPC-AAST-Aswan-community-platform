@@ -3,10 +3,13 @@
 // submissions for every linked handle into the Prisma database.
 //
 // Two passes share each run:
-//   - user.status (anonymous) records accepted solves of public problems;
-//   - contest.status (signed with CODEFORCES_API_KEY/SECRET) records the solves
+//   - user.info refreshes rating/rank/cover for the WHOLE roster. It is cheap
+//     (fifty handles per request), so standings never wait on the pass below.
+//   - The solve sweep is one request per handle, so it is rationed by the clock:
+//     user.status (anonymous) records accepted solves of public problems, and
+//     contest.status (signed with CODEFORCES_API_KEY/SECRET) records the solves
 //     made inside our community's PRIVATE group contests.
-// Both live in `src/lib/syncSubmissions.ts` so the daily job and the
+// Both solve passes live in `src/lib/syncSubmissions.ts` so the daily job and the
 // on-verification sync in `/api/handles/verify` run the same logic.
 //
 // Schedule is declared in vercel.json:
@@ -15,9 +18,9 @@
 // NOTE: Vercel Hobby plan allows only ONE cron invocation per day, so this
 // runs once daily (03:00 UTC). If upgraded to Vercel Pro, this can be changed
 // to run more frequently (e.g. "0 */6 * * *" for every 6 hours) in vercel.json.
-// One daily invocation covers ~120 handles (see MAX_HANDLES_PER_RUN): a bigger
-// roster refreshes over more than one day, never-synced handles going first and
-// the oldest-synced ones filling whatever time is left.
+// One daily invocation sweeps ~120 handles (see MAX_HANDLES_PER_RUN): a bigger
+// roster is covered over more than one day, three quarters of each batch going to
+// never-synced handles and the rest to the least-recently-synced ones.
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
@@ -51,6 +54,10 @@ const SWEEP_BUDGET_MS = maxDuration * 1000 - 60_000;
 // One handle costs a single Codeforces request plus the courtesy spacing, which is
 // how many rows are worth claiming; the loop still stops on the clock, not here.
 const MAX_HANDLES_PER_RUN = Math.floor(SWEEP_BUDGET_MS / (CF_REQUEST_SPACING_MS + 500));
+// Handles waiting on their FIRST sync are the ones a trainee can see being wrong,
+// so they get three quarters of the batch. The other quarter is reserved: without
+// it, a launch-day flood of new signups would freeze every existing rating.
+const FRESH_SHARE = Math.ceil(MAX_HANDLES_PER_RUN * 0.75);
 const USER_INFO_CHUNK = 50; // Codeforces caps the handles list per user.info call
 const DB_WRITE_CHUNK = 10; // a 240-way update fan-out would swamp the pooled connection
 
@@ -110,9 +117,10 @@ async function executeSolveSync(request: NextRequest) {
   const startedAt = Date.now();
 
   try {
-    // Never-synced handles go first. Postgres sorts NULLs last with "asc" and
-    // Prisma 5 has no nulls-order option, so the NULL cohort gets its own
-    // query and the stalest synced handles only top up the remaining slots.
+    // Never-synced handles go first, but only for their share of the batch: the
+    // least-recently-synced handles keep the rest so a new-signup backlog cannot
+    // starve them. Postgres sorts NULLs last with "asc" and Prisma 5 has no
+    // nulls-order option, which is why the cohorts stay in two separate queries.
     const whereBase = {
       platform: Platform.CODEFORCES,
       // Never sync/award solves for handles whose ownership was not
@@ -120,29 +128,34 @@ async function executeSolveSync(request: NextRequest) {
       user: { isVerified: true },
     };
     const selectFields = { id: true, handle: true, userId: true };
+    // The whole roster is read for the rating pass: that refresh costs one request
+    // per fifty handles, so it does not need rationing the way the sweep does.
+    const roster = await prisma.platformHandle.findMany({
+      where: whereBase,
+      select: selectFields,
+    });
+    // Oldest signup first, so a handle cannot be overtaken day after day by newer
+    // joiners and wait forever behind a backlog bigger than one batch.
     const neverSynced = await prisma.platformHandle.findMany({
       where: { ...whereBase, lastSyncedAt: null },
+      orderBy: { createdAt: "asc" },
       select: selectFields,
-      take: MAX_HANDLES_PER_RUN,
+      take: FRESH_SHARE,
     });
-    const cfHandles =
-      neverSynced.length >= MAX_HANDLES_PER_RUN
-        ? neverSynced
-        : [
-            ...neverSynced,
-            ...(await prisma.platformHandle.findMany({
-              where: { ...whereBase, lastSyncedAt: { not: null } },
-              orderBy: { lastSyncedAt: "asc" },
-              select: selectFields,
-              take: MAX_HANDLES_PER_RUN - neverSynced.length,
-            })),
-          ];
+    const stalest = await prisma.platformHandle.findMany({
+      where: { ...whereBase, lastSyncedAt: { not: null } },
+      orderBy: { lastSyncedAt: "asc" },
+      select: selectFields,
+      take: MAX_HANDLES_PER_RUN - neverSynced.length,
+    });
+    const cfHandles = [...neverSynced, ...stalest];
 
-    // 2. Bulk-refresh ratings first. Chunked twice over: Codeforces caps how many
-    //    handles fit in one user.info call, and the writes go out in small groups so
-    //    the pooled database connection is never swamped by a full-roster fan-out.
+    // 2. Refresh ratings and cover photos for the whole roster. Chunked for
+    //    Codeforces' handles cap, spaced for its per-second limit, and the writes go
+    //    out in small groups so the pooled connection never sees a full-roster burst.
     const ratingErrors: string[] = [];
-    for (const group of chunk(cfHandles, USER_INFO_CHUNK)) {
+    for (const [groupIndex, group] of chunk(roster, USER_INFO_CHUNK).entries()) {
+      if (groupIndex > 0) await sleep(CF_REQUEST_SPACING_MS);
       try {
         const infos = await fetchUserInfo(group.map((h) => h.handle));
         const updates: (() => Promise<unknown>)[] = [];
