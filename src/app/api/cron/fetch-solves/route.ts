@@ -30,12 +30,14 @@ import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { Platform } from "@prisma/client";
 
 export const dynamic = "force-dynamic"; // never statically cache a cron endpoint
-export const maxDuration = 60; // Vercel function budget for the whole batch
+// Hobby's ceiling is 300s (5 min) once fluid compute is on — this used to say 60,
+// which is what made one pass over the roster take weeks, not the plan itself.
+export const maxDuration = 300;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Vercel Hobby kills functions at 60s: process a bounded batch that fits even
-// with Codeforces' one-request-per-second courtesy spacing.
+// How many handles one invocation may claim. The 300s budget now allows far more,
+// but the per-handle cost still needs a time-based budget before this grows.
 const BATCH_SIZE = 10;
 const HANDLE_THROTTLE_MS = CF_REQUEST_SPACING_MS;
 
