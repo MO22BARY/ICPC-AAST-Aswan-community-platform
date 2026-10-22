@@ -8,7 +8,7 @@ import { getXpBucketsByUser } from "@/lib/services/xpService";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [users, rooms, bucketsByUser, submissionRows, problemIdsByLevel] = await Promise.all([
+  const [users, rooms, bucketsByUser, problemIdsByLevel] = await Promise.all([
     prisma.user.findMany({
       where: { role: Role.TRAINEE },
       select: {
@@ -41,19 +41,33 @@ export async function GET() {
       select: { assignedGroupId: true, name: true, roomNumber: true },
     }),
     getXpBucketsByUser(),
-    // Solve counts are group-scoped: only problems assigned through the
-    // trainee's own level sheets count, never public Codeforces activity.
-    prisma.submission.findMany({ select: { userId: true, problemId: true } }),
     loadProblemIdsByLevel(),
   ]);
 
+  // Solve counts are group-scoped: only problems assigned through the trainee's
+  // own level sheets count, never public Codeforces activity. Postgres applies
+  // that filter — the table holds every recorded solve of every trainee, and this
+  // page has always only read the assigned ones. Aggregated per (user, problem)
+  // because (userId, platform, problemId) is unique, so a group's row count is
+  // exactly what the old per-row walk added.
+  const assignedProblemIds = [
+    ...new Set([...problemIdsByLevel.values()].flatMap((ids) => [...ids])),
+  ];
+  const solveRows = assignedProblemIds.length
+    ? await prisma.submission.groupBy({
+        by: ["userId", "problemId"],
+        where: { problemId: { in: assignedProblemIds } },
+        _count: { _all: true },
+      })
+    : [];
+
   const levelByUserId = new Map(users.map((u) => [u.id, deriveSquadLevel(u.squad?.name)]));
   const solvesByUserId = new Map<string, number>();
-  for (const row of submissionRows) {
+  for (const row of solveRows) {
     const level = levelByUserId.get(row.userId);
     if (level == null) continue;
     if (!problemIdsByLevel.get(level)?.has(row.problemId)) continue;
-    solvesByUserId.set(row.userId, (solvesByUserId.get(row.userId) ?? 0) + 1);
+    solvesByUserId.set(row.userId, (solvesByUserId.get(row.userId) ?? 0) + row._count._all);
   }
 
   const roomByGroupId = new Map(
