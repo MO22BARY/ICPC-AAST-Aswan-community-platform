@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { deriveSquadLevel } from "@/lib/squad-level";
-import { loadProblemIdsByLevel } from "@/lib/sheet-assignment";
+import { loadProblemIdsByLevel, loadTickedCfProblemIdsByUser } from "@/lib/sheet-assignment";
 import { getXpBucketsByUser } from "@/lib/services/xpService";
 
 export const dynamic = "force-dynamic";
@@ -44,30 +44,45 @@ export async function GET() {
     loadProblemIdsByLevel(),
   ]);
 
+  const levelByUserId = new Map(users.map((u) => [u.id, deriveSquadLevel(u.squad?.name)]));
+
   // Solve counts are group-scoped: only problems assigned through the trainee's
   // own level sheets count, never public Codeforces activity. Postgres applies
   // that filter — the table holds every recorded solve of every trainee, and this
-  // page has always only read the assigned ones. Aggregated per (user, problem)
-  // because (userId, platform, problemId) is unique, so a group's row count is
-  // exactly what the old per-row walk added.
+  // page has never counted anything else. Grouped per (user, problem) because
+  // (userId, platform, problemId) is unique, so a group is one solve.
   const assignedProblemIds = [
     ...new Set([...problemIdsByLevel.values()].flatMap((ids) => [...ids])),
   ];
-  const solveRows = assignedProblemIds.length
-    ? await prisma.submission.groupBy({
-        by: ["userId", "problemId"],
-        where: { problemId: { in: assignedProblemIds } },
-        _count: { _all: true },
-      })
-    : [];
+  const [solvedRows, tickedIdsByUser] = await Promise.all([
+    assignedProblemIds.length
+      ? prisma.submission.groupBy({
+          by: ["userId", "problemId"],
+          where: { problemId: { in: assignedProblemIds } },
+        })
+      : Promise.resolve([]),
+    // The public API cannot see private-group solves, so the ticks a coach left on
+    // those sheets are often the only record that a problem was solved at all.
+    loadTickedCfProblemIdsByUser(levelByUserId),
+  ]);
 
-  const levelByUserId = new Map(users.map((u) => [u.id, deriveSquadLevel(u.squad?.name)]));
-  const solvesByUserId = new Map<string, number>();
-  for (const row of solveRows) {
+  // A problem counts once, whether it arrived as a synced submission or as a tick —
+  // the same dedup the trainee profile applies, so the two surfaces cannot disagree
+  // about how much a trainee has solved.
+  const solvedIdsByUser = new Map<string, Set<string>>();
+  const addSolve = (userId: string, problemId: string) => {
+    const ids = solvedIdsByUser.get(userId) ?? new Set<string>();
+    ids.add(problemId);
+    solvedIdsByUser.set(userId, ids);
+  };
+  for (const row of solvedRows) {
     const level = levelByUserId.get(row.userId);
     if (level == null) continue;
     if (!problemIdsByLevel.get(level)?.has(row.problemId)) continue;
-    solvesByUserId.set(row.userId, (solvesByUserId.get(row.userId) ?? 0) + row._count._all);
+    addSolve(row.userId, row.problemId);
+  }
+  for (const [userId, problemIds] of tickedIdsByUser) {
+    for (const problemId of problemIds) addSolve(userId, problemId);
   }
 
   const roomByGroupId = new Map(
@@ -99,7 +114,7 @@ export async function GET() {
         contestsJoined: buckets?.contestsJoined ?? 0,
         puzzlesSolved: buckets?.puzzlesSolved ?? 0,
         materialsChecked: buckets?.materialsChecked ?? 0,
-        solvesCount: solvesByUserId.get(user.id) ?? 0,
+        solvesCount: solvedIdsByUser.get(user.id)?.size ?? 0,
       };
     }),
   });

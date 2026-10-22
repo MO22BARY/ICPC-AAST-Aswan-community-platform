@@ -101,3 +101,46 @@ export async function loadTickedCfSolves(
   }
   return ticks;
 }
+
+/**
+ * The batch shape of `loadTickedCfSolves`, for a whole roster at once. The
+ * standings count solves for every trainee in one request, so calling the
+ * per-user helper there would be one query per trainee.
+ *
+ * These ticks are not optional detail: group-sheet tasks are stored as INTERNAL
+ * because the public API cannot see private-group solves, so a tick is often the
+ * ONLY record that a problem was solved.
+ */
+export async function loadTickedCfProblemIdsByUser(
+  levelsByUserId: Map<string, number | null>
+): Promise<Map<string, Set<string>>> {
+  const ticksByUser = new Map<string, Set<string>>();
+  const levels = [
+    ...new Set([...levelsByUserId.values()].filter((level): level is number => level !== null)),
+  ];
+  if (levels.length === 0) return ticksByUser;
+
+  const tasks = await prisma.task.findMany({
+    where: { sheet: { level: { in: levels } }, progress: { some: { isCompleted: true } } },
+    select: {
+      problemUrl: true,
+      sheet: { select: { level: true } },
+      progress: { where: { isCompleted: true }, select: { userId: true, completedAt: true } },
+    },
+  });
+
+  for (const task of tasks) {
+    const problemId = buildProblemIdFromAnyUrl(task.problemUrl);
+    if (!problemId) continue;
+    for (const row of task.progress) {
+      // A tick counts only for the cohort its sheet belongs to, and only when it
+      // really carries a completion time — the two guards the per-user helper
+      // applies with its `sheet: { level }` filter and its solvedAt check.
+      if (!row.completedAt || levelsByUserId.get(row.userId) !== task.sheet.level) continue;
+      const ids = ticksByUser.get(row.userId) ?? new Set<string>();
+      ids.add(problemId);
+      ticksByUser.set(row.userId, ids);
+    }
+  }
+  return ticksByUser;
+}
