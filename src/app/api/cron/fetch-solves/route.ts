@@ -15,6 +15,9 @@
 // NOTE: Vercel Hobby plan allows only ONE cron invocation per day, so this
 // runs once daily (03:00 UTC). If upgraded to Vercel Pro, this can be changed
 // to run more frequently (e.g. "0 */6 * * *" for every 6 hours) in vercel.json.
+// One daily invocation covers ~120 handles (see MAX_HANDLES_PER_RUN): a bigger
+// roster refreshes over more than one day, never-synced handles going first and
+// the oldest-synced ones filling whatever time is left.
 //
 // Security: Vercel automatically sends `Authorization: Bearer $CRON_SECRET`
 // on scheduled invocations — we verify it below before doing any work.
@@ -36,10 +39,20 @@ export const maxDuration = 300;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// How many handles one invocation may claim. The 300s budget now allows far more,
-// but the per-handle cost still needs a time-based budget before this grows.
-const BATCH_SIZE = 10;
-const HANDLE_THROTTLE_MS = CF_REQUEST_SPACING_MS;
+function chunk<T>(items: T[], size: number): T[][] {
+  const groups: T[][] = [];
+  for (let i = 0; i < items.length; i += size) groups.push(items.slice(i, i + size));
+  return groups;
+}
+
+// The sweep owns the wall clock, so it stops short of maxDuration and leaves the
+// tail of the budget for its own writes, revalidation and the response.
+const SWEEP_BUDGET_MS = maxDuration * 1000 - 60_000;
+// One handle costs a single Codeforces request plus the courtesy spacing, which is
+// how many rows are worth claiming; the loop still stops on the clock, not here.
+const MAX_HANDLES_PER_RUN = Math.floor(SWEEP_BUDGET_MS / (CF_REQUEST_SPACING_MS + 500));
+const USER_INFO_CHUNK = 50; // Codeforces caps the handles list per user.info call
+const DB_WRITE_CHUNK = 10; // a 240-way update fan-out would swamp the pooled connection
 
 function timingSafeEqualString(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -84,13 +97,17 @@ async function executeSolveSync(request: NextRequest) {
 
   const summary = {
     handlesProcessed: 0,
+    // Claimed but left for the next run because the clock ran out.
+    handlesDeferred: 0,
     newSubmissions: 0,
     ignoredSubmissions: 0,
     groupSolvesSynced: 0,
     xpAwarded: 0,
     ratingsUpdated: 0,
+    elapsedMs: 0,
     failures: [] as { handle: string; error: string }[],
   };
+  const startedAt = Date.now();
 
   try {
     // Never-synced handles go first. Postgres sorts NULLs last with "asc" and
@@ -106,10 +123,10 @@ async function executeSolveSync(request: NextRequest) {
     const neverSynced = await prisma.platformHandle.findMany({
       where: { ...whereBase, lastSyncedAt: null },
       select: selectFields,
-      take: BATCH_SIZE,
+      take: MAX_HANDLES_PER_RUN,
     });
     const cfHandles =
-      neverSynced.length >= BATCH_SIZE
+      neverSynced.length >= MAX_HANDLES_PER_RUN
         ? neverSynced
         : [
             ...neverSynced,
@@ -117,45 +134,70 @@ async function executeSolveSync(request: NextRequest) {
               where: { ...whereBase, lastSyncedAt: { not: null } },
               orderBy: { lastSyncedAt: "asc" },
               select: selectFields,
-              take: BATCH_SIZE - neverSynced.length,
+              take: MAX_HANDLES_PER_RUN - neverSynced.length,
             })),
           ];
 
-    // 2. Bulk-refresh ratings first (single batched call)
-    try {
-      const infos = await fetchUserInfo(cfHandles.map((h) => h.handle));
-      await Promise.all(
-        infos.map((info) => {
-          const match = cfHandles.find((h) => h.handle.toLowerCase() === info.handle.toLowerCase());
-          if (!match) return Promise.resolve();
+    // 2. Bulk-refresh ratings first. Chunked twice over: Codeforces caps how many
+    //    handles fit in one user.info call, and the writes go out in small groups so
+    //    the pooled database connection is never swamped by a full-roster fan-out.
+    const ratingErrors: string[] = [];
+    for (const group of chunk(cfHandles, USER_INFO_CHUNK)) {
+      try {
+        const infos = await fetchUserInfo(group.map((h) => h.handle));
+        const updates: (() => Promise<unknown>)[] = [];
+        for (const info of infos) {
+          const match = group.find((h) => h.handle.toLowerCase() === info.handle.toLowerCase());
+          if (!match) continue;
           summary.ratingsUpdated++;
-          return Promise.all([
-            prisma.platformHandle.update({
-              where: { id: match.id },
-              data: {
-                currentRating: info.rating ?? null,
-                maxRating: info.maxRating ?? null,
-              },
-            }),
-            prisma.user.update({
-              where: { id: match.userId },
-              data: {
-                cfRating: info.rating ?? null,
-                cfRank: info.rank ?? null,
-                ...(info.avatar || info.titlePhoto
-                  ? { cfAvatar: info.avatar || info.titlePhoto }
-                  : {}),
-              },
-            }),
-          ]);
-        })
-      );
-    } catch (err) {
-      summary.failures.push({ handle: "BULK_RATING_FETCH", error: (err as Error).message });
+          updates.push(() =>
+            Promise.all([
+              prisma.platformHandle.update({
+                where: { id: match.id },
+                data: {
+                  currentRating: info.rating ?? null,
+                  maxRating: info.maxRating ?? null,
+                },
+              }),
+              prisma.user.update({
+                where: { id: match.userId },
+                data: {
+                  cfRating: info.rating ?? null,
+                  cfRank: info.rank ?? null,
+                  ...(info.avatar || info.titlePhoto
+                    ? { cfAvatar: info.avatar || info.titlePhoto }
+                    : {}),
+                },
+              }),
+            ])
+          );
+        }
+        for (const writeGroup of chunk(updates, DB_WRITE_CHUNK)) {
+          await Promise.all(writeGroup.map((run) => run()));
+        }
+      } catch (err) {
+        ratingErrors.push((err as Error).message);
+      }
+    }
+    // One entry for the whole pass: the pill reads failures as handles, and a
+    // failed chunk of fifty is not fifty unreachable handles.
+    if (ratingErrors.length > 0) {
+      summary.failures.push({ handle: "BULK_RATING_FETCH", error: ratingErrors.join(" | ") });
     }
 
-    // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects CF's rate limit)
-    for (const handleRecord of cfHandles) {
+    // 3. Fetch + upsert submissions per handle (sequential + throttled -> respects
+    //    CF's rate limit) until the clock runs out. A claim is not a lease: whatever
+    //    the budget cuts off keeps its old lastSyncedAt and is simply picked up again
+    //    next run, so stopping early costs freshness, never data.
+    for (const [index, handleRecord] of cfHandles.entries()) {
+      if (Date.now() - startedAt > SWEEP_BUDGET_MS) {
+        summary.handlesDeferred = cfHandles.length - index;
+        break;
+      }
+      // The spacing guards the NEXT Codeforces request, so it never runs after
+      // the final handle of the batch — but it does run before the first one,
+      // because the rating pass just used up part of the per-second allowance.
+      await sleep(CF_REQUEST_SPACING_MS);
       try {
         const { newSubmissions, ignoredSubmissions, xpAwarded, groupSolvesSynced } =
           await syncHandleSubmissions(handleRecord);
@@ -164,11 +206,12 @@ async function executeSolveSync(request: NextRequest) {
         summary.groupSolvesSynced += groupSolvesSynced;
         summary.xpAwarded += xpAwarded;
         summary.handlesProcessed++;
-        await sleep(HANDLE_THROTTLE_MS); // stay comfortably under CF's rate limit before the next handle
       } catch (err) {
         summary.failures.push({ handle: handleRecord.handle, error: (err as Error).message });
       }
     }
+
+    summary.elapsedMs = Date.now() - startedAt;
 
     // Invalidate caches so scoreboard, trainee dashboards, and stats immediately update
     revalidatePath("/", "layout");
@@ -177,9 +220,18 @@ async function executeSolveSync(request: NextRequest) {
     revalidatePath("/trainee");
 
     // A run where every single handle failed is an outage, not a success —
-    // report it as 500 so cron monitoring/alerting can see it.
-    if (cfHandles.length > 0 && summary.handlesProcessed === 0) {
-      return NextResponse.json({ ok: false, summary }, { status: 500 });
+    // report it as 500 so cron monitoring/alerting can see it. A batch cut off
+    // by the clock is not an outage: nothing failed, it just did not reach the
+    // tail of the roster, and the next run picks it up.
+    if (cfHandles.length > 0 && summary.handlesProcessed === 0 && summary.handlesDeferred === 0) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: `Every handle in the batch failed (${summary.failures.length} failures).`,
+          summary,
+        },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ ok: true, summary });
