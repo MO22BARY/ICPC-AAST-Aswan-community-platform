@@ -1,7 +1,7 @@
 // src/components/master-plan/MasterScoreboard.tsx
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useDeferredValue } from "react";
 import Link from "next/link";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/forms/search-input";
+import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { RankMedal } from "@/components/data-display/rank-medal";
 import { XpPodiumCard } from "@/components/data-display/podium-card";
@@ -40,11 +41,21 @@ interface MasterScoreboardProps {
 const headCellClasses =
   "border-gray-200 bg-gray-50 px-4 py-3 text-gray-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300";
 
+// A row is ~20 DOM nodes and one avatar fetch, so a full 200-trainee standings
+// costs ~4,000 nodes on first paint. Ranking still needs the whole list sorted —
+// only the rendering is paginated.
+const ROWS_PER_PAGE = 50;
+
 export function MasterScoreboard({
   trainees,
 }: MasterScoreboardProps) {
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
+  const [rowCount, setRowCount] = useState(ROWS_PER_PAGE);
+
+  // Keystrokes re-filter 200 names, so the filter reads the deferred copy and the
+  // input stays responsive while React re-renders the table behind it.
+  const deferredSearch = useDeferredValue(search);
 
   // Filter and sort trainees strictly by XP — staff never rank here
   const sortedTrainees = useMemo(() => {
@@ -58,8 +69,8 @@ export function MasterScoreboard({
     }
 
     // Filter by search query (name or handle)
-    if (search.trim()) {
-      const q = search.toLowerCase();
+    if (deferredSearch.trim()) {
+      const q = deferredSearch.toLowerCase();
       list = list.filter(
         (t) =>
           t.name.toLowerCase().includes(q) ||
@@ -71,9 +82,11 @@ export function MasterScoreboard({
     list.sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0));
 
     return list;
-  }, [trainees, groupFilter, search]);
+  }, [trainees, groupFilter, deferredSearch]);
 
   const topThree = sortedTrainees.slice(0, 3);
+  const visibleTrainees = sortedTrainees.slice(0, rowCount);
+  const remaining = sortedTrainees.length - visibleTrainees.length;
 
   return (
     <div className="space-y-4 font-sans">
@@ -143,7 +156,10 @@ export function MasterScoreboard({
           {/* Search bar */}
           <SearchInput
             value={search}
-            onChange={setSearch}
+            onChange={(value) => {
+              setSearch(value);
+              setRowCount(ROWS_PER_PAGE);
+            }}
             placeholder="Search by name or CF handle..."
             className="flex-1 max-w-sm"
             inputClassName="rounded-lg border-gray-200 bg-gray-50/50 py-2 font-mono text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
@@ -152,7 +168,13 @@ export function MasterScoreboard({
           {/* Group filter */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-gray-500 font-medium">Group:</span>
-            <Select value={groupFilter} onValueChange={setGroupFilter}>
+            <Select
+              value={groupFilter}
+              onValueChange={(value) => {
+                setGroupFilter(value);
+                setRowCount(ROWS_PER_PAGE);
+              }}
+            >
               <SelectTrigger className="w-48 text-xs font-medium">
                 <SelectValue />
               </SelectTrigger>
@@ -187,7 +209,7 @@ export function MasterScoreboard({
             </TableRow>
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/80">
-            {sortedTrainees.map((trainee, idx) => {
+            {visibleTrainees.map((trainee, idx) => {
               const rank = idx + 1;
 
               return (
@@ -226,6 +248,8 @@ export function MasterScoreboard({
                         <AvatarImage
                           src={trainee.image || trainee.cfAvatar || undefined}
                           alt={`${trainee.name}'s profile photo`}
+                          loading="lazy"
+                          decoding="async"
                         />
                         <AvatarFallback className="bg-gray-200 font-mono text-xs font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
                           {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
@@ -281,6 +305,22 @@ export function MasterScoreboard({
             )}
           </TableBody>
         </Table>
+
+        {remaining > 0 && (
+          <div className="flex items-center justify-center gap-3 border-t border-gray-200 bg-gray-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/30">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRowCount((count) => count + ROWS_PER_PAGE)}
+              className="font-bold"
+            >
+              Show {Math.min(ROWS_PER_PAGE, remaining)} more
+            </Button>
+            <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
+              {visibleTrainees.length} of {sortedTrainees.length} shown
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

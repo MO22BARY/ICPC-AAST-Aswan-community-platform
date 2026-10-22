@@ -112,7 +112,10 @@ export async function loadTickedCfSolves(
  * ONLY record that a problem was solved.
  */
 export async function loadTickedCfProblemIdsByUser(
-  levelsByUserId: Map<string, number | null>
+  levelsByUserId: Map<string, number | null>,
+  // A short standings feed (the community sidebar asks for five) should not read
+  // every tick of every trainee just to report five rows.
+  onlyUserIds?: string[]
 ): Promise<Map<string, Set<string>>> {
   const ticksByUser = new Map<string, Set<string>>();
   const levels = [
@@ -121,11 +124,19 @@ export async function loadTickedCfProblemIdsByUser(
   if (levels.length === 0) return ticksByUser;
 
   const tasks = await prisma.task.findMany({
-    where: { sheet: { level: { in: levels } }, progress: { some: { isCompleted: true } } },
+    where: {
+      sheet: { level: { in: levels } },
+      progress: {
+        some: { isCompleted: true, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) },
+      },
+    },
     select: {
       problemUrl: true,
       sheet: { select: { level: true } },
-      progress: { where: { isCompleted: true }, select: { userId: true, completedAt: true } },
+      progress: {
+        where: { isCompleted: true, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) },
+        select: { userId: true, completedAt: true },
+      },
     },
   });
 

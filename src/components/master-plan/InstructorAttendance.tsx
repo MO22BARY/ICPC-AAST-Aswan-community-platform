@@ -63,6 +63,10 @@ export function InstructorAttendance({
 
   // Fetch real squads and users from API
   useEffect(() => {
+    // The server page hands this component the whole roster, so re-fetching every
+    // trainee (emails included) from the client would be a second full request per
+    // page view. The API path only runs when no roster came down.
+    if (initialTrainees.length > 0) return;
     let isMounted = true;
     async function fetchRealData() {
       setIsLoadingData(true);

@@ -7,6 +7,8 @@ import { Loader2, ShieldCheck } from "lucide-react";
 import { roleLabel } from "@/lib/roles";
 import { SectionHeader } from "@/components/layout/section-header";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Button } from "@/components/ui/button";
+import { TraineePicker } from "@/components/forms/trainee-picker";
 import {
   Select,
   SelectContent,
@@ -19,6 +21,8 @@ export interface StaffRecord {
   id: string;
   name: string;
   role: string;
+  cfHandle?: string | null;
+  group?: string;
 }
 
 interface AdminAttendanceStaffProps {
@@ -37,8 +41,9 @@ export function AdminAttendanceStaff({
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [traineeId, setTraineeId] = useState("");
 
-  async function saveRole(id: string, name: string, role: string) {
+  async function saveRole(id: string, name: string, role: string): Promise<boolean> {
     setPendingId(id);
     setError(null);
     try {
@@ -50,11 +55,13 @@ export function AdminAttendanceStaff({
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         setError(typeof data.error === "string" ? data.error : `Could not update ${name}.`);
-        return;
+        return false;
       }
       router.refresh();
+      return true;
     } catch {
       setError("Network error updating role.");
+      return false;
     } finally {
       setPendingId(null);
     }
@@ -109,29 +116,36 @@ export function AdminAttendanceStaff({
       </div>
 
       {trainees.length > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800">
+        <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-zinc-800">
           <span className="text-[11px] text-gray-500 dark:text-zinc-400">
             Give a trainee attendance access
           </span>
-          <Select
-            value=""
-            disabled={pendingId !== null}
-            onValueChange={(id) => {
-              const trainee = trainees.find((t) => t.id === id);
-              if (trainee) saveRole(trainee.id, trainee.name, "OPERATION");
-            }}
-          >
-            <SelectTrigger className="h-8 w-[200px] text-xs">
-              <SelectValue placeholder="Choose trainee" />
-            </SelectTrigger>
-            <SelectContent>
-              {trainees.map((trainee) => (
-                <SelectItem key={trainee.id} value={trainee.id}>
-                  {trainee.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* A picker over the whole roster beats a dropdown nobody can scan, and the
+              separate button keeps a role change one deliberate click from a misclick. */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <TraineePicker
+              trainees={trainees}
+              value={traineeId}
+              onChange={setTraineeId}
+              disabled={pendingId !== null}
+              size="sm"
+              placeholder="Search by name or CF handle"
+              className="min-w-0 flex-1"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!traineeId || pendingId !== null}
+              onClick={async () => {
+                const trainee = trainees.find((t) => t.id === traineeId);
+                if (!trainee) return;
+                if (await saveRole(trainee.id, trainee.name, "OPERATION")) setTraineeId("");
+              }}
+              className="shrink-0 font-bold"
+            >
+              Give access
+            </Button>
+          </div>
         </div>
       )}
     </section>

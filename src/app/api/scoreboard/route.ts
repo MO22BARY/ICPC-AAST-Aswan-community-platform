@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { deriveSquadLevel } from "@/lib/squad-level";
@@ -7,7 +7,18 @@ import { getXpBucketsByUser } from "@/lib/services/xpService";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+// The standings are ordered by XP, so a small feed is exactly the top of the board.
+const MAX_FEED = 1000;
+
+export async function GET(request: NextRequest) {
+  // `?limit=N` serves the top N trainees. The community sidebar only paints five
+  // rows, and without this it shipped (and computed) the whole roster a second
+  // time on the same page view. No param keeps the full standings feed.
+  const requested = Number(request.nextUrl.searchParams.get("limit"));
+  const take =
+    Number.isInteger(requested) && requested > 0 && requested <= MAX_FEED ? requested : MAX_FEED;
+  const isFeed = take < MAX_FEED;
+
   const [users, rooms, bucketsByUser, problemIdsByLevel] = await Promise.all([
     prisma.user.findMany({
       where: { role: Role.TRAINEE },
@@ -33,7 +44,7 @@ export async function GET() {
       // This feed is public — emails are never shipped to unauthenticated clients.
       // Tie-break by name so equal-XP trainees keep a stable rank order.
       orderBy: [{ totalXp: "desc" }, { name: "asc" }],
-      take: 1000,
+      take,
     }),
     // Rooms are keyed to squads through TrainingRoom.assignedGroupId, so the
     // "room" column can show the real allocation instead of a placeholder.
@@ -54,16 +65,18 @@ export async function GET() {
   const assignedProblemIds = [
     ...new Set([...problemIdsByLevel.values()].flatMap((ids) => [...ids])),
   ];
+  const feedIds = isFeed ? users.map((u) => u.id) : undefined;
   const [solvedRows, tickedIdsByUser] = await Promise.all([
     assignedProblemIds.length
       ? prisma.submission.groupBy({
           by: ["userId", "problemId"],
-          where: { problemId: { in: assignedProblemIds } },
+          // A five-row feed groups five trainees' solves, not the whole table's.
+          where: { problemId: { in: assignedProblemIds }, ...(feedIds ? { userId: { in: feedIds } } : {}) },
         })
       : Promise.resolve([]),
     // The public API cannot see private-group solves, so the ticks a coach left on
     // those sheets are often the only record that a problem was solved at all.
-    loadTickedCfProblemIdsByUser(levelByUserId),
+    loadTickedCfProblemIdsByUser(levelByUserId, feedIds),
   ]);
 
   // A problem counts once, whether it arrived as a synced submission or as a tick —

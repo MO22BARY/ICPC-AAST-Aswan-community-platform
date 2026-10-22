@@ -44,7 +44,9 @@ export function CodeforcesSidebar({
 
   useEffect(() => {
     Promise.all([
-      fetch("/api/scoreboard").then((response) => response.json()),
+      // This card paints five rows, so it asks the feed for five instead of
+      // pulling (and discarding) the whole roster next to the standings table.
+      fetch("/api/scoreboard?limit=5").then((response) => response.json()),
       fetch("/api/rooms").then((response) => response.json()),
     ])
       .then(([scoreboard, roomData]) => {
@@ -114,6 +116,8 @@ export function CodeforcesSidebar({
                         <AvatarImage
                           src={trainee.image || trainee.cfAvatar || undefined}
                           alt={`${trainee.name}'s profile photo`}
+                          loading="lazy"
+                          decoding="async"
                         />
                         <AvatarFallback className="bg-gray-100 font-mono text-[9px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
                           {trainee.name.slice(0, 2).toUpperCase()}

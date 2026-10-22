@@ -33,6 +33,11 @@ interface TraineePickerProps {
 
 const ALL_GROUPS = "__all__";
 
+// The list is inline, not a dropdown, so an unfiltered 200-trainee roster would
+// paint 200 buttons on mount. Typing narrows it far below this before most
+// people need the rest.
+const MAX_SHOWN = 60;
+
 /**
  * Trainee chooser for rosters too long to scan: typing filters the list shown
  * right below the search box, and a click picks. The group filter hides itself
@@ -69,6 +74,7 @@ export function TraineePicker({
   }, [trainees, query, group]);
 
   const selected = trainees.find((t) => t.id === value) || null;
+  const shown = matches.slice(0, MAX_SHOWN);
   const triggerHeight = size === "sm" ? "h-8 text-xs" : "h-9 text-xs";
 
   return (
@@ -116,30 +122,37 @@ export function TraineePicker({
             No trainee matches
           </p>
         ) : (
-          matches.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="option"
-              aria-selected={t.id === value}
-              disabled={disabled}
-              onClick={() => onChange(t.id)}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs hover:bg-gray-50 dark:hover:bg-zinc-800",
-                t.id === value
-                  ? "bg-sky-50 font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
-                  : "text-gray-700 dark:text-zinc-300"
-              )}
-            >
-              <span className="truncate">
-                {t.name}
-                {t.cfHandle ? ` (@${t.cfHandle})` : ""}
-              </span>
-              <span className="shrink-0 font-mono text-[11px] text-gray-400 dark:text-zinc-500">
-                {[t.group, t.detail].filter(Boolean).join(" • ")}
-              </span>
-            </button>
-          ))
+          <>
+            {shown.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="option"
+                aria-selected={t.id === value}
+                disabled={disabled}
+                onClick={() => onChange(t.id)}
+                className={cn(
+                  "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs hover:bg-gray-50 dark:hover:bg-zinc-800",
+                  t.id === value
+                    ? "bg-sky-50 font-bold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+                    : "text-gray-700 dark:text-zinc-300"
+                )}
+              >
+                <span className="truncate">
+                  {t.name}
+                  {t.cfHandle ? ` (@${t.cfHandle})` : ""}
+                </span>
+                <span className="shrink-0 font-mono text-[11px] text-gray-400 dark:text-zinc-500">
+                  {[t.group, t.detail].filter(Boolean).join(" • ")}
+                </span>
+              </button>
+            ))}
+            {matches.length > shown.length && (
+              <p className="px-2 py-1.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                {matches.length - shown.length} more — keep typing to narrow the list
+              </p>
+            )}
+          </>
         )}
       </div>
     </div>

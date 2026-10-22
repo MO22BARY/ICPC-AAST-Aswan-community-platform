@@ -179,7 +179,13 @@ export default async function AdminAttendancePage({
           staff={users
             .filter((u) => u.role !== Role.TRAINEE)
             .map((u) => ({ id: u.id, name: u.name, role: u.role }))}
-          trainees={dbTrainees.map((u) => ({ id: u.id, name: u.name, role: "TRAINEE" }))}
+          trainees={dbTrainees.map((u) => ({
+            id: u.id,
+            name: u.name,
+            role: "TRAINEE",
+            cfHandle: u.cfHandle,
+            group: u.group,
+          }))}
         />
       )}
     </div>

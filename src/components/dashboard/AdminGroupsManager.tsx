@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminGroupsManager.tsx
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -53,6 +53,10 @@ interface Feedback {
   text: string;
   ok: boolean;
 }
+
+// The add-to-group panel scrolls, so an unfiltered 200-trainee roster would paint
+// 200 rows on open. "Select all" still means every match, not just these.
+const MAX_CANDIDATES = 60;
 
 export function AdminGroupsManager({
   initialSquads,
@@ -320,17 +324,23 @@ export function AdminGroupsManager({
     }
   };
 
-  const candidateTrainees = userList.filter((u) => {
-    if (u.role !== "TRAINEE") return false;
-    if (targetSquad && u.squadId === targetSquad.id) return false;
-    if (!traineeSearch.trim()) return true;
-    const q = traineeSearch.toLowerCase();
-    return (
-      u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      (u.cfHandle && u.cfHandle.toLowerCase().includes(q))
-    );
-  });
+  // Typing re-filters the whole roster, so the result is memoized instead of
+  // rebuilt on every keystroke-driven render.
+  const candidateTrainees = useMemo(() => {
+    const q = traineeSearch.trim().toLowerCase();
+    return userList.filter((u) => {
+      if (u.role !== "TRAINEE") return false;
+      if (targetSquad && u.squadId === targetSquad.id) return false;
+      if (!q) return true;
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        (u.cfHandle && u.cfHandle.toLowerCase().includes(q))
+      );
+    });
+  }, [userList, traineeSearch, targetSquad]);
+
+  const visibleCandidates = candidateTrainees.slice(0, MAX_CANDIDATES);
 
   const allCandidatesSelected =
     candidateTrainees.length > 0 &&
@@ -465,7 +475,7 @@ export function AdminGroupsManager({
                   )
                 }
               >
-                {allCandidatesSelected ? "Clear" : `Select all (${candidateTrainees.length})`}
+                {allCandidatesSelected ? "Clear" : `Select all matches (${candidateTrainees.length})`}
               </Button>
             )}
           </div>
@@ -474,7 +484,8 @@ export function AdminGroupsManager({
             {candidateTrainees.length === 0 ? (
               <EmptyState title="No eligible trainees found matching your search." />
             ) : (
-              candidateTrainees.map((trainee) => {
+              <>
+                {visibleCandidates.map((trainee) => {
                 const isSelected = selectedUserIds.includes(trainee.id);
 
                 return (
@@ -513,8 +524,15 @@ export function AdminGroupsManager({
                       />
                     </div>
                   </label>
-                );
-              })
+                  );
+                })}
+                {candidateTrainees.length > visibleCandidates.length && (
+                  <p className="p-2.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                    {candidateTrainees.length - visibleCandidates.length} more not shown — keep
+                    typing to narrow the list, or use Select all matches to add them in one go.
+                  </p>
+                )}
+              </>
             )}
           </div>
 
