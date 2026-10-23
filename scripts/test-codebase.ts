@@ -662,10 +662,11 @@ async function runLogicSuites() {
         "attendance",
         "staff",
         "accounts",
+        "attention",
       ],
       OPERATION: ["rooms", "groups", "xp", "attendance", "accounts"],
       TRAINING: ["learning", "puzzle"],
-      SCIENTIFIC: ["sheets"],
+      SCIENTIFIC: ["sheets", "attention"],
       TRAINEE: [],
     };
     assert(
@@ -703,6 +704,15 @@ async function runLogicSuites() {
         !canManage("TRAINEE", "accounts"),
       "Role Capabilities",
       "Account removal is Admin and Operation only — Training and Scientific do not inherit it"
+    );
+    assert(
+      canManage("ADMIN", "attention") &&
+        canManage("SCIENTIFIC", "attention") &&
+        !canManage("OPERATION", "attention") &&
+        !canManage("TRAINING", "attention") &&
+        !canManage("TRAINEE", "attention"),
+      "Role Capabilities",
+      "The sidebar countdown is Admin and Scientific only"
     );
     const ADMIN_SELF = { id: "admin-1", role: "ADMIN" };
     const OPERATION = { id: "op-1", role: "OPERATION" };

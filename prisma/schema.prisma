@@ -442,3 +442,24 @@ model Announcement {
 
   @@index([isPinned, createdAt])
 }
+
+// ==========================================
+// SIDEBAR: "PAY ATTENTION" — THE NEXT DEADLINE
+// ==========================================
+
+// Codeforces' own block: one upcoming contest or deadline, its countdown and the
+// link to register. Nothing to do with attendance or XP, so it hangs off no other
+// model — the sidebar simply shows the active rows with the nearest date first.
+model AttentionItem {
+  id        String   @id @default(cuid())
+  label     String   @default("Before contest")
+  title     String
+  url       String?
+  startsAt  DateTime
+  note      String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, startsAt])
+}

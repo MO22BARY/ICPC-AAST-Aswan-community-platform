@@ -10,6 +10,7 @@ import { AdminGroupsManager } from "@/components/dashboard/AdminGroupsManager";
 import { AdminCodeforcesSheetsManager } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 import { AdminDailyPuzzleManager } from "@/components/dashboard/AdminDailyPuzzleManager";
 import { AdminXpAdjustManager } from "@/components/dashboard/AdminXpAdjustManager";
+import { AdminAttentionManager } from "@/components/dashboard/AdminAttentionManager";
 import {
   AdminStaffRolesManager,
   type StaffRoleRecord,
@@ -68,6 +69,7 @@ const TABS: TabDescriptor[] = [
   { key: "puzzle", tool: "puzzle" },
   { key: "staff", tool: "staff" },
   { key: "accounts", tool: "accounts" },
+  { key: "attention", tool: "attention" },
   {
     key: "roles",
     tool: null,
@@ -215,6 +217,8 @@ export function AdminDashboardTabs({
       {tab === "accounts" && (
         <AdminAccountsManager accounts={users} viewer={{ id: currentUserId, role }} />
       )}
+
+      {tab === "attention" && <AdminAttentionManager />}
 
       {tab === "roles" && canManageRoles && (
         <AdminCommunityRolesManager accounts={communityRoles} />

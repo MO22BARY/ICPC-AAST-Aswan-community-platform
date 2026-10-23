@@ -9,7 +9,7 @@ import { displayNameClass } from "@/lib/community-title";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { isStaff } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { Trophy, AlertCircle, MapPin } from "lucide-react";
+import { Trophy, BellRing, MapPin } from "lucide-react";
 import { Roundbox } from "@/components/layout/roundbox";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,15 +52,39 @@ interface TrainingRoomRow {
   assignedGroupName: string;
 }
 
+interface AttentionRow {
+  id: string;
+  label: string;
+  title: string;
+  url: string | null;
+  startsAt: string;
+  note: string | null;
+}
+
 // Rows in the sidebar's "Top rated"-style card. Asking the feed for exactly this
 // many keeps it from shipping the whole roster a second time.
 const TOP_ROWS = 5;
+
+/** Codeforces' own shape: "12:26:14", and days once the wait is longer than one. */
+function formatCountdown(msLeft: number): string {
+  const total = Math.max(0, Math.floor(msLeft / 1000));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const clock = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  return days > 0 ? `${days} ${days === 1 ? "day" : "days"} ${clock}` : clock;
+}
 
 export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
   const [topTrainees, setTopTrainees] = useState<TopTrainee[]>([]);
   const [rooms, setRooms] = useState<TrainingRoomRow[]>([]);
+  const [attention, setAttention] = useState<AttentionRow[]>([]);
+  // One clock for the whole column, ticking once a second, so every countdown
+  // moves together instead of each row running its own timer.
+  const [now, setNow] = useState(() => Date.now());
   const { data: session } = useSession();
   // The API already scopes the list — staff get every room, a trainee only his
   // own — this only decides how the card is labelled.
@@ -70,18 +94,73 @@ export function CodeforcesSidebar({
     Promise.all([
       fetch(`/api/scoreboard?limit=${TOP_ROWS}`).then((response) => response.json()),
       fetch("/api/rooms").then((response) => response.json()),
+      fetch("/api/attention").then((response) => response.json()),
     ])
-      .then(([scoreboard, roomData]) => {
+      .then(([scoreboard, roomData, attentionData]) => {
         setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, TOP_ROWS) : []);
         setRooms(Array.isArray(roomData.rooms) ? roomData.rooms : []);
+        setAttention(Array.isArray(attentionData.items) ? attentionData.items : []);
       })
       .catch((error) => console.error("Failed to load community sidebar data:", error));
   }, []);
 
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // A row drops out the second its contest starts; the next one takes its place.
+  const upcoming = attention
+    .map((item) => ({ ...item, msLeft: new Date(item.startsAt).getTime() - now }))
+    .filter((item) => item.msLeft > 0)
+    .slice(0, 3);
+
   return (
     <aside className="w-full space-y-4 font-sans text-xs">
       {/* ========================================================
-       * 1. TOP COMMUNITY TRAINEES (STRICTLY BY XP)
+       * 1. PAY ATTENTION — THE NEXT CONTEST OR DEADLINE
+       * ======================================================== */}
+      {/* No rows, no card: an empty "Pay attention" box is noise, not a heads-up. */}
+      {upcoming.length > 0 && (
+        <Roundbox
+          title={
+            <span className="flex items-center gap-1.5">
+              <BellRing className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
+              <span>Pay attention</span>
+            </span>
+          }
+          bodyClassName="space-y-4 p-3 text-center sm:p-3"
+        >
+          {upcoming.map((item) => (
+            <div key={item.id} className="space-y-1">
+              <p className="text-sm font-bold text-gray-800 dark:text-zinc-100">{item.label}</p>
+              <p className="text-sm font-bold text-gray-900 dark:text-gray-50">{item.title}</p>
+              <p
+                className="font-mono text-base font-bold text-gray-600 dark:text-zinc-300"
+                title={new Date(item.startsAt).toLocaleString()}
+              >
+                {formatCountdown(item.msLeft)}
+              </p>
+              {item.url && (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cf-nav-tab inline-block text-sm font-bold text-sky-700 hover:underline dark:text-sky-400"
+                >
+                  Register now »
+                </a>
+              )}
+              {item.note && (
+                <p className="text-[10px] text-gray-400 dark:text-zinc-500">{item.note}</p>
+              )}
+            </div>
+          ))}
+        </Roundbox>
+      )}
+
+      {/* ========================================================
+       * 2. TOP COMMUNITY TRAINEES (STRICTLY BY XP)
        * ======================================================== */}
       <Roundbox
         title={
@@ -167,7 +246,7 @@ export function CodeforcesSidebar({
       </Roundbox>
 
       {/* ========================================================
-       * 2. COMMUNITY TRAINING ROOMS
+       * 3. COMMUNITY TRAINING ROOMS
        * ======================================================== */}
       <Roundbox
         title={
@@ -225,25 +304,6 @@ export function CodeforcesSidebar({
         )}
       </Roundbox>
 
-      {/* ========================================================
-       * 3. COMMUNITY NOTICE
-       * ======================================================== */}
-      <Roundbox
-        title={
-          <span className="flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            <span>Notice</span>
-          </span>
-        }
-        bodyClassName="space-y-1.5 p-3 sm:p-2 text-[11px] leading-relaxed text-gray-600 dark:text-gray-300"
-      >
-        <p>
-          Welcome to the ICPC AAST Aswan community! Submit weekly sheets on Codeforces to earn XP and qualify for official contest teams.
-        </p>
-        <div className="pt-1.5 border-t border-gray-100 dark:border-zinc-800 text-[10px] text-gray-400">
-          ICPC AAST Aswan Community
-        </div>
-      </Roundbox>
     </aside>
   );
 }

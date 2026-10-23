@@ -27,7 +27,8 @@ export type StaffTool =
   | "puzzle"
   | "attendance"
   | "staff"
-  | "accounts";
+  | "accounts"
+  | "attention";
 
 interface StaffToolInfo {
   /** The words the settings page and the dashboard cards both show for this tool. */
@@ -49,6 +50,8 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   staff: { label: "Staff roles", href: "/admin?tab=staff", roles: ["ADMIN"] },
   // Listed last so adding it cannot move any other role's first section.
   accounts: { label: "Accounts", href: "/admin?tab=accounts", roles: ["ADMIN", "OPERATION"] },
+  // The sidebar's countdown block. Whoever runs the competitive calendar owns it.
+  attention: { label: "Pay attention", href: "/admin?tab=attention", roles: ["ADMIN", "SCIENTIFIC"] },
 };
 
 const TOOL_ORDER: StaffTool[] = Object.keys(STAFF_TOOLS) as StaffTool[];
