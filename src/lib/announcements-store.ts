@@ -10,6 +10,9 @@ export interface AnnouncementAuthor {
   cfRating: number | null;
 }
 
+/** Every account an announcement can point at, keyed by its lower-case username. */
+export type AnnouncementPeople = Record<string, AnnouncementAuthor>;
+
 export interface CommunityAnnouncement {
   id: string;
   title: string;
@@ -26,6 +29,7 @@ export interface CommunityAnnouncement {
 
 export function useRealtimeAnnouncements() {
   const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
+  const [people, setPeople] = useState<AnnouncementPeople>({});
   const [isSyncing, setIsSyncing] = useState(true);
   // Admins edit announcements from the same screen, so the list needs a way to
   // re-read the database without a full page reload.
@@ -49,6 +53,7 @@ export function useRealtimeAnnouncements() {
               }),
             }))
           );
+          setPeople((data.people ?? {}) as AnnouncementPeople);
         }
       })
       .catch((error) => {
@@ -64,5 +69,5 @@ export function useRealtimeAnnouncements() {
     };
   }, [reloadKey]);
 
-  return { announcements, isSyncing, refetch };
+  return { announcements, people, isSyncing, refetch };
 }

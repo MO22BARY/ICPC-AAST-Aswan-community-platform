@@ -31,6 +31,7 @@ import {
   projectRoster,
 } from "../src/lib/sync-budget";
 import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
+import { activeMention, applyMention, mentionedNames } from "../src/lib/mentions";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
@@ -770,6 +771,42 @@ async function runLogicSuites() {
         Object.values(STAFF_TOOLS).every((tool) => tool.href.startsWith("/admin")),
       "Role Capabilities",
       "Section links all live under the staff-only /admin prefix"
+    );
+
+    // The composer, the API and the feed all read the same token rule, so one
+    // suite covers where a mention starts, ends, and stops being one.
+    assert(
+      activeMention("nice work @Moh")?.query === "Moh" &&
+        activeMention("nice work @Moh")?.from === 10 &&
+        activeMention("@")?.query === "",
+      "Mentions",
+      "Typing @ at the start of a word opens the list with what he has typed so far"
+    );
+    assert(
+      activeMention("email me@aast") === null &&
+        activeMention("hi @Mohamed the") === null,
+      "Mentions",
+      "An @ inside a word, and a caret past the token, open nothing"
+    );
+    assert(
+      JSON.stringify(mentionedNames("gg @a_b and @x for @3abdelmotall")) ===
+        JSON.stringify(["a_b", "3abdelmotall"]),
+      "Mentions",
+      "A one-character @ is not a username, so it never becomes a link"
+    );
+    assert(
+      JSON.stringify(applyMention("nice work @Moh", 14, "Mohamed_Mansour")) ===
+        JSON.stringify({ value: "nice work @Mohamed_Mansour ", caret: 27 }) &&
+        JSON.stringify(applyMention("top @Mo mate", 7, "Mohamed_Mansour")) ===
+          JSON.stringify({ value: "top @Mohamed_Mansour mate", caret: 21 }),
+      "Mentions",
+      "A pick adds one space, never two, and parks the caret where the sentence carries on"
+    );
+    assert(
+      applyMention("gg @a and more", 14, "3bdelbary") === null &&
+        applyMention("well done Mohamed", 17, "3bdelbary") === null,
+      "Mentions",
+      "A caret that has left the token splices nothing, so no words get swallowed"
     );
   }
 }

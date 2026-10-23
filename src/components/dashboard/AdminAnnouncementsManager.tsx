@@ -1,7 +1,14 @@
 // src/components/dashboard/AdminAnnouncementsManager.tsx
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import { CommunityAnnouncement, useRealtimeAnnouncements } from "@/lib/announcements-store";
 import {
@@ -23,6 +30,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
+import { activeMention, applyMention } from "@/lib/mentions";
+import type { AccountRecord } from "@/components/dashboard/AdminAccountsManager";
 import { apiErrorMessage } from "@/lib/api-error";
 
 // Tabs an announcement button can jump the reader to (see CodeforcesMainStream).
@@ -38,11 +47,15 @@ const ACTION_TABS: { value: string; label: string }[] = [
 const FIELD_LABELS: Record<string, string> = {
   title: "Title",
   category: "Category",
-  author: "Author",
   content: "Message",
 };
 
-export function AdminAnnouncementsManager() {
+interface AdminAnnouncementsManagerProps {
+  /** Every account, so typing "@" can finish a member's username. */
+  accounts: AccountRecord[];
+}
+
+export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManagerProps) {
   const router = useRouter();
   const { announcements, isSyncing, refetch } = useRealtimeAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
@@ -51,13 +64,61 @@ export function AdminAnnouncementsManager() {
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<CommunityAnnouncement["category"]>("ANNOUNCEMENT");
-  const [author, setAuthor] = useState("");
   const [content, setContent] = useState("");
   const [isPinned, setIsPinned] = useState(false);
   const [actionLabel, setActionLabel] = useState("");
   const [actionTab, setActionTab] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  // The @token under the caret, and where it started, so a pick can splice the
+  // username in and hand the caret straight back for the rest of the sentence.
+  const [mention, setMention] = useState<{ query: string; from: number } | null>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  // Where the caret belongs once the spliced sentence has been painted. Setting it
+  // any earlier — a frame, or the same tick — races React's controlled value and
+  // lands the caret inside the username instead of after it.
+  const pendingCaret = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (pendingCaret.current === null) return;
+    const el = messageRef.current;
+    const caret = pendingCaret.current;
+    pendingCaret.current = null;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(caret, caret);
+  }, [content]);
+
+  const mentionChoices = useMemo(() => {
+    if (!mention) return [];
+    const q = mention.query.toLowerCase();
+    return accounts
+      .filter((a) => a.username.toLowerCase().startsWith(q))
+      .sort((a, b) => a.username.length - b.username.length)
+      .slice(0, 8);
+  }, [accounts, mention]);
+
+  const syncMention = (el: HTMLTextAreaElement) =>
+    setMention(activeMention(el.value.slice(0, el.selectionStart ?? el.value.length)));
+
+  const handleContentChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    setContent(e.target.value);
+    syncMention(e.target);
+  };
+
+  const pickMention = (username: string) => {
+    const el = messageRef.current;
+    if (!el) return;
+    // Splice from the live caret, not from the state that opened the list: if he
+    // moved the caret somewhere else first, the stale offset would swallow every
+    // word between it and the caret.
+    const spliced = applyMention(content, el.selectionStart ?? content.length, username);
+    setMention(null);
+    if (!spliced) return;
+    pendingCaret.current = spliced.caret;
+    setContent(spliced.value);
+  };
 
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
@@ -68,7 +129,6 @@ export function AdminAnnouncementsManager() {
     setEditingId(null);
     setTitle("");
     setCategory("ANNOUNCEMENT");
-    setAuthor("");
     setContent("");
     setIsPinned(false);
     setActionLabel("");
@@ -80,7 +140,6 @@ export function AdminAnnouncementsManager() {
     setEditingId(ann.id);
     setTitle(ann.title);
     setCategory(ann.category);
-    setAuthor(ann.author);
     setContent(ann.content);
     setIsPinned(!!ann.isPinned);
     setActionLabel(ann.actionLabel || "");
@@ -97,7 +156,6 @@ export function AdminAnnouncementsManager() {
       const fields = {
         title: title.trim(),
         category,
-        author: author.trim() || undefined,
         content: content.trim(),
         isPinned,
         actionLabel: actionLabel.trim() || undefined,
@@ -248,14 +306,53 @@ export function AdminAnnouncementsManager() {
               </FormField>
             </div>
 
-            <FormField label="Content / Message">
+            <FormField
+              label="Content / Message"
+              hint="Type @ to mention a member — his name shows in the post with his community title."
+            >
               <Textarea
+                ref={messageRef}
                 required
                 rows={3}
                 placeholder="Write the announcement details..."
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={handleContentChange}
+                onSelect={(e) => syncMention(e.currentTarget)}
+                onKeyDown={(e) => e.key === "Escape" && setMention(null)}
               />
+
+              {mention && (
+                <div
+                  role="listbox"
+                  aria-label="Members to mention"
+                  className="mt-1 max-h-44 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                >
+                  {mentionChoices.length === 0 ? (
+                    <p className="px-2 py-2 text-xs text-gray-400 dark:text-zinc-500">
+                      No member called {mention.query}
+                    </p>
+                  ) : (
+                    mentionChoices.map((account) => (
+                      <button
+                        key={account.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => pickMention(account.username)}
+                        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-sky-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                      >
+                        <span className="shrink-0 font-mono font-bold">
+                          @{account.username}
+                        </span>
+                        <span className="truncate text-gray-400 dark:text-zinc-500">
+                          {account.name}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

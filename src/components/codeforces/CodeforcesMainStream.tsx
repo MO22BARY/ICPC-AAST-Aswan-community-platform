@@ -5,11 +5,12 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
-import { CommunityAnnouncement } from "@/lib/announcements-store";
+import { type AnnouncementAuthor, useRealtimeAnnouncements } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { displayNameClass } from "@/lib/community-title";
+import { communityTitleFor, displayNameClass } from "@/lib/community-title";
+import { MENTION_SPLIT } from "@/lib/mentions";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { Trophy, Calendar } from "lucide-react";
@@ -21,6 +22,46 @@ interface CodeforcesMainStreamProps {
   onTabChange: (tab: NavTab) => void;
 }
 
+/**
+ * The message is plain text with @username tokens typed into it. Only a token that
+ * names a live account turns into a name, and it reads like the profile line:
+ * "@username · community title" in his colour. Anything else — a handle that was
+ * deleted, an email address, a stray @ — stays the text it was written as.
+ */
+function AnnouncementMessage({
+  text,
+  people,
+}: {
+  text: string;
+  people: Record<string, AnnouncementAuthor>;
+}) {
+  return (
+    <>
+      {text.split(MENTION_SPLIT).map((part, i) => {
+        const account = part.startsWith("@")
+          ? people[part.slice(1).toLowerCase()]
+          : undefined;
+        if (!account) return part;
+        const title = communityTitleFor(account.username, account.communityTitle);
+        return (
+          <Link
+            key={i}
+            href={`/profile/${encodeURIComponent(account.username)}`}
+            title={`${account.username}'s profile`}
+            className={cn(
+              "cf-nav-tab font-mono font-bold hover:underline",
+              displayNameClass(account.username, account.cfRating, account.titleColor)
+            )}
+          >
+            @{account.username}
+            {title ? <span className="whitespace-nowrap"> · {title}</span> : null}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
 export function CodeforcesMainStream({
   activeTab,
   onTabChange,
@@ -29,25 +70,8 @@ export function CodeforcesMainStream({
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
-  const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
-
-  useEffect(() => {
-    fetch("/api/announcements")
-      .then((response) => response.json())
-      .then((data) => {
-        if (Array.isArray(data.announcements)) {
-          setAnnouncements(data.announcements.map((announcement: CommunityAnnouncement & { createdAt: string }) => ({
-            ...announcement,
-            date: new Date(announcement.createdAt).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            }),
-          })));
-        }
-      })
-      .catch((error) => console.error("Failed to load announcements:", error));
-  }, []);
+  // `people` is every account the feed may turn into a name: an author or an @mention.
+  const { announcements, people } = useRealtimeAnnouncements();
 
   // Synchronize real trainees from database
   useEffect(() => {
@@ -124,7 +148,10 @@ export function CodeforcesMainStream({
               <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
             </div>
 
-            {announcements.map((ann) => (
+            {announcements.map((ann) => {
+              const tag = ann.authorProfile;
+              const tagTitle = tag ? communityTitleFor(tag.username, tag.communityTitle) : "";
+              return (
               <article
                 key={ann.id}
                 className={`rounded border bg-white dark:bg-zinc-900 overflow-hidden ${
@@ -150,23 +177,23 @@ export function CodeforcesMainStream({
                 <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60 flex items-center justify-between">
                   <div>
                     <span>By</span>{" "}
-                    {/* The name wears the colour the founder painted his community
-                     *  role with, exactly like the profile and the standings, and
-                     *  opens that profile — but only when an account matches. */}
-                    {ann.authorProfile ? (
+                    {/* The tag IS the account, so the line reads like the profile h1:
+                     *  "username · community title" in his own colour, opening his
+                     *  profile. An author matching no account stays plain text — a
+                     *  typed team name, or a deleted one, gets no dead profile link. */}
+                    {tag ? (
                       <Link
-                        href={`/profile/${encodeURIComponent(ann.authorProfile.username)}`}
-                        title={`${ann.author}'s profile`}
+                        href={`/profile/${encodeURIComponent(tag.username)}`}
+                        title={`${tag.username}'s profile`}
                         className={cn(
                           "cf-nav-tab font-mono font-bold hover:underline",
-                          displayNameClass(
-                            ann.authorProfile.username,
-                            ann.authorProfile.cfRating,
-                            ann.authorProfile.titleColor
-                          )
+                          displayNameClass(tag.username, tag.cfRating, tag.titleColor)
                         )}
                       >
-                        {ann.author}
+                        {tag.username}
+                        {tagTitle ? (
+                          <span className="whitespace-nowrap"> · {tagTitle}</span>
+                        ) : null}
                       </Link>
                     ) : (
                       <span className="font-bold text-sky-600 dark:text-sky-400 font-mono">
@@ -178,7 +205,9 @@ export function CodeforcesMainStream({
                 </div>
 
                 <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2 whitespace-pre-line">
-                  <p>{ann.content}</p>
+                  <p>
+                    <AnnouncementMessage text={ann.content} people={people} />
+                  </p>
 
                   {ann.actionLabel && (
                     <div className="pt-2">
@@ -198,7 +227,8 @@ export function CodeforcesMainStream({
                   )}
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

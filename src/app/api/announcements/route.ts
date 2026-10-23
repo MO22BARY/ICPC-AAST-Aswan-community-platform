@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { mentionedNames } from "@/lib/mentions";
 import { Role } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -38,29 +39,54 @@ export async function GET() {
 
   // An author is free text typed by whoever posted the notice, not a stored link,
   // so the account behind it is matched here — by username first, then by the
-  // display name the POST falls back to. The client only ever gets what it needs
-  // to colour and link the name.
+  // display name the POST falls back to. A message mentions people by @username,
+  // and those tokens are looked up in the same pass. The client only ever gets
+  // what it needs to colour and link a name.
   const authorNames = [...new Set(announcements.map((a) => a.author.trim()).filter(Boolean))];
-  const accounts = authorNames.length
-    ? await prisma.user.findMany({
-        where: {
-          OR: authorNames.flatMap((name) => [
-            { username: { equals: name, mode: "insensitive" as const } },
-            { name: { equals: name, mode: "insensitive" as const } },
-          ]),
-        },
-        select: { username: true, name: true, communityTitle: true, titleColor: true, cfRating: true },
-      })
-    : [];
-  const byUsername = new Map(accounts.map((u) => [u.username.toLowerCase(), u]));
-  const byName = new Map(accounts.map((u) => [u.name.toLowerCase(), u]));
+  const mentioned = [
+    ...new Set(announcements.flatMap((a) => mentionedNames(a.content))),
+  ];
+
+  const accounts =
+    authorNames.length || mentioned.length
+      ? await prisma.user.findMany({
+          where: {
+            OR: [
+              ...authorNames.flatMap((name) => [
+                { username: { equals: name, mode: "insensitive" as const } },
+                { name: { equals: name, mode: "insensitive" as const } },
+              ]),
+              ...(mentioned.length
+                ? [{ username: { in: mentioned, mode: "insensitive" as const } }]
+                : []),
+            ],
+          },
+          select: {
+            username: true,
+            name: true,
+            communityTitle: true,
+            titleColor: true,
+            cfRating: true,
+          },
+        })
+      : [];
+
+  // Mentions are keyed by username — that is the token itself. An author is free
+  // text, so it also answers to the display name older notices were posted under.
+  const people: Record<string, (typeof accounts)[number]> = {};
+  const byAuthorText = new Map<string, (typeof accounts)[number]>();
+  for (const account of accounts) {
+    people[account.username.toLowerCase()] = account;
+    byAuthorText.set(account.username.toLowerCase(), account);
+    byAuthorText.set(account.name.toLowerCase(), account);
+  }
 
   return NextResponse.json({
-    announcements: announcements.map((announcement) => {
-      const key = announcement.author.trim().toLowerCase();
-      const account = byUsername.get(key) ?? byName.get(key) ?? null;
-      return { ...announcement, authorProfile: account };
-    }),
+    announcements: announcements.map((announcement) => ({
+      ...announcement,
+      authorProfile: byAuthorText.get(announcement.author.trim().toLowerCase()) ?? null,
+    })),
+    people,
   });
 }
 

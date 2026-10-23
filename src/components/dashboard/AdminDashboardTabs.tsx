@@ -188,7 +188,7 @@ export function AdminDashboardTabs({
         />
       </div>
 
-      {tab === "announcements" && <AdminAnnouncementsManager />}
+      {tab === "announcements" && <AdminAnnouncementsManager accounts={users} />}
 
       {tab === "learning" && <AdminLearningHubManager />}
 
