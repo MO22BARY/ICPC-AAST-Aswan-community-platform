@@ -4,6 +4,7 @@
 // so no Prisma runtime value is pulled in.
 
 import type { Prisma } from "@prisma/client";
+import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
 
 /** Every role the platform knows, so a route guard never re-lists them by hand. */
 export const ALL_ROLES = ["ADMIN", "TRAINEE", "OPERATION", "TRAINING", "SCIENTIFIC"];
@@ -25,7 +26,8 @@ export type StaffTool =
   | "xp"
   | "puzzle"
   | "attendance"
-  | "staff";
+  | "staff"
+  | "accounts";
 
 interface StaffToolInfo {
   /** The words the settings page and the dashboard cards both show for this tool. */
@@ -45,6 +47,8 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   puzzle: { label: "Challenge", href: "/admin?tab=puzzle", roles: ["ADMIN", "TRAINING"] },
   attendance: { label: "Attendance", href: "/admin/attendance", roles: ["ADMIN", "OPERATION"] },
   staff: { label: "Staff roles", href: "/admin?tab=staff", roles: ["ADMIN"] },
+  // Listed last so adding it cannot move any other role's first section.
+  accounts: { label: "Accounts", href: "/admin?tab=accounts", roles: ["ADMIN", "OPERATION"] },
 };
 
 const TOOL_ORDER: StaffTool[] = Object.keys(STAFF_TOOLS) as StaffTool[];
@@ -95,6 +99,26 @@ export function roleHome(role?: string | null): string {
 /** Admins and operations staff may take attendance for trainees. */
 export function canTakeAttendance(role?: string | null): boolean {
   return canManage(role, "attendance");
+}
+
+/**
+ * Why this account may not delete that one, or null when he may. A delete is
+ * permanent — the attendance, XP and solve rows all hang off the account and go
+ * with it — so the rule lives here and the settings page disables exactly the
+ * buttons the API would reject.
+ */
+export function accountDeleteBlockReason(
+  viewer: { id: string; role: string },
+  target: { id: string; username: string; role: string }
+): string | null {
+  if (target.id === viewer.id) return "You cannot delete your own account.";
+  if (isFounder(target.username)) {
+    return `${FOUNDER_USERNAME} is the founder account and cannot be deleted.`;
+  }
+  if (isStaff(target.role) && !canManage(viewer.role, "staff")) {
+    return "Only an Admin removes a staff account.";
+  }
+  return null;
 }
 
 export function roleLabel(role?: string | null): string {

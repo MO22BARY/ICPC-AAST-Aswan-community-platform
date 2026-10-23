@@ -18,22 +18,24 @@ import {
   AdminCommunityRolesManager,
   type CommunityRoleRecord,
 } from "@/components/dashboard/AdminCommunityRolesManager";
+import {
+  AdminAccountsManager,
+  type AccountRecord,
+} from "@/components/dashboard/AdminAccountsManager";
 import { ShieldCheck } from "lucide-react";
 import { STAFF_TOOL_GLYPHS } from "@/components/layout/staff-tool-glyphs";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { canManage, isStaff, STAFF_TOOLS, type StaffTool } from "@/lib/roles";
-import {
-  type GroupManagerUserRecord,
-  SquadRecord,
-} from "@/components/dashboard/AdminGroupsManager";
+import { SquadRecord } from "@/components/dashboard/AdminGroupsManager";
 import { type SheetRecord } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 
 export interface AdminDashboardTabsProps {
   /** The viewer's role, read back from the database — it picks his sections. */
   role: string;
   currentUserId: string;
-  users: GroupManagerUserRecord[];
+  /** Every account: the groups rosters and the delete list both read it. */
+  users: AccountRecord[];
   squadOptions: SquadRecord[];
   trainees: TraineeMasterRecord[];
   sheets?: SheetRecord[];
@@ -65,6 +67,7 @@ const TABS: TabDescriptor[] = [
   { key: "xp", tool: "xp" },
   { key: "puzzle", tool: "puzzle" },
   { key: "staff", tool: "staff" },
+  { key: "accounts", tool: "accounts" },
   {
     key: "roles",
     tool: null,
@@ -207,6 +210,10 @@ export function AdminDashboardTabs({
           trainees={rosterForAccess}
           currentUserId={currentUserId}
         />
+      )}
+
+      {tab === "accounts" && (
+        <AdminAccountsManager accounts={users} viewer={{ id: currentUserId, role }} />
       )}
 
       {tab === "roles" && canManageRoles && (

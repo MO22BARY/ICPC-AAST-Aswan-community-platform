@@ -8,6 +8,7 @@ import {
   Megaphone,
   Sparkles,
   UserCog,
+  UserX,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -27,4 +28,6 @@ export const STAFF_TOOL_GLYPHS: Record<StaffTool, { Icon: LucideIcon; tone: stri
   puzzle: { Icon: Sparkles, tone: "text-amber-500" },
   attendance: { Icon: Calendar, tone: "text-sky-600 dark:text-sky-400" },
   staff: { Icon: UserCog, tone: "text-sky-600 dark:text-sky-400" },
+  // The one section that undoes an account, so it is drawn in the delete red.
+  accounts: { Icon: UserX, tone: "text-red-600 dark:text-red-400" },
 };

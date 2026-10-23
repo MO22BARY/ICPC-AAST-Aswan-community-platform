@@ -42,6 +42,7 @@ import {
 import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
 import {
   ALL_ROLES,
+  accountDeleteBlockReason,
   canManage,
   canTakeAttendance,
   isStaff,
@@ -56,7 +57,7 @@ import {
 } from "../src/lib/roles";
 import { pageEntries } from "../src/lib/pagination";
 import { getRankTier } from "../src/lib/codeforces-data";
-import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE } from "../src/lib/founder";
+import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
   communityTitleFor,
@@ -660,8 +661,9 @@ async function runLogicSuites() {
         "puzzle",
         "attendance",
         "staff",
+        "accounts",
       ],
-      OPERATION: ["rooms", "groups", "xp", "attendance"],
+      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts"],
       TRAINING: ["learning", "puzzle"],
       SCIENTIFIC: ["sheets"],
       TRAINEE: [],
@@ -692,6 +694,57 @@ async function runLogicSuites() {
         !canTakeAttendance("TRAINEE"),
       "Role Capabilities",
       "Attendance stays with Admin and Operation — the new roles do not inherit it"
+    );
+    assert(
+      canManage("ADMIN", "accounts") &&
+        canManage("OPERATION", "accounts") &&
+        !canManage("TRAINING", "accounts") &&
+        !canManage("SCIENTIFIC", "accounts") &&
+        !canManage("TRAINEE", "accounts"),
+      "Role Capabilities",
+      "Account removal is Admin and Operation only — Training and Scientific do not inherit it"
+    );
+    const ADMIN_SELF = { id: "admin-1", role: "ADMIN" };
+    const OPERATION = { id: "op-1", role: "OPERATION" };
+    assert(
+      accountDeleteBlockReason(ADMIN_SELF, { id: "admin-1", username: "anyone", role: "ADMIN" }) !==
+        null &&
+        accountDeleteBlockReason(OPERATION, { id: "op-1", username: "anyone", role: "OPERATION" }) !==
+          null,
+      "Account Deletion",
+      "Nobody deletes his own account"
+    );
+    assert(
+      accountDeleteBlockReason(ADMIN_SELF, {
+        id: "founder-1",
+        username: FOUNDER_USERNAME,
+        role: "TRAINEE",
+      }) !== null,
+      "Account Deletion",
+      "The founder account survives every delete, whatever role it holds"
+    );
+    assert(
+      accountDeleteBlockReason(OPERATION, {
+        id: "t-1",
+        username: "trainee_one",
+        role: "TRAINEE",
+      }) === null &&
+        accountDeleteBlockReason(ADMIN_SELF, {
+          id: "s-1",
+          username: "coach_one",
+          role: "SCIENTIFIC",
+        }) === null,
+      "Account Deletion",
+      "Operation clears a trainee and Admin clears a staff account"
+    );
+    assert(
+      accountDeleteBlockReason(OPERATION, {
+        id: "s-1",
+        username: "coach_one",
+        role: "SCIENTIFIC",
+      }) !== null,
+      "Account Deletion",
+      "Only an Admin removes a staff account"
     );
     assert(
       roleHome("ADMIN") === "/admin" &&

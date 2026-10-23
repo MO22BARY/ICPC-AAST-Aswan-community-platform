@@ -33,7 +33,8 @@ export interface SquadRecord {
   memberCount: number;
 }
 
-// Structural subset of userService.getAllUsers() — only the fields this manager reads.
+// Structural subset of userService.getAllUsers() — the fields this manager and the
+// accounts list both read.
 export interface GroupManagerUserRecord {
   id: string;
   name: string;
