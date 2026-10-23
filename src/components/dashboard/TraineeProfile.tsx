@@ -24,8 +24,12 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { getRankTier } from "@/lib/codeforces-data";
-import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, isFounder } from "@/lib/founder";
+import {
+  communityTitleFor,
+  displayNameClass,
+  titleColorClass,
+  traineeTitleLabel,
+} from "@/lib/community-title";
 import { podiumFrameClass } from "@/lib/podium-frame";
 import { cn } from "@/lib/utils";
 
@@ -34,10 +38,16 @@ export interface TraineeProfileProps {
   fullName: string;
   /** The owner edits their own card; everyone else only reads it. */
   canEdit: boolean;
+  /** Whether this account trains here, so the squad row only shows for a trainee. */
+  isTrainee: boolean;
+  /** The community role the owner assigned to this account — "V-lead", "Media", ... */
+  communityTitle: string | null;
+  /** A key from TITLE_COLOR_KEYS, or null to keep the rank tier colour. */
+  titleColor: string | null;
   avatarUrl: string | null;
   coverUrl: string | null;
   cfHandle: string | null;
-  /** Only drives the rank tier colour and title — the number itself is not shown. */
+  /** Only drives the rank tier colour — the number itself is not shown. */
   cfRating: number | null;
   cfAvatar: string | null;
   lastSyncedAt: string | null;
@@ -111,6 +121,9 @@ export function TraineeProfile(props: TraineeProfileProps) {
     username,
     fullName,
     canEdit,
+    isTrainee,
+    communityTitle,
+    titleColor,
     avatarUrl,
     coverUrl,
     cfHandle,
@@ -135,10 +148,11 @@ export function TraineeProfile(props: TraineeProfileProps) {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(fullName);
 
-  const rank = getRankTier(cfRating);
-  const founder = isFounder(username);
-  const titleClass = founder ? FOUNDER_TEXT_CLASS : rank.textClass;
-  const titleText = founder ? FOUNDER_TITLE : rank.title;
+  // The community role sits beside the username, in the colour the owner picked
+  // for it; without one the name stands alone and keeps his tier colour.
+  const nameClass = displayNameClass(username, cfRating);
+  const title = communityTitleFor(username, communityTitle);
+  const titleClass = titleColorClass(titleColor) ?? nameClass;
   const podiumFrame = podiumFrameClass(communityRank);
   const shownAvatar = avatarUrl ?? cfAvatar;
   // The Codeforces userpic CDN refuses hotlinked requests, so a dead URL degrades to initials.
@@ -302,8 +316,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </div>
 
         <div className="min-w-0 flex-1 space-y-1 pt-1">
-          <div className={cn("text-xs font-bold", titleClass)}>{titleText}</div>
-          <h1 className={cn("text-2xl font-bold tracking-tight", titleClass)}>{username}</h1>
+          <h1 className={cn("text-2xl font-bold tracking-tight", nameClass)}>
+            {username}
+            {title ? (
+              <span className={cn("whitespace-nowrap", titleClass)}> · {title}</span>
+            ) : null}
+          </h1>
 
           {canEdit && editingName ? (
             <div className="flex flex-wrap items-center gap-2 py-1">
@@ -353,6 +371,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
               ) : null}
             </div>
           )}
+
         </div>
 
         <div className="shrink-0 space-y-2 pt-1 sm:w-44">
@@ -401,10 +420,17 @@ export function TraineeProfile(props: TraineeProfileProps) {
           {solvesCount}
         </ProfileRow>
 
-        <ProfileRow icon={Building2} label="Training lab">
-          {groupName}
-          {levelLabel ? ` · ${levelLabel}` : ""}
-        </ProfileRow>
+        {/* The squad row says where a trainee trains, so it only ever shows for
+         *  one — a staff account that trains in no group has nothing to put here. */}
+        {isTrainee ? (
+          <div className="flex items-start gap-2 py-1">
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-zinc-500" aria-hidden />
+            <span className={cn("font-bold", nameClass)}>
+              {traineeTitleLabel(groupName, levelLabel)}
+            </span>
+          </div>
+        ) : null}
+
 
         <ProfileRow icon={CalendarClock} label="Registered">
           {memberSince}

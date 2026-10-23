@@ -19,7 +19,7 @@ export interface TraineeMasterRecord {
   email: string;
   /** The trainee's own uploaded photo, shown on the standings and profiles. */
   image: string | null;
-  role: "TRAINEE" | "ADMIN" | "OPERATION";
+  role: string; // whatever Role the account holds — staff roles must not break this type
   squad?: string; // Optional/legacy
   group: string; // Intermediate (Level 1), Advanced (Level 2)
   room?: string; // Room 101 (Lab A), Room 102 (Lab B), Room 201 (Lab C)

@@ -325,11 +325,11 @@ export function AdminGroupsManager({
   };
 
   // Typing re-filters the whole roster, so the result is memoized instead of
-  // rebuilt on every keystroke-driven render.
+  // rebuilt on every keystroke-driven render. Every account is a candidate,
+  // including staff: putting one in a group is what makes him a trainee as well.
   const candidateTrainees = useMemo(() => {
     const q = traineeSearch.trim().toLowerCase();
     return userList.filter((u) => {
-      if (u.role !== "TRAINEE") return false;
       if (targetSquad && u.squadId === targetSquad.id) return false;
       if (!q) return true;
       return (

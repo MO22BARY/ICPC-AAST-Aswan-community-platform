@@ -1,12 +1,13 @@
 // src/components/master-plan/MasterScoreboard.tsx
 "use client";
 
-import React, { useState, useMemo, useDeferredValue } from "react";
+import React, { useState, useMemo, useDeferredValue, useRef } from "react";
 import Link from "next/link";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
-import { canTakeAttendance } from "@/lib/roles";
-import { Trophy, Zap } from "lucide-react";
+import { displayNameClass } from "@/lib/community-title";
+import { pageEntries } from "@/lib/pagination";
+import { ChevronLeft, ChevronRight, Trophy, Zap } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import {
@@ -25,7 +26,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/forms/search-input";
-import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { RankMedal } from "@/components/data-display/rank-medal";
 import { XpPodiumCard } from "@/components/data-display/podium-card";
@@ -43,23 +43,30 @@ const headCellClasses =
 
 // A row is ~20 DOM nodes and one avatar fetch, so a full 200-trainee standings
 // costs ~4,000 nodes on first paint. Ranking still needs the whole list sorted —
-// only the rendering is paginated.
-const ROWS_PER_PAGE = 50;
+// only the rendering is paged, 30 rows at a time like Codeforces' own standings.
+const ROWS_PER_PAGE = 30;
+
+// One page-number (or arrow) in the standings pager.
+const pagerItemClass =
+  "inline-flex h-7 min-w-7 items-center justify-center rounded border border-gray-300 bg-white px-1.5 font-mono text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
 export function MasterScoreboard({
   trainees,
 }: MasterScoreboardProps) {
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
-  const [rowCount, setRowCount] = useState(ROWS_PER_PAGE);
+  const [page, setPage] = useState(1);
+  const tableTop = useRef<HTMLDivElement>(null);
 
   // Keystrokes re-filter 200 names, so the filter reads the deferred copy and the
   // input stays responsive while React re-renders the table behind it.
   const deferredSearch = useDeferredValue(search);
 
-  // Filter and sort trainees strictly by XP — staff never rank here
+  // Filter and sort strictly by XP. The list arriving here is already the trainee
+  // population — everyone the owner assigned to a group, whatever their role —
+  // so filtering by role again would drop a coach who trains in one of them.
   const sortedTrainees = useMemo(() => {
-    let list = trainees.filter((t) => !canTakeAttendance(t.role));
+    let list = [...trainees];
 
     // Filter by group if selected. `level` is derived server-side and null when a
     // squad name carries no marker, so the group text is the fallback.
@@ -84,9 +91,31 @@ export function MasterScoreboard({
     return list;
   }, [trainees, groupFilter, deferredSearch]);
 
+  // The row number is the place inside the current filter, so a search result
+  // needs the community-wide rank next to it. Ranked over the same population
+  // the unfiltered table shows, strictly by XP.
+  const overallRank = useMemo(() => {
+    const ranks = new Map<string, number>();
+    [...trainees]
+      .sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0))
+      .forEach((t, i) => ranks.set(t.id, i + 1));
+    return ranks;
+  }, [trainees]);
+
+  const isFiltered = groupFilter !== "all" || deferredSearch.trim().length > 0;
+
   const topThree = sortedTrainees.slice(0, 3);
-  const visibleTrainees = sortedTrainees.slice(0, rowCount);
-  const remaining = sortedTrainees.length - visibleTrainees.length;
+  const pageCount = Math.max(1, Math.ceil(sortedTrainees.length / ROWS_PER_PAGE));
+  // A filter can shrink the list under the page you are on — clamp rather than
+  // paint an empty table.
+  const currentPage = Math.min(page, pageCount);
+  const firstRow = (currentPage - 1) * ROWS_PER_PAGE;
+  const visibleTrainees = sortedTrainees.slice(firstRow, firstRow + ROWS_PER_PAGE);
+
+  const goToPage = (next: number) => {
+    setPage(next);
+    tableTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <div className="space-y-4 font-sans">
@@ -122,6 +151,7 @@ export function MasterScoreboard({
             cfHandle={topThree[1].cfHandle}
             image={topThree[1].image}
             cfAvatar={topThree[1].cfAvatar}
+            cfRating={topThree[1].cfRating}
             group={topThree[1].group}
             xp={topThree[1].totalXp}
           />
@@ -132,6 +162,7 @@ export function MasterScoreboard({
             cfHandle={topThree[0].cfHandle}
             image={topThree[0].image}
             cfAvatar={topThree[0].cfAvatar}
+            cfRating={topThree[0].cfRating}
             group={topThree[0].group}
             xp={topThree[0].totalXp}
           />
@@ -142,6 +173,7 @@ export function MasterScoreboard({
             cfHandle={topThree[2].cfHandle}
             image={topThree[2].image}
             cfAvatar={topThree[2].cfAvatar}
+            cfRating={topThree[2].cfRating}
             group={topThree[2].group}
             xp={topThree[2].totalXp}
           />
@@ -153,16 +185,18 @@ export function MasterScoreboard({
        * ======================================================== */}
       <div className="p-3 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          {/* Search bar */}
+          {/* Search bar — sized up from the compact text-xs control so it reads
+           *  as the primary way to find one trainee in a 200-row standings. */}
           <SearchInput
             value={search}
             onChange={(value) => {
               setSearch(value);
-              setRowCount(ROWS_PER_PAGE);
+              setPage(1);
             }}
             placeholder="Search by name or CF handle..."
-            className="flex-1 max-w-sm"
-            inputClassName="rounded-lg border-gray-200 bg-gray-50/50 py-2 font-mono text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="flex-1 max-w-md"
+            iconClassName="left-3 h-4 w-4"
+            inputClassName="h-11 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
           {/* Group filter */}
@@ -172,10 +206,10 @@ export function MasterScoreboard({
               value={groupFilter}
               onValueChange={(value) => {
                 setGroupFilter(value);
-                setRowCount(ROWS_PER_PAGE);
+                setPage(1);
               }}
             >
-              <SelectTrigger className="w-48 text-xs font-medium">
+              <SelectTrigger className="h-11 w-52 text-sm font-medium">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -194,11 +228,14 @@ export function MasterScoreboard({
       {/* ========================================================
        * 4. CLEAN SCOREBOARD TABLE (ONLY: #, TRAINEE, GROUP, XP)
        * ======================================================== */}
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div
+        ref={tableTop}
+        className="scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
+      >
         <Table className="text-left border-collapse">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(headCellClasses, "w-14 text-center font-mono")}>
+              <TableHead className={cn(headCellClasses, "w-24 text-center font-mono")}>
                 #
               </TableHead>
               <TableHead className={headCellClasses}>Trainee</TableHead>
@@ -210,7 +247,7 @@ export function MasterScoreboard({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/80">
             {visibleTrainees.map((trainee, idx) => {
-              const rank = idx + 1;
+              const rank = firstRow + idx + 1;
 
               return (
                 <TableRow
@@ -220,46 +257,66 @@ export function MasterScoreboard({
                     rank <= 3 && "bg-amber-50/20 dark:bg-amber-950/10"
                   )}
                 >
-                  {/* Rank */}
+                  {/* Rank: place inside the current filter, plus the community-wide
+                   *  rank in parentheses so a narrowed list never loses the real
+                   *  standing. */}
                   <TableCell className="px-4 py-3 text-center font-mono font-bold">
-                    {rank <= 3 ? (
-                      <RankMedal
-                        rank={rank}
-                        className={cn(
-                          rank === 2 && "dark:bg-zinc-700 dark:text-zinc-100",
-                          rank === 3 && "bg-amber-800 text-white"
-                        )}
-                      />
-                    ) : (
-                      <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
-                    )}
+                    <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
+                      {rank <= 3 ? (
+                        <RankMedal
+                          rank={rank}
+                          className={cn(
+                            rank === 2 && "dark:bg-zinc-700 dark:text-zinc-100",
+                            rank === 3 && "bg-amber-800 text-white"
+                          )}
+                        />
+                      ) : (
+                        <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
+                      )}
+                      {isFiltered && (
+                        <span className="text-[11px] font-medium text-gray-400 dark:text-zinc-500">
+                          (#{overallRank.get(trainee.id) ?? "?"})
+                        </span>
+                      )}
+                    </span>
                   </TableCell>
 
                   {/* Trainee: Photo, Name & Handle */}
                   <TableCell className="px-4 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar
-                        className={cn(
-                          "h-8 w-8 shrink-0 border border-gray-300 dark:border-zinc-700",
-                          podiumFrameClass(rank)
-                        )}
+                      {/* The photo opens the platform profile — same target as the
+                       *  name, so either one is a hit. */}
+                      <Link
+                        href={`/profile/${encodeURIComponent(trainee.username)}`}
+                        title={`${trainee.name}'s profile`}
+                        className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                       >
-                        {/* A dead Codeforces userpic URL falls back to the initials. */}
-                        <AvatarImage
-                          src={trainee.image || trainee.cfAvatar || undefined}
-                          alt={`${trainee.name}'s profile photo`}
-                          loading="lazy"
-                          decoding="async"
-                        />
-                        <AvatarFallback className="bg-gray-200 font-mono text-xs font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
-                          {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
+                        <Avatar
+                          className={cn(
+                            "h-8 w-8 border border-gray-300 dark:border-zinc-700",
+                            podiumFrameClass(rank)
+                          )}
+                        >
+                          {/* A dead Codeforces userpic URL falls back to the initials. */}
+                          <AvatarImage
+                            src={trainee.image || trainee.cfAvatar || undefined}
+                            alt={`${trainee.name}'s profile photo`}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                          <AvatarFallback className="bg-gray-200 font-mono text-xs font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
+                            {trainee.name ? trainee.name.slice(0, 2).toUpperCase() : trainee.cfHandle.slice(0, 2).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                      </Link>
                       <div className="min-w-0">
                         <Link
                           href={`/profile/${encodeURIComponent(trainee.username)}`}
                           title="Open profile"
-                          className="cf-nav-tab block truncate text-xs font-bold text-gray-900 hover:text-sky-600 dark:text-zinc-100 dark:hover:text-sky-400"
+                          className={cn(
+                            "cf-nav-tab block truncate text-xs font-bold hover:underline",
+                            displayNameClass(trainee.username, trainee.cfRating)
+                          )}
                         >
                           {trainee.name}
                         </Link>
@@ -306,18 +363,59 @@ export function MasterScoreboard({
           </TableBody>
         </Table>
 
-        {remaining > 0 && (
-          <div className="flex items-center justify-center gap-3 border-t border-gray-200 bg-gray-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/30">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setRowCount((count) => count + ROWS_PER_PAGE)}
-              className="font-bold"
+        {/* Codeforces-style pager: arrows plus the page numbers, instead of a
+         *  list that grows every time "Show more" is clicked. */}
+        {pageCount > 1 && (
+          <div className="flex flex-wrap items-center justify-center gap-1 border-t border-gray-200 bg-gray-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-800/30">
+            <button
+              type="button"
+              aria-label="Previous page"
+              disabled={currentPage === 1}
+              onClick={() => goToPage(currentPage - 1)}
+              className={pagerItemClass}
             >
-              Show {Math.min(ROWS_PER_PAGE, remaining)} more
-            </Button>
-            <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-              {visibleTrainees.length} of {sortedTrainees.length} shown
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </button>
+
+            {pageEntries(currentPage, pageCount).map((entry, i) =>
+              entry === "gap" ? (
+                <span
+                  key={`gap-${i}`}
+                  aria-hidden
+                  className="px-1 font-mono text-[11px] text-gray-400 dark:text-zinc-500"
+                >
+                  …
+                </span>
+              ) : (
+                <button
+                  key={entry}
+                  type="button"
+                  aria-current={entry === currentPage ? "page" : undefined}
+                  onClick={() => goToPage(entry)}
+                  className={cn(
+                    pagerItemClass,
+                    entry === currentPage
+                      ? "border-sky-600 bg-sky-600 text-white hover:bg-sky-600 hover:text-white dark:border-sky-500 dark:bg-sky-500"
+                      : ""
+                  )}
+                >
+                  {entry}
+                </button>
+              )
+            )}
+
+            <button
+              type="button"
+              aria-label="Next page"
+              disabled={currentPage === pageCount}
+              onClick={() => goToPage(currentPage + 1)}
+              className={pagerItemClass}
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+
+            <span className="ml-2 hidden font-mono text-[11px] text-gray-500 sm:inline dark:text-zinc-400">
+              {firstRow + 1}&ndash;{firstRow + visibleTrainees.length} of {sortedTrainees.length}
             </span>
           </div>
         )}

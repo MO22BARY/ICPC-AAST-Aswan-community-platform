@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { podiumFrameClass } from "@/lib/podium-frame";
+import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { Crown, Zap } from "lucide-react";
 
@@ -20,6 +21,8 @@ export interface XpPodiumCardProps {
   /** The trainee's own photo, then their Codeforces userpic, then initials. */
   image: string | null;
   cfAvatar: string;
+  /** Names wear the same Codeforces tier colour they wear on the profile. */
+  cfRating: number;
   group: string;
   xp: number;
 }
@@ -75,6 +78,7 @@ export function XpPodiumCard({
   cfHandle,
   image,
   cfAvatar,
+  cfRating,
   group,
   xp,
 }: XpPodiumCardProps) {
@@ -83,9 +87,11 @@ export function XpPodiumCard({
     <div
       className={cn(
         "relative flex flex-col justify-between space-y-3 rounded-xl p-4 text-center",
+        // Same grid row, so every card shares a bottom edge; the top margin only
+        // lowers the top, which is what makes 1st read as the tallest step.
         rank === 1 && "order-1 sm:order-2",
-        rank === 2 && "order-2 sm:order-1",
-        rank === 3 && "order-3",
+        rank === 2 && "order-2 sm:order-1 sm:mt-6",
+        rank === 3 && "order-3 sm:mt-12",
         m.card
       )}
     >
@@ -93,19 +99,26 @@ export function XpPodiumCard({
 
       <div className="space-y-1.5">
         <div className="relative inline-flex">
-          <Avatar
-            className={cn(
-              "h-16 w-16 border-2 border-white bg-gray-100 dark:border-zinc-900 dark:bg-zinc-800",
-              podiumFrameClass(rank),
-              m.glow
-            )}
+          {/* The photo opens the platform profile, like the name below it. */}
+          <Link
+            href={`/profile/${encodeURIComponent(username)}`}
+            title={`${name}'s profile`}
+            className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
           >
-            {/* A dead Codeforces userpic URL falls back to the initials. */}
-            <AvatarImage src={image || cfAvatar || undefined} alt={`${name}'s profile photo`} />
-            <AvatarFallback className="bg-gray-200 font-mono text-lg font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
-              {(name || cfHandle).slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+            <Avatar
+              className={cn(
+                "h-16 w-16 border-2 border-white bg-gray-100 dark:border-zinc-900 dark:bg-zinc-800",
+                podiumFrameClass(rank),
+                m.glow
+              )}
+            >
+              {/* A dead Codeforces userpic URL falls back to the initials. */}
+              <AvatarImage src={image || cfAvatar || undefined} alt={`${name}'s profile photo`} />
+              <AvatarFallback className="bg-gray-200 font-mono text-lg font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
+                {(name || cfHandle).slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          </Link>
           <span className="absolute -bottom-1 -right-2">
             {rank === 1 ? (
               <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white text-amber-500 dark:border-zinc-900 dark:bg-zinc-900">
@@ -127,10 +140,9 @@ export function XpPodiumCard({
           <Link
             href={`/profile/${encodeURIComponent(username)}`}
             className={cn(
-              "cf-nav-tab block truncate hover:text-sky-600 dark:hover:text-sky-400",
-              rank === 1
-                ? "text-base font-extrabold text-gray-900 dark:text-zinc-100"
-                : "text-sm font-bold text-gray-900 dark:text-zinc-100"
+              "cf-nav-tab block truncate hover:underline",
+              rank === 1 ? "text-base font-extrabold" : "text-sm font-bold",
+              displayNameClass(username, cfRating)
             )}
           >
             {name}
@@ -144,7 +156,6 @@ export function XpPodiumCard({
                   ? "font-bold text-amber-600 dark:text-amber-400"
                   : "text-sky-600 dark:text-sky-400"
               )}
-              iconClassName="justify-center"
             />
           ) : null}
         </div>

@@ -1,6 +1,7 @@
 // src/app/api/users/me/profile/route.ts
-// Self-service profile editing for the signed-in user: full name, avatar and
-// cover image. Images go to Vercel Blob; only the public URL is stored.
+// Self-service profile editing for the signed-in user: full name and avatar /
+// cover image. Images go to Vercel Blob; only the public URL is stored. A
+// community role is the owner's to assign, never a self-service field.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
@@ -30,17 +31,21 @@ const MAX_BYTES: Record<Kind, number> = {
   cover: 4 * 1024 * 1024,
 };
 
-const nameSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Full name needs at least 2 characters.")
-    .max(60, "Full name must be 60 characters or fewer.")
-    .regex(
-      /^[\p{L}\p{M}\p{N}\s.'()-]+$/u,
-      "Full name can only contain letters, digits and basic punctuation."
-    ),
-});
+const fullNameField = z
+  .string()
+  .trim()
+  .min(2, "Full name needs at least 2 characters.")
+  .max(60, "Full name must be 60 characters or fewer.")
+  .regex(
+    /^[\p{L}\p{M}\p{N}\s.'()-]+$/u,
+    "Full name can only contain letters, digits and basic punctuation."
+  );
+
+const profileSchema = z
+  .object({ name: fullNameField })
+  // Strict, so a client still sending a community role gets told it moved rather
+  // than watching the field it typed get dropped in silence.
+  .strict();
 
 async function sessionUserId() {
   const session = await getServerSession(authOptions);
@@ -61,21 +66,25 @@ async function forgetBlob(url: string | null | undefined) {
   }
 }
 
-// PATCH /api/users/me/profile -> rename the signed-in user
+// PATCH /api/users/me/profile -> rename the signed-in user.
 export async function PATCH(request: NextRequest) {
   const userId = await sessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const parsed = nameSchema.safeParse(await request.json().catch(() => null));
+  const parsed = profileSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  await prisma.user.update({ where: { id: userId }, data: { name: parsed.data.name } });
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: { name: parsed.data.name },
+    select: { name: true },
+  });
 
   revalidatePath("/trainee");
   revalidatePath("/", "layout");
-  return NextResponse.json({ success: true, name: parsed.data.name });
+  return NextResponse.json({ success: true, ...updated });
 }
 
 // POST /api/users/me/profile -> multipart upload (kind=avatar|cover, file)

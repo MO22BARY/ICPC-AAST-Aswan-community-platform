@@ -64,7 +64,9 @@ export function CodeforcesMainStream({
               name: u.name || "Trainee",
               email: u.email,
               image: u.image ?? null,
-              role: "TRAINEE",
+              // Staff put in a training group is in the standings too; keep his
+              // real role so the tools that filter by it stay honest.
+              role: u.role || "TRAINEE",
               squad: squadName,
               group: squadName,
               room: u.room || "Unassigned",

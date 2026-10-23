@@ -10,6 +10,7 @@ import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
 import { SectionHeader } from "@/components/layout/section-header";
 import { TrendingUp } from "lucide-react";
 import { getTraineeDashboardData } from "@/lib/services/userService";
+import { isTrainee } from "@/lib/roles";
 import { deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import {
   activityBySolveDay,
@@ -54,6 +55,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const isOwner = viewer?.user.id === user.id;
   const groupName = user.squad?.name || "Unassigned";
   const level = deriveSquadLevel(user.squad?.name);
+  const trainsHere = isTrainee(user);
 
   return (
     <CfPage activeTab="SCOREBOARD">
@@ -62,6 +64,9 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
           username={user.username}
           fullName={user.name}
           canEdit={isOwner}
+          isTrainee={trainsHere}
+          communityTitle={user.communityTitle}
+          titleColor={user.titleColor}
           avatarUrl={user.image}
           coverUrl={user.coverImage}
           cfHandle={handle?.handle ?? null}
@@ -77,14 +82,17 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
         />
 
         {/* The solve record is public too, so a visitor sees the same activity
-         *  chart the trainee sees under their own "Solve activity" tab. */}
-        <section className="space-y-3">
-          <SectionHeader icon={TrendingUp} title="Solve activity" />
-          <ConsistencyHeatmap
-            activityByDate={activityBySolveDay(solves)}
-            recentSolves={solves}
-          />
-        </section>
+         *  chart the trainee sees under their own "Solve activity" tab. An
+         *  account that trains in no group has no training record to show. */}
+        {trainsHere ? (
+          <section className="space-y-3">
+            <SectionHeader icon={TrendingUp} title="Solve activity" />
+            <ConsistencyHeatmap
+              activityByDate={activityBySolveDay(solves)}
+              recentSolves={solves}
+            />
+          </section>
+        ) : null}
       </div>
     </CfPage>
   );

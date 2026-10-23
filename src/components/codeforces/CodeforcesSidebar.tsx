@@ -3,8 +3,13 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { type NavTab } from "@/types";
-import { Trophy, AlertCircle, Zap, MapPin } from "lucide-react";
+import { displayNameClass } from "@/lib/community-title";
+import { deriveSquadLevel } from "@/lib/squad-level";
+import { isStaff } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { Trophy, AlertCircle, MapPin } from "lucide-react";
 import { Roundbox } from "@/components/layout/roundbox";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,10 +22,7 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
-import { RankMedal } from "@/components/data-display/rank-medal";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { podiumFrameClass } from "@/lib/podium-frame";
-import { cn } from "@/lib/utils";
 
 interface CodeforcesSidebarProps {
   onNavigateTab?: (tab: NavTab) => void;
@@ -33,25 +35,43 @@ interface TopTrainee {
   image: string | null;
   cfAvatar: string;
   cfHandle: string;
+  /** Drives the name colour, exactly like the profile and the standings. */
+  cfRating: number;
   totalXp: number;
 }
+
+interface TrainingRoomRow {
+  id: string;
+  name: string;
+  roomNumber: string;
+  building: string;
+  days: string;
+  hours: string;
+  assignedGroupName: string;
+}
+
+// Rows in the sidebar's "Top rated"-style card. Asking the feed for exactly this
+// many keeps it from shipping the whole roster a second time.
+const TOP_ROWS = 5;
 
 export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
   const [topTrainees, setTopTrainees] = useState<TopTrainee[]>([]);
-  const [rooms, setRooms] = useState<Array<{ id: string; assignedGroupName: string; roomNumber: string; days: string; hours: string }>>([]);
+  const [rooms, setRooms] = useState<TrainingRoomRow[]>([]);
+  const { data: session } = useSession();
+  // The API already scopes the list — staff get every room, a trainee only his
+  // own — this only decides how the card is labelled.
+  const seesEveryRoom = isStaff(session?.user?.role);
 
   useEffect(() => {
     Promise.all([
-      // This card paints five rows, so it asks the feed for five instead of
-      // pulling (and discarding) the whole roster next to the standings table.
-      fetch("/api/scoreboard?limit=5").then((response) => response.json()),
+      fetch(`/api/scoreboard?limit=${TOP_ROWS}`).then((response) => response.json()),
       fetch("/api/rooms").then((response) => response.json()),
     ])
       .then(([scoreboard, roomData]) => {
-        setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, 5) : []);
-        setRooms(Array.isArray(roomData.rooms) ? roomData.rooms.slice(0, 3) : []);
+        setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, TOP_ROWS) : []);
+        setRooms(Array.isArray(roomData.rooms) ? roomData.rooms : []);
       })
       .catch((error) => console.error("Failed to load community sidebar data:", error));
   }, []);
@@ -68,90 +88,69 @@ export function CodeforcesSidebar({
             <span> Top Trainees </span>
           </span>
         }
-        aside={<span className="font-semibold text-amber-600 dark:text-amber-400">XP</span>}
+        aside={<span className="font-mono text-[10px] text-gray-400 dark:text-zinc-500">Top {TOP_ROWS}</span>}
         bodyClassName="p-0 sm:p-0"
       >
-        <Table className="text-left text-xs">
+        {/* One compact line per trainee — plain rank number, small photo, user,
+         *  right-aligned value — the shape of Codeforces' "Top rated" list. */}
+        <Table className="table-fixed text-left text-xs">
           <TableHeader>
             <TableRow className="border-gray-200 bg-gray-100/70 text-[11px] text-gray-500 hover:bg-gray-100/70 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-gray-400 dark:hover:bg-zinc-800/40">
-              <TableHead className="w-8 border-gray-200 px-3 py-1.5 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-7 border-gray-200 px-2 py-1 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
                 #
               </TableHead>
-              <TableHead className="border-gray-200 px-2 py-1.5 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
-                Trainee
+              <TableHead className="border-gray-200 px-2 py-1 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+                User
               </TableHead>
-              <TableHead className="border-gray-200 px-3 py-1.5 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
-                Total XP
+              <TableHead className="w-14 border-gray-200 px-2 py-1 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+                XP
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="divide-gray-100 font-mono dark:divide-zinc-800/60">
-            {topTrainees.map((trainee, idx) => {
-              const rank = idx + 1;
-              return (
-                <TableRow
-                  key={trainee.id}
-                  className="border-b-0 hover:bg-amber-50/40 dark:hover:bg-zinc-800/50"
-                >
-                  <TableCell className="py-2 px-3 text-center">
-                    {rank <= 3 ? (
-                      <RankMedal
-                        rank={rank}
-                        className={`h-4 w-4 text-[10px] ${
-                          rank === 3 ? "bg-amber-800 text-white" : ""
-                        }`}
-                      />
-                    ) : (
-                      <span className="text-gray-400 text-[11px]">{rank}</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="py-2 px-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Avatar
-                        className={cn(
-                          "h-6 w-6 shrink-0 border border-gray-200 dark:border-zinc-700",
-                          podiumFrameClass(rank)
-                        )}
-                      >
+          <TableBody className="divide-gray-100 dark:divide-zinc-800/60">
+            {topTrainees.map((trainee, idx) => (
+              <TableRow key={trainee.id} className="border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50">
+                <TableCell className="px-2 py-1 text-center font-mono text-[11px] text-gray-400 dark:text-zinc-500">
+                  {idx + 1}
+                </TableCell>
+                <TableCell className="px-2 py-1">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Link
+                      href={`/profile/${encodeURIComponent(trainee.username)}`}
+                      title={`${trainee.name}'s profile`}
+                      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                    >
+                      <Avatar className="h-4 w-4 border border-gray-200 dark:border-zinc-700">
                         <AvatarImage
                           src={trainee.image || trainee.cfAvatar || undefined}
                           alt={`${trainee.name}'s profile photo`}
                           loading="lazy"
                           decoding="async"
                         />
-                        <AvatarFallback className="bg-gray-100 font-mono text-[9px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <AvatarFallback className="bg-gray-100 font-mono text-[7px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
                           {trainee.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
-                      <div className="min-w-0">
-                        <Link
-                          href={`/profile/${encodeURIComponent(trainee.username)}`}
-                          className="cf-nav-tab block truncate text-xs font-bold text-gray-900 hover:text-sky-600 dark:text-gray-100 dark:hover:text-sky-400"
-                        >
-                          {trainee.name}
-                        </Link>
-                        {trainee.cfHandle ? (
-                          <CfHandleLink
-                            handle={trainee.cfHandle}
-                            className="text-[10px] text-sky-600 dark:text-sky-400"
-                          />
-                        ) : (
-                          <div className="text-[10px] text-gray-400 dark:text-zinc-500 truncate">
-                            Not linked
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className="py-2 px-3 text-right">
-                    <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
-                      <Zap className="w-3 h-3 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
-                      <span>{trainee.totalXp.toLocaleString()}</span>
-                    </span>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
+                    </Link>
+                    {/* The name is what the community reads, so it keeps its full
+                     *  width; a long handle is the thing that truncates. */}
+                    <Link
+                      href={`/profile/${encodeURIComponent(trainee.username)}`}
+                      className={cn(
+                        "cf-nav-tab min-w-0 flex-none max-w-full truncate text-[11px] font-bold hover:underline",
+                        displayNameClass(trainee.username, trainee.cfRating)
+                      )}
+                    >
+                      {trainee.name}
+                    </Link>
+            
+                  </div>
+                </TableCell>
+                <TableCell className="px-2 py-1 text-right font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                  {trainee.totalXp.toLocaleString()}
+                </TableCell>
+              </TableRow>
+            ))}
           </TableBody>
         </Table>
         <div className="p-2 bg-gray-50 dark:bg-zinc-800/30 text-center border-t border-gray-200 dark:border-zinc-800">
@@ -175,20 +174,52 @@ export function CodeforcesSidebar({
             <span>Training Rooms</span>
           </span>
         }
-        aside={<span className="text-[10px]">{rooms.length} Rooms</span>}
+        aside={
+          <span className="text-[10px]">
+            {seesEveryRoom ? `${rooms.length} Rooms` : "Your room"}
+          </span>
+        }
         bodyClassName="space-y-2.5 p-3 sm:p-0 text-[11px]"
       >
-        {rooms.map((room) => (
-          <div key={room.id} className="p-2 rounded bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200/60 dark:border-sky-900/40">
-            <div className="font-bold text-sky-800 dark:text-sky-300 flex items-center justify-between">
-              <span>{room.assignedGroupName}</span>
-              <span className="font-mono text-[10px]">{room.roomNumber}</span>
-            </div>
-            <div className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">{room.days} {room.hours}</div>
-          </div>
-        ))}
+        {/* Staff see every group's room, so this scrolls instead of growing the
+         *  column; a trainee only ever has the one card here. */}
+        <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
+          {rooms.map((room) => {
+            const level = deriveSquadLevel(room.assignedGroupName);
+            return (
+              <div
+                key={room.id}
+                className="rounded-md border border-sky-200/60 bg-sky-50/50 p-2.5 dark:border-sky-900/40 dark:bg-sky-950/20"
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-extrabold text-sky-800 dark:text-sky-300">
+                    {room.name}
+                  </span>
+                  <span className="shrink-0 font-mono text-sm font-extrabold text-sky-700 dark:text-sky-400">
+                    {room.roomNumber}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] font-semibold text-gray-700 dark:text-zinc-200">
+                  {room.assignedGroupName}
+                  {level !== null ? ` — Level ${level}` : ""}
+                </p>
+                <p className="mt-1 text-[11px] text-gray-600 dark:text-zinc-300">
+                  {room.days} · {room.hours}
+                </p>
+                <p className="text-[11px] text-gray-500 dark:text-zinc-400">{room.building}</p>
+              </div>
+            );
+          })}
+        </div>
         {rooms.length === 0 && (
-          <EmptyState title="No training rooms published." className="p-2" />
+          <EmptyState
+            title={
+              seesEveryRoom
+                ? "No training rooms published."
+                : "No room is assigned to your group yet."
+            }
+            className="p-2"
+          />
         )}
       </Roundbox>
 

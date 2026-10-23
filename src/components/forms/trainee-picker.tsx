@@ -115,7 +115,7 @@ export function TraineePicker({
       <div
         role="listbox"
         aria-label="Trainees"
-        className="max-h-44 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        className="max-h-56 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
       >
         {matches.length === 0 ? (
           <p className="px-2 py-2 text-xs text-gray-400 dark:text-zinc-500">

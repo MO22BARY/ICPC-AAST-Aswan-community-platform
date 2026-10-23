@@ -15,11 +15,14 @@ datasource db {
 // ENUMS
 // ==========================================
 
-// OPERATION is appended last so the Postgres enum ordering stays unchanged.
+// OPERATION, TRAINING and SCIENTIFIC are appended last so the Postgres enum
+// ordering stays unchanged.
 enum Role {
   ADMIN
   TRAINEE
   OPERATION
+  TRAINING
+  SCIENTIFIC
 }
 
 enum Platform {
@@ -116,6 +119,14 @@ model User {
   passwordHash String
   image        String?
   coverImage   String?
+
+  // A place in the community, shown beside the username as "username · Media".
+  // The founder account assigns it from the Community roles tab — it is not a
+  // self-service field. titleColor stores a key from src/lib/community-title.ts,
+  // never a raw colour.
+  communityTitle String?
+  titleColor     String?
+
   role         Role    @default(TRAINEE)
 
   // ICPC AAST Aswan Master Plan Fields

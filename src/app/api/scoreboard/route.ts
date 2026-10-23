@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { traineeWhere } from "@/lib/roles";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { loadProblemIdsByLevel, loadTickedCfProblemIdsByUser } from "@/lib/sheet-assignment";
 import { getXpBucketsByUser } from "@/lib/services/xpService";
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
 
   const [users, rooms, bucketsByUser, problemIdsByLevel] = await Promise.all([
     prisma.user.findMany({
-      where: { role: Role.TRAINEE },
+      where: traineeWhere(),
       select: {
         id: true,
         username: true,

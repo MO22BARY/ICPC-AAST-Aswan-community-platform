@@ -1,8 +1,9 @@
 // src/lib/founder.ts
-// Codeforces shows its builder a pseudo-rank ("Headquarters") in place of the
-// rating tier and paints the handle in the plain high-contrast colour instead
-// of the rating colour. The username is hard-coded, never a database flag, so
-// no admin action or profile edit can hand the treatment to anyone else.
+// Codeforces shows its builder a neutral handle colour instead of a rating tier,
+// and the founder's place in the community is the fixed word "Headquarters".
+// Both are keyed on the username, never on a database flag or a role, so no admin
+// action, community-role edit or profile change can hand the treatment to another
+// account. displayNameClass and communityTitleFor are the only readers.
 
 export const FOUNDER_USERNAME = "3bdelbary";
 export const FOUNDER_TITLE = "Headquarters";

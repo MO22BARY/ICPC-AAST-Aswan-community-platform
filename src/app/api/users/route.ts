@@ -1,6 +1,6 @@
 // src/app/api/users/route.ts
-// Staff user management: list users, filterable by role. OPERATION staff may
-// only read the trainee roster (no emails) — that is all attendance needs.
+// Staff user management: list users, filterable by role. Every staff role but the
+// Admin reads only the trainee roster (no emails) — that is all their tools need.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
@@ -8,27 +8,32 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { canTakeAttendance } from "@/lib/roles";
+import { canManage, isStaff, traineeWhere } from "@/lib/roles";
 
-// GET /api/users?role=ADMIN -> list users (Admin: everyone, Operation: trainees only)
+// GET /api/users?role=ADMIN -> list users (Admin: everyone, other staff: trainees only)
 export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session || !canTakeAttendance(session.user.role)) {
-    return NextResponse.json({ error: "Forbidden — Admins and operations only" }, { status: 403 });
+  if (!session || !isStaff(session.user.role)) {
+    return NextResponse.json({ error: "Forbidden — staff only" }, { status: 403 });
   }
 
-  const isOperations = session.user.role === Role.OPERATION;
+  // Only the Admin reads the whole directory: every manager that assigns people
+  // needs the trainee roster, and contact details stay with the Admin.
+  const traineeRosterOnly = session.user.role !== Role.ADMIN;
   const { searchParams } = new URL(request.url);
   const requestedRole = searchParams.get("role") as Role | null;
-  const role = isOperations ? Role.TRAINEE : requestedRole;
+  const role = traineeRosterOnly ? Role.TRAINEE : requestedRole;
+  // Asking for TRAINEE means "everyone who trains here", which now includes staff
+  // the owner put in a group; asking for another role stays an exact match.
+  const where = role === Role.TRAINEE ? traineeWhere() : role ? { role } : undefined;
 
   const users = await prisma.user.findMany({
-    where: role ? { role } : undefined,
+    where,
     select: {
       id: true,
       name: true,
       // Contact details stay with admins.
-      email: isOperations ? false : true,
+      email: traineeRosterOnly ? false : true,
       role: true,
       squadId: true,
       cfHandle: true,
@@ -46,12 +51,13 @@ const bulkSquadSchema = z.object({
   squadId: z.string().cuid().nullable(),
 });
 
-// PATCH /api/users -> Admin only: move a whole batch of trainees into one squad.
-// Trainees only, so a bulk call can never reassign staff accounts.
+// PATCH /api/users -> Admin and Operation: move a whole batch of accounts into one squad.
+// Any account can be moved, because belonging to a training group is what makes a
+// staff member a trainee too; their ADMIN/OPERATION powers are untouched.
 export async function PATCH(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "groups")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const parsed = bulkSquadSchema.safeParse(await request.json().catch(() => null));
@@ -67,7 +73,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   const { count } = await prisma.user.updateMany({
-    where: { id: { in: parsed.data.ids }, role: Role.TRAINEE },
+    where: { id: { in: parsed.data.ids } },
     data: { squadId: parsed.data.squadId },
   });
 

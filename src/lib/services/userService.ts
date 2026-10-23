@@ -4,6 +4,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
+import { traineeWhere } from "@/lib/roles";
 import { loadAssignedProblemIds, loadTickedCfSolves } from "@/lib/sheet-assignment";
 import { type TraineeSolve } from "@/types";
 
@@ -21,6 +22,8 @@ export async function getAllUsers(roleFilter?: Role) {
       image: true,
       role: true,
       squadId: true,
+      communityTitle: true,
+      titleColor: true,
       cfHandle: true,
       cfRating: true,
       cfRank: true,
@@ -72,9 +75,9 @@ export async function getTraineeDashboardData(userId: string) {
     }),
     loadAssignedProblemIds(userId),
     prisma.user.findMany({
-      // Trainees only, or the dashboard rank counts staff XP and disagrees with
-      // the public standings, which already filter to TRAINEE.
-      where: { role: Role.TRAINEE },
+      // Everyone who trains here, so the dashboard rank and the public standings
+      // count the same population — including staff put in a training group.
+      where: traineeWhere(),
       select: { id: true, totalXp: true },
       orderBy: { totalXp: "desc" },
     }),
