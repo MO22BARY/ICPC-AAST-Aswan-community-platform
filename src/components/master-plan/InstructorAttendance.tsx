@@ -83,9 +83,9 @@ export function InstructorAttendance({
           setDbSquads(squadsList);
         }
 
-        const usersList = (usersRes.users || []).filter(
-          (user: any) => user.role === "TRAINEE"
-        ) as any[];
+        // /api/users?role=TRAINEE already answers with everyone who trains here,
+        // including staff the owner put in a group, so no filtering happens here.
+        const usersList = (usersRes.users || []) as any[];
         if (usersList.length > 0) {
           const formatted: DisplayTrainee[] = usersList.map((u) => ({
             id: u.id,
@@ -325,6 +325,8 @@ export function InstructorAttendance({
               <Input
                 type="date"
                 value={sessionDate}
+                max={todayUtc3Date}
+                title="Attendance is recorded for a day that has already been held."
                 onChange={(event) => {
                   if (event.target.value) router.push(`/admin/attendance?date=${event.target.value}`);
                 }}
@@ -374,8 +376,9 @@ export function InstructorAttendance({
         )}
       </div>
 
-      {/* Trainees Attendance Table */}
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden">
+      {/* Trainees Attendance Table — a fixed-height box you scroll inside, so a
+       *  200-trainee roster never pushes the save controls off the page. */}
+      <div className="max-h-[65vh] overflow-y-auto rounded-xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <Table className="text-left border-collapse">
           <TableHeader>
             <TableRow className="bg-gray-50 font-bold hover:bg-gray-50 dark:bg-zinc-800/80 dark:hover:bg-zinc-800/80">

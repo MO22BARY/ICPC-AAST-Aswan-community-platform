@@ -5,9 +5,8 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { canTakeAttendance } from "@/lib/roles";
+import { canTakeAttendance, isStaff, isTrainee } from "@/lib/roles";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
-import { AdminAttendanceStaff } from "@/components/dashboard/AdminAttendanceStaff";
 import { type AttendanceTrainee } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -54,13 +53,13 @@ export default async function AdminAttendancePage({
     }),
   ]);
 
-  const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
+  const totalTrainees = users.filter((u) => isTrainee(u)).length;
   const totalGroups = squads.length;
 
-  // Attendance is recorded for trainees only — the POST route rejects any
-  // other role, so staff accounts must not appear in this roster either.
+  // Attendance is recorded for trainees — anyone whose role says TRAINEE, plus a
+  // staff account the owner put in a training group, which makes him a trainee too.
   const dbTrainees: AttendanceTrainee[] = users
-    .filter((u) => u.role === Role.TRAINEE)
+    .filter((u) => isTrainee(u))
     .map((u) => {
       return {
         id: u.id,
@@ -72,10 +71,16 @@ export default async function AdminAttendancePage({
     });
 
   const serverNow = getServerTimeDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const today = `${serverNow.getFullYear()}-${pad(serverNow.getMonth() + 1)}-${pad(serverNow.getDate())}`;
+  // A day that has not arrived has no attendance to take — and this page creates
+  // the session row it is asked for, so a future ?date= is clamped back to today
+  // instead of minting an empty session for it. Dates are ISO, so they compare.
+  const requested = searchParams?.date;
   const requestedDate =
-    searchParams?.date && /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date)
-      ? searchParams.date
-      : `${serverNow.getFullYear()}-${String(serverNow.getMonth() + 1).padStart(2, "0")}-${String(serverNow.getDate()).padStart(2, "0")}`;
+    requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= today
+      ? requested
+      : today;
   const [year, month, day] = requestedDate.split("-").map(Number);
   const todayStart = new Date(
     Date.UTC(
@@ -147,7 +152,9 @@ export default async function AdminAttendancePage({
         </div>
 
         <div className="flex items-center gap-2">
-          {isAdmin && (
+          {/* Every staff role has a section of his own on that page now, so the way
+           *  back is not the Admin's alone. */}
+          {isStaff(session.user.role) && (
             <Button asChild size="sm" variant="outline" className="h-8 text-xs">
               <Link href="/admin" className="flex items-center gap-1.5">
                 <Settings className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
@@ -172,22 +179,6 @@ export default async function AdminAttendancePage({
         selectedDate={requestedDate}
         canEditSession={isAdmin}
       />
-
-      {isAdmin && (
-        <AdminAttendanceStaff
-          currentUserId={session.user.id}
-          staff={users
-            .filter((u) => u.role !== Role.TRAINEE)
-            .map((u) => ({ id: u.id, name: u.name, role: u.role }))}
-          trainees={dbTrainees.map((u) => ({
-            id: u.id,
-            name: u.name,
-            role: "TRAINEE",
-            cfHandle: u.cfHandle,
-            group: u.group,
-          }))}
-        />
-      )}
     </div>
   );
 }
