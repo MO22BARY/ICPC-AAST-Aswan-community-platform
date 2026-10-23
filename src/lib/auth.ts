@@ -26,6 +26,7 @@ interface RoleSnapshot {
   username: string | null;
   role: Role;
   squadId: string | null;
+  titleColor: string | null;
 }
 
 const roleSnapshots = new Map<string, RoleSnapshot>();
@@ -66,6 +67,7 @@ export const authOptions: NextAuthOptions = {
           username: user.username,
           role: user.role,
           squadId: user.squadId,
+          titleColor: user.titleColor,
         };
       },
     }),
@@ -79,11 +81,13 @@ export const authOptions: NextAuthOptions = {
           username: user.username ?? null,
           role: (user as { role: Role }).role,
           squadId: (user as { squadId: string | null }).squadId,
+          titleColor: (user as { titleColor?: string | null }).titleColor ?? null,
         };
         token.id = user.id;
         token.username = snapshot.username;
         token.role = snapshot.role;
         token.squadId = snapshot.squadId;
+        token.titleColor = snapshot.titleColor;
         roleSnapshots.set(String(user.id), snapshot);
         return token;
       }
@@ -96,7 +100,7 @@ export const authOptions: NextAuthOptions = {
         try {
           const viewer = await prisma.user.findUnique({
             where: { id },
-            select: { username: true, role: true, squadId: true },
+            select: { username: true, role: true, squadId: true, titleColor: true },
           });
           // A row that is gone leaves no powers behind: the token falls back to the
           // plain trainee, which every staff guard then rejects.
@@ -105,6 +109,7 @@ export const authOptions: NextAuthOptions = {
             username: viewer?.username ?? null,
             role: viewer?.role ?? Role.TRAINEE,
             squadId: viewer?.squadId ?? null,
+            titleColor: viewer?.titleColor ?? null,
           };
           roleSnapshots.set(id, snapshot);
         } catch {
@@ -118,6 +123,7 @@ export const authOptions: NextAuthOptions = {
         token.username = snapshot.username;
         token.role = snapshot.role;
         token.squadId = snapshot.squadId;
+        token.titleColor = snapshot.titleColor;
       }
       return token;
     },
@@ -126,6 +132,7 @@ export const authOptions: NextAuthOptions = {
       session.user.username = token.username ?? null;
       session.user.role = token.role;
       session.user.squadId = token.squadId;
+      session.user.titleColor = token.titleColor ?? null;
       return session;
     },
   },

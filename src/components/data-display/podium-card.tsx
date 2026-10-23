@@ -21,8 +21,9 @@ export interface XpPodiumCardProps {
   /** The trainee's own photo, then their Codeforces userpic, then initials. */
   image: string | null;
   cfAvatar: string;
-  /** Names wear the same Codeforces tier colour they wear on the profile. */
   cfRating: number;
+  /** Names wear the community-role colour when one is painted, else the CF tier. */
+  titleColor?: string | null;
   group: string;
   xp: number;
 }
@@ -79,6 +80,7 @@ export function XpPodiumCard({
   image,
   cfAvatar,
   cfRating,
+  titleColor,
   group,
   xp,
 }: XpPodiumCardProps) {
@@ -142,7 +144,7 @@ export function XpPodiumCard({
             className={cn(
               "cf-nav-tab block truncate hover:underline",
               rank === 1 ? "text-base font-extrabold" : "text-sm font-bold",
-              displayNameClass(username, cfRating)
+              displayNameClass(username, cfRating, titleColor)
             )}
           >
             {name}

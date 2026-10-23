@@ -8,6 +8,8 @@ import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { CommunityAnnouncement } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
+import { cn } from "@/lib/utils";
+import { displayNameClass } from "@/lib/community-title";
 import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { Trophy, Calendar } from "lucide-react";
@@ -75,6 +77,7 @@ export function CodeforcesMainStream({
               cfAvatar: u.cfAvatar || "",
               cfRating: u.cfRating || 0,
               cfRank: u.cfRank || "Unrated",
+              titleColor: u.titleColor ?? null,
               isVerified: Boolean(u.isVerified),
               attendanceXp: u.attendanceXp || 0,
               sheetsXp: u.sheetsXp || 0,
@@ -147,9 +150,29 @@ export function CodeforcesMainStream({
                 <div className="px-4 py-2 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-zinc-800/60 flex items-center justify-between">
                   <div>
                     <span>By</span>{" "}
-                    <span className="font-bold text-sky-600 dark:text-sky-400 font-mono">
-                      {ann.author}
-                    </span>{" "}
+                    {/* The name wears the colour the founder painted his community
+                     *  role with, exactly like the profile and the standings, and
+                     *  opens that profile — but only when an account matches. */}
+                    {ann.authorProfile ? (
+                      <Link
+                        href={`/profile/${encodeURIComponent(ann.authorProfile.username)}`}
+                        title={`${ann.author}'s profile`}
+                        className={cn(
+                          "cf-nav-tab font-mono font-bold hover:underline",
+                          displayNameClass(
+                            ann.authorProfile.username,
+                            ann.authorProfile.cfRating,
+                            ann.authorProfile.titleColor
+                          )
+                        )}
+                      >
+                        {ann.author}
+                      </Link>
+                    ) : (
+                      <span className="font-bold text-sky-600 dark:text-sky-400 font-mono">
+                        {ann.author}
+                      </span>
+                    )}{" "}
                     <span>· {ann.date} {ann.location ? `· ${ann.location}` : ""}</span>
                   </div>
                 </div>

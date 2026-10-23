@@ -55,13 +55,19 @@ export function traineeTitleLabel(groupName: string, levelLabel: string | null):
 }
 
 /**
- * The colour a NAME carries: the founder's neutral one, otherwise the Codeforces
- * tier of his rating. Unrated stays the muted tier colour, exactly as the profile
- * has always shown it.
+ * The colour a NAME carries, on every surface that shows one: the founder's
+ * neutral one, otherwise the colour the founder painted his community role with,
+ * otherwise the Codeforces tier of his rating. Unrated stays the muted tier
+ * colour, exactly as the profile has always shown it.
+ *
+ * `titleColor` is optional because not every list ships it — a caller that omits
+ * it gets the tier colour, never a wrong one.
  */
 export function displayNameClass(
   username: string,
-  cfRating: number | null | undefined
+  cfRating: number | null | undefined,
+  titleColor?: string | null
 ): string {
-  return isFounder(username) ? FOUNDER_TEXT_CLASS : getRankTier(cfRating).textClass;
+  if (isFounder(username)) return FOUNDER_TEXT_CLASS;
+  return titleColorClass(titleColor) ?? getRankTier(cfRating).textClass;
 }

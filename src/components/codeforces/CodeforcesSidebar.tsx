@@ -37,6 +37,8 @@ interface TopTrainee {
   cfHandle: string;
   /** Drives the name colour, exactly like the profile and the standings. */
   cfRating: number;
+  /** The community-role colour key, when the account holds one. */
+  titleColor: string | null;
   totalXp: number;
 }
 
@@ -138,7 +140,7 @@ export function CodeforcesSidebar({
                       href={`/profile/${encodeURIComponent(trainee.username)}`}
                       className={cn(
                         "cf-nav-tab min-w-0 flex-none max-w-full truncate text-sm font-bold hover:underline",
-                        displayNameClass(trainee.username, trainee.cfRating)
+                        displayNameClass(trainee.username, trainee.cfRating, trainee.titleColor)
                       )}
                     >
                       {trainee.name}

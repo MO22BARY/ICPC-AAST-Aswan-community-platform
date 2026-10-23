@@ -9,14 +9,12 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
-  Eye,
   Globe,
   ImagePlus,
   Pencil,
   RefreshCw,
   Settings2,
   Star,
-  Trophy,
   X,
   Zap,
 } from "lucide-react";
@@ -150,7 +148,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
   // The community role sits beside the username, in the colour the owner picked
   // for it; without one the name stands alone and keeps his tier colour.
-  const nameClass = displayNameClass(username, cfRating);
+  const nameClass = displayNameClass(username, cfRating, titleColor);
   const title = communityTitleFor(username, communityTitle);
   const titleClass = titleColorClass(titleColor) ?? nameClass;
   const podiumFrame = podiumFrameClass(communityRank);
@@ -375,22 +373,6 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </div>
 
         <div className="shrink-0 space-y-2 pt-1 sm:w-44">
-          <Link
-            href="/?tab=scoreboard"
-            className="cf-nav-tab flex items-center gap-2 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-700 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-gray-200"
-          >
-            <Trophy className="h-3.5 w-3.5 text-amber-500" aria-hidden />
-            {communityRank ? `Scoreboard rank #${communityRank}` : "Scoreboard"}
-          </Link>
-          {canEdit ? (
-            <Link
-              href={`/profile/${encodeURIComponent(username)}`}
-              className="cf-nav-tab flex items-center gap-2 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-[11px] font-bold text-gray-700 hover:border-sky-400 dark:border-zinc-800 dark:bg-zinc-800/50 dark:text-gray-200"
-            >
-              <Eye className="h-3.5 w-3.5 text-sky-500" aria-hidden />
-              View public profile
-            </Link>
-          ) : null}
           {busy ? (
             <p className="text-[11px] text-gray-500 dark:text-gray-400">Saving…</p>
           ) : null}

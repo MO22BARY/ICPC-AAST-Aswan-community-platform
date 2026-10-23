@@ -35,6 +35,9 @@ export async function GET(request: NextRequest) {
         cfRating: true,
         totalXp: true,
         isVerified: true,
+        // A trainee whose account holds a community role wears its colour as his
+        // name colour, so the board has to ship the key — never the raw colour.
+        titleColor: true,
         squad: { select: { id: true, name: true } },
         _count: {
           select: {

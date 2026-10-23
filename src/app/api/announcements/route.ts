@@ -35,7 +35,33 @@ export async function GET() {
   const announcements = await prisma.announcement.findMany({
     orderBy: [{ isPinned: "desc" }, { createdAt: "desc" }],
   });
-  return NextResponse.json({ announcements });
+
+  // An author is free text typed by whoever posted the notice, not a stored link,
+  // so the account behind it is matched here — by username first, then by the
+  // display name the POST falls back to. The client only ever gets what it needs
+  // to colour and link the name.
+  const authorNames = [...new Set(announcements.map((a) => a.author.trim()).filter(Boolean))];
+  const accounts = authorNames.length
+    ? await prisma.user.findMany({
+        where: {
+          OR: authorNames.flatMap((name) => [
+            { username: { equals: name, mode: "insensitive" as const } },
+            { name: { equals: name, mode: "insensitive" as const } },
+          ]),
+        },
+        select: { username: true, name: true, communityTitle: true, titleColor: true, cfRating: true },
+      })
+    : [];
+  const byUsername = new Map(accounts.map((u) => [u.username.toLowerCase(), u]));
+  const byName = new Map(accounts.map((u) => [u.name.toLowerCase(), u]));
+
+  return NextResponse.json({
+    announcements: announcements.map((announcement) => {
+      const key = announcement.author.trim().toLowerCase();
+      const account = byUsername.get(key) ?? byName.get(key) ?? null;
+      return { ...announcement, authorProfile: account };
+    }),
+  });
 }
 
 export async function POST(request: NextRequest) {

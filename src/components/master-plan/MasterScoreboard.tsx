@@ -152,6 +152,7 @@ export function MasterScoreboard({
             image={topThree[1].image}
             cfAvatar={topThree[1].cfAvatar}
             cfRating={topThree[1].cfRating}
+            titleColor={topThree[1].titleColor ?? null}
             group={topThree[1].group}
             xp={topThree[1].totalXp}
           />
@@ -163,6 +164,7 @@ export function MasterScoreboard({
             image={topThree[0].image}
             cfAvatar={topThree[0].cfAvatar}
             cfRating={topThree[0].cfRating}
+            titleColor={topThree[0].titleColor ?? null}
             group={topThree[0].group}
             xp={topThree[0].totalXp}
           />
@@ -174,6 +176,7 @@ export function MasterScoreboard({
             image={topThree[2].image}
             cfAvatar={topThree[2].cfAvatar}
             cfRating={topThree[2].cfRating}
+            titleColor={topThree[2].titleColor ?? null}
             group={topThree[2].group}
             xp={topThree[2].totalXp}
           />
@@ -315,7 +318,7 @@ export function MasterScoreboard({
                           title="Open profile"
                           className={cn(
                             "cf-nav-tab block truncate text-xs font-bold hover:underline",
-                            displayNameClass(trainee.username, trainee.cfRating)
+                            displayNameClass(trainee.username, trainee.cfRating, trainee.titleColor)
                           )}
                         >
                           {trainee.name}

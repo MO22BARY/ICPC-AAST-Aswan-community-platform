@@ -10,6 +10,8 @@ import { Sun, Moon, Menu, MoreVertical } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
 import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
+import { titleColorClass } from "@/lib/community-title";
+import { cn } from "@/lib/utils";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { type NavTab } from "@/types";
 
@@ -229,7 +231,14 @@ export function CodeforcesNavbar({
                       ? `/profile/${encodeURIComponent(session.user.username)}`
                       : roleHome(role)
                   }
-                  className="font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
+                  className={cn(
+                    "cf-nav-tab flex items-center gap-1 font-bold hover:underline",
+                    // The colour the founder painted his community role with names him
+                    // here too; without one the navbar keeps its own CF link blue.
+                    // `cf-nav-tab` is what stops the classic theme's global anchor rule
+                    // from repainting the colour back to link blue.
+                    titleColorClass(session.user.titleColor) ?? "text-sky-700 dark:text-sky-400"
+                  )}
                 >
                   <span>{session.user.username ?? session.user.name ?? "My profile"}</span>
                 </Link>

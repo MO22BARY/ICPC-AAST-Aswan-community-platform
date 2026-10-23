@@ -28,6 +28,8 @@ export interface TraineeMasterRecord {
   cfAvatar: string;
   cfRating: number;
   cfRank: string;
+  /** The community-role colour key, when the account holds one. */
+  titleColor?: string | null;
   isVerified: boolean;
   verificationCode?: string;
   

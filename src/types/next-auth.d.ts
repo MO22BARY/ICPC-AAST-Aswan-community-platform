@@ -13,6 +13,8 @@ declare module "next-auth" {
       squadId: string | null;
       /** What the navbar names the signed-in account with, and the slug his profile lives under. */
       username: string | null;
+      /** The community-role colour key, so the navbar can name him in that colour. */
+      titleColor: string | null;
     } & DefaultSession["user"];
   }
 
@@ -20,6 +22,7 @@ declare module "next-auth" {
     role: Role;
     squadId: string | null;
     username?: string;
+    titleColor?: string | null;
   }
 }
 
@@ -29,5 +32,6 @@ declare module "next-auth/jwt" {
     role: Role;
     squadId: string | null;
     username?: string | null;
+    titleColor?: string | null;
   }
 }

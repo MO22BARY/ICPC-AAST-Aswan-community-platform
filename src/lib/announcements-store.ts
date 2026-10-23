@@ -2,11 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+/** The account behind an announcement's author text, when one matches. */
+export interface AnnouncementAuthor {
+  username: string;
+  communityTitle: string | null;
+  titleColor: string | null;
+  cfRating: number | null;
+}
+
 export interface CommunityAnnouncement {
   id: string;
   title: string;
   category: "ANNOUNCEMENT" | "XP LEADERBOARD" | "CONTEST" | "LAB SCHEDULE" | "WORKSHOP";
   author: string;
+  authorProfile?: AnnouncementAuthor | null;
   date: string;
   location?: string;
   content: string;
