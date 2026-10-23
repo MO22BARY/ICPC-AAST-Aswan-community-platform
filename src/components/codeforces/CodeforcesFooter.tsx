@@ -5,6 +5,7 @@ import React from "react";
 import Link from "next/link";
 import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
 import { AswanEmblem } from "@/components/common/AswanEmblem";
+import { DiscordMark } from "@/components/common/DiscordMark";
 
 // Where the community itself lives, each one drawn with its own mark. The YouTube
 // share suffix is dropped — it carries nothing but tracking.
@@ -12,6 +13,7 @@ const CHANNEL_LINKS = [
   { label: "YouTube", href: "https://www.youtube.com/@icpcaastaswancommunity2027", icon: Youtube },
   { label: "Codeforces", href: "https://codeforces.com", icon: Code2 },
   { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61594029809277", icon: Facebook },
+  { label: "Discord", href: "https://discord.gg/bEAWbxTsQh", icon: DiscordMark },
 ];
 
 const PROFILE_LINKS = [
