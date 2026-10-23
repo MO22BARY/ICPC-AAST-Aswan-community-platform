@@ -3,7 +3,6 @@
 
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
-import type { Attendance, XpTransaction } from "@prisma/client";
 
 export const XP_CONFIG = {
   ATTENDANCE_SESSION: 30,
@@ -150,8 +149,6 @@ type AttendanceRecordInput = {
 
 export interface AttendanceRecordResult {
   userId: string;
-  attendance: Attendance;
-  transactions: XpTransaction[];
   delta: number;
 }
 
@@ -168,11 +165,27 @@ export interface AttendanceBatchOutcome {
  */
 const ATTENDANCE_CHUNK_SIZE = 25;
 const ATTENDANCE_MAX_ATTEMPTS = 3;
+/**
+ * Prisma kills an interactive transaction at its 5s default and every later
+ * query then throws "Transaction not found" — which is NOT a write conflict,
+ * so the retry below never runs and the chunk is lost. A chunk is now a handful
+ * of batched statements (measured 1.5s for 25 records on Neon), so this ceiling
+ * only has to absorb one slow round trip.
+ */
+const ATTENDANCE_CHUNK_TIMEOUT_MS = 15_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Postgres 40001 (serialization failure) and 40P01 (deadlock) both surface as P2034. */
-function isWriteConflict(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+/**
+ * Postgres 40001 (serialization failure) and 40P01 (deadlock) both surface as
+ * P2034. A unique violation (P2002) means a concurrent save inserted one of
+ * this chunk's attendance rows first — re-deriving the chunk from the stored
+ * rows is exactly as safe as retrying a serialization failure, so both retry.
+ */
+function isRetryableChunkFailure(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2034" || error.code === "P2002")
+  );
 }
 
 async function saveAttendanceChunk(
@@ -187,47 +200,110 @@ async function saveAttendanceChunk(
     try {
       return await prisma.$transaction(
         async (tx) => {
-          const results: AttendanceRecordResult[] = [];
-          for (const record of records) {
-            const previous = await tx.attendance.findUnique({
-              where: { sessionId_userId: { sessionId, userId: record.userId } },
-            });
-
-            const delta =
-              (record.present ? baseAmount : 0) - (previous?.present ? baseAmount : 0);
-
-            const attendance = await tx.attendance.upsert({
-              where: { sessionId_userId: { sessionId, userId: record.userId } },
-              create: { sessionId, userId: record.userId, present: record.present },
-              update: { present: record.present },
-            });
-
-            const transactions = [];
-            if (delta !== 0) {
-              const transaction = await tx.xpTransaction.create({
-                data: {
-                  userId: record.userId,
-                  amount: delta,
-                  type:
-                    delta > 0
-                      ? isBootcamp
-                        ? "ATTENDANCE_BOOTCAMP"
-                        : "ATTENDANCE_SESSION"
-                      : "MANUAL_ADJUSTMENT",
-                  reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${delta > 0 ? "+" : ""}${delta} XP)`,
-                },
-              });
-              await applyXpDelta(tx, record.userId, delta);
-              transactions.push(transaction);
+          // One read for the whole chunk, then every write as a batched
+          // statement: 25 records used to cost ~100 sequential round trips.
+          const userIds: string[] = [];
+          const lastRecordByUser = new Map<string, AttendanceRecordInput>();
+          const firstIndexByUser = new Map<string, number>();
+          records.forEach((record, index) => {
+            if (!lastRecordByUser.has(record.userId)) {
+              userIds.push(record.userId);
+              firstIndexByUser.set(record.userId, index);
             }
-            results.push({ userId: record.userId, attendance, transactions, delta });
+            lastRecordByUser.set(record.userId, record);
+          });
+          const prior = await tx.attendance.findMany({
+            where: { sessionId, userId: { in: userIds } },
+            select: { userId: true, present: true },
+          });
+          const priorPresent = new Map(prior.map((row) => [row.userId, row.present]));
+
+          const toCreate: Prisma.AttendanceCreateManyInput[] = [];
+          const toMark: string[] = [];
+          const toUnmark: string[] = [];
+          const awards: Prisma.XpTransactionCreateManyInput[] = [];
+          const usersByDelta = new Map<number, string[]>();
+          const deltaByUser = new Map<string, number>();
+
+          for (const userId of userIds) {
+            // The last record for a trainee wins, and the delta is still derived
+            // from the stored row, so a repeat save pays nothing twice.
+            const present = lastRecordByUser.get(userId)!.present;
+            const hadRow = priorPresent.has(userId);
+            const wasPresent = priorPresent.get(userId) === true;
+            const delta = (present ? baseAmount : 0) - (wasPresent ? baseAmount : 0);
+            deltaByUser.set(userId, delta);
+
+            if (!hadRow) toCreate.push({ sessionId, userId, present });
+            else if (present !== wasPresent) (present ? toMark : toUnmark).push(userId);
+
+            if (delta !== 0) {
+              awards.push({
+                userId,
+                amount: delta,
+                type:
+                  delta > 0
+                    ? isBootcamp
+                      ? "ATTENDANCE_BOOTCAMP"
+                      : "ATTENDANCE_SESSION"
+                    : "MANUAL_ADJUSTMENT",
+                reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${
+                  delta > 0 ? "+" : ""
+                }${delta} XP)`,
+              });
+              usersByDelta.set(delta, [...(usersByDelta.get(delta) ?? []), userId]);
+            }
           }
-          return results;
+
+          // No skipDuplicates: losing a race to a concurrent insert must raise
+          // P2002 so this chunk re-derives its deltas instead of awarding twice.
+          if (toCreate.length) await tx.attendance.createMany({ data: toCreate });
+          if (toMark.length)
+            await tx.attendance.updateMany({
+              where: { sessionId, userId: { in: toMark } },
+              data: { present: true },
+            });
+          if (toUnmark.length)
+            await tx.attendance.updateMany({
+              where: { sessionId, userId: { in: toUnmark } },
+              data: { present: false },
+            });
+
+          if (awards.length) {
+            await tx.xpTransaction.createMany({ data: awards });
+            // One increment per distinct delta covers the whole chunk — the
+            // SQL-level `increment` never reads the row first, so concurrent
+            // awards for the same trainee cannot clobber each other.
+            for (const [delta, affected] of usersByDelta) {
+              await tx.user.updateMany({
+                where: { id: { in: affected } },
+                data: { totalXp: { increment: delta } },
+              });
+            }
+            const takenBack = [...usersByDelta.entries()]
+              .filter(([delta]) => delta < 0)
+              .flatMap(([, affected]) => affected);
+            if (takenBack.length)
+              await tx.user.updateMany({
+                where: { id: { in: takenBack }, totalXp: { lt: 0 } },
+                data: { totalXp: 0 },
+              });
+          }
+
+          return records.map((record, index) => ({
+            userId: record.userId,
+            // Only the first entry for a trainee carries the delta, so callers
+            // that sum these (the room commit) never double-count one save.
+            delta:
+              firstIndexByUser.get(record.userId) === index
+                ? deltaByUser.get(record.userId) ?? 0
+                : 0,
+          }));
         },
-        { isolationLevel: "Serializable" }
+        { isolationLevel: "Serializable", timeout: ATTENDANCE_CHUNK_TIMEOUT_MS }
       );
     } catch (error) {
-      if (!isWriteConflict(error)) throw error;
+      if (!isRetryableChunkFailure(error)) throw error;
       lastError = error;
       // Re-running a chunk that may in fact have committed is safe: every
       // record is re-derived from the persisted attendance row, so a

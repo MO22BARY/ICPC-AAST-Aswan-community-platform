@@ -272,37 +272,56 @@ async function runLogicSuites() {
         { code: "P2034", clientVersion: "5.22.0" }
       );
 
-    let mode: "ok" | "retry-then-ok" | "first-chunk-fails" | "always-conflict" = "ok";
+    let mode:
+      | "ok"
+      | "retry-then-ok"
+      | "first-chunk-fails"
+      | "always-conflict"
+      | "insert-race-then-ok" = "ok";
     let attemptsForCurrentChunk = 0;
     let totalAttempts = 0;
-    let upsertsInCurrentTransaction = 0;
+    let rowsWrittenInCurrentTransaction = 0;
+    let statementsInCurrentTransaction = 0;
     const chunkSizes: number[] = [];
+    const statementCounts: number[] = [];
 
+    const uniqueViolation = () =>
+      new Prisma.PrismaClientKnownRequestError(
+        "Unique constraint failed on the fields: (`sessionId`,`userId`)",
+        { code: "P2002", clientVersion: "5.22.0" }
+      );
+
+    const hit = () => {
+      statementsInCurrentTransaction += 1;
+    };
     const fakeTx = {
       attendance: {
-        findUnique: async () => null,
-        upsert: async ({ where }: any) => {
-          upsertsInCurrentTransaction += 1;
-          return {
-            id: `att_${where.userId}`,
-            sessionId: where.sessionId,
-            userId: where.userId,
-            present: true,
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
+        findMany: async () => {
+          hit();
+          return [];
+        },
+        createMany: async ({ data }: any) => {
+          hit();
+          if (mode === "insert-race-then-ok" && attemptsForCurrentChunk === 1) throw uniqueViolation();
+          rowsWrittenInCurrentTransaction += data.length;
+          return { count: data.length };
+        },
+        updateMany: async () => {
+          hit();
+          return { count: 0 };
         },
       },
       xpTransaction: {
-        create: async ({ data }: any) => ({ id: `tx_${data.userId}`, createdAt: new Date(), ...data }),
+        createMany: async ({ data }: any) => {
+          hit();
+          return { count: data.length };
+        },
       },
       user: {
-        update: async ({ where }: any) => ({
-          id: where.id,
-          totalXp: 30,
-          name: "Trainee",
-          cfHandle: null,
-        }),
+        updateMany: async () => {
+          hit();
+          return { count: 0 };
+        },
       },
     };
 
@@ -310,6 +329,7 @@ async function runLogicSuites() {
       attemptsForCurrentChunk = 0;
       totalAttempts = 0;
       chunkSizes.length = 0;
+      statementCounts.length = 0;
     };
 
     try {
@@ -319,9 +339,11 @@ async function runLogicSuites() {
         if (mode === "always-conflict") throw conflict();
         if (mode === "first-chunk-fails" && totalAttempts <= 3) throw conflict();
         if (mode === "retry-then-ok" && attemptsForCurrentChunk < 3) throw conflict();
-        upsertsInCurrentTransaction = 0;
+        rowsWrittenInCurrentTransaction = 0;
+        statementsInCurrentTransaction = 0;
         const rows = await fn(fakeTx);
-        chunkSizes.push(upsertsInCurrentTransaction);
+        chunkSizes.push(rowsWrittenInCurrentTransaction);
+        statementCounts.push(statementsInCurrentTransaction);
         return rows;
       }) as unknown as typeof prisma.$transaction;
 
@@ -347,6 +369,22 @@ async function runLogicSuites() {
         chunkSizes.join(",") === "25,25,10",
         "Attendance Chunks",
         "Writes in chunks of 25 instead of one class-wide transaction"
+      );
+      assert(
+        statementCounts.join(",") === "4,4,4",
+        "Attendance Chunks",
+        "A full chunk is 4 batched statements, not ~100 round trips — Prisma kills a transaction at its 5s default"
+      );
+
+      mode = "insert-race-then-ok";
+      startChunk();
+      const raced = await save(1);
+      assert(
+        raced.saved.length === 1 &&
+          raced.failed.length === 0 &&
+          attemptsForCurrentChunk === 2,
+        "Attendance Chunks",
+        "Losing an insert to a concurrent save re-runs the chunk instead of losing it"
       );
 
       mode = "retry-then-ok";
@@ -754,16 +792,28 @@ async function runDatabaseSuites() {
       },
     });
 
+    // The ledger is the truth, so each step below reads the rows back from the
+    // database instead of trusting whatever the writer echoed.
+    const ledger = () =>
+      prisma.xpTransaction.findMany({
+        where: { userId: attUser.id, reason: { contains: `[${session.id}]` } },
+        select: { amount: true, type: true },
+        orderBy: { createdAt: "asc" },
+      });
+
     try {
       const { saved: awarded, failed: awardFailures } = await processSessionAttendanceBatch({
         sessionId: session.id,
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: true }],
       });
+      const afterAward = await ledger();
       assert(
         awardFailures.length === 0 &&
           awarded[0].delta === 30 &&
-          awarded[0].transactions.length === 1,
+          afterAward.length === 1 &&
+          afterAward[0].amount === 30 &&
+          afterAward[0].type === "ATTENDANCE_SESSION",
         "Attendance XP",
         "Present trainee earns one +30 attendance award"
       );
@@ -774,7 +824,7 @@ async function runDatabaseSuites() {
         records: [{ userId: attUser.id, present: true }],
       });
       assert(
-        resaved[0].delta === 0 && resaved[0].transactions.length === 0,
+        resaved[0].delta === 0 && (await ledger()).length === 1,
         "Attendance XP",
         "Saving the same attendance again awards nothing"
       );
@@ -784,8 +834,12 @@ async function runDatabaseSuites() {
         sessionTitle: session.title,
         records: [{ userId: attUser.id, present: false }],
       });
+      const afterReverse = await ledger();
       assert(
-        reversed[0].delta === -30 && reversed[0].transactions[0]?.type === "MANUAL_ADJUSTMENT",
+        reversed[0].delta === -30 &&
+          afterReverse.length === 2 &&
+          afterReverse[1].amount === -30 &&
+          afterReverse[1].type === "MANUAL_ADJUSTMENT",
         "Attendance XP",
         "Un-marking attendance takes the +30 back"
       );
@@ -801,8 +855,12 @@ async function runDatabaseSuites() {
         records: [{ userId: attUser.id, present: true }],
         isBootcamp: true,
       });
+      const afterBootcampAward = await ledger();
       assert(
-        bootcampAward[0].delta === 50 && bootcampAward[0].transactions[0]?.type === "ATTENDANCE_BOOTCAMP",
+        bootcampAward[0].delta === 50 &&
+          afterBootcampAward.length === 3 &&
+          afterBootcampAward[2].amount === 50 &&
+          afterBootcampAward[2].type === "ATTENDANCE_BOOTCAMP",
         "Attendance XP",
         "A bootcamp session pays the +50 tier"
       );
