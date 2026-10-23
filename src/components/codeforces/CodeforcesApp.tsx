@@ -80,7 +80,7 @@ export function CodeforcesApp() {
   };
 
   return (
-    <CfPage activeTab={activeTab} onTabChange={handleTabChange}>
+    <CfPage activeTab={activeTab} onTabChange={handleTabChange} hasSidebar>
       <CfTwoColumn
         main={
           <CodeforcesMainStream activeTab={activeTab} onTabChange={handleTabChange} />

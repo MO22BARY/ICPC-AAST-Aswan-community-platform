@@ -6,10 +6,11 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
-import { Sun, Moon, Globe, LogIn, UserPlus, LogOut } from "lucide-react";
+import { Sun, Moon, Menu, MoreVertical } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
-import { canTakeAttendance } from "@/lib/roles";
+import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
+import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
@@ -24,6 +25,7 @@ export function CodeforcesNavbar({
   const { data: session } = useSession();
   const { theme, toggleTheme } = useCFTheme();
   const serverTime = useServerClock();
+  const { open: openPanel, hasSidebar, toggle: togglePanel, close: closePanels } = useMobilePanels();
 
   const getTabHref = (id: NavTab): string => {
     switch (id) {
@@ -48,20 +50,28 @@ export function CodeforcesNavbar({
 
   // When not logged in, users can ONLY see HOME and SCOREBOARD
   const role = session?.user?.role;
-  const isStaff = canTakeAttendance(role);
+  const staffAccount = isStaff(role);
   const navTabs: { id: NavTab; label: string; href?: string }[] = !session?.user
     ? [
         { id: "HOME", label: "HOME" },
         { id: "SCOREBOARD", label: "SCOREBOARD" },
       ]
-    : isStaff
+    : staffAccount
       ? [
           { id: "HOME", label: "HOME" },
           { id: "SCOREBOARD", label: "SCOREBOARD" },
-          ...(role === "ADMIN"
-            ? [{ id: "COMMUNITY_SETTINGS" as NavTab, label: "COMMUNITY SETTINGS", href: "/admin" }]
+          // Staff has a dashboard too — it just shows his profile and his tools.
+          { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
+          // Community settings opens on the viewer's own section: an Operation,
+          // Training or Scientific account never sees a tab it cannot run.
+          {
+            id: "COMMUNITY_SETTINGS",
+            label: "COMMUNITY SETTINGS",
+            href: settingsHome(role),
+          },
+          ...(canManage(role, "attendance")
+            ? [{ id: "ATTENDANCE" as NavTab, label: "ATTENDANCE", href: "/admin/attendance" }]
             : []),
-          { id: "ATTENDANCE", label: "ATTENDANCE", href: "/admin/attendance" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]
       : [
@@ -72,12 +82,127 @@ export function CodeforcesNavbar({
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
 
+  const handleInPage = (tabId: NavTab) => {
+    onTabChange?.(tabId);
+    closePanels();
+  };
+
+  // One tab, two shapes: the underline strip on a desktop row and a full-width
+  // row inside the phone's three-dashes panel.
+  const renderTab = (tab: { id: NavTab; label: string; href?: string }, stacked: boolean) => {
+    const isActive = activeTab === tab.id;
+    const canHandleInPage = Boolean(
+      onTabChange &&
+        (tab.id === "HOME" ||
+          tab.id === "SCOREBOARD" ||
+          tab.id === "ATTENDANCE" ||
+          tab.id === "DAILY_PUZZLE")
+    );
+    const activeClasses = stacked
+      ? "border-sky-600 bg-white text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400"
+      : "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400";
+    const idleClasses = stacked
+      ? "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
+      : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
+
+    if (canHandleInPage) {
+      return (
+        <Button
+          key={tab.id}
+          variant="ghost"
+          onClick={() => handleInPage(tab.id)}
+          className={`h-auto cursor-pointer whitespace-nowrap rounded-none px-3 py-2 text-xs font-bold tracking-tight text-gray-700 sm:px-4 sm:text-[13px] dark:text-gray-300 ${
+            isActive ? activeClasses : idleClasses
+          } ${stacked ? "w-full justify-start border-l-2 py-2.5" : "border-b-2"}`}
+        >
+          {tab.label}
+        </Button>
+      );
+    }
+
+    return (
+      <Link
+        key={tab.id}
+        href={tab.href || getTabHref(tab.id)}
+        onClick={closePanels}
+        className={`cf-nav-tab whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
+          stacked ? "block border-l-2 py-2.5" : "border-b-2"
+        } ${isActive ? activeClasses : idleClasses}`}
+      >
+        {tab.label}
+      </Link>
+    );
+  };
+
+  const themeToggle = (boxClass: string) => (
+    <Button
+      onClick={toggleTheme}
+      variant="ghost"
+      size="icon"
+      title="Toggle between Classic Light & Dark Edition"
+      aria-label="Toggle theme"
+      className={`h-auto w-auto cursor-pointer rounded p-1.5 text-gray-700 dark:text-gray-200 ${boxClass}`}
+    >
+      {theme === "classic" ? (
+        <Moon className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+      ) : (
+        <Sun className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+      )}
+    </Button>
+  );
+
+  const handleClass =
+    "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
+
+  const boxedThemeToggle =
+    "border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
+
   return (
     <header className="w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
+      {/* Phone strip: the two handles Codeforces parks at the very top of the
+       *  page — the dashes open the tabs, the dots open the feed's sidebar. */}
+      <div className="mx-auto flex max-w-[1240px] items-center justify-between border-b border-gray-300 bg-gray-100 px-1.5 py-1 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:hidden">
+        <Button
+          onClick={() => togglePanel("tabs")}
+          variant="ghost"
+          size="icon"
+          aria-label="Open navigation"
+          aria-expanded={openPanel === "tabs"}
+          className={handleClass}
+        >
+          <Menu className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+        </Button>
+
+        <div className="flex items-center gap-1">
+          {themeToggle(boxedThemeToggle)}
+          {hasSidebar && (
+            <Button
+              onClick={() => togglePanel("sidebar")}
+              variant="ghost"
+              size="icon"
+              aria-label="Open community sidebar"
+              aria-expanded={openPanel === "sidebar"}
+              className={handleClass}
+            >
+              <MoreVertical className="h-5 w-5 text-sky-600 dark:text-sky-400" />
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {openPanel === "tabs" && (
+        <nav
+          aria-label="Site navigation"
+          className="space-y-0.5 border-b border-gray-300 bg-gray-100 px-2 py-1.5 dark:border-zinc-800 dark:bg-zinc-800 lg:hidden"
+        >
+          {navTabs.map((tab) => renderTab(tab, true))}
+        </nav>
+      )}
+
       {/* Upper Utility Bar */}
       <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Codeforces 3-Bar Brand Logo */}
-        <div className="flex items-center gap-4">
+        {/* Left: the Codeforces 3-Bar logo */}
+        <div className="flex items-center gap-3 sm:gap-4">
           <CodeforcesBarsLogo />
         </div>
 
@@ -89,31 +214,24 @@ export function CodeforcesNavbar({
             <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "—"}</span>
           </div>
 
-          {/* Theme switcher */}
-          <Button
-            onClick={toggleTheme}
-            variant="ghost"
-            size="icon"
-            title="Toggle between Classic Light & Dark Edition"
-            aria-label="Toggle theme"
-            className="h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
-          >
-            {theme === "classic" ? (
-              <Moon className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            ) : (
-              <Sun className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-            )}
-          </Button>
+          {/* Theme switcher — on a phone it lives in the top strip instead. */}
+          {themeToggle(`${boxedThemeToggle} hidden lg:inline-flex`)}
 
           {/* Auth links: Enter | Register */}
           <div className="flex items-center gap-2 border-l border-gray-300 dark:border-zinc-700 pl-3">
             {session?.user ? (
               <div className="flex items-center gap-2.5">
+                {/* The account names itself with its username and opens his own
+                 *  profile — the dashboard has its own tab for every role now. */}
                 <Link
-                  href={role === "ADMIN" ? "/admin" : isStaff ? "/admin/attendance" : "/trainee"}
+                  href={
+                    session.user.username
+                      ? `/profile/${encodeURIComponent(session.user.username)}`
+                      : roleHome(role)
+                  }
                   className="font-bold text-sky-700 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
-                  <span>{session.user.name ?? "My Dashboard"}</span>
+                  <span>{session.user.username ?? session.user.name ?? "My profile"}</span>
                 </Link>
                 <span className="text-gray-400">|</span>
                 <Button
@@ -146,51 +264,12 @@ export function CodeforcesNavbar({
         </div>
       </div>
 
-      {/* Iconic Codeforces Tab Navigation Menu */}
-      <div className="bg-gray-100 dark:bg-zinc-800 border-t border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
-        <div className="max-w-[1240px] mx-auto px-4">
-          <nav className="flex items-center overflow-x-auto no-scrollbar py-0.5">
-            {navTabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              const canHandleInPage = Boolean(
-                onTabChange &&
-                  (tab.id === "HOME" ||
-                    tab.id === "SCOREBOARD" ||
-                    tab.id === "ATTENDANCE" ||
-                    tab.id === "DAILY_PUZZLE")
-              );
-
-              if (canHandleInPage) {
-                return (
-                  <Button
-                    key={tab.id}
-                    variant="ghost"
-                    onClick={() => onTabChange?.(tab.id)}
-                    className={`h-auto cursor-pointer whitespace-nowrap rounded-none border-b-2 px-3 py-2 text-xs font-bold tracking-tight text-gray-700 sm:px-4 sm:text-[13px] dark:text-gray-300 ${
-                      isActive
-                        ? "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400"
-                        : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
-                    }`}
-                  >
-                    {tab.label}
-                  </Button>
-                );
-              }
-
-              return (
-                <Link
-                  key={tab.id}
-                  href={tab.href || getTabHref(tab.id)}
-                  className={`cf-nav-tab px-3 sm:px-4 py-2 text-xs sm:text-[13px] font-bold tracking-tight whitespace-nowrap border-b-2 cursor-pointer ${
-                    isActive
-                      ? "border-sky-600 text-sky-700 dark:text-sky-400 dark:border-sky-400 bg-white dark:bg-zinc-900"
-                      : "border-transparent text-gray-700 dark:text-gray-300 hover:text-sky-600 dark:hover:text-sky-300 hover:bg-gray-200/60 dark:hover:bg-zinc-800/60"
-                  }`}
-                >
-                  {tab.label}
-                </Link>
-              );
-            })}
+      {/* Iconic Codeforces Tab Navigation Menu — the underline strip a desktop
+       *  screen reads under the logo; a phone folds the same tabs into ☰. */}
+      <div className="hidden border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:block">
+        <div className="mx-auto max-w-[1240px] px-4">
+          <nav className="no-scrollbar flex items-center overflow-x-auto py-0.5">
+            {navTabs.map((tab) => renderTab(tab, false))}
           </nav>
         </div>
       </div>
