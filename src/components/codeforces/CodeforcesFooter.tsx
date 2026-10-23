@@ -3,8 +3,16 @@
 
 import React from "react";
 import Link from "next/link";
-import { Code2, Github, Linkedin } from "lucide-react";
+import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
 import { AswanEmblem } from "@/components/common/AswanEmblem";
+
+// Where the community itself lives, each one drawn with its own mark. The YouTube
+// share suffix is dropped — it carries nothing but tracking.
+const CHANNEL_LINKS = [
+  { label: "YouTube", href: "https://www.youtube.com/@icpcaastaswancommunity2027", icon: Youtube },
+  { label: "Codeforces", href: "https://codeforces.com", icon: Code2 },
+  { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61594029809277", icon: Facebook },
+];
 
 const PROFILE_LINKS = [
   { label: "Codeforces", href: "https://codeforces.com/profile/3bdelbary", icon: Code2 },
@@ -38,29 +46,20 @@ export function CodeforcesFooter() {
           </div>
         </Link>
 
-        {/* Navigation */}
-        <nav className="flex flex-wrap items-center justify-center gap-3 pt-1 text-[11px]">
-          <Link href="/register" className={FOOTER_LINK_CLASS}>
-            Register
-          </Link>
-          <span aria-hidden="true">·</span>
-          <a
-            href="https://codeforces.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={FOOTER_LINK_CLASS}
-          >
-            Official Codeforces
-          </a>
-          <span aria-hidden="true">·</span>
-          <a
-            href="https://icpc.global"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={FOOTER_LINK_CLASS}
-          >
-            ICPC Global
-          </a>
+        {/* The community's own channels */}
+        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-[11px]">
+          {CHANNEL_LINKS.map(({ label, href, icon: Icon }) => (
+            <a
+              key={label}
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`inline-flex items-center gap-1.5 font-medium ${FOOTER_LINK_CLASS}`}
+            >
+              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              {label}
+            </a>
+          ))}
         </nav>
 
         {/* Community Info */}
