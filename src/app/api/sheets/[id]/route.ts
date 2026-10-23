@@ -4,9 +4,9 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 
-// DELETE /api/sheets/[id] - Admin only
+// DELETE /api/sheets/[id] - Admin and Scientific
 export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -16,9 +16,9 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (session.user.role !== Role.ADMIN) {
+  if (!canManage(session.user.role, "sheets")) {
     return NextResponse.json(
-      { error: "Forbidden — Admin privileges required to remove sheets" },
+      { error: "Forbidden — Admin or Scientific privileges required to remove sheets" },
       { status: 403 }
     );
   }

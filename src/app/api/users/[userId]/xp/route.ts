@@ -6,9 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isTrainee, canManage } from "@/lib/roles";
 import { executeXpTransaction } from "@/lib/xp-engine";
 
 const MAX_ADJUSTMENT = 1000;
@@ -32,8 +32,8 @@ const xpAdjustmentSchema = z.object({
 // POST /api/users/[userId]/xp -> { amount, reason }
 export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "xp")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   let body: unknown;
@@ -50,12 +50,12 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
 
   const target = await prisma.user.findUnique({
     where: { id: params.userId },
-    select: { id: true, name: true, role: true },
+    select: { id: true, name: true, role: true, squadId: true },
   });
   if (!target) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
   }
-  if (target.role !== Role.TRAINEE) {
+  if (!isTrainee(target)) {
     return NextResponse.json(
       { error: "XP adjustments are for trainees only." },
       { status: 400 }

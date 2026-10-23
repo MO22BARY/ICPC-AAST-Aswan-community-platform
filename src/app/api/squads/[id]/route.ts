@@ -5,21 +5,21 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 
 const updateSquadSchema = z.object({
   name: z.string().min(2).max(80).optional(),
   description: z.string().max(500).nullable().optional(),
 });
 
-// PATCH /api/squads/[id] -> edit squad (Admin only)
+// PATCH /api/squads/[id] -> edit squad (Admin and Operation)
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "groups")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const { id } = await params;
@@ -52,14 +52,14 @@ export async function PATCH(
   }
 }
 
-// DELETE /api/squads/[id] -> delete squad (Admin only)
+// DELETE /api/squads/[id] -> delete squad (Admin and Operation)
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "groups")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const { id } = await params;

@@ -1,10 +1,10 @@
-// src/components/dashboard/AdminAttendanceStaff.tsx
+// src/components/dashboard/AdminStaffRolesManager.tsx
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, ShieldCheck } from "lucide-react";
-import { roleLabel } from "@/lib/roles";
+import { Loader2, UserCog } from "lucide-react";
+import { roleLabel, STAFF_ROLES, STAFF_TOOLS, toolsFor } from "@/lib/roles";
 import { SectionHeader } from "@/components/layout/section-header";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-export interface StaffRecord {
+export interface StaffRoleRecord {
   id: string;
   name: string;
   role: string;
@@ -25,23 +25,24 @@ export interface StaffRecord {
   group?: string;
 }
 
-interface AdminAttendanceStaffProps {
-  staff: StaffRecord[];
-  trainees: StaffRecord[];
+interface AdminStaffRolesManagerProps {
+  staff: StaffRoleRecord[];
+  trainees: StaffRoleRecord[];
   currentUserId: string;
 }
 
-const ROLE_OPTIONS = ["ADMIN", "OPERATION", "TRAINEE"];
+const ROLE_OPTIONS = [...STAFF_ROLES, "TRAINEE"];
 
-export function AdminAttendanceStaff({
+export function AdminStaffRolesManager({
   staff,
   trainees,
   currentUserId,
-}: AdminAttendanceStaffProps) {
+}: AdminStaffRolesManagerProps) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [traineeId, setTraineeId] = useState("");
+  const [grantRole, setGrantRole] = useState("OPERATION");
 
   async function saveRole(id: string, name: string, role: string): Promise<boolean> {
     setPendingId(id);
@@ -69,7 +70,12 @@ export function AdminAttendanceStaff({
 
   return (
     <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <SectionHeader icon={ShieldCheck} title="Attendance staff" />
+      <SectionHeader icon={UserCog} title="Staff roles" />
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        Admin runs every section but the community titles. Operation takes
+        attendance, rooms, groups and XP; Training runs Materials and the
+        Challenge; Scientific owns the Sheets.
+      </p>
 
       {error && (
         <AlertBanner variant="error" onDismiss={() => setError(null)}>
@@ -80,13 +86,18 @@ export function AdminAttendanceStaff({
       <div className="divide-y divide-gray-100 dark:divide-zinc-800">
         {staff.map((member) => (
           <div key={member.id} className="flex items-center justify-between gap-3 py-2">
-            <span className="truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
+            <span className="min-w-0 truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
               {member.name}
               {member.id === currentUserId && (
                 <span className="ml-1 text-[10px] font-normal text-gray-400">(you)</span>
               )}
+              <span className="ml-1 block truncate text-[10px] font-normal text-gray-400 dark:text-zinc-500">
+                {toolsFor(member.role)
+                  .map((tool) => STAFF_TOOLS[tool].label)
+                  .join(" · ")}
+              </span>
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {pendingId === member.id && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600 dark:text-sky-400" />
               )}
@@ -118,7 +129,7 @@ export function AdminAttendanceStaff({
       {trainees.length > 0 && (
         <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-zinc-800">
           <span className="text-[11px] text-gray-500 dark:text-zinc-400">
-            Give a trainee attendance access
+            Give a trainee a staff role
           </span>
           {/* A picker over the whole roster beats a dropdown nobody can scan, and the
               separate button keeps a role change one deliberate click from a misclick. */}
@@ -132,19 +143,33 @@ export function AdminAttendanceStaff({
               placeholder="Search by name or CF handle"
               className="min-w-0 flex-1"
             />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!traineeId || pendingId !== null}
-              onClick={async () => {
-                const trainee = trainees.find((t) => t.id === traineeId);
-                if (!trainee) return;
-                if (await saveRole(trainee.id, trainee.name, "OPERATION")) setTraineeId("");
-              }}
-              className="shrink-0 font-bold"
-            >
-              Give access
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              <Select value={grantRole} onValueChange={setGrantRole} disabled={pendingId !== null}>
+                <SelectTrigger className="h-9 w-[130px] text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STAFF_ROLES.filter((role) => role !== "ADMIN").map((role) => (
+                    <SelectItem key={role} value={role}>
+                      {roleLabel(role)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!traineeId || pendingId !== null}
+                onClick={async () => {
+                  const trainee = trainees.find((t) => t.id === traineeId);
+                  if (!trainee) return;
+                  if (await saveRole(trainee.id, trainee.name, grantRole)) setTraineeId("");
+                }}
+                className="font-bold"
+              >
+                Give access
+              </Button>
+            </div>
           </div>
         </div>
       )}

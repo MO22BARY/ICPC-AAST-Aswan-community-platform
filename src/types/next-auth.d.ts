@@ -1,5 +1,5 @@
 // src/types/next-auth.d.ts
-// Type augmentation so `session.user.role` / `.id` are typed everywhere.
+// Type augmentation so `session.user.role` / `.id` / `.username` are typed everywhere.
 
 import { Role } from "@prisma/client";
 import { DefaultSession, DefaultUser } from "next-auth";
@@ -11,12 +11,15 @@ declare module "next-auth" {
       id: string;
       role: Role;
       squadId: string | null;
+      /** What the navbar names the signed-in account with, and the slug his profile lives under. */
+      username: string | null;
     } & DefaultSession["user"];
   }
 
   interface User extends DefaultUser {
     role: Role;
     squadId: string | null;
+    username?: string;
   }
 }
 
@@ -25,5 +28,6 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     squadId: string | null;
+    username?: string | null;
   }
 }

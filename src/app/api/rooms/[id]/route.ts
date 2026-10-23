@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 
 const roomUpdateSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -31,8 +31,8 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "rooms")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const { id } = await params;
@@ -59,8 +59,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "rooms")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const { id } = await params;

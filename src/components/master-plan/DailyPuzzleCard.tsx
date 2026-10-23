@@ -11,6 +11,7 @@ import {
   useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
 import { getTimeUntilUtc3Midnight } from "@/lib/server-time";
+import { canManage } from "@/lib/roles";
 import {
   Sparkles,
   Clock,
@@ -34,8 +35,9 @@ export function DailyPuzzleCard({
   solvedPuzzleIds = [],
 }: DailyPuzzleCardProps) {
   const { data: session } = useSession();
-  // Staff (admin or operations) get the answer-key preview and never a solve.
-  const isAdmin = session?.user?.role === "ADMIN" || session?.user?.role === "OPERATION";
+  // Whoever runs the challenge gets the answer-key preview and never a solve —
+  // the same rule the API applies when it decides to ship the answer.
+  const previewAnswerKey = canManage(session?.user?.role, "puzzle");
 
   const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
@@ -127,13 +129,13 @@ export function DailyPuzzleCard({
 
   return (
     <div className="space-y-4 font-sans">
-      {/* Admin Notice (If admin visits this page) */}
-      {isAdmin && (
+      {/* Challenge-staff Notice (Admin or Training visits this page) */}
+      {previewAnswerKey && (
         <div className="p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <div>
-              <span className="font-bold">Admin Preview Mode:</span> Only trainees can play and submit answers to earn XP.
+              <span className="font-bold">Challenge staff preview:</span> Only trainees can play and submit answers to earn XP.
               You can configure and edit today&apos;s puzzle in Community Settings.
             </div>
           </div>
@@ -203,12 +205,12 @@ export function DailyPuzzleCard({
           {/* Multiple Choice Options */}
           <div className="space-y-2 pt-1">
             <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
-              {isAdmin ? "Options & Answer Key (Preview):" : "Select Your Answer:"}
+              {previewAnswerKey ? "Options & Answer Key (Preview):" : "Select Your Answer:"}
             </label>
             {puzzle.options.map((opt, idx) => {
               const isSelected = selectedOption === opt;
               const isCorrectOpt = opt === (reveal.correctAnswer ?? puzzle.correctAnswer);
-              const showResult = feedback !== "none" || (isAdmin && isCorrectOpt);
+              const showResult = feedback !== "none" || (previewAnswerKey && isCorrectOpt);
 
               let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-sky-500";
               if (isSelected) {
@@ -221,7 +223,7 @@ export function DailyPuzzleCard({
                 optClass = "border-red-600 bg-red-50/60 dark:bg-red-950/40 text-red-900 dark:text-red-300";
               }
 
-              const canPick = !isAdmin && feedback === "none" && !isAlreadySolved;
+              const canPick = !previewAnswerKey && feedback === "none" && !isAlreadySolved;
 
               return (
                 <button
@@ -231,14 +233,14 @@ export function DailyPuzzleCard({
                   aria-pressed={isSelected}
                   onClick={() => canPick && setSelectedOption(opt)}
                   className={`w-full p-3 rounded border text-left text-xs ${
-                    isAdmin ? "cursor-default" : "cursor-pointer"
+                    previewAnswerKey ? "cursor-default" : "cursor-pointer"
                   } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
                   <span className="font-mono font-bold text-gray-400 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
                   <span className="flex-1 leading-normal">{opt}</span>
-                  {isAdmin && isCorrectOpt && (
+                  {previewAnswerKey && isCorrectOpt && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-600 text-white shrink-0">
                       Correct Key
                     </span>
@@ -287,7 +289,7 @@ export function DailyPuzzleCard({
           )}
 
           {/* Explanation in Admin Preview */}
-          {isAdmin && (
+          {previewAnswerKey && (
             <div className="p-3 bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 rounded text-xs text-sky-900 dark:text-sky-300">
               <strong>Admin Note / Explanation:</strong> {puzzle.explanation}
             </div>
@@ -296,12 +298,12 @@ export function DailyPuzzleCard({
           {/* Submit Action */}
           <div className="pt-2 flex items-center justify-between">
             <span className="text-[11px] text-gray-500">
-              {isAdmin
+              {previewAnswerKey
                 ? "Trainee game mode • Admins manage challenges in Community Settings"
                 : "Rules: Solved once per trainee • Refreshes daily at 12:00 AM Cairo Time."}
             </span>
 
-            {isAdmin ? (
+            {previewAnswerKey ? (
               <Button asChild variant="outline" className="gap-1.5 rounded px-4 py-2 text-xs font-bold">
                 <Link href="/admin?tab=puzzle">
                   <Settings className="w-3.5 h-3.5" />

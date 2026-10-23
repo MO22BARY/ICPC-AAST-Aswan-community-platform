@@ -1,5 +1,5 @@
 // src/app/api/sheets/[id]/import/route.ts
-// POST /api/sheets/[id]/import — Admin only.
+// POST /api/sheets/[id]/import — Admin and Scientific.
 // Body: { url: "https://codeforces.com/group/<h>/contest/<id>" }
 // Reads the group contest's problem list through the signed Codeforces API and
 // appends it as INTERNAL tasks. A trainee who accepts one of them is ticked
@@ -9,7 +9,8 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role, Platform } from "@prisma/client";
+import { Platform } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 import { parseGroupContestUrl, fetchGroupSheetProblems } from "@/lib/cf-sheet-import";
 
 // When contest.problems cannot see a private group contest this import falls
@@ -25,9 +26,9 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== Role.ADMIN) {
+  if (!canManage(session.user.role, "sheets")) {
     return NextResponse.json(
-      { error: "Forbidden — Admin privileges required to import sheets" },
+      { error: "Forbidden — Admin or Scientific privileges required to import sheets" },
       { status: 403 }
     );
   }

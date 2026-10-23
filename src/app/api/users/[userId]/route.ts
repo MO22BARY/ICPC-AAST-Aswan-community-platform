@@ -1,5 +1,6 @@
 // src/app/api/users/[userId]/route.ts
-// Admin-only: change a user's role and/or squad assignment.
+// Change a user's role and/or squad assignment. Only the Admin hands out roles;
+// the groups tool (Operation) may move an account between squads.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
@@ -7,6 +8,7 @@ import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canManage } from "@/lib/roles";
 
 const updateUserSchema = z.object({
   role: z.nativeEnum(Role).optional(),
@@ -16,7 +18,11 @@ const updateUserSchema = z.object({
 // PATCH /api/users/[userId] -> promote/demote a user, or (re)assign to a squad
 export async function PATCH(request: NextRequest, { params }: { params: { userId: string } }) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const isAdmin = session.user.role === Role.ADMIN;
+  if (!isAdmin && !canManage(session.user.role, "groups")) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
 
@@ -24,6 +30,12 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   const parsed = updateUserSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  }
+  if (!isAdmin && parsed.data.role !== undefined) {
+    return NextResponse.json(
+      { error: "Forbidden — only an Admin changes a role." },
+      { status: 403 }
+    );
   }
   if (parsed.data.role && params.userId === session.user.id && parsed.data.role !== Role.ADMIN) {
     return NextResponse.json({ error: "You cannot remove your own Admin role." }, { status: 400 });

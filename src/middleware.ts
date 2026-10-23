@@ -5,18 +5,17 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
 import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
+import { ALL_ROLES, roleHome, STAFF_ROLES, STAFF_TOOLS } from "@/lib/roles";
 
 const ROLE_PREFIXES: Record<string, string[]> = {
-  "/admin": ["ADMIN"],
+  // Every staff role opens community settings; the page paints only his own tabs.
+  "/admin": STAFF_ROLES,
   // Operations staff take attendance but get no other admin surface.
-  "/admin/attendance": ["ADMIN", "OPERATION"],
-  "/trainee": ["ADMIN", "TRAINEE"], // any authenticated role can view trainee-facing pages
-  "/settings": ["ADMIN", "TRAINEE", "OPERATION"], // account settings — every authenticated role
-};
-
-const ROLE_HOME: Record<string, string> = {
-  ADMIN: "/admin",
-  OPERATION: "/admin/attendance",
+  "/admin/attendance": STAFF_TOOLS.attendance.roles,
+  // Every account has a my-dashboard; the pages themselves decide what a
+  // staff member who trains in no group is allowed to open.
+  "/trainee": ALL_ROLES,
+  "/settings": ALL_ROLES, // account settings — every authenticated role
 };
 
 export default withAuth(
@@ -32,9 +31,8 @@ export default withAuth(
     if (matchedPrefix && token) {
       const allowedRoles = ROLE_PREFIXES[matchedPrefix];
       if (!allowedRoles.includes(token.role as string)) {
-        // Authenticated but wrong role -> bounce to their own dashboard instead of a blank 403
-        const fallback = ROLE_HOME[token.role as string] ?? "/trainee";
-        return NextResponse.redirect(new URL(fallback, req.url));
+        // Authenticated but wrong role -> bounce to his own home instead of a blank 403
+        return NextResponse.redirect(new URL(roleHome(token.role as string), req.url));
       }
     }
 

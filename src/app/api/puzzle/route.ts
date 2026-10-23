@@ -11,7 +11,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
-import { PuzzleCategory, Role } from "@prisma/client";
+import { PuzzleCategory } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 import { getServerTimeDate } from "@/lib/server-time";
 import { z } from "zod";
 
@@ -64,7 +65,7 @@ export async function GET() {
   if (!puzzle) return NextResponse.json({ puzzle: null });
 
   const session = await getServerSession(authOptions);
-  const isAdmin = session?.user.role === Role.ADMIN;
+  const mayEdit = canManage(session?.user.role, "puzzle");
   let solvedByMe = false;
   if (session?.user?.id) {
     const solve = await prisma.puzzleSolve.findUnique({
@@ -77,14 +78,14 @@ export async function GET() {
   // Answers only ship to admins (editing) or users who already solved it —
   // never to the general client, which could farm XP by posting the answer.
   return NextResponse.json({
-    puzzle: serializePuzzle(puzzle, { revealAnswer: isAdmin || solvedByMe, solvedByMe }),
+    puzzle: serializePuzzle(puzzle, { revealAnswer: mayEdit || solvedByMe, solvedByMe }),
   });
 }
 
 export async function PUT(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session?.user || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session?.user || !canManage(session.user.role, "puzzle")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Training only" }, { status: 403 });
   }
   let body: unknown;
   try {

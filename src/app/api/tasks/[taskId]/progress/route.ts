@@ -1,6 +1,6 @@
 // src/app/api/tasks/[taskId]/progress/route.ts
-// Admin-only: a coach marks a sheet task solved (or unsolved) on behalf of a
-// trainee. Codeforces tasks are excluded — their completion comes only from
+// Admin and Scientific: a coach marks a sheet task solved (or unsolved) on behalf
+// of a trainee. Codeforces tasks are excluded — their completion comes only from
 // synced AC submissions.
 
 import { NextRequest, NextResponse } from "next/server";
@@ -9,7 +9,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Platform, Role } from "@prisma/client";
+import { Platform } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { awardSheetTaskProgressTx, isChallengeTask } from "@/lib/xp-engine";
 
@@ -21,9 +22,9 @@ const bodySchema = z.object({
 export async function PATCH(request: NextRequest, { params }: { params: { taskId: string } }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== Role.ADMIN) {
+  if (!canManage(session.user.role, "sheets")) {
     return NextResponse.json(
-      { error: "Forbidden — only a coach can mark problems solved" },
+      { error: "Forbidden — only Admin or Scientific can mark problems solved" },
       { status: 403 }
     );
   }

@@ -40,6 +40,30 @@ import {
   processSheetTaskProgress,
 } from "../src/lib/xp-engine";
 import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
+import {
+  ALL_ROLES,
+  canManage,
+  canTakeAttendance,
+  isStaff,
+  isTrainee,
+  roleHome,
+  settingsHome,
+  STAFF_ROLES,
+  STAFF_TOOLS,
+  toolsFor,
+  traineeWhere,
+  type StaffTool,
+} from "../src/lib/roles";
+import { pageEntries } from "../src/lib/pagination";
+import { getRankTier } from "../src/lib/codeforces-data";
+import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE } from "../src/lib/founder";
+import {
+  TITLE_COLORS,
+  communityTitleFor,
+  displayNameClass,
+  titleColorClass,
+  traineeTitleLabel,
+} from "../src/lib/community-title";
 
 interface TestResult {
   suite: string;
@@ -510,6 +534,180 @@ async function runLogicSuites() {
       "Sync All Loop",
       "A thousand handles stops on its own short batch, not on the hard stop"
     );
+
+    // The Codeforces page list under the standings table.
+    assert(
+      JSON.stringify(pageEntries(1, 7)) === JSON.stringify([1, 2, "gap", 7]),
+      "Standings Pager",
+      "From page 1 the pager shows its neighbour, then jumps to the last"
+    );
+    assert(
+      JSON.stringify(pageEntries(4, 7)) === JSON.stringify([1, "gap", 3, 4, 5, "gap", 7]),
+      "Standings Pager",
+      "A middle page keeps both ends and gaps the runs it skips"
+    );
+    assert(
+      JSON.stringify(pageEntries(2, 3)) === JSON.stringify([1, 2, 3]),
+      "Standings Pager",
+      "A short run lists every page once, with no gap"
+    );
+    assert(
+      JSON.stringify(pageEntries(1, 1)) === JSON.stringify([1]),
+      "Standings Pager",
+      "One page of results draws no pager at all"
+    );
+    assert(
+      JSON.stringify(pageEntries(326, 652)) === JSON.stringify([1, "gap", 325, 326, 327, "gap", 652]),
+      "Standings Pager",
+      "A 200-trainee board of 652 pages still fits in seven slots"
+    );
+
+    // The role word beside a username, and the colour it and the name carry,
+    // both read from community-title.ts.
+    assert(
+      communityTitleFor("3bdelbary", null) === FOUNDER_TITLE &&
+        communityTitleFor("3bdelbary", "V-lead") === FOUNDER_TITLE &&
+        communityTitleFor("Moh", " Media member ") === "Media member" &&
+        communityTitleFor("Moh", "   ") === "" &&
+        communityTitleFor("Moh", null) === "",
+      "Community Title",
+      "The founder is always Headquarters; a blank or absent role gives the name no separator"
+    );
+    assert(
+      traineeTitleLabel("Lvl 2 Thurusday", "Level 2") === "Trainee: Lvl 2 Thurusday · Level 2" &&
+        traineeTitleLabel("Unassigned", null) === "Trainee: Unassigned",
+      "Community Title",
+      "A trainee's position is his squad, and no level marker adds nothing"
+    );
+    assert(
+      titleColorClass("gold") === TITLE_COLORS.gold.text &&
+        titleColorClass("#0ea5e9") === null &&
+        titleColorClass(null) === null,
+      "Community Title",
+      "Only a stored palette key paints anything — a raw colour never reaches the DOM"
+    );
+    assert(
+      !readFileSync(
+        join(process.cwd(), "src/app/api/users/me/profile/route.ts"),
+        "utf8"
+      ).includes("communityTitle"),
+      "Community Title",
+      "The self-service profile route cannot write a community role at all"
+    );
+    assert(
+      displayNameClass("3bdelbary", 1270) === FOUNDER_TEXT_CLASS &&
+        displayNameClass("Moh", 1410) === getRankTier(1410).textClass &&
+        displayNameClass("aboali21", null) === getRankTier(0).textClass,
+      "Community Title",
+      "The standings colour names exactly the way the profile colours them"
+    );
+
+    // One definition of "trains here", used by the standings, attendance, XP and
+    // the group rosters alike.
+    assert(
+      isTrainee({ role: "TRAINEE", squadId: null }) &&
+        isTrainee({ role: "ADMIN", squadId: "squad-1" }) &&
+        !isTrainee({ role: "ADMIN", squadId: null }) &&
+        !isTrainee({ role: "OPERATION", squadId: null }) &&
+        !isTrainee(null),
+      "Trainee Population",
+      "A staff account the owner put in a training group is a trainee too"
+    );
+    assert(
+      isStaff("ADMIN") &&
+        isStaff("OPERATION") &&
+        isStaff("TRAINING") &&
+        isStaff("SCIENTIFIC") &&
+        !isStaff("TRAINEE") &&
+        !isStaff(null),
+      "Trainee Population",
+      "Training in a group never grants staff powers — only the role does"
+    );
+    assert(
+      JSON.stringify(traineeWhere()) ===
+        JSON.stringify({ OR: [{ role: "TRAINEE" }, { squadId: { not: null } }] }),
+      "Trainee Population",
+      "The Prisma where is the same rule the in-memory filter applies"
+    );
+    // Every account has a my-dashboard, so re-narrowing the guard to TRAINEE
+    // would bounce staff off a page they are now expected to see.
+    const traineeGuard = readFileSync(
+      join(process.cwd(), "src/middleware.ts"),
+      "utf8"
+    )
+      .split("\n")
+      .find((line) => line.includes('"/trainee":'));
+    assert(
+      !!traineeGuard && traineeGuard.includes("ALL_ROLES"),
+      "Trainee Population",
+      "The route guard lets every role open the my-dashboard"
+    );
+
+    // 5 staff roles, one capability map: what each may run, and nothing more.
+    assert(
+      JSON.stringify(ALL_ROLES) === JSON.stringify(Object.keys(Role)),
+      "Role Capabilities",
+      "The role list in lib/roles.ts matches the Prisma enum, in its order"
+    );
+    const MATRIX: Record<string, StaffTool[]> = {
+      ADMIN: [
+        "announcements",
+        "learning",
+        "rooms",
+        "groups",
+        "sheets",
+        "xp",
+        "puzzle",
+        "attendance",
+        "staff",
+      ],
+      OPERATION: ["rooms", "groups", "xp", "attendance"],
+      TRAINING: ["learning", "puzzle"],
+      SCIENTIFIC: ["sheets"],
+      TRAINEE: [],
+    };
+    assert(
+      Object.entries(MATRIX).every(
+        ([role, tools]) => JSON.stringify(toolsFor(role)) === JSON.stringify(tools)
+      ),
+      "Role Capabilities",
+      "Admin, Operation, Training and Scientific each run exactly their own sections"
+    );
+    assert(
+      STAFF_ROLES.every((role) => toolsFor(role).length > 0) &&
+        Object.values(STAFF_TOOLS).every((tool) => tool.roles.length > 0),
+      "Role Capabilities",
+      "No staff role is dead weight and no section is unowned"
+    );
+    assert(
+      !Object.values(STAFF_TOOLS).some((tool) => tool.roles.includes("TRAINEE")),
+      "Role Capabilities",
+      "A trainee holds no staff tool"
+    );
+    assert(
+      canTakeAttendance("ADMIN") &&
+        canTakeAttendance("OPERATION") &&
+        !canTakeAttendance("TRAINING") &&
+        !canTakeAttendance("SCIENTIFIC") &&
+        !canTakeAttendance("TRAINEE"),
+      "Role Capabilities",
+      "Attendance stays with Admin and Operation — the new roles do not inherit it"
+    );
+    assert(
+      roleHome("ADMIN") === "/admin" &&
+        roleHome("OPERATION") === "/admin/attendance" &&
+        roleHome("TRAINING") === "/admin?tab=learning" &&
+        roleHome("SCIENTIFIC") === "/admin?tab=sheets" &&
+        roleHome("TRAINEE") === "/trainee",
+      "Role Capabilities",
+      "Sign-in lands every role on his own first section, never a page he cannot run"
+    );
+    assert(
+      settingsHome("TRAINEE") === "/admin" &&
+        Object.values(STAFF_TOOLS).every((tool) => tool.href.startsWith("/admin")),
+      "Role Capabilities",
+      "Section links all live under the staff-only /admin prefix"
+    );
   }
 }
 
@@ -601,7 +799,7 @@ async function runDatabaseSuites() {
     assert(userSubs.length === 2, "Prisma", "Retrieves tracked submissions for user");
 
     const scoreboardUsers = await prisma.user.findMany({
-      where: { role: Role.TRAINEE },
+      where: traineeWhere(),
       select: {
         id: true,
         name: true,
@@ -614,6 +812,22 @@ async function runDatabaseSuites() {
       },
     });
     assert(scoreboardUsers.length > 0, "Prisma", "Scoreboard query aggregates trainees with counts");
+
+    // Read-only against the live data: a staff account the owner placed in a
+    // training group must be inside the population the query above returns.
+    const staffWithGroup = await prisma.user.findFirst({
+      where: { role: { in: STAFF_ROLES as Role[] }, squadId: { not: null } },
+      select: { id: true, role: true },
+    });
+    if (staffWithGroup) {
+      assert(
+        scoreboardUsers.some((u) => u.id === staffWithGroup.id),
+        "Trainee Population",
+        "The standings query really counts a staff account that trains in a group"
+      );
+    } else {
+      skip("Staff account counted as a trainee", "no staff account is in a training group yet");
+    }
   }
 
   // 4. XP Engine: sheet awards — idempotency, manual ticks, completion bonus

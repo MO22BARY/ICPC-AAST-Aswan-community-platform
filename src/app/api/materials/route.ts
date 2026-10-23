@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 import { isAuthorableLevel } from "@/lib/squad-level";
 
 export const dynamic = "force-dynamic";
@@ -69,9 +69,10 @@ function serialize(
   };
 }
 
-async function requireAdmin() {
+// The learning hub is run by the Admin and the Training role.
+async function requireLearningStaff() {
   const session = await getServerSession(authOptions);
-  return session?.user.role === Role.ADMIN ? session : null;
+  return canManage(session?.user.role, "learning") ? session : null;
 }
 
 export async function GET() {
@@ -79,16 +80,16 @@ export async function GET() {
     orderBy: [{ level: "asc" }, { week: "asc" }],
   });
   // Trainees never receive the MCQ answer — check-ins are graded server-side.
-  const isAdmin = Boolean(await requireAdmin());
+  const maySeeAnswers = Boolean(await requireLearningStaff());
   return NextResponse.json({
-    materials: materials.map((m) => serialize(m, isAdmin)),
+    materials: materials.map((m) => serialize(m, maySeeAnswers)),
     total: materials.length,
   });
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!(await requireLearningStaff())) {
+    return NextResponse.json({ error: "Forbidden — Admin and Training only" }, { status: 403 });
   }
   const parsed = materialSchema.safeParse(await request.json());
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -116,8 +117,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!(await requireLearningStaff())) {
+    return NextResponse.json({ error: "Forbidden — Admin and Training only" }, { status: 403 });
   }
   const body = await request.json();
   const id = typeof body.id === "string" ? body.id : "";
@@ -150,8 +151,8 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await requireAdmin())) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!(await requireLearningStaff())) {
+    return NextResponse.json({ error: "Forbidden — Admin and Training only" }, { status: 403 });
   }
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Material id is required" }, { status: 400 });

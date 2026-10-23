@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
+import { isStaff, canManage } from "@/lib/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -29,19 +29,30 @@ const trainingRoomSchema = z.object({
   meetingPlatform: z.string().max(60).optional(),
 });
 
-// GET /api/rooms -> durable rooms visible to authenticated users
+// GET /api/rooms -> rooms visible to the caller. A room belongs to one group, so
+// a trainee is shown the room his own squad is allocated to — not the whole
+// board. Staff see every room; an anonymous caller sees none.
 export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ rooms: [] });
+
+  const squadId = session.user.squadId ?? "";
+  const staff = isStaff(session.user.role);
+  // A trainee without a squad has no room to show.
+  if (!staff && !squadId) return NextResponse.json({ rooms: [] });
+
   const rooms = await prisma.trainingRoom.findMany({
+    where: staff ? {} : { assignedGroupId: squadId },
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json({ rooms });
 }
 
-// POST /api/rooms -> create / sync a room and invalidate caches immediately
+// POST /api/rooms -> create / sync a room (Admin and Operation) and invalidate caches immediately
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "rooms")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const body = await request.json();

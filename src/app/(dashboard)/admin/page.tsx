@@ -1,10 +1,14 @@
 // src/app/(dashboard)/admin/page.tsx
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/data-display/stat-card";
-import { Role } from "@prisma/client";
+import { isTrainee, canManage } from "@/lib/roles";
+import { isFounder } from "@/lib/founder";
 import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
 import Link from "next/link";
 import {
@@ -25,7 +29,10 @@ export const metadata = {
 };
 
 export default async function AdminCommunitySettingsPage() {
-  const [users, squads, sheets, rooms, bucketsByUser] = await Promise.all([
+  const session = await getServerSession(authOptions);
+  if (!session) redirect("/login");
+
+  const [users, squads, sheets, rooms, bucketsByUser, viewer] = await Promise.all([
     getAllUsers(),
     getAllSquads(),
     getAllSheets(),
@@ -33,9 +40,18 @@ export default async function AdminCommunitySettingsPage() {
       select: { assignedGroupId: true, name: true, roomNumber: true },
     }),
     getXpBucketsByUser(),
+    // Community roles hang on the founder's username and the tabs on the viewer's
+    // role, neither of which the session token is trusted for here.
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { username: true, role: true },
+    }),
   ]);
 
-  const totalTrainees = users.filter((u) => u.role === Role.TRAINEE).length;
+  const role = viewer?.role ?? session.user.role;
+  const canManageRoles = viewer ? isFounder(viewer.username) : false;
+
+  const totalTrainees = users.filter((u) => isTrainee(u)).length;
   const totalGroups = squads.length;
   const totalSheets = sheets.length;
 
@@ -50,9 +66,10 @@ export default async function AdminCommunitySettingsPage() {
     rooms.filter((room) => room.assignedGroupId).map((room) => [room.assignedGroupId, room.roomNumber || room.name])
   );
 
-  // Prepare trainees list for attendance and group assignments (excluding admins)
+  // Everyone who trains here: the TRAINEE role plus staff the owner put in a
+  // training group, so the rosters below match the standings and attendance.
   const dbTrainees: TraineeMasterRecord[] = users
-    .filter((u) => u.role === Role.TRAINEE)
+    .filter((u) => isTrainee(u))
     .map((u) => {
     const groupName = u.squad?.name || "Unassigned";
     const buckets = bucketsByUser.get(u.id);
@@ -106,7 +123,8 @@ export default async function AdminCommunitySettingsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <AdminSyncSolvesButton />
+          {/* The solve sweep moves sheet XP, so it sits with the sheets tool. */}
+          {canManage(role, "sheets") && <AdminSyncSolvesButton />}
 
           <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/" className="flex items-center gap-1.5">
@@ -115,12 +133,14 @@ export default async function AdminCommunitySettingsPage() {
             </Link>
           </Button>
 
-          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
-            <Link href="/admin/attendance" className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Admin Attendance</span>
-            </Link>
-          </Button>
+          {canManage(role, "attendance") && (
+            <Button asChild size="sm" variant="outline" className="h-9 text-xs">
+              <Link href="/admin/attendance" className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                <span>Attendance</span>
+              </Link>
+            </Button>
+          )}
 
           <Button asChild size="sm" variant="outline" className="h-9 text-xs">
             <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
@@ -138,12 +158,16 @@ export default async function AdminCommunitySettingsPage() {
       </div>
 
       <AdminDashboardTabs
+        role={role}
+        currentUserId={session.user.id}
         users={users}
         squads={squads}
         squadOptions={squadOptions}
         trainees={dbTrainees}
         groups={customGroupsList}
         sheets={sheets}
+        communityRoles={users}
+        canManageRoles={canManageRoles}
       />
     </div>
   );

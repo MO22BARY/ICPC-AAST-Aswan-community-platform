@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
-import { canTakeAttendance } from "@/lib/roles";
+import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 
 // A whole group (up to 200 trainees, several queries each) is written here, in
 // retried chunks. Without an explicit ceiling this route runs on the platform
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
 
     const userIds: string[] = recordUserIds;
     const trainees = await prisma.user.findMany({
-      where: { id: { in: userIds }, role: "TRAINEE" },
+      where: { AND: [{ id: { in: userIds } }, traineeWhere()] },
       select: { id: true },
     });
     if (trainees.length !== userIds.length) {
@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Admin toggle: mark a session as a bootcamp (+50 XP tier) before any
+// Staff toggle: mark a session as a bootcamp (+50 XP tier) before any
 // attendance has been recorded. Blocked afterwards because the XP engine
 // derives reversal deltas from the attendance rows under a single tier.
 export async function PATCH(req: NextRequest) {
@@ -186,9 +186,9 @@ export async function PATCH(req: NextRequest) {
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    if (session.user.role !== "ADMIN") {
+    if (!canTakeAttendance(session.user.role)) {
       return NextResponse.json(
-        { error: "Forbidden: Only Admins can change session settings." },
+        { error: "Forbidden: Only Admins and operations staff can change session settings." },
         { status: 403 }
       );
     }

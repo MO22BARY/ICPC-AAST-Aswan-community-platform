@@ -5,16 +5,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
 import { deriveSquadLevel } from "@/lib/squad-level";
-import { canTakeAttendance } from "@/lib/roles";
+import { isStaff, canManage } from "@/lib/roles";
 
-// GET /api/squads -> list squads (Admin & operations: all, Trainee: own squad only)
+// GET /api/squads -> list squads (staff: all, Trainee: own squad only)
 export async function GET() {
   const session = await getServerSession(authOptions);
   const where = !session
     ? {}
-    : canTakeAttendance(session.user.role)
+    : isStaff(session.user.role)
       ? {}
       : { id: session.user.squadId ?? "__none__" };
 
@@ -53,11 +52,11 @@ const createSquadSchema = z.object({
   description: z.string().max(500).optional(),
 });
 
-// POST /api/squads -> create a squad (Admin only)
+// POST /api/squads -> create a squad (Admin and Operation)
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
+  if (!session || !canManage(session.user.role, "groups")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
   const body = await request.json();

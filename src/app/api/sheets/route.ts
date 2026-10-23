@@ -1,8 +1,10 @@
 // src/app/api/sheets/route.ts
-// Powers WorkspaceContext.fetchSheets(). A trainee sees ONLY the sheets tagged
-// with their own derived level (from their squad name, e.g. "L1 sat" -> 1) —
-// solving a problem from any other level's sheet never touches their XP.
-// Admins see every sheet.
+// Powers WorkspaceContext.fetchSheets(). The workspace is a trainee surface, so
+// it shows ONLY the sheets tagged with the viewer's own derived level (from their
+// squad name, e.g. "L1 sat" -> 1) — solving a problem from any other level's
+// sheet never touches their XP. Being an admin is not a reason to see all levels:
+// an admin who trains in Lvl 2 sees level 2, and the sheet managers read their
+// full list straight from the database on the admin page.
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -10,7 +12,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Role, Platform, XpType } from "@prisma/client";
+import { Platform, XpType } from "@prisma/client";
+import { canManage } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { deriveSquadLevel, isAuthorableLevel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
@@ -23,26 +26,19 @@ export async function GET() {
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const userId = session.user.id;
-  const isAdmin = session.user.role === Role.ADMIN;
 
-  // A trainee's level is inferred from their squad name — the same rule the
-  // scoreboard uses. No squad / no level marker means no visible sheets.
-  const squad =
-    !isAdmin && session.user.squadId
-      ? await prisma.squad.findUnique({
-          where: { id: session.user.squadId },
-          select: { name: true },
-        })
-      : null;
-  const traineeLevel = isAdmin ? null : deriveSquadLevel(squad?.name);
+  // The level comes from the viewer's own squad name — the same rule the
+  // scoreboard and the solve sync use. Read back from the database, because the
+  // squad in the token is whatever it was when they last signed in.
+  const viewer = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { squad: { select: { name: true } } },
+  });
+  const viewerLevel = deriveSquadLevel(viewer?.squad?.name);
 
-  // A trainee with no derivable level sees nothing; the where-clause below
-  // matches no row in that case.
-  const sheetsWhere = isAdmin
-    ? {}
-    : traineeLevel === null
-      ? { id: "__no_visible_sheets__" }
-      : { level: traineeLevel };
+  // No squad, or a squad name with no level marker, means no visible sheets; the
+  // where-clause below matches no row in that case.
+  const sheetsWhere = viewerLevel === null ? { id: "__no_visible_sheets__" } : { level: viewerLevel };
 
   const [levelSheets, solvedCfProblemIds, sheetXpRows] = await Promise.all([
     prisma.sheet.findMany({
@@ -132,12 +128,12 @@ const createSheetSchema = z.object({
     .default([]),
 });
 
-// POST /api/sheets — Admin only. Every sheet is tagged with the level it belongs to.
+// POST /api/sheets — Admin and Scientific. Every sheet is tagged with the level it belongs to.
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (session.user.role !== Role.ADMIN) {
-    return NextResponse.json({ error: "Only Admins can create sheets" }, { status: 403 });
+  if (!canManage(session.user.role, "sheets")) {
+    return NextResponse.json({ error: "Only Admin and Scientific may create sheets" }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);

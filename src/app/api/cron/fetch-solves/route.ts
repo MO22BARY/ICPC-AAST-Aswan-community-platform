@@ -42,6 +42,7 @@ import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { canManage } from "@/lib/roles";
 import { MAX_HANDLES_PER_RUN, SWEEP_BUDGET_MS, parseLimit, planBatch } from "@/lib/sync-budget";
 import { Platform } from "@prisma/client";
 
@@ -73,7 +74,7 @@ function timingSafeEqualString(a: string, b: string): boolean {
 async function executeSolveSync(request: NextRequest) {
   // 1. Secure the endpoint:
   //    - Scheduled Vercel Cron invocations send `Authorization: Bearer $CRON_SECRET`
-  //    - Logged-in Admins can trigger manual runs directly from the dashboard
+  //    - Admin and Scientific trigger manual runs from the sheets tool
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
   const xCronHeader = request.headers.get("x-cron-secret");
@@ -84,17 +85,17 @@ async function executeSolveSync(request: NextRequest) {
         timingSafeEqualString(authHeader, cronSecret!))) ||
       (xCronHeader !== null && timingSafeEqualString(xCronHeader, cronSecret!)));
 
-  let isAdmin = false;
+  let maySync = false;
   if (!hasCronSecretAuth) {
     try {
       const session = await getServerSession(authOptions);
-      isAdmin = session?.user?.role === "ADMIN";
+      maySync = canManage(session?.user?.role, "sheets");
     } catch {
-      isAdmin = false;
+      maySync = false;
     }
   }
 
-  if (!hasCronSecretAuth && !isAdmin) {
+  if (!hasCronSecretAuth && !maySync) {
     if (!cronSecret) {
       return NextResponse.json(
         { error: "Server configuration error: CRON_SECRET is not set." },
