@@ -93,16 +93,16 @@ export function CodeforcesSidebar({
       >
         {/* One compact line per trainee — plain rank number, small photo, user,
          *  right-aligned value — the shape of Codeforces' "Top rated" list. */}
-        <Table className="table-fixed text-left text-xs">
+        <Table className="table-fixed text-left text-sm">
           <TableHeader>
-            <TableRow className="border-gray-200 bg-gray-100/70 text-[11px] text-gray-500 hover:bg-gray-100/70 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-gray-400 dark:hover:bg-zinc-800/40">
-              <TableHead className="w-7 border-gray-200 px-2 py-1 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+            <TableRow className="border-gray-200 bg-gray-100/70 text-xs text-gray-500 hover:bg-gray-100/70 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-gray-400 dark:hover:bg-zinc-800/40">
+              <TableHead className="w-9 border-gray-200 px-2 py-2 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
                 #
               </TableHead>
-              <TableHead className="border-gray-200 px-2 py-1 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="border-gray-200 px-2 py-2 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
                 User
               </TableHead>
-              <TableHead className="w-14 border-gray-200 px-2 py-1 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-16 border-gray-200 px-2 py-2 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
                 XP
               </TableHead>
             </TableRow>
@@ -110,24 +110,24 @@ export function CodeforcesSidebar({
           <TableBody className="divide-gray-100 dark:divide-zinc-800/60">
             {topTrainees.map((trainee, idx) => (
               <TableRow key={trainee.id} className="border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50">
-                <TableCell className="px-2 py-1 text-center font-mono text-[11px] text-gray-400 dark:text-zinc-500">
+                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-400 dark:text-zinc-500">
                   {idx + 1}
                 </TableCell>
-                <TableCell className="px-2 py-1">
-                  <div className="flex min-w-0 items-center gap-1.5">
+                <TableCell className="px-2 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Link
                       href={`/profile/${encodeURIComponent(trainee.username)}`}
                       title={`${trainee.name}'s profile`}
                       className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                     >
-                      <Avatar className="h-4 w-4 border border-gray-200 dark:border-zinc-700">
+                      <Avatar className="h-6 w-6 border border-gray-200 dark:border-zinc-700">
                         <AvatarImage
                           src={trainee.image || trainee.cfAvatar || undefined}
                           alt={`${trainee.name}'s profile photo`}
                           loading="lazy"
                           decoding="async"
                         />
-                        <AvatarFallback className="bg-gray-100 font-mono text-[7px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <AvatarFallback className="bg-gray-100 font-mono text-[10px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
                           {trainee.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -137,7 +137,7 @@ export function CodeforcesSidebar({
                     <Link
                       href={`/profile/${encodeURIComponent(trainee.username)}`}
                       className={cn(
-                        "cf-nav-tab min-w-0 flex-none max-w-full truncate text-[11px] font-bold hover:underline",
+                        "cf-nav-tab min-w-0 flex-none max-w-full truncate text-sm font-bold hover:underline",
                         displayNameClass(trainee.username, trainee.cfRating)
                       )}
                     >
@@ -146,18 +146,18 @@ export function CodeforcesSidebar({
             
                   </div>
                 </TableCell>
-                <TableCell className="px-2 py-1 text-right font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                <TableCell className="px-2 py-2.5 text-right font-mono text-sm font-bold text-amber-600 dark:text-amber-400">
                   {trainee.totalXp.toLocaleString()}
                 </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
-        <div className="p-2 bg-gray-50 dark:bg-zinc-800/30 text-center border-t border-gray-200 dark:border-zinc-800">
+        <div className="p-2.5 bg-gray-50 dark:bg-zinc-800/30 text-center border-t border-gray-200 dark:border-zinc-800">
           <Button
             variant="link"
             onClick={() => onNavigateTab?.("SCOREBOARD")}
-            className="h-auto p-0 text-[11px] font-bold text-sky-600 dark:text-sky-400"
+            className="h-auto p-0 text-xs font-bold text-sky-600 dark:text-sky-400"
           >
             View Full Scoreboard
           </Button>
