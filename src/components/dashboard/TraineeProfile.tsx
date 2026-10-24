@@ -250,8 +250,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
   return (
     <section className="overflow-hidden rounded border border-gray-300 bg-white transition-colors duration-300 ease-in-out dark:border-zinc-700 dark:bg-zinc-900">
+      {/* A cover is a wide strip, so a fixed height crops it by however wide the
+       * viewer's screen happens to be — 128px on a big monitor left barely a quarter
+       * of the picture. The band now grows with the viewport, from a phone's 160px
+       * up to 320px, and the avatar still straddles the edge. */}
       <div
-        className="h-24 bg-gray-100 bg-cover bg-center dark:bg-zinc-800 sm:h-32"
+        className="h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800"
         style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
         aria-hidden
       />
