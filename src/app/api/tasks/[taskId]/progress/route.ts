@@ -10,7 +10,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
-import { canManage } from "@/lib/roles";
+import { canManage, isTrainee } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { awardSheetTaskProgressTx, isChallengeTask } from "@/lib/xp-engine";
 
@@ -37,9 +37,24 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
 
   const target = await prisma.user.findUnique({
     where: { id: targetUserId },
-    select: { id: true, name: true, role: true },
+    select: { id: true, name: true, role: true, squadId: true },
   });
   if (!target) return NextResponse.json({ error: "Trainee not found" }, { status: 404 });
+
+  // Only people who train here have a sheet to tick, and a coach does not mark
+  // his own: XP is paid by this route, so both lines keep the ledger honest.
+  if (!isTrainee(target)) {
+    return NextResponse.json(
+      { error: "Sheet progress is tracked for trainees only." },
+      { status: 400 }
+    );
+  }
+  if (target.id === session.user.id) {
+    return NextResponse.json(
+      { error: "You cannot mark a task for your own account." },
+      { status: 403 }
+    );
+  }
 
   const task = await prisma.task.findUnique({
     where: { id: params.taskId },

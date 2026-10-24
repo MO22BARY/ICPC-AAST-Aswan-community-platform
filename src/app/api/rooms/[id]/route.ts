@@ -6,21 +6,23 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
+import { isHttpUrl } from "@/lib/safe-url";
 
+// Same caps as the create schema: a PATCH must not be the way around a limit.
 const roomUpdateSchema = z.object({
   name: z.string().min(2).max(100).optional(),
-  roomNumber: z.string().optional(),
+  roomNumber: z.string().max(60).optional(),
   building: z.string().min(2).max(120).optional(),
   days: z.string().min(2).max(100).optional(),
   hours: z.string().min(2).max(100).optional(),
-  assignedGroupId: z.string().optional(),
-  assignedGroupName: z.string().optional(),
-  coachName: z.string().optional(),
-  capacity: z.number().int().positive().optional(),
-  notes: z.string().optional(),
+  assignedGroupId: z.string().max(100).optional(),
+  assignedGroupName: z.string().max(100).optional(),
+  coachName: z.string().max(100).optional(),
+  capacity: z.number().int().positive().max(500).optional(),
+  notes: z.string().max(1000).optional(),
   isOnline: z.boolean().optional(),
-  meetingUrl: z.string().optional(),
-  meetingPlatform: z.string().optional(),
+  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").optional(),
+  meetingPlatform: z.string().max(60).optional(),
 });
 
 export const dynamic = "force-dynamic";

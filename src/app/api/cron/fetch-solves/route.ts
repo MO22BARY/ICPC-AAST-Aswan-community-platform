@@ -32,11 +32,12 @@
 // on scheduled invocations — we verify it below before doing any work.
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
+import { getServerSession, type Session } from "next-auth";
 import { revalidatePath } from "next/cache";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { fetchUserInfo, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
@@ -71,7 +72,10 @@ function timingSafeEqualString(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
-async function executeSolveSync(request: NextRequest) {
+async function executeSolveSync(
+  request: NextRequest,
+  { allowSession }: { allowSession: boolean }
+) {
   // 1. Secure the endpoint:
   //    - Scheduled Vercel Cron invocations send `Authorization: Bearer $CRON_SECRET`
   //    - Admin and Scientific trigger manual runs from the sheets tool
@@ -86,9 +90,19 @@ async function executeSolveSync(request: NextRequest) {
       (xCronHeader !== null && timingSafeEqualString(xCronHeader, cronSecret!)));
 
   let maySync = false;
+  let session: Session | null = null;
   if (!hasCronSecretAuth) {
+    // A browser session may run the sweep, but only by asking for it: a sync is a
+    // write that spends Codeforces quota, and a GET is something a link or an <img>
+    // can trigger. The daily Vercel cron still arrives as GET with the secret.
+    if (!allowSession) {
+      return NextResponse.json(
+        { error: "Use POST to run a sync from the dashboard." },
+        { status: 405, headers: { Allow: "POST" } }
+      );
+    }
     try {
-      const session = await getServerSession(authOptions);
+      session = await getServerSession(authOptions);
       maySync = canManage(session?.user?.role, "sheets");
     } catch {
       maySync = false;
@@ -103,6 +117,18 @@ async function executeSolveSync(request: NextRequest) {
       );
     }
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // A manual batch is ~40 handles; three a minute keeps the "Sync all" loop
+  // moving without letting a held-down button reserve the function all day.
+  if (!hasCronSecretAuth && session?.user?.id) {
+    const manual = checkRateLimit(`sync:${session.user.id}`, 3, 60_000);
+    if (!manual.ok) {
+      return NextResponse.json(
+        { error: `A sync ran moments ago — try again in ${manual.retryAfterSeconds}s.` },
+        { status: 429, headers: { "Retry-After": String(manual.retryAfterSeconds) } }
+      );
+    }
   }
 
   const limitParam = request.nextUrl.searchParams.get("limit");
@@ -319,9 +345,10 @@ async function executeSolveSync(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  return executeSolveSync(request);
+  // Cron only: the secret is the whole authorisation for a GET.
+  return executeSolveSync(request, { allowSession: false });
 }
 
 export async function POST(request: NextRequest) {
-  return executeSolveSync(request);
+  return executeSolveSync(request, { allowSession: true });
 }

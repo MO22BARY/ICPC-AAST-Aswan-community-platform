@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
+import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 
@@ -25,13 +26,35 @@ export async function POST(
   { params }: { params: { userId: string } }
 ) {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) {
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // The role is read back from the row, not trusted from the token.
+  const editor = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { username: true, role: true },
+  });
+  if (!editor || editor.role !== Role.ADMIN) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
 
   const targetUser = await prisma.user.findUnique({ where: { id: params.userId } });
   if (!targetUser) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+
+  // One compromised admin could otherwise reset the founder — or a fellow admin —
+  // and walk away with the whole community. Both are the founder's to recover.
+  if (isFounder(targetUser.username)) {
+    return NextResponse.json(
+      { error: `The ${FOUNDER_USERNAME} account is not reset from here.` },
+      { status: 403 }
+    );
+  }
+  if (targetUser.role === Role.ADMIN && !isFounder(editor.username)) {
+    return NextResponse.json(
+      { error: `Only ${FOUNDER_USERNAME} resets another admin's password.` },
+      { status: 403 }
+    );
   }
 
   const tempPassword = generateTempPassword();

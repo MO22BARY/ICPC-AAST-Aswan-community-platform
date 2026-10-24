@@ -8,7 +8,24 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { clearRateLimit, peekRateLimit, recordRateLimitFailure } from "@/lib/rate-limit";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+// Ten wrong passwords on one account start a pause, not a lock: the next attempt
+// still has its password checked, it just waits. A lock would let anyone who knows
+// a username — the founder's, most of all — shut its owner out for the window.
+const LOGIN_FAILURE_ALLOWANCE = 10;
+const THROTTLED_ATTEMPT_DELAY_MS = 1500;
+// Unknown usernames are the enumeration path, and no real account waits behind
+// them, so that budget is spent per address instead. It is generous because a
+// campus NAT puts a whole lab behind one IP.
+const UNKNOWN_ACCOUNT_IP_ALLOWANCE = 30;
+
+/** The client address as the platform reports it; undefined locally. */
+function requestIp(headers: Record<string, string> | undefined): string {
+  const forwarded = headers?.["x-forwarded-for"];
+  return forwarded?.split(",")[0]?.trim() || headers?.["x-real-ip"] || "unknown";
+}
 
 /**
  * A JWT keeps the role it was minted with, so a demotion stayed invisible until the
@@ -43,22 +60,33 @@ export const authOptions: NextAuthOptions = {
         username: { label: "Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.username || !credentials?.password) return null;
-        // Brute-force guard: 10 attempts per username per 15 minutes.
-        const limit = checkRateLimit(
-          `login:${credentials.username.trim().toLowerCase()}`,
-          10,
-          15 * 60 * 1000
-        );
-        if (!limit.ok) return null;
-        const user = await prisma.user.findUnique({
-          where: { username: credentials.username.trim() },
-        });
-        if (!user || !user.passwordHash) return null;
+        const username = credentials.username.trim();
+        const userKey = `login:user:${username.toLowerCase()}`;
+        const ipKey = `login:ip:${requestIp(req?.headers)}`;
+        const userThrottled = !peekRateLimit(userKey, LOGIN_FAILURE_ALLOWANCE).ok;
+
+        const user = await prisma.user.findUnique({ where: { username } });
+        if (!user || !user.passwordHash) {
+          if (!peekRateLimit(ipKey, UNKNOWN_ACCOUNT_IP_ALLOWANCE).ok) return null;
+          recordRateLimitFailure(ipKey, LOGIN_WINDOW_MS);
+          return null;
+        }
+
+        if (userThrottled) {
+          await new Promise((resolve) => setTimeout(resolve, THROTTLED_ATTEMPT_DELAY_MS));
+        }
 
         const isValid = await bcrypt.compare(credentials.password, user.passwordHash);
-        if (!isValid) return null;
+        if (!isValid) {
+          recordRateLimitFailure(userKey, LOGIN_WINDOW_MS);
+          return null;
+        }
+
+        // A good password wipes the account's debt; a run of typos is not held
+        // against the next sign-in.
+        clearRateLimit(userKey);
 
         return {
           id: user.id,

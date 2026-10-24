@@ -11,6 +11,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
 import { canManage } from "@/lib/roles";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { parseGroupContestUrl, fetchGroupSheetProblems } from "@/lib/cf-sheet-import";
 
 // When contest.problems cannot see a private group contest this import falls
@@ -36,6 +37,16 @@ export async function POST(
   const { id } = await params;
   if (!id) {
     return NextResponse.json({ error: "Sheet ID is required" }, { status: 400 });
+  }
+
+  // One import pages Codeforces up to twenty times; a tight loop would spend the
+  // community's request budget in seconds.
+  const importLimit = checkRateLimit(`sheet-import:${session.user.id}`, 3, 60_000);
+  if (!importLimit.ok) {
+    return NextResponse.json(
+      { error: `Import is cooling down — try again in ${importLimit.retryAfterSeconds}s.` },
+      { status: 429, headers: { "Retry-After": String(importLimit.retryAfterSeconds) } }
+    );
   }
 
   let url = "";

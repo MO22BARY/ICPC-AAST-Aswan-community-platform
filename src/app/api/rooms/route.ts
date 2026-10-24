@@ -6,6 +6,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isStaff, canManage } from "@/lib/roles";
+import { isHttpUrl } from "@/lib/safe-url";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +24,9 @@ const trainingRoomSchema = z.object({
   assignedGroupName: z.string().min(1).max(100),
   coachName: z.string().min(2).max(100),
   capacity: z.number().int().positive().max(500).default(35),
-  notes: z.string().optional(),
+  notes: z.string().max(1000).optional(),
   isOnline: z.boolean().optional(),
-  meetingUrl: z.string().url().optional(),
+  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").optional(),
   meetingPlatform: z.string().max(60).optional(),
 });
 

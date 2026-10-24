@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
 import { prisma } from "@/lib/prisma";
 import { accountDeleteBlockReason, canManage } from "@/lib/roles";
 
@@ -22,8 +23,16 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const isAdmin = session.user.role === Role.ADMIN;
-  if (!isAdmin && !canManage(session.user.role, "groups")) {
+  // The editor's role is read back from the row, not trusted from the token.
+  const editor = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { username: true, role: true },
+  });
+  if (!editor) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const isAdmin = editor.role === Role.ADMIN;
+  if (!isAdmin && !canManage(editor.role, "groups")) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
 
@@ -37,6 +46,31 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
       { error: "Forbidden — only an Admin changes a role." },
       { status: 403 }
     );
+  }
+  if (parsed.data.role !== undefined) {
+    const target = await prisma.user.findUnique({
+      where: { id: params.userId },
+      select: { username: true, role: true },
+    });
+    if (!target) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+    // The founder's role is set by nobody through this API, and staff roles are
+    // his to hand out: an admin moves trainees between squads, he does not mint
+    // another admin or demote one.
+    if (isFounder(target.username)) {
+      return NextResponse.json(
+        { error: `The ${FOUNDER_USERNAME} role is never changed here.` },
+        { status: 403 }
+      );
+    }
+    const touchesStaff = target.role !== Role.TRAINEE || parsed.data.role !== Role.TRAINEE;
+    if (touchesStaff && !isFounder(editor.username)) {
+      return NextResponse.json(
+        { error: `Only ${FOUNDER_USERNAME} hands out staff roles.` },
+        { status: 403 }
+      );
+    }
   }
   if (parsed.data.role && params.userId === session.user.id && parsed.data.role !== Role.ADMIN) {
     return NextResponse.json({ error: "You cannot remove your own Admin role." }, { status: 400 });

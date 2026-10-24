@@ -7,7 +7,7 @@ import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/data-display/stat-card";
-import { isTrainee, canManage } from "@/lib/roles";
+import { isTrainee, canManage, roleHome, STAFF_ROLES } from "@/lib/roles";
 import { isFounder } from "@/lib/founder";
 import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
 import Link from "next/link";
@@ -48,8 +48,12 @@ export default async function AdminCommunitySettingsPage() {
     }),
   ]);
 
-  const role = viewer?.role ?? session.user.role;
-  const canManageRoles = viewer ? isFounder(viewer.username) : false;
+  // The middleware only sees the role baked into the session cookie, which a
+  // demoted staff member keeps until he signs in again. Gate the page on the row.
+  if (!viewer || !STAFF_ROLES.includes(viewer.role)) redirect(roleHome(viewer?.role));
+
+  const role = viewer.role;
+  const canManageRoles = isFounder(viewer.username);
 
   const totalTrainees = users.filter((u) => isTrainee(u)).length;
   const totalGroups = squads.length;

@@ -6,6 +6,17 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
 import { isAuthorableLevel } from "@/lib/squad-level";
+import { isHttpUrl } from "@/lib/safe-url";
+
+// An empty string means "no link"; anything else must be http(s) because the
+// learning hub renders it as an anchor href.
+const linkField = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine((value) => value === "" || isHttpUrl(value), "Use a full http(s) link.");
+
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +26,8 @@ const materialSchema = z.object({
   week: z.number().int().positive(),
   topic: z.string().min(2).max(200),
   description: z.string().max(5000).optional(),
-  slidesUrl: z.string().max(1000).optional(),
-  recordUrl: z.string().max(1000).optional(),
+  slidesUrl: linkField(1000).optional(),
+  recordUrl: linkField(1000).optional(),
   tips: z.array(z.object({
     title: z.string(),
     codeSnippet: z.string().optional(),

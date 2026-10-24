@@ -9,13 +9,14 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
+import { isHttpUrl } from "@/lib/safe-url";
 
 export const dynamic = "force-dynamic";
 
 const optionalUrl = (max: number, message: string) =>
   z.preprocess(
     (value: unknown) => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined),
-    z.string().url(message).max(max).optional()
+    z.string().max(max).refine(isHttpUrl, message).optional()
   );
 
 const optionalText = (max: number) =>

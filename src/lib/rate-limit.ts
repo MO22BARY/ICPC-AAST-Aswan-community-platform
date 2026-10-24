@@ -45,6 +45,39 @@ export function checkRateLimit(key: string, limit: number, windowMs: number): Ra
   return { ok: true, retryAfterSeconds: 0 };
 }
 
+/**
+ * Read a bucket without touching its count. A login must be able to ask "am I
+ * blocked?" before it knows whether this attempt is a failure, and only failures
+ * may spend the budget.
+ */
+export function peekRateLimit(key: string, limit: number): RateLimitResult {
+  const now = Date.now();
+  const bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now) return { ok: true, retryAfterSeconds: 0 };
+  if (bucket.count >= limit) {
+    return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+  }
+  return { ok: true, retryAfterSeconds: 0 };
+}
+
+/** Spend one failure from a bucket. Called only after a wrong password. */
+export function recordRateLimitFailure(key: string, windowMs: number): void {
+  const now = Date.now();
+  sweepExpired(now);
+
+  const bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    buckets.set(key, { count: 1, resetAt: now + windowMs });
+    return;
+  }
+  bucket.count++;
+}
+
+/** Drop a bucket, e.g. the failed attempts against an account that just signed in. */
+export function clearRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
 /** Best-effort client identity: the first IP behind proxies + a fallback. */
 export function clientKey(request: { headers: { get(name: string): string | null } }): string {
   const forwarded = request.headers.get("x-forwarded-for");
