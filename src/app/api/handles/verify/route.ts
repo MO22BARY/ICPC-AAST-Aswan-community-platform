@@ -214,8 +214,10 @@ export async function POST(req: NextRequest) {
         cfUser.avatar ||
         cfUser.titlePhoto ||
         `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanHandle}`;
-      const rating = cfUser.rating ?? 1400;
-      const rank = cfUser.rank ?? "Specialist";
+      // An unrated account has no rating/rank on Codeforces — stay null so the
+      // UI falls back to "Unrated" instead of inventing a tier.
+      const rating = cfUser.rating ?? null;
+      const rank = cfUser.rank ?? null;
 
       // Persist the verification. Failures here must surface — never report
       // success for a write that did not happen. The ownership-claim check

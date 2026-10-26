@@ -19,8 +19,8 @@ interface HandleVerificationWizardProps {
   onVerificationComplete?: (
     handle: string,
     avatarUrl: string,
-    rating: number,
-    rank: string,
+    rating: number | null,
+    rank: string | null,
     syncedNewSubmissions: number
   ) => void;
 }
@@ -40,8 +40,8 @@ export function HandleVerificationWizard({
   const [verifiedProfile, setVerifiedProfile] = useState<{
     handle: string;
     avatar: string;
-    rating: number;
-    rank: string;
+    rating: number | null;
+    rank: string | null;
   } | null>(null);
 
   const generateCode = async () => {
@@ -293,11 +293,11 @@ export function HandleVerificationWizard({
                       {verifiedProfile.handle}
                     </span>{" "}
                     <span className="text-[10px] text-gray-500 dark:text-gray-400 font-sans">
-                      ({verifiedProfile.rank})
+                      ({verifiedProfile.rank ?? "Unrated"})
                     </span>
                   </div>
                   <div className="text-[11px] text-gray-600 dark:text-gray-400">
-                    Official CF Rating: <strong className="font-mono">{verifiedProfile.rating}</strong> • +20 XP awarded!
+                    Official CF Rating: <strong className="font-mono">{verifiedProfile.rating ?? "Unrated"}</strong> • +20 XP awarded!
                   </div>
                 </div>
               </div>
