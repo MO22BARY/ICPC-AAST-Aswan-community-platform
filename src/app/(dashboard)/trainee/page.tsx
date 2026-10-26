@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
-import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
+import { TraineeDashboardClient, type DashboardTab } from "@/components/dashboard/TraineeDashboardClient";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { roleLabel, STAFF_TOOLS, isStaff, isTrainee, toolsFor } from "@/lib/roles";
@@ -19,7 +19,11 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function TraineeDashboardPage() {
+export default async function TraineeDashboardPage({
+  searchParams,
+}: {
+  searchParams?: { section?: string };
+}) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
   const userId = session.user.id;
@@ -60,7 +64,7 @@ export default async function TraineeDashboardPage() {
         <TraineeDashboardClient
           activityByDate={activityBySolveDay(solves)}
           recentSolves={solves}
-          initialTab="sheets"
+          initialTab={initialSection(searchParams?.section)}
           currentLevel={traineeLevel}
           groupName={groupName}
         />
@@ -69,6 +73,11 @@ export default async function TraineeDashboardPage() {
       {isStaff(user.role) ? <YourTools role={user.role} /> : null}
     </div>
   );
+}
+
+/** A bell notification names the section it opened: /trainee?section=learning. */
+function initialSection(section?: string): DashboardTab {
+  return section === "learning" || section === "activity" ? section : "sheets";
 }
 
 /**

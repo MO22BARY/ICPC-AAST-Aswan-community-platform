@@ -13,6 +13,7 @@ import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
 import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
+import { NotificationsBell } from "./NotificationsBell";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
@@ -161,8 +162,9 @@ export function CodeforcesNavbar({
 
   return (
     <header className="w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
-      {/* Phone strip: the two handles Codeforces parks at the very top of the
-       *  page — the dashes open the tabs, the dots open the feed's sidebar. */}
+      {/* Phone strip: the handles Codeforces parks at the very top of the
+       *  page — the dashes open the tabs, the bell reports new content, and the
+       *  dots open the feed's sidebar. */}
       <div className="mx-auto flex max-w-[1240px] items-center justify-between border-b border-gray-300 bg-gray-100 px-1.5 py-1 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:hidden">
         <Button
           onClick={() => togglePanel("tabs")}
@@ -189,6 +191,9 @@ export function CodeforcesNavbar({
               <MoreVertical className="h-5 w-5 text-sky-600 dark:text-sky-400" />
             </Button>
           )}
+          {/* Last so the panel it drops has the whole width of the screen to fall
+           *  into; parked beside ☰ it would hang off the left edge of a phone. */}
+          <NotificationsBell tone="strip" />
         </div>
       </div>
 
@@ -208,13 +213,15 @@ export function CodeforcesNavbar({
           <CodeforcesBarsLogo />
         </div>
 
-        {/* Right: Controls (Theme toggle, Search, Enter | Register) */}
+        {/* Right: Controls (notifications, theme toggle, Enter | Register) */}
         <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
           {/* Server Time Display (Authentic CF style) */}
           <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
             <span>Server time:</span>
             <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "—"}</span>
           </div>
+
+          <NotificationsBell tone="bar" />
 
           {/* Theme switcher — on a phone it lives in the top strip instead. */}
           {themeToggle(`${boxedThemeToggle} hidden lg:inline-flex`)}

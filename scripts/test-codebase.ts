@@ -57,6 +57,18 @@ import {
   type StaffTool,
 } from "../src/lib/roles";
 import { pageEntries } from "../src/lib/pagination";
+import {
+  MAX_NOTIFICATIONS,
+  MAX_READ_KEYS,
+  feedWindowStart,
+  hideRead,
+  mergeNotifications,
+  notificationAge,
+  notificationHref,
+  notificationKey,
+  type NotificationItem,
+  withReadKey,
+} from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -807,6 +819,141 @@ async function runLogicSuites() {
         applyMention("well done Mohamed", 17, "3bdelbary") === null,
       "Mentions",
       "A caret that has left the token splices nothing, so no words get swallowed"
+    );
+  }
+
+  // 6. Notifications — a dated window the server reads, marks the browser keeps.
+  console.log("Suite 6: Notification Bell");
+  {
+    const now = Date.parse("2026-10-26T12:00:00.000Z");
+    const iso = (ms: number) => new Date(ms).toISOString();
+
+    assert(
+      feedWindowStart(now).getTime() === now - 7 * 86_400_000,
+      "Notifications",
+      "The feed looks back exactly a week, so even a dormant account reads no archive"
+    );
+
+    const sheet = (id: string, at: number): NotificationItem => ({
+      id,
+      kind: "sheet",
+      title: `Sheet ${id}`,
+      detail: "Level 1 sheet",
+      href: notificationHref("sheet"),
+      createdAt: iso(at),
+    });
+    const merged = mergeNotifications([
+      [sheet("b", now - 2 * 86_400_000), sheet("a", now - 5 * 86_400_000)],
+      [
+        {
+          id: "c",
+          kind: "puzzle",
+          title: "Puzzle c",
+          detail: "Daily puzzle · 2026-10-26",
+          href: notificationHref("puzzle"),
+          createdAt: iso(now - 3_600_000),
+        },
+      ],
+    ]);
+    assert(
+      JSON.stringify(merged.map((item) => item.id)) === JSON.stringify(["c", "b", "a"]),
+      "Notifications",
+      "Every kind shares one panel, newest first"
+    );
+    assert(
+      mergeNotifications([Array.from({ length: 30 }, (_, i) => sheet(String(i), now - i))]).length ===
+        MAX_NOTIFICATIONS,
+      "Notifications",
+      "The reply is capped, so one publish spree cannot flood the bell"
+    );
+    assert(
+      notificationHref("material") === "/trainee?section=learning" &&
+        notificationHref("puzzle") === "/?tab=daily_puzzle",
+      "Notifications",
+      "A material opens the Materials tab and a puzzle the feed's puzzle tab"
+    );
+    assert(
+      notificationAge(iso(now - 30_000), now) === "just now" &&
+        notificationAge(iso(now - 40 * 60_000), now) === "40 min ago" &&
+        notificationAge(iso(now - 3 * 3_600_000), now) === "3 h ago" &&
+        notificationAge(iso(now - 4 * 86_400_000), now) === "4 d ago" &&
+        notificationAge(iso(now - 65 * 86_400_000), now) === "2 mo ago",
+      "Notifications",
+      "Age reads in the short Codeforces units, never raw milliseconds"
+    );
+
+    assert(
+      notificationKey({ kind: "sheet", id: "x" }) === "sheet:x" &&
+        notificationKey({ kind: "puzzle", id: "x" }) === "puzzle:x",
+      "Notifications",
+      "A sheet and a puzzle sharing an id stay two different rows"
+    );
+    assert(
+      hideRead(merged, ["puzzle:c"]).map((item) => item.id).join(",") === "b,a",
+      "Notifications",
+      "A marked row leaves the panel and the others keep their order"
+    );
+    assert(
+      hideRead(merged, []).length === merged.length &&
+        hideRead(merged, ["sheet:gone"]).length === merged.length,
+      "Notifications",
+      "Nothing is hidden before the first mark, and an unknown mark hides nothing"
+    );
+    assert(
+      withReadKey(["sheet:a"], "sheet:a").join(",") === "sheet:a",
+      "Notifications",
+      "Marking the same row twice stores one key"
+    );
+    const spillover = withReadKey(
+      Array.from({ length: MAX_READ_KEYS }, (_, i) => `sheet:${i}`),
+      "sheet:latest"
+    );
+    assert(
+      spillover.length === MAX_READ_KEYS &&
+        spillover[spillover.length - 1] === "sheet:latest" &&
+        !spillover.includes("sheet:0"),
+      "Notifications",
+      "The stored marks stay bounded and lose the oldest, never the newest"
+    );
+
+    // The badge and the list are one derivation, or a row could be hidden from the
+    // panel while still counting as new on the bell.
+    const bell = readFileSync(
+      join(process.cwd(), "src/components/codeforces/NotificationsBell.tsx"),
+      "utf8"
+    );
+    assert(
+      bell.includes("const visible = hideRead(items, read)") &&
+        bell.includes("const unread = visible.length") &&
+        !bell.includes("items.map("),
+      "Notifications",
+      "The bell counts exactly the rows it renders"
+    );
+
+    // The bell only announces that something exists; an answer in that payload
+    // would hand every trainee the puzzle and MCQ keys.
+    const notificationsRoute = readFileSync(
+      join(process.cwd(), "src/app/api/notifications/route.ts"),
+      "utf8"
+    );
+    assert(
+      !notificationsRoute.includes("mcqAnswer") && !notificationsRoute.includes("correctAnswer"),
+      "Notifications",
+      "The notification payload selects no answer column at all"
+    );
+    assert(
+      !notificationsRoute.includes("searchParams") && !notificationsRoute.includes("req.url"),
+      "Notifications",
+      "No caller picks the feed's window, so nobody can ask it for the archive"
+    );
+    const traineePage = readFileSync(
+      join(process.cwd(), "src/app/(dashboard)/trainee/page.tsx"),
+      "utf8"
+    );
+    assert(
+      traineePage.includes("searchParams?.section") && traineePage.includes('section === "learning"'),
+      "Notifications",
+      "The dashboard reads ?section= so a material notification lands on Materials"
     );
   }
 }

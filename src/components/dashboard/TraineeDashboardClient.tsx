@@ -8,7 +8,7 @@ import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 
-type DashboardTab = "sheets" | "activity" | "learning";
+export type DashboardTab = "sheets" | "activity" | "learning";
 
 interface TraineeDashboardClientProps {
   activityByDate: Record<string, number>;
