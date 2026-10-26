@@ -111,7 +111,8 @@ export function AdminCommunityRolesManager({
       <SectionHeader icon={ShieldCheck} title={`Community roles (${rows.length})`} />
 
       <p className="text-[11px] text-gray-500 dark:text-zinc-400">
-        The word a profile shows beside its username. Leave it empty for an account with no role.
+        Only staff accounts are listed. The word a profile shows beside its username — leave it
+        empty for an account with no role.
       </p>
 
       {error && (

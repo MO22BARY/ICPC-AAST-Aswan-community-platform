@@ -7,7 +7,7 @@ import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/data-display/stat-card";
-import { isTrainee, canManage, roleHome, STAFF_ROLES } from "@/lib/roles";
+import { isTrainee, canManage, isStaff, roleHome, STAFF_ROLES } from "@/lib/roles";
 import { isFounder } from "@/lib/founder";
 import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
 import Link from "next/link";
@@ -170,7 +170,8 @@ export default async function AdminCommunitySettingsPage() {
         trainees={dbTrainees}
         groups={customGroupsList}
         sheets={sheets}
-        communityRoles={users}
+        // Only staff hold a community role; a trainee's word is "Trainee".
+        communityRoles={users.filter((u) => isStaff(u.role))}
         canManageRoles={canManageRoles}
       />
     </div>
