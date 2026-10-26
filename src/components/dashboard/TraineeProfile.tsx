@@ -22,6 +22,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ImageCropDialog } from "@/components/dashboard/image-crop-dialog";
 import {
   communityTitleFor,
   displayNameClass,
@@ -59,31 +60,13 @@ export interface TraineeProfileProps {
 
 type Kind = "avatar" | "cover";
 
-/** Avatars and covers are re-encoded in the browser so a phone photo does not
- *  turn into a multi-megabyte upload. GIFs pass through to keep their animation. */
-async function toStoredBlob(file: File, kind: Kind): Promise<Blob> {
-  if (file.type === "image/gif") return file;
-  const maxW = kind === "avatar" ? 512 : 1600;
-  const maxH = kind === "avatar" ? 512 : 400;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, maxW / bitmap.width, maxH / bitmap.height);
-    const width = Math.max(1, Math.round(bitmap.width * scale));
-    const height = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
-    ctx.drawImage(bitmap, 0, 0, width, height);
-    bitmap.close();
-    const encoded = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.85)
-    );
-    return encoded ?? file;
-  } catch {
-    return file;
-  }
+/** An image waiting for the owner to choose its visible part before upload.
+ *  The aspect is the real frame: square for the avatar, the rendered strip for
+ *  the cover, so the preview matches what the profile will show. */
+interface PendingCrop {
+  file: File;
+  kind: Kind;
+  aspect: number;
 }
 
 function readError(data: unknown, fallback: string): string {
@@ -141,8 +124,10 @@ export function TraineeProfile(props: TraineeProfileProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingKind = useRef<Kind>("avatar");
 
+  const coverRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState<Kind | "name" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [crop, setCrop] = useState<PendingCrop | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(fullName);
 
@@ -179,18 +164,13 @@ export function TraineeProfile(props: TraineeProfileProps) {
     setError(null);
   }
 
-  async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file || busy) return;
-
-    const kind = pendingKind.current;
+  async function uploadImage(image: Blob, kind: Kind, name: string) {
     setBusy(kind);
     setError(null);
     try {
       const body = new FormData();
       body.set("kind", kind);
-      body.set("file", await toStoredBlob(file, kind), kind === "avatar" ? "avatar.jpg" : "cover.jpg");
+      body.set("file", image, name);
       const res = await fetch("/api/users/me/profile", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -203,6 +183,32 @@ export function TraineeProfile(props: TraineeProfileProps) {
     } finally {
       setBusy(null);
     }
+  }
+
+  function handleFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || busy) return;
+
+    const kind = pendingKind.current;
+
+    // Re-encoding a GIF would drop its animation, so it is stored untouched.
+    if (file.type === "image/gif") {
+      void uploadImage(file, kind, `${kind}.gif`);
+      return;
+    }
+
+    // Crop to the frame the profile actually shows: a square avatar, or the
+    // cover strip as it renders on this screen. Client size, not the bounding
+    // box — the 1px border is not part of the picture.
+    const strip = coverRef.current;
+    const rendered = strip && strip.clientHeight > 0 ? strip.clientWidth / strip.clientHeight : 0;
+    setError(null);
+    setCrop({
+      file,
+      kind,
+      aspect: kind === "avatar" ? 1 : Math.min(8, Math.max(1.5, rendered || 4)),
+    });
   }
 
   async function removeImage(kind: Kind) {
@@ -255,6 +261,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
        * of the picture. The band now grows with the viewport, from a phone's 160px
        * up to 320px, and the avatar still straddles the edge. */}
       <div
+        ref={coverRef}
         className="h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800"
         style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
         aria-hidden
@@ -469,6 +476,22 @@ export function TraineeProfile(props: TraineeProfileProps) {
         <div className="px-4 pb-4 sm:px-6">
           <AlertBanner variant="error">{error}</AlertBanner>
         </div>
+      ) : null}
+
+      {crop ? (
+        <ImageCropDialog
+          file={crop.file}
+          aspect={crop.aspect}
+          title={crop.kind === "avatar" ? "Crop profile photo" : "Crop background"}
+          outputWidth={crop.kind === "avatar" ? 512 : 1600}
+          busy={busy !== null}
+          onCancel={() => setCrop(null)}
+          onConfirm={(blob) => {
+            const kind = crop.kind;
+            setCrop(null);
+            void uploadImage(blob, kind, kind === "avatar" ? "avatar.jpg" : "cover.jpg");
+          }}
+        />
       ) : null}
     </section>
   );
