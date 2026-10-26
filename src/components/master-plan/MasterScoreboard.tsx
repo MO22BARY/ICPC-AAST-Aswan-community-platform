@@ -43,8 +43,8 @@ const headCellClasses =
 
 // A row is ~20 DOM nodes and one avatar fetch, so a full 200-trainee standings
 // costs ~4,000 nodes on first paint. Ranking still needs the whole list sorted —
-// only the rendering is paged, 30 rows at a time like Codeforces' own standings.
-const ROWS_PER_PAGE = 30;
+// only the rendering is paged, 15 rows at a time.
+const ROWS_PER_PAGE = 15;
 
 // One page-number (or arrow) in the standings pager.
 const pagerItemClass =
@@ -235,15 +235,30 @@ export function MasterScoreboard({
         ref={tableTop}
         className="scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
       >
-        <Table className="text-left border-collapse">
+        {/* Fixed layout: long names truncate instead of widening the table
+         *  past the screen and forcing the XP cell to wrap. */}
+        <Table className="table-fixed text-left border-collapse">
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className={cn(headCellClasses, "w-24 text-center font-mono")}>
+              <TableHead
+                className={cn(headCellClasses, "w-10 px-2 text-center font-mono sm:w-24")}
+              >
                 #
               </TableHead>
-              <TableHead className={headCellClasses}>Trainee</TableHead>
-              <TableHead className={headCellClasses}>Group</TableHead>
-              <TableHead className={cn(headCellClasses, "w-32 text-right font-mono")}>
+              <TableHead className={cn(headCellClasses, "px-2 sm:px-4")}>Trainee</TableHead>
+              {/* Below `sm` the group rides under the name instead, so the row
+               *  keeps its rank, name and XP on one screen width. */}
+              <TableHead
+                className={cn(headCellClasses, "hidden w-44 px-2 sm:table-cell sm:px-3")}
+              >
+                Group
+              </TableHead>
+              <TableHead
+                className={cn(
+                  headCellClasses,
+                  "w-24 whitespace-nowrap px-2 text-right font-mono sm:w-32 sm:px-4"
+                )}
+              >
                 Total XP
               </TableHead>
             </TableRow>
@@ -263,7 +278,7 @@ export function MasterScoreboard({
                   {/* Rank: place inside the current filter, plus the community-wide
                    *  rank in parentheses so a narrowed list never loses the real
                    *  standing. */}
-                  <TableCell className="px-4 py-3 text-center font-mono font-bold">
+                  <TableCell className="px-2 py-3 text-center font-mono font-bold">
                     <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
                       {rank <= 3 ? (
                         <RankMedal
@@ -277,7 +292,7 @@ export function MasterScoreboard({
                         <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
                       )}
                       {isFiltered && (
-                        <span className="text-[11px] font-medium text-gray-400 dark:text-zinc-500">
+                        <span className="hidden text-[11px] font-medium text-gray-400 dark:text-zinc-500 sm:inline">
                           (#{overallRank.get(trainee.id) ?? "?"})
                         </span>
                       )}
@@ -285,7 +300,7 @@ export function MasterScoreboard({
                   </TableCell>
 
                   {/* Trainee: Photo, Name & Handle */}
-                  <TableCell className="px-4 py-3">
+                  <TableCell className="px-2 py-3 sm:px-4">
                     <div className="flex items-center gap-3">
                       {/* The photo opens the platform profile — same target as the
                        *  name, so either one is a hit. */}
@@ -333,24 +348,30 @@ export function MasterScoreboard({
                             Not linked
                           </div>
                         )}
+                        <p
+                          className="truncate text-[10px] font-medium text-gray-500 dark:text-zinc-400 sm:hidden"
+                          title={trainee.group}
+                        >
+                          {trainee.group}
+                        </p>
                       </div>
                     </div>
                   </TableCell>
 
-                  {/* Group */}
-                  <TableCell className="px-4 py-3">
+                  {/* Group — hidden on phones, where it sits under the name */}
+                  <TableCell className="hidden px-2 py-3 sm:table-cell sm:px-3">
                     <StatusPill
                       color="neutral"
-                      className="border-gray-200 px-2.5 font-sans text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-800"
+                      className="whitespace-nowrap border-gray-200 px-2.5 font-sans text-[11px] font-medium dark:border-zinc-700 dark:bg-zinc-800"
                     >
                       {trainee.group}
                     </StatusPill>
                   </TableCell>
 
                   {/* Total XP */}
-                  <TableCell className="px-4 py-3 text-right font-mono">
-                    <div className="inline-flex items-center gap-1.5 font-extrabold text-sm text-amber-600 dark:text-amber-400">
-                      <Zap className="w-3.5 h-3.5 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
+                  <TableCell className="whitespace-nowrap px-2 py-3 text-right font-mono sm:px-4">
+                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-extrabold text-xs text-amber-600 dark:text-amber-400 sm:text-sm">
+                      <Zap className="h-3.5 w-3.5 shrink-0 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
                       <span>{trainee.totalXp.toLocaleString()} XP</span>
                     </div>
                   </TableCell>
