@@ -81,23 +81,23 @@ export default function RegisterPage() {
                   type="text"
                   placeholder="e.g. Ahmed_123"
                   {...register("username")}
-                  className="h-auto border-gray-300 bg-white py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  className="h-auto border-gray-300 bg-white py-2.5 text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
               </FormField>
 
               <FormField layout="grid" label="Password:" error={errors.password?.message}>
                 <PasswordInput
-                  placeholder="At least 8 characters"
+                  placeholder="Min 8 characters"
                   {...register("password")}
-                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
               </FormField>
 
               <FormField layout="grid" label="Confirm Password:" error={errors.confirmPassword?.message}>
                 <PasswordInput
-                  placeholder="Repeat your password"
+                  placeholder="Repeat password"
                   {...register("confirmPassword")}
-                  className="h-auto border-gray-300 bg-white py-1.5 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+                  className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
               </FormField>
 
@@ -106,7 +106,7 @@ export default function RegisterPage() {
                   id="agreed"
                   label="I agree to the ICPC AAST Aswan community rules, Codeforces terms of service, and anti-impersonation honor code."
                   wrapperClassName="gap-2 items-start sm:col-span-2 sm:col-start-2"
-                  controlClassName="mt-0.5 rounded border-gray-300 text-sky-600 focus:ring-0"
+                  controlClassName="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-sky-600 focus:ring-0 sm:h-3.5 sm:w-3.5"
                   labelClassName="text-[11px] leading-tight text-gray-600 dark:text-gray-400"
                   {...register("agreed")}
                 />
@@ -118,19 +118,19 @@ export default function RegisterPage() {
               </div>
 
               <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-3">
-                <div className="flex items-center gap-3 sm:col-span-2 sm:col-start-2">
+                <div className="flex flex-col items-stretch gap-2 sm:col-span-2 sm:col-start-2 sm:flex-row sm:items-center sm:gap-3">
                   <Button
                     type="submit"
                     variant="primaryBlue"
                     disabled={isSubmitting}
-                    className="px-6 font-mono"
+                    className="h-11 w-full px-6 font-mono sm:h-9 sm:w-auto"
                   >
                     {isSubmitting ? "Registering..." : "Register"}
                   </Button>
 
                   <Link
                     href="/login"
-                    className="text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+                    className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
                   >
                     Already have an account? Enter
                   </Link>
@@ -159,7 +159,7 @@ export default function RegisterPage() {
               asChild
               variant="outline"
               size="sm"
-              className="w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700"
+              className="h-11 w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700 sm:h-8"
             >
               <Link href="/login">Login to ICPC Community</Link>
             </Button>

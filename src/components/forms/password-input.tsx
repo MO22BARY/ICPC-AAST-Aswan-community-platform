@@ -20,16 +20,20 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
           ref={ref}
           {...props}
           type={visible ? "text" : "password"}
-          className={cn("pr-8", className)}
+          className={cn("pr-12 sm:pr-8", className)}
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
           title={visible ? "Hide password" : "Show password"}
-          className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          className="absolute right-0 top-0 flex h-full w-11 items-center justify-center text-muted-foreground hover:text-foreground sm:right-2 sm:top-1/2 sm:h-auto sm:w-auto sm:-translate-y-1/2"
         >
-          {visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+          {visible ? (
+            <Eye className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+          ) : (
+            <EyeOff className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+          )}
         </button>
       </div>
     );
