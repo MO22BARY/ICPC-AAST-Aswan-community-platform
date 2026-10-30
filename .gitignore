@@ -57,3 +57,6 @@ prisma/*.db
 .agent/
 .agents/
 __pycache__/
+
+# local-only operator wipe script — kept out of the published repo
+scripts/clean-production.sql
