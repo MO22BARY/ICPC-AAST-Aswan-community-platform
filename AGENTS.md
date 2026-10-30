@@ -1,26 +1,36 @@
-# ICPC AAST Aswan Community Platform — Project Rules & Design System
+# ICPC AAST Aswan Community Platform — project rules
 
-## Installed Skills
-- **UI/UX Pro Max Skill**: Installed from `https://github.com/nextlevelbuilder/ui-ux-pro-max-skill.git`.
-  - Path: `.agents/skills/ui-ux-pro-max/`
-  - CLI & Search Engine: `python3 .agents/skills/ui-ux-pro-max/scripts/search.py`
-  - Datasets: 79 styles, 192 product palettes & reasoning rules, 74 font pairings, 119 UX guidelines.
+A Next.js 14 (App Router) platform for a competitive-programming community: staff run the training
+side (sheets, attendance, materials, daily puzzle, announcements) and **Codeforces is the judge** —
+every solve and rating shown here is read from Codeforces' own API, never simulated.
 
-## Design System: "Nile Cyber-Gold & Deep Obsidian Slate"
-Designed specifically for the ICPC AAST Aswan competitive programming community:
-- **Palette**:
-  - Primary / Brand: `#0ea5e9` (Nile Cyan / Sky) & `#14b8a6` (Teal)
-  - Accent / Heritage: `#f59e0b` / `#d97706` (Nubian Gold / Pharaoh Amber)
-  - Status / Accepted: `#10b981` / `#22c55e` (CF AC Green)
-  - Dark Surfaces: `#090d16` (Deep Obsidian Canvas), `#0f172a` (Slate 900), `#141f32` (Elevated Cards)
-  - Light Contrast / Text: `#f8fafc` (Primary White/Off-white), `#94a3b8` (Muted Slate)
-  - Borders: `rgba(255, 255, 255, 0.08)` to `rgba(255, 255, 255, 0.15)`
-- **Typography**:
-  - Headings: Plus Jakarta Sans / Inter (bold, crisp tracking, high legibility)
-  - Body: Plus Jakarta Sans / Inter
-  - Code & Ratings: JetBrains Mono / monospace for problem codes (`1850A`), ratings (`1450`), and tags.
-- **Component Patterns**:
-  - Glass cards with soft micro-borders (`backdrop-blur-md bg-slate-900/70 border border-slate-800/80`).
-  - Active hover states with subtle lifts (`hover:-translate-y-0.5 transition-all duration-200`).
-  - High-contrast rating pill tags with standard Codeforces color tiers.
-  - Accessible touch targets (minimum 44px on mobile) and clear focus rings.
+## Commands
+
+```bash
+bun install
+bun run dev                 # http://localhost:3000
+bun run typecheck           # tsc --noEmit
+bun run lint
+bun run test                # scripts/test-codebase.ts
+bun run build
+bun run db:validate         # prisma validate
+npx prisma migrate deploy   # never `migrate reset` against a shared database
+```
+
+## Rules this repo follows
+
+- **Nothing is fabricated.** An unrated account shows no rating, and a number with no query behind
+  it is not rendered. `scripts/test-codebase.ts` pins these rules and CI runs it.
+- **One capability map.** Staff powers come from `src/lib/roles.ts` (`canManage(role, tool)`) plus
+  the route guard in `src/middleware.ts` — never an inline role check inside a single route.
+- **XP has one home.** Every award is written by `src/lib/xp-engine.ts` together with its
+  `XpTransaction` ledger row, and UI copy only promises what that file actually pays.
+- **Level scoping** for anything a trainee can see comes from `src/lib/squad-level.ts`.
+- **Lab time is UTC+3**, formatted by `src/lib/server-time.ts` — not the viewer's browser timezone.
+- **Shared primitives.** `src/components/ui` (shadcn) and `src/components/data-display` hold the
+  reusable pieces; pages compose them instead of re-styling tables, pills and banners.
+- **Two CSS traps.** `src/app/globals.css` repaints any bare `<a>` in Codeforces link blue unless it
+  carries `.cf-nav-tab`, and `Roundbox` ships `sm:p-7` that beats per-component padding.
+- **Look and feel.** Codeforces parity in light and dark: `gray`/`zinc` surfaces, `sky`/`teal` for
+  the brand, amber for accents, `Plus Jakarta Sans` for text and `JetBrains Mono` for handles,
+  ratings, problem codes and clocks.

@@ -1,8 +1,0 @@
-{
-  "name": "ICPC AAST Aswan Community Platform",
-  "description": "Competitive programming training hub for ICPC AAST Aswan — Beginners, Level 0.5, and Intermediate groups with Codeforces-tracked progress.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
