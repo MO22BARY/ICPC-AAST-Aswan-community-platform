@@ -81,3 +81,8 @@ src/types/         shared types
 
 Deployed on Vercel (`vercel.json` holds the single nightly cron). User-visible clocks are the
 training-lab clock, UTC+3. Contribution conventions are listed in `AGENTS.md`.
+
+## License
+
+[MIT](LICENSE) — use it, fork it, build on it. The ICPC name and this community's emblem belong to
+their respective owners, so keep them out of any fork you publish.
