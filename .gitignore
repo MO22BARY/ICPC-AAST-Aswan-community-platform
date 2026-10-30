@@ -30,7 +30,9 @@ lerna-debug.log*
 .env
 .env*.local
 .env.production
+.env.sandbox
 .dev.vars
+.env.txt/
 
 # vercel
 .vercel
@@ -50,3 +52,8 @@ logs/
 
 # prisma local sqlite (if ever used for quick tests)
 prisma/*.db
+
+# coding-agent skill data — local tooling, never part of the app
+.agent/
+.agents/
+__pycache__/

@@ -51,8 +51,5 @@ jobs:
       - name: Run codebase tests
         run: bun run test
 
-      - name: Run Firestore rules tests
-        run: bun run test:rules
-
       - name: Build application
         run: bun run build

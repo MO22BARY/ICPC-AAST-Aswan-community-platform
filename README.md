@@ -1,238 +1,83 @@
 # ICPC AAST Aswan Community Platform
 
 <p align="center">
-  <img src="/images/221.jpeg" alt="ICPC AAST Aswan Logo" width="130" height="130" />
+  <img src="public/images/221.png" alt="ICPC AAST Aswan emblem" width="120" />
 </p>
 
-<p align="center">
-  <strong>The Official Competitive Programming Platform for AASTMT Aswan Campus</strong><br>
-  <em>"Don't stop trying. Sometimes you will reach."</em>
-</p>
+Open training platform for a competitive-programming community: staff run the training side
+(problem sheets, lab attendance, materials, daily puzzle, announcements) and members track their
+progress on a shared XP scoreboard. **Codeforces is the judge** — every solve and rating displayed
+here is read from Codeforces' own API. The platform never executes code and never invents a result:
+an account with no Codeforces rating shows no rating.
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Next.js-14.2-black?style=flat-square&logo=next.js" alt="Next.js" />
-  <img src="https://img.shields.io/badge/TypeScript-5.x-blue?style=flat-square&logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Tailwind_CSS-3.4-38bdf8?style=flat-square&logo=tailwind-css" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/Prisma-5.x-2d3748?style=flat-square&logo=prisma" alt="Prisma" />
-  <img src="https://img.shields.io/badge/NextAuth.js-4.x-purple?style=flat-square&logo=auth0" alt="NextAuth" />
-  <img src="https://img.shields.io/badge/Codeforces-API_Tracked-red?style=flat-square&logo=codeforces" alt="Codeforces" />
-</p>
+## What it does
 
----
+- **Accounts and five roles** — `ADMIN`, `SCIENTIFIC`, `TRAINING`, `OPERATION`, `TRAINEE`. Staff
+  powers come from one capability map (`src/lib/roles.ts`), so each role only sees its own tools.
+- **Codeforces handle linking with verification**, then automatic tracking of accepted submissions
+  for the problems on the sheets. A nightly job refreshes solves; a member can also sync on demand.
+- **Problem sheets** per level, created from a Codeforces problem-list link (including the
+  community's private group contests through the signed Codeforces API).
+- **Lab attendance** with XP for sessions and bootcamps.
+- **XP scoreboard** with podium, level filters, search and pagination — ranked purely on earned XP.
+- **Daily puzzle**, learning materials with MCQ practice, announcements with `@mentions`, and a
+  notification bell for new sheets, puzzles and materials.
+- **Public member profiles** with a cropable photo and cover, community title and name colour.
 
-## 📌 Overview
+## Stack
 
-The **ICPC AAST Aswan Community Platform** is a competitive programming training hub and community portal built for the Arab Academy for Science, Technology, and Maritime Transport (AASTMT) Aswan Campus.
+| | |
+| --- | --- |
+| Framework | Next.js 14 (App Router), TypeScript |
+| Data | PostgreSQL + Prisma |
+| Auth | NextAuth v4, credentials provider, JWT sessions |
+| Styling | Tailwind CSS + shadcn/ui primitives |
+| Uploads | Vercel Blob (profile images) |
+| External API | Codeforces API (`user.status`, `user.info`, signed `contest.status`) |
+| Scheduled work | one Vercel cron: `/api/cron/fetch-solves` |
 
-Engineered with the authentic design language and workflows of **Codeforces**, the platform unifies the training cohorts (**Level 1 Intermediate** and **Level 2 Advanced**), automated problem verification from Codeforces, in-person lab session attendance, and an XP-based community leaderboard.
+## Quick start
 
----
+Requires Node.js 18+ and a Postgres database.
 
-## ✨ Key Features & Architecture
-
-### 🏛️ Authentic Codeforces Interface & Seamless Navigation
-- **Pixel-Accurate Codeforces Theme**: Classic CF Light mode and Dark mode with smooth 300ms fade transitions on all surfaces, inputs, and text.
-- **Unified Navigation Strip**: Consistent header tabs across all views (`HOME`, `SCOREBOARD`, `COMMUNITY SETTINGS`, `ATTENDANCE`, `DAILY PUZZLE`, `SETTINGS`).
-- **Unified Scoreboard Routing**: Clicking Scoreboard anywhere on the platform seamlessly displays the master XP standings without unexpected redirects or fragmented views.
-- **Live Server Clock & UTC Indicators**: Codeforces-authentic status bar and multi-language controls.
-- **Permanent High-Fidelity Emblem**: Dedicated vector SVG component (`AswanEmblem.tsx`) rendering the official Egyptian temple pylon, Nile felucca with tricolor sail, and glowing river waves.
-
-### 🏆 Community Scoreboard (XP-Ranked)
-- **Pure Merit Progression**: Trainees are ranked strictly by total XP earned through sheet problem solves, lab attendance, daily puzzles, and contest participation.
-- **Cohort Categorization**: Real-time filtering by training level (Level 1 and Level 2).
-- **Podium Showcase**: Top 3 trainee spotlight featuring total XP and verified Codeforces rank tiers (Newbie to Master).
-
-### ⚙️ Simplified Community Settings & Admin Control Hub (`/admin`)
-Unified and easy to manage across 6 dedicated sections:
-1. **📢 Announcements & Broadcasts**:
-   - Create, edit, delete, and pin announcements.
-   - Configure call-to-action buttons (e.g. "View Scoreboard", "Open Attendance").
-   - Instant synchronization to the Home page main feed.
-2. **👥 Trainees & Members Directory**:
-   - Live search by Name, Email, or Codeforces handle.
-   - Filter by Level, Room (Room 101, 102, 201), or Role.
-   - 1-click Cohort change dropdown.
-   - Role promotion (Admin ↔ Trainee) with confirmation safety modals.
-   - 1-click temporary password generation with copy-to-clipboard.
-3. **🏛️ Cohorts & Physical Training Labs**:
-   - Clear overview of the active cohorts and their labs:
-     - **Intermediate (Level 1)** • assigned room • coach
-     - **Advanced (Level 2)** • assigned room • coach
-   - Quick "Create Cohort" modal and lab capacity tracking.
-4. **📅 Live Attendance & XP Engine**:
-   - Take attendance for in-person training sessions and bootcamps.
-   - Filter trainees by group and mark presence (+30 XP).
-   - "Mark All Present" convenience action.
-   - Real-time commits to the persistent XP ledger and scoreboard.
-5. **📝 Curriculum Problem Sheets**:
-   - Full visibility into the Level 1 and Level 2 problem sheets.
-   - View assigned problems, platforms, ratings, and direct problem links.
-   - Create new Global or Cohort sheets with Codeforces problem URLs.
-6. **⚙️ Platform Configuration & Sync Utilities**:
-   - Community metadata (Motto, Academic Season "ECPC 2026 Master Plan", Headquarters).
-   - One-click Codeforces API Sync tool to refresh ratings and AC submissions for all members.
-   - Quick navigation shortcuts.
-
-### ⚡ Automated Codeforces Integration
-- **Live Submission Sync**: Automatic synchronization of accepted (`AC`) problem submissions directly from Codeforces API.
-- **Instant On-Link Syncing**: When a trainee links their Codeforces handle, past solves populate in seconds without waiting for daily cron runs.
-- **Anti-Impersonation Handle Verification**: Multi-step verification ensuring trainees legitimately own their submitted handles via unique token validation (+20 XP reward).
-
-### 🧩 Daily Challenges & Training Materials
-- **Daily Puzzle (لغز اليوم)**: Daily algorithm & math trivia awarding bonus community XP (+15 XP) with server-side validation.
-- **Topic Roadmaps**: Structured curriculum sheets covering STL, Two Pointers, Prefix Sums, Binary Search, and Graph Theory (BFS/DFS).
-
----
-
-## 🛠️ Tech Stack
-
-- **Framework**: [Next.js 14](https://nextjs.org/) (App Router, Server & Client Components)
-- **Language**: [TypeScript](https://www.typescriptlang.org/) (Strict mode)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/) with PostCSS & Tailwind Animate
-- **Database & ORM**: [PostgreSQL](https://www.postgresql.org/) via [Prisma ORM](https://www.prisma.io/) (with in-memory resilience)
-- **Authentication**: [NextAuth.js](https://next-auth.js.org/) (Credentials Provider with JWT session strategy)
-- **State & Theme**: React Context (`CodeforcesThemeContext`)
-- **Icons & Graphics**: [Lucide React](https://lucide.dev/) + Custom SVG Vector Assets (`AswanEmblem.tsx`)
-
----
-
-## 📁 Project Structure
-
-```text
-├── prisma/
-│   ├── schema.prisma             # Database schema (User, Squad, Sheet, Submission, XP, etc.)
-│   └── seed.ts                   # Initial database seeds for roles & demo groups
-├── public/
-│   └── images/
-│       ├── 221.png               # High-resolution community emblem (512x512)
-│       └── 221.svg               # Vector source emblem
-├── src/
-│   ├── app/                      # Next.js App Router
-│   │   ├── (auth)/
-│   │   │   ├── login/page.tsx    # Codeforces-styled authentication & demo login
-│   │   │   ├── register/page.tsx # New trainee account creation
-│   │   │   └── enter/page.tsx    # Codeforces 'Enter' alias
-│   │   ├── (dashboard)/
-│   │   │   ├── admin/            # Community Settings & Admin Hub
-│   │   │   ├── trainee/          # Trainee performance dashboard
-│   │   │   └── settings/         # Profile & Codeforces handle verification
-│   │   ├── api/                  # RESTful API route handlers
-│   │   │   ├── attendance/       # Session presence & XP commits
-│   │   │   ├── auth/             # NextAuth endpoints & registration
-│   │   │   ├── handles/          # CF handle verification & instant sync
-│   │   │   ├── puzzle/           # Daily algorithm challenge engine
-│   │   │   └── sheets/           # Problem sheets & task progress
-│   │   ├── scoreboard/page.tsx   # Scoreboard redirect to unified standings
-│   │   ├── layout.tsx            # Global app layout & font configurations
-│   │   └── page.tsx              # Platform home view (CodeforcesApp)
-│   ├── components/
-│   │   ├── codeforces/           # Authentic Codeforces layout & navigation
-│   │   │   ├── CodeforcesApp.tsx
-│   │   │   ├── CodeforcesBarsLogo.tsx
-│   │   │   ├── CodeforcesNavbar.tsx
-│   │   │   ├── CodeforcesSidebar.tsx
-│   │   │   └── CodeforcesFooter.tsx
-│   │   ├── common/
-│   │   │   └── AswanEmblem.tsx   # Vector Egyptian temple & Nile sailboat logo
-│   │   ├── dashboard/            # Admin & trainee UI components
-│   │   │   ├── AdminDashboardTabs.tsx
-│   │   │   ├── AdminAnnouncementsManager.tsx
-│   │   │   ├── AdminCodeforcesSheetsManager.tsx
-│   │   │   ├── AdminLearningHubManager.tsx
-│   │   │   ├── AdminTrainingRoomsManager.tsx
-│   │   │   ├── UsersTable.tsx
-│   │   │   └── SquadsTable.tsx
-│   │   ├── master-plan/          # Attendance manager, scoreboard & daily puzzle
-│   │   └── ui/                   # Reusable UI primitives (Button, Card, Input, etc.)
-│   ├── context/                  # Theme Context providers
-│   └── lib/                      # Utilities, Codeforces API client & Prisma instance
-└── package.json
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Prerequisites
-- Node.js `18.x` or higher (`20+` recommended)
-- PostgreSQL database (Local or hosted)
-
-### 2. Installation
 ```bash
 git clone https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform.git
 cd ICPC-AAST-Aswan-community-platform
-bun install
-```
-
-### 3. Environment Variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-
-Ensure the following variables are defined:
-```env
-DATABASE_URL="postgresql://user:password@localhost:5432/icpc_aast?schema=public"
-NEXTAUTH_URL="http://localhost:3000"
-NEXTAUTH_SECRET="your-generated-nextauth-secret-key"
-CRON_SECRET="your-cron-security-token"
-RESEND_API_KEY="re_xxxxxxxxx"
-EMAIL_FROM="ICPC AAST Aswan <noreply@example.com>"
-```
-
-### 4. Database Setup & Seeding
-```bash
+npm install               # or `bun install` — bun.lock is the committed lockfile
+cp .env.example .env        # fill in database, auth secret, Codeforces key + secret
 npx prisma migrate deploy
-npm run db:seed
+npm run db:seed             # creates the one admin from ADMIN_EMAIL / ADMIN_PASSWORD
+npm run dev                 # http://localhost:3000
 ```
 
-### 5. Running the Application
-```bash
-npm run dev
-```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+`.env.example` documents every variable. Trainees simply register at `/register`; no email delivery
+is involved.
 
-### 6. Validation and deployment
-The repository CI workflow runs the same checks used before deployment:
+## Scripts
 
-```bash
-bun run db:validate
-bun run typecheck
-bun run lint
-bun run test
-bun run test:rules
-bun run build
-```
+| Command | What it does |
+| --- | --- |
+| `npm run dev` / `build` / `start` | Next.js development, production build, serve the build |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `next lint` |
+| `npm test` | `scripts/test-codebase.ts` — logic suites for XP, standings, roles, rate limits |
+| `RUN_DB_INTEGRATION=1 npm test` | adds the suites that write to the database (and clean up after) |
+| `npm run db:validate` / `db:studio` | Prisma schema check / browse data |
+| `npm run db:migrate:deploy` | apply committed migrations |
 
-For production schema changes, apply committed migrations with `npx prisma migrate deploy`.
-Do not use `prisma migrate reset` against a shared or production database.
+`.github/workflows/ci.yml` runs validate, typecheck, lint, test and build on every push and PR.
 
-### Production data cleanup
+## Layout
 
-To start with a clean production dataset while preserving administrator accounts and
-the schema, first create a Neon backup/branch, review `scripts/clean-production.sql`,
-then run it against the `production` branch:
-
-```bash
-psql "$DIRECT_URL" -v ON_ERROR_STOP=1 -f scripts/clean-production.sql
+```text
+prisma/            schema, migrations, seed
+public/images/     emblem assets
+scripts/           test suite and database helpers
+src/app/           App Router pages and API route handlers
+src/components/    ui primitives, data-display, dashboard, codeforces layout
+src/lib/           Codeforces client, XP engine, roles, squad level, server time
+src/types/         shared types
 ```
 
-This removes non-admin users, squads, submissions, XP, attendance, sessions, puzzles,
-materials, rooms, announcements, and related records. It does not drop tables or run
-`prisma migrate reset`.
-
----
-
-## 👤 Account setup
-
-The seed creates only the administrator configured by `ADMIN_NAME`, `ADMIN_EMAIL`, and
-`ADMIN_PASSWORD`. Trainees register and log in with a unique username and password.
-Email delivery is not required for account access; Codeforces handles can be linked
-later from Settings.
-
----
-
-## 📜 Community & License
-
-Built with pride on the banks of the Nile by and for the **ICPC AAST Aswan Community**.  
-All rights reserved. Designed for competitive programming excellence.
+Deployed on Vercel (`vercel.json` holds the single nightly cron). User-visible clocks are the
+training-lab clock, UTC+3. Contribution conventions are listed in `AGENTS.md`.
