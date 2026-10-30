@@ -38,7 +38,7 @@ an account with no Codeforces rating shows no rating.
 
 ## Quick start
 
-Requires Node.js 18+ and a Postgres database.
+Requires Node.js 18.17 or newer and a Postgres database.
 
 ```bash
 git clone https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform.git
@@ -60,12 +60,13 @@ is involved.
 | `npm run dev` / `build` / `start` | Next.js development, production build, serve the build |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `next lint` |
-| `npm test` | `scripts/test-codebase.ts` — logic suites for XP, standings, roles, rate limits |
+| `npm test` | `scripts/test-codebase.ts` — logic suites: Codeforces client and signing, auth checks, role capabilities, squad-level scoping, sync budget and paging, attendance chunks, standings pager, mentions and notifications |
 | `RUN_DB_INTEGRATION=1 npm test` | adds the suites that write to the database (and clean up after) |
 | `npm run db:validate` / `db:studio` | Prisma schema check / browse data |
 | `npm run db:migrate:deploy` | apply committed migrations |
 
-`.github/workflows/ci.yml` runs validate, typecheck, lint, test and build on every push and PR.
+`.github/workflows/ci.yml` installs with Bun and runs `prisma validate`, typecheck, lint, test and
+build on every push to `main` and on every pull request.
 
 ## Layout
 
@@ -74,10 +75,15 @@ prisma/            schema, migrations, seed
 public/images/     emblem assets
 scripts/           test suite and database helpers
 src/app/           App Router pages and API route handlers
-src/components/    ui primitives, data-display, dashboard, codeforces layout
+src/components/    ui primitives, data-display, dashboard cards, scoreboard, Codeforces layout
 src/lib/           Codeforces client, XP engine, roles, squad level, server time
 src/types/         shared types
 ```
 
 Deployed on Vercel (`vercel.json` holds the single nightly cron). User-visible clocks are the
 training-lab clock, UTC+3. Contribution conventions are listed in `AGENTS.md`.
+
+## License
+
+[MIT](LICENSE) — use it, fork it, build on it. The ICPC name and this community's emblem belong to
+their respective owners, so keep them out of any fork you publish.
