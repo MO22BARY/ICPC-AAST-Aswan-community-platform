@@ -5,7 +5,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { MasterPlanSession } from "@/lib/master-plan-data";
 import { Save, Check, Loader2, CalendarX } from "lucide-react";
-import { getServerTimeDate } from "@/lib/server-time";
+import { cairoDateString } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,14 +163,10 @@ export function InstructorAttendance({
   // 2. Filter & Search State
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>("all");
 
-  // 3. Session info state (defaults to today in UTC+3)
-  const todayUtc3Date = useMemo(() => {
-    const d = getServerTimeDate();
-    const pad = (n: number) => n.toString().padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  }, []);
+  // 3. Session info state (defaults to today on the Cairo lab clock)
+  const todayLabDate = useMemo(() => cairoDateString(), []);
 
-  const sessionDate = selectedDate || sessions[0]?.date || todayUtc3Date;
+  const sessionDate = selectedDate || sessions[0]?.date || todayLabDate;
   const router = useRouter();
 
   const sessionId = useMemo(() => {
@@ -325,7 +321,7 @@ export function InstructorAttendance({
               <Input
                 type="date"
                 value={sessionDate}
-                max={todayUtc3Date}
+                max={todayLabDate}
                 title="Attendance is recorded for a day that has already been held."
                 onChange={(event) => {
                   if (event.target.value) router.push(`/admin/attendance?date=${event.target.value}`);

@@ -26,7 +26,9 @@ npx prisma migrate deploy   # never `migrate reset` against a shared database
 - **XP has one home.** Every award is written by `src/lib/xp-engine.ts` together with its
   `XpTransaction` ledger row, and UI copy only promises what that file actually pays.
 - **Level scoping** for anything a trainee can see comes from `src/lib/squad-level.ts`.
-- **Lab time is UTC+3**, formatted by `src/lib/server-time.ts` — not the viewer's browser timezone.
+- **Lab time is Cairo civil time** — UTC+2 in winter, UTC+3 while Egypt's daylight saving is on —
+  formatted by `src/lib/server-time.ts`, never the viewer's browser timezone and never a hard-coded
+  offset.
 - **Shared primitives.** `src/components/ui` (shadcn) and `src/components/data-display` hold the
   reusable pieces; pages compose them instead of re-styling tables, pills and banners.
 - **Two CSS traps.** `src/app/globals.css` repaints any bare `<a>` in Codeforces link blue unless it

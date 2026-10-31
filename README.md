@@ -81,7 +81,8 @@ src/types/         shared types
 ```
 
 Deployed on Vercel (`vercel.json` holds the single nightly cron). User-visible clocks are the
-training-lab clock, UTC+3. Contribution conventions are listed in `AGENTS.md`.
+training-lab clock — Cairo civil time, UTC+2 in winter and UTC+3 while Egypt's daylight saving is
+on. Contribution conventions are listed in `AGENTS.md`.
 
 ## License
 

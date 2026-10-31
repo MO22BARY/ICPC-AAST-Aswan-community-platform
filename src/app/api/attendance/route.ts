@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
+import { labDayRangeUtc } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 
@@ -83,9 +83,7 @@ export async function POST(req: NextRequest) {
     if (!communitySession && date) {
       // Room "take session" flow: resolve (or auto-create) the Cairo-day
       // training session, exactly like the admin attendance page does.
-      const [year, month, day] = date.split("-").map(Number);
-      const dayStart = new Date(Date.UTC(year, month - 1, day) - SERVER_UTC_OFFSET_MS);
-      const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+      const { start: dayStart, end: dayEnd } = labDayRangeUtc(date);
       communitySession = await prisma.communitySession.findFirst({
         where: { date: { gte: dayStart, lt: dayEnd } },
         orderBy: { date: "asc" },
