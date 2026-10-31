@@ -10,7 +10,7 @@ import {
 import {
   useRealtimeDailyPuzzle,
 } from "@/lib/daily-puzzle-store";
-import { getTimeUntilUtc3Midnight } from "@/lib/server-time";
+import { getTimeUntilLabMidnight, labOffsetLabel } from "@/lib/server-time";
 import { canManage } from "@/lib/roles";
 import {
   Sparkles,
@@ -42,13 +42,15 @@ export function DailyPuzzleCard({
   const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
-  const [utc3TimeRemaining, setUtc3TimeRemaining] = useState<string>("");
+  const [resetCountdown, setResetCountdown] = useState<string>("");
+  const [labOffset, setLabOffset] = useState("");
 
-  // UTC+3 midnight countdown calculation
+  // Countdown to the next lab midnight; the label follows DST like the clock does.
   useEffect(() => {
     const calculateCountdown = () => {
-      const { formatted } = getTimeUntilUtc3Midnight(new Date());
-      setUtc3TimeRemaining(formatted);
+      const now = new Date();
+      setResetCountdown(getTimeUntilLabMidnight(now).formatted);
+      setLabOffset(labOffsetLabel(now));
     };
 
     calculateCountdown();
@@ -161,11 +163,11 @@ export function DailyPuzzleCard({
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
-            {/* Countdown to UTC+3 midnight */}
+            {/* Countdown to the next lab midnight */}
             <div className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
               <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Resets in (UTC+3):</span>
-              <strong className="text-gray-800 dark:text-gray-200">{utc3TimeRemaining}</strong>
+              <span>{labOffset ? `Resets in (${labOffset}):` : "Resets in:"}</span>
+              <strong className="text-gray-800 dark:text-gray-200">{resetCountdown}</strong>
             </div>
 
             <StatusPill tone="translucent" color="emerald" className="rounded px-2 py-0.5 text-xs font-extrabold">

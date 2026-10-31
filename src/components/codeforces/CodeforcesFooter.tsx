@@ -1,11 +1,12 @@
 // src/components/codeforces/CodeforcesFooter.tsx
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
 import { AswanEmblem } from "@/components/common/AswanEmblem";
 import { DiscordMark } from "@/components/common/DiscordMark";
+import { labOffsetLabel } from "@/lib/server-time";
 
 // Where the community itself lives, each one drawn with its own mark. The YouTube
 // share suffix is dropped — it carries nothing but tracking.
@@ -26,6 +27,11 @@ const FOOTER_LINK_CLASS =
   "rounded text-sky-700 dark:text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500";
 
 export function CodeforcesFooter() {
+  // Read once on mount: the offset flips with DST, and the server-rendered copy
+  // must not claim a number that only holds for half the year.
+  const [labOffset, setLabOffset] = useState("");
+  useEffect(() => setLabOffset(labOffsetLabel()), []);
+
   return (
     <footer className="w-full bg-gray-50 dark:bg-zinc-900 border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors duration-300 ease-in-out">
       <div className="max-w-[1240px] mx-auto px-4 flex flex-col items-center justify-center space-y-3 text-center">
@@ -70,7 +76,7 @@ export function CodeforcesFooter() {
             &copy; 2026 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
           <div className="text-gray-400 text-[10px] font-mono">
-            Server time: UTC+3 &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
+            Server time{labOffset ? ` (${labOffset})` : ""} &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
           </div>
         </div>
         {/* Who built it, and where to find them */}

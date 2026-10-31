@@ -13,7 +13,7 @@ import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
 import { PuzzleCategory } from "@prisma/client";
 import { canManage } from "@/lib/roles";
-import { getServerTimeDate } from "@/lib/server-time";
+import { cairoDateString } from "@/lib/server-time";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ const puzzlePayloadSchema = z.object({
 });
 
 function todayKey() {
-  return getServerTimeDate().toISOString().slice(0, 10);
+  return cairoDateString();
 }
 
 function serializePuzzle(

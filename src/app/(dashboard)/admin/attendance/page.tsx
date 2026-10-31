@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { ArrowLeft, Globe, Settings, Users } from "lucide-react";
-import { getServerTimeDate, SERVER_UTC_OFFSET_MS } from "@/lib/server-time";
+import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
 
 export const metadata = {
   title: "Admin Attendance Panel | ICPC AAST Aswan",
@@ -70,9 +70,7 @@ export default async function AdminAttendancePage({
       };
     });
 
-  const serverNow = getServerTimeDate();
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const today = `${serverNow.getFullYear()}-${pad(serverNow.getMonth() + 1)}-${pad(serverNow.getDate())}`;
+  const today = cairoDateString();
   // A day that has not arrived has no attendance to take — and this page creates
   // the session row it is asked for, so a future ?date= is clamped back to today
   // instead of minting an empty session for it. Dates are ISO, so they compare.
@@ -81,15 +79,7 @@ export default async function AdminAttendancePage({
     requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= today
       ? requested
       : today;
-  const [year, month, day] = requestedDate.split("-").map(Number);
-  const todayStart = new Date(
-    Date.UTC(
-      year,
-      month - 1,
-      day
-    ) - SERVER_UTC_OFFSET_MS
-  );
-  const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+  const { start: todayStart, end: tomorrowStart } = labDayRangeUtc(requestedDate);
 
   const todaySession = await prisma.communitySession.findFirst({
     where: { date: { gte: todayStart, lt: tomorrowStart } },

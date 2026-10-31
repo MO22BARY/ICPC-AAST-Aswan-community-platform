@@ -31,7 +31,7 @@ export function communityRank(users: { id: string; totalXp: number }[], userId: 
   return index === -1 ? null : index + 1;
 }
 
-/** Solves bucketed per day, on the same UTC+3 calendar the chart reads. */
+/** Solves bucketed per day, on the same Cairo lab calendar the chart reads. */
 export function activityBySolveDay(solves: { solvedAt: Date }[]) {
   const byDate: Record<string, number> = {};
   for (const solve of solves) {

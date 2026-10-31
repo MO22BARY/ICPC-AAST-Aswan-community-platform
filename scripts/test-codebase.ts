@@ -78,6 +78,15 @@ import {
   titleColorClass,
   traineeTitleLabel,
 } from "../src/lib/community-title";
+import {
+  cairoDateString,
+  formatServerTime,
+  getServerTimeDate,
+  getTimeUntilLabMidnight,
+  labDayRangeUtc,
+  labOffsetHours,
+  labOffsetLabel,
+} from "../src/lib/server-time";
 
 interface TestResult {
   suite: string;
@@ -955,6 +964,102 @@ async function runLogicSuites() {
       "Notifications",
       "The dashboard reads ?section= so a material notification lands on Materials"
     );
+  }
+
+  // 7. The lab clock is Cairo civil time, DST included. Egypt left daylight saving
+  // on 2026-10-30, so a hard-coded offset would state the wrong hour from April on.
+  console.log("Suite 7: Cairo Lab Clock");
+  {
+    const winter = new Date("2026-12-20T12:00:00Z");
+    const summer = new Date("2027-07-15T12:00:00Z");
+
+    assert(labOffsetHours(winter) === 2, "Lab Clock", "Winter reads UTC+2");
+    assert(labOffsetHours(summer) === 3, "Lab Clock", "Summer reads UTC+3");
+    assert(
+      labOffsetLabel(winter) === "UTC+2" && labOffsetLabel(summer) === "UTC+3",
+      "Lab Clock",
+      "The label every clock carries follows the offset"
+    );
+    assert(
+      formatServerTime(winter).endsWith(" UTC+2"),
+      "Lab Clock",
+      `A formatted winter timestamp names its own offset (got "${formatServerTime(winter)}")`
+    );
+
+    const shifted = getServerTimeDate(new Date("2026-12-20T00:30:00Z"));
+    assert(
+      shifted.getFullYear() === 2026 &&
+        shifted.getMonth() === 11 &&
+        shifted.getDate() === 20 &&
+        shifted.getHours() === 2 &&
+        shifted.getMinutes() === 30,
+      "Lab Clock",
+      "Fields read as the Cairo wall clock, so a +00:30Z instant is 02:30 in the lab"
+    );
+    assert(
+      cairoDateString(new Date("2026-12-20T22:30:00Z")) === "2026-12-21",
+      "Lab Clock",
+      "The lab day rolls over at Cairo midnight, not at 00:00 UTC"
+    );
+
+    const winterDay = labDayRangeUtc("2026-12-20");
+    const summerDay = labDayRangeUtc("2027-07-15");
+    assert(
+      winterDay.start.toISOString() === "2026-12-19T22:00:00.000Z",
+      "Lab Clock",
+      `A winter lab day starts at 22:00Z the night before (got ${winterDay.start.toISOString()})`
+    );
+    assert(
+      summerDay.start.toISOString() === "2027-07-14T21:00:00.000Z",
+      "Lab Clock",
+      `A summer lab day starts at 21:00Z the night before (got ${summerDay.start.toISOString()})`
+    );
+    assert(
+      winterDay.end.getTime() - winterDay.start.getTime() === 24 * 60 * 60 * 1000,
+      "Lab Clock",
+      "An ordinary lab day is exactly 24 hours of instants"
+    );
+    // Clocks jump forward at lab midnight, so that calendar day has 23 hours in it.
+    const springForward = labDayRangeUtc("2026-04-23");
+    assert(
+      (springForward.end.getTime() - springForward.start.getTime()) / 3600000 === 23,
+      "Lab Clock",
+      "The spring-forward lab day is 23 hours, so an attendance window never swallows an hour"
+    );
+    const fallBack = labDayRangeUtc("2026-10-29");
+    assert(
+      (fallBack.end.getTime() - fallBack.start.getTime()) / 3600000 === 25,
+      "Lab Clock",
+      "The fall-back lab day is 25 hours"
+    );
+
+    const reset = getTimeUntilLabMidnight(new Date("2026-12-20T10:00:00.000Z"));
+    assert(
+      reset.hours === 12 && reset.minutes === 0 && reset.seconds === 0,
+      "Lab Clock",
+      `The puzzle resets at lab midnight (got ${reset.formatted} at noon lab time)`
+    );
+    const springReset = getTimeUntilLabMidnight(new Date("2026-04-22T22:00:00.000Z"));
+    assert(
+      springReset.hours === 23 && springReset.minutes === 0 && springReset.seconds === 0,
+      "Lab Clock",
+      `The countdown counts the short day, not 24 hours (got ${springReset.formatted})`
+    );
+
+    // Copy rule: a clock states a derived offset, because a typed "UTC+3" would
+    // silently become a lie every April.
+    for (const [file, needle] of [
+      ["src/components/codeforces/CodeforcesFooter.tsx", "labOffsetLabel"],
+      ["src/components/master-plan/DailyPuzzleCard.tsx", "getTimeUntilLabMidnight"],
+      ["src/app/api/attendance/route.ts", "labDayRangeUtc"],
+    ] as const) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      assert(
+        source.includes(needle) && !source.includes("UTC+3"),
+        "Lab Clock",
+        `${file.split("/").pop()} derives the offset instead of typing UTC+3`
+      );
+    }
   }
 }
 

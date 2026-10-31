@@ -243,7 +243,7 @@ export function AdminAttentionManager() {
                 />
               </FormField>
 
-              <FormField label="Start time" hint="Your own clock; the community runs on UTC+3.">
+              <FormField label="Start time" hint="Your own clock; the community runs on the Cairo lab clock.">
                 <Input
                   type="datetime-local"
                   required
