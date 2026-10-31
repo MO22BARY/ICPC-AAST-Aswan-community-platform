@@ -19,6 +19,7 @@ import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
+import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -90,6 +91,7 @@ export function AdminGroupsManager({
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [traineeSearch, setTraineeSearch] = useState("");
+  const [candidateScope, setCandidateScope] = useState<"all" | "unassigned">("all");
   const [isSubmittingTrainee, setIsSubmittingTrainee] = useState(false);
   const [isRemovingTrainee, setIsRemovingTrainee] = useState(false);
 
@@ -97,6 +99,7 @@ export function AdminGroupsManager({
     setTargetSquad(null);
     setSelectedUserIds([]);
     setTraineeSearch("");
+    setCandidateScope("all");
   };
 
   const toggleTrainee = (userId: string) =>
@@ -328,7 +331,7 @@ export function AdminGroupsManager({
   // Typing re-filters the whole roster, so the result is memoized instead of
   // rebuilt on every keystroke-driven render. Every account is a candidate,
   // including staff: putting one in a group is what makes him a trainee as well.
-  const candidateTrainees = useMemo(() => {
+  const matchingCandidates = useMemo(() => {
     const q = traineeSearch.trim().toLowerCase();
     return userList.filter((u) => {
       if (targetSquad && u.squadId === targetSquad.id) return false;
@@ -340,6 +343,16 @@ export function AdminGroupsManager({
       );
     });
   }, [userList, traineeSearch, targetSquad]);
+
+  // The search box answers "who is this?", the scope toggle answers "who still
+  // needs a group?" — an admin marking a full session only wants the latter.
+  const unassignedCandidates = useMemo(
+    () => matchingCandidates.filter((u) => !u.squadId),
+    [matchingCandidates]
+  );
+
+  const candidateTrainees =
+    candidateScope === "unassigned" ? unassignedCandidates : matchingCandidates;
 
   const visibleCandidates = candidateTrainees.slice(0, MAX_CANDIDATES);
 
@@ -460,6 +473,19 @@ export function AdminGroupsManager({
             placeholder="Search trainee by name, email, or handle..."
           />
 
+          <SegmentedToggle<"all" | "unassigned">
+            ariaLabel="Which trainees to list"
+            value={candidateScope}
+            onChange={setCandidateScope}
+            options={[
+              { value: "all", label: `All (${matchingCandidates.length})` },
+              {
+                value: "unassigned",
+                label: `Unassigned only (${unassignedCandidates.length})`,
+              },
+            ]}
+          />
+
           <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
             <span>
               Tick everyone who attends this group, then add them in one go.
@@ -483,7 +509,13 @@ export function AdminGroupsManager({
 
           <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-md border dark:divide-zinc-800">
             {candidateTrainees.length === 0 ? (
-              <EmptyState title="No eligible trainees found matching your search." />
+              <EmptyState
+                title={
+                  candidateScope === "unassigned"
+                    ? "No unassigned trainee matches your search — everyone else already has a group."
+                    : "No eligible trainees found matching your search."
+                }
+              />
             ) : (
               <>
                 {visibleCandidates.map((trainee) => {
