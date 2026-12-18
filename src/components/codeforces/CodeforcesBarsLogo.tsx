@@ -88,7 +88,7 @@ export function CodeforcesBarsLogo({
               className={isArctic ? "h-2.5 w-2.5 text-cyan-300" : "h-2.5 w-2.5 text-[#4a85a8]"}
               aria-hidden="true"
             />
-            <span>WINTER CAMP &bull; 2026</span>
+            <span>WINTER CAMP &bull; 2027</span>
           </span>
         )}
       </div>

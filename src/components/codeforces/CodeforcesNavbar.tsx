@@ -165,7 +165,7 @@ export function CodeforcesNavbar({
     "border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
 
   return (
-    <header className="w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
+    <header className="relative z-40 w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
       {/* Phone strip: the handles Codeforces parks at the very top of the
        *  page — the dashes open the tabs, the bell reports new content, and the
        *  dots open the feed's sidebar. */}

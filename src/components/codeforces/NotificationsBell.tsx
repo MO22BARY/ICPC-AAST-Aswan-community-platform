@@ -154,11 +154,11 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-50" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
             id={`cf-notifications-panel-${tone}`}
             aria-label="New sheets, puzzles and materials"
-            className="absolute right-0 top-full z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] border border-gray-300 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+            className="winter-popover absolute right-0 top-full z-[60] mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-300 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
           >
             {visible.length === 0 ? (
               <p className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">

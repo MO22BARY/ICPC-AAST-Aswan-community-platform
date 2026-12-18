@@ -95,14 +95,14 @@ export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof
       {open && (
         <>
           <div
-            className="fixed inset-0 z-40"
+            className="fixed inset-0 z-50"
             aria-hidden="true"
             onClick={() => setOpen(false)}
           />
           <div
             role="menu"
             aria-label="Choose theme"
-            className="absolute right-0 top-full z-50 mt-1.5 w-60 rounded-lg border border-gray-300 bg-white p-2 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+            className="winter-popover absolute right-0 top-full z-[60] mt-1.5 w-64 rounded-xl border border-gray-300 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
           >
             <div className="px-2 pb-1.5 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               Appearance

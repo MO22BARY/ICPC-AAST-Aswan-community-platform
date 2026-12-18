@@ -590,12 +590,10 @@
   }
 
   .cf-theme-arctic body {
-    background-color: #07111d;
+    background-color: #06101e;
     background-image:
-      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(56, 189, 248, 0.22), transparent 70%),
-      radial-gradient(ellipse 60% 35% at 85% 15%, rgba(45, 212, 191, 0.12), transparent 65%),
-      linear-gradient(180deg, rgba(7, 17, 29, 0.84) 0%, rgba(10, 24, 40, 0.9) 55%, rgba(6, 14, 24, 0.95) 100%),
-      url('/images/winter-camp-bg.jpg');
+      linear-gradient(180deg, rgba(6, 16, 30, 0.32) 0%, rgba(6, 16, 30, 0.2) 45%, rgba(5, 13, 24, 0.58) 100%),
+      url('/images/arctic-night-bg.jpg');
     background-size: cover;
     background-position: center top;
     background-attachment: fixed;
@@ -608,49 +606,111 @@
 
   .cf-theme-arctic header,
   .cf-theme-arctic footer {
-    background-color: rgba(8, 20, 34, 0.88) !important;
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-color: rgba(103, 212, 245, 0.24) !important;
+    background-color: rgba(7, 19, 34, 0.84) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-color: rgba(125, 211, 252, 0.26) !important;
   }
 
   .cf-theme-arctic header > div.border-t {
-    background-color: rgba(11, 27, 45, 0.86) !important;
-    border-color: rgba(103, 212, 245, 0.22) !important;
+    background-color: rgba(9, 24, 42, 0.8) !important;
+    border-color: rgba(125, 211, 252, 0.22) !important;
   }
 
   .cf-theme-arctic .winter-pill {
-    background-color: rgba(14, 34, 56, 0.85);
-    border-color: rgba(103, 212, 245, 0.3);
-    box-shadow: inset 0 1px 0 rgba(186, 235, 255, 0.22), 0 2px 10px rgba(2, 10, 20, 0.35);
+    background-color: rgba(12, 32, 54, 0.82);
+    border-color: rgba(125, 211, 252, 0.36);
+    box-shadow:
+      inset 0 1px 0 rgba(224, 242, 254, 0.28),
+      0 2px 12px rgba(2, 10, 20, 0.45);
   }
 
-  .cf-theme-arctic .dark\:bg-zinc-900 {
-    background-color: rgba(11, 25, 42, 0.84);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+  /* Frosted-ice glass surfaces across all Arctic Night cards & containers */
+  .cf-theme-arctic .dark\:bg-zinc-900,
+  .cf-theme-arctic .dark\:bg-zinc-950 {
+    background-color: rgba(11, 26, 44, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
   }
 
   .cf-theme-arctic .dark\:bg-zinc-800,
   .cf-theme-arctic .dark\:bg-zinc-800\/60,
-  .cf-theme-arctic .dark\:bg-zinc-800\/80 {
-    background-color: rgba(16, 36, 58, 0.82);
+  .cf-theme-arctic .dark\:bg-zinc-800\/80,
+  .cf-theme-arctic .dark\:bg-zinc-900\/80 {
+    background-color: rgba(16, 38, 62, 0.76);
   }
 
   .cf-theme-arctic .dark\:border-zinc-700,
   .cf-theme-arctic .dark\:border-zinc-800 {
-    border-color: rgba(103, 212, 245, 0.22);
+    border-color: rgba(125, 211, 252, 0.28);
   }
 
+  /* Signature crystalline icy frost rim on every card & widget */
   .cf-theme-arctic .rounded-xl.border,
   .cf-theme-arctic .rounded-lg.border,
   .cf-theme-arctic .rounded.border {
+    border-color: rgba(125, 211, 252, 0.34);
     box-shadow:
-      inset 0 1px 0 rgba(186, 235, 255, 0.22),
-      0 6px 24px rgba(2, 10, 20, 0.45);
+      inset 0 1px 0 rgba(224, 242, 254, 0.32),
+      inset 0 0 18px rgba(125, 211, 252, 0.13),
+      0 8px 28px rgba(2, 10, 20, 0.52);
   }
 
-  /* Arctic Freezing Primary Buttons */
+  /* Frosted popovers, dropdowns, dialogs & menus */
+  .cf-theme-arctic .winter-popover,
+  .cf-theme-arctic [role="dialog"],
+  .cf-theme-arctic [role="listbox"] {
+    background-color: rgba(9, 23, 39, 0.94) !important;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-color: rgba(125, 211, 252, 0.42) !important;
+    box-shadow:
+      inset 0 1px 0 rgba(224, 242, 254, 0.35),
+      inset 0 0 22px rgba(56, 189, 248, 0.14),
+      0 18px 44px rgba(2, 8, 18, 0.78) !important;
+  }
+
+  .cf-theme-winter .winter-popover {
+    background-color: rgba(251, 248, 239, 0.96) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-color: #b8d3e2 !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 14px 36px rgba(31, 47, 60, 0.2) !important;
+  }
+
+  /* Frosted inputs, textareas & selects in Arctic Night */
+  .cf-theme-arctic input:not([type="checkbox"]):not([type="radio"]),
+  .cf-theme-arctic textarea,
+  .cf-theme-arctic select {
+    background-color: rgba(8, 21, 36, 0.88);
+    border-color: rgba(125, 211, 252, 0.32);
+    color: #e6f4fb;
+    box-shadow: inset 0 1px 2px rgba(2, 10, 20, 0.45);
+  }
+
+  .cf-theme-arctic input:not([type="checkbox"]):not([type="radio"]):focus,
+  .cf-theme-arctic textarea:focus,
+  .cf-theme-arctic select:focus {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.32);
+  }
+
+  /* Frosted tables in Arctic Night */
+  .cf-theme-arctic thead tr {
+    background-color: rgba(15, 36, 58, 0.86);
+  }
+
+  .cf-theme-arctic tbody tr:nth-child(even) {
+    background-color: rgba(14, 34, 56, 0.32);
+  }
+
+  .cf-theme-arctic tbody tr:hover {
+    background-color: rgba(56, 189, 248, 0.12);
+  }
+
+  /* Arctic Freezing Primary Buttons (Glacier Cyan Glow) */
   .cf-theme-arctic button[class*="bg-sky-600"],
   .cf-theme-arctic button[class*="bg-sky-700"],
   .cf-theme-arctic a[class*="bg-sky-600"],
@@ -659,12 +719,37 @@
   .cf-theme-arctic a[class*="bg-primary"] {
     position: relative;
     overflow: hidden;
-    background-image: linear-gradient(135deg, #228be6 0%, #0e5a8a 100%) !important;
-    border: 1px solid rgba(125, 211, 252, 0.65) !important;
-    color: #f0f9ff !important;
+    background-image: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%) !important;
+    border: 1px solid rgba(186, 230, 253, 0.72) !important;
+    color: #061828 !important;
+    font-weight: 700;
     box-shadow:
-      inset 0 1px 0 rgba(224, 242, 254, 0.5),
-      0 0 14px rgba(56, 189, 248, 0.28);
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      0 0 16px rgba(56, 189, 248, 0.38);
+  }
+
+  /* Warm Gold CTA Buttons (amber accents matching Arctic Night aesthetic) */
+  .cf-theme-arctic button[class*="bg-amber-500"],
+  .cf-theme-arctic button[class*="bg-amber-600"],
+  .cf-theme-arctic a[class*="bg-amber-500"],
+  .cf-theme-arctic a[class*="bg-amber-600"] {
+    background-image: linear-gradient(135deg, #fcd34d 0%, #f59e0b 100%) !important;
+    border: 1px solid rgba(254, 243, 199, 0.7) !important;
+    color: #1c1406 !important;
+    font-weight: 700;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      0 0 16px rgba(245, 158, 11, 0.34);
+  }
+
+  /* Secondary / outline frosted buttons in Arctic Night */
+  .cf-theme-arctic button[class*="border"]:not([class*="bg-sky"]):not([class*="bg-primary"]):not([class*="bg-amber"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-destructive"]):hover:not(:disabled),
+  .cf-theme-arctic a[class*="border"]:not([class*="bg-sky"]):not([class*="bg-primary"]):not([class*="bg-amber"]):hover {
+    background-color: rgba(24, 56, 86, 0.88);
+    border-color: rgba(125, 211, 252, 0.58);
+    box-shadow:
+      inset 0 1px 0 rgba(224, 242, 254, 0.35),
+      0 0 14px rgba(56, 189, 248, 0.22);
   }
 
   .cf-theme-arctic button[class*="bg-sky-600"]::after,
