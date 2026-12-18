@@ -224,15 +224,36 @@ export function CodeforcesMainStream({
                   {ann.actionLabel && (
                     <div className="pt-2">
                       <Button
-                        variant="outline"
+                        variant={
+                          ann.actionTab === "DAILY_PUZZLE"
+                            ? "default"
+                            : ann.actionTab === "SCOREBOARD"
+                              ? "default"
+                              : "outline"
+                        }
                         onClick={() => {
                           if (ann.actionTab) {
                             onTabChange(ann.actionTab as NavTab);
                           }
                         }}
-                        className="h-auto gap-1.5 px-3 py-1.5 text-xs font-bold"
+                        className={cn(
+                          "h-auto gap-1.5 px-3.5 py-1.5 text-xs font-bold",
+                          ann.actionTab === "DAILY_PUZZLE" &&
+                            "bg-sky-600 text-white hover:bg-sky-700",
+                          ann.actionTab === "SCOREBOARD" &&
+                            "bg-amber-500 text-zinc-950 hover:bg-amber-600"
+                        )}
                       >
-                        <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                        <Trophy
+                          className={cn(
+                            "w-3.5 h-3.5",
+                            ann.actionTab === "DAILY_PUZZLE"
+                              ? "text-current"
+                              : ann.actionTab === "SCOREBOARD"
+                                ? "text-current"
+                                : "text-amber-600 dark:text-amber-400"
+                          )}
+                        />
                         <span>{ann.actionLabel}</span>
                       </Button>
                     </div>

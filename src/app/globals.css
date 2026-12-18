@@ -627,19 +627,20 @@
       0 2px 12px rgba(2, 10, 20, 0.42);
   }
 
-  /* True translucent ice-glass surfaces across all Arctic Night cards & containers
-   * (!important is required so these override Tailwind @layer utilities dark:bg-zinc-*) */
+  /* True frosted-windowpane ice-glass surfaces across ALL Arctic Night cards & containers
+   * (Feathered white-cyan frost corners + crystalline rim matching the Winter Camp ice glass) */
   .cf-theme-arctic .dark\:bg-zinc-900,
   .cf-theme-arctic .dark\:bg-zinc-950,
   .cf-theme-arctic .bg-card {
-    background-color: rgba(12, 32, 54, 0.54) !important;
-    background-image: linear-gradient(
-      160deg,
-      rgba(22, 58, 92, 0.38) 0%,
-      rgba(10, 26, 46, 0.62) 100%
-    );
-    backdrop-filter: blur(16px) saturate(140%) !important;
-    -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+    background-color: rgba(13, 33, 55, 0.58) !important;
+    background-image:
+      radial-gradient(ellipse 130px 42px at 0% 0%, rgba(228, 245, 255, 0.3), transparent 72%),
+      radial-gradient(ellipse 130px 42px at 100% 0%, rgba(228, 245, 255, 0.28), transparent 72%),
+      radial-gradient(ellipse 130px 40px at 0% 100%, rgba(196, 234, 255, 0.24), transparent 72%),
+      radial-gradient(ellipse 130px 40px at 100% 100%, rgba(196, 234, 255, 0.24), transparent 72%),
+      linear-gradient(165deg, rgba(28, 66, 102, 0.38) 0%, rgba(11, 28, 48, 0.64) 100%) !important;
+    backdrop-filter: blur(18px) saturate(140%) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
   }
 
   /* Card header bars, sub-surfaces & muted containers in Arctic Night */
@@ -649,7 +650,7 @@
   .cf-theme-arctic .dark\:bg-zinc-900\/80,
   .cf-theme-arctic .dark\:bg-zinc-900\/50,
   .cf-theme-arctic .bg-muted {
-    background-color: rgba(20, 52, 84, 0.48) !important;
+    background-color: rgba(24, 60, 94, 0.44) !important;
     backdrop-filter: blur(12px) saturate(130%);
     -webkit-backdrop-filter: blur(12px) saturate(130%);
   }
@@ -657,22 +658,67 @@
   .cf-theme-arctic .dark\:border-zinc-700,
   .cf-theme-arctic .dark\:border-zinc-800,
   .cf-theme-arctic .dark\:border-amber-800\/80 {
-    border-color: rgba(125, 211, 252, 0.34) !important;
+    border-color: rgba(186, 230, 253, 0.45) !important;
   }
 
-  /* Signature crystalline icy frost rim on every card, article & widget */
+  /* Signature thick crystalline frosted-windowpane rim on every card, article & widget */
   .cf-theme-arctic article.border,
   .cf-theme-arctic aside .rounded-xl.border,
   .cf-theme-arctic aside .rounded-lg.border,
   .cf-theme-arctic aside .rounded.border,
   .cf-theme-arctic main .rounded-xl.border,
   .cf-theme-arctic main .rounded-lg.border,
-  .cf-theme-arctic main .rounded.border {
-    border-color: rgba(147, 219, 253, 0.38) !important;
+  .cf-theme-arctic main .rounded.border,
+  .cf-theme-arctic .winter-banner {
+    border-color: rgba(206, 238, 255, 0.56) !important;
     box-shadow:
-      inset 0 1px 0 rgba(224, 242, 254, 0.46),
-      inset 0 0 24px rgba(125, 211, 252, 0.16),
-      0 8px 28px rgba(2, 10, 22, 0.5) !important;
+      inset 0 2px 2px rgba(242, 250, 255, 0.65),
+      inset 0 -2px 2px rgba(186, 230, 253, 0.34),
+      inset 0 0 26px rgba(186, 230, 253, 0.24),
+      inset 0 12px 22px -12px rgba(224, 244, 255, 0.38),
+      0 0 20px rgba(56, 189, 248, 0.14),
+      0 10px 30px rgba(2, 10, 22, 0.56) !important;
+  }
+
+  /* Subtle ice-glow typography on Arctic Night headings */
+  .cf-theme-arctic main h1,
+  .cf-theme-arctic main h2,
+  .cf-theme-arctic aside h2,
+  .cf-theme-arctic aside h3 {
+    text-shadow: 0 0 14px rgba(125, 211, 252, 0.26);
+  }
+
+  /* Tactile hover frost-lift on Arctic Night cards */
+  .cf-theme-arctic article.border {
+    transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .cf-theme-arctic article.border:hover {
+    transform: translateY(-1px);
+    border-color: rgba(224, 244, 255, 0.72) !important;
+    box-shadow:
+      inset 0 2px 2px rgba(248, 253, 255, 0.78),
+      inset 0 -2px 2px rgba(186, 230, 253, 0.4),
+      inset 0 0 30px rgba(186, 230, 253, 0.3),
+      0 0 26px rgba(56, 189, 248, 0.22),
+      0 12px 34px rgba(2, 10, 22, 0.6) !important;
+  }
+
+  /* Gentle campfire flicker in Arctic Night banner */
+  @keyframes arctic-campfire-flicker {
+    0%, 100% {
+      opacity: 0.92;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.04);
+    }
+  }
+
+  .arctic-campfire-flame {
+    transform-origin: 149px 52px;
+    animation: arctic-campfire-flicker 2.4s ease-in-out infinite;
   }
 
   /* Keep dividers inside ice-glass cards crisp & translucent */
@@ -902,6 +948,9 @@
     .winter-snowfall,
     .winter-snowburst {
       display: none !important;
+    }
+    .arctic-campfire-flame {
+      animation: none !important;
     }
     .cf-theme-winter button::after,
     .cf-theme-winter a::after,

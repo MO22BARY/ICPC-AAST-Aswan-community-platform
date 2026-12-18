@@ -70,7 +70,11 @@ export function CodeforcesBarsLogo({
 
         {showSubtitle && (
           <span
-            className={`font-mono font-bold text-red-600 dark:text-red-400 mt-1 tracking-tight ${subtitleClasses}`}
+            className={
+              isArctic
+                ? `font-mono font-semibold text-cyan-100/80 mt-1 tracking-tight ${subtitleClasses}`
+                : `font-mono font-bold text-red-600 dark:text-red-400 mt-1 tracking-tight ${subtitleClasses}`
+            }
           >
             Don&apos;t stop trying. Sometimes you will reach.
           </span>

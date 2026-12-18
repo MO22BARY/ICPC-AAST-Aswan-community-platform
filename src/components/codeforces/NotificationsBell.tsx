@@ -122,7 +122,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
   const stripButton =
     "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
   const boxedButton =
-    "h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200";
+    "winter-pill h-auto w-auto cursor-pointer rounded-full border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200";
 
   return (
     <div className={cn("relative", tone === "strip" ? "lg:hidden" : "hidden lg:block")}>

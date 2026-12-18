@@ -89,7 +89,7 @@ export function CodeforcesFooter() {
         {/* Community Info */}
         <div className="text-[11px] space-y-1">
           <div className="text-gray-600 dark:text-gray-400 font-mono">
-            &copy; 2026 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
+            &copy; 2027 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
           <div className="text-gray-400 text-[10px] font-mono">
             Server time{labOffset ? ` (${labOffset})` : ""} &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub

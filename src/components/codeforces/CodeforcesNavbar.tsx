@@ -161,8 +161,9 @@ export function CodeforcesNavbar({
   const handleClass =
     "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
 
-  const boxedThemeToggle =
-    "border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
+  const boxedThemeToggle = isWinterTheme(theme)
+    ? "winter-pill rounded-full border border-gray-300 bg-white p-1.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
+    : "border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
 
   return (
     <header className="relative z-40 w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">

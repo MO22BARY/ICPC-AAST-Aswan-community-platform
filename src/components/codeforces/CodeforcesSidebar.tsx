@@ -192,9 +192,31 @@ export function CodeforcesSidebar({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/60">
             {topTrainees.map((trainee, idx) => (
-              <TableRow key={trainee.id} className="border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50">
+              <TableRow
+                key={trainee.id}
+                className={cn(
+                  "border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50",
+                  idx === 0 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
+                )}
+              >
                 <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-400 dark:text-zinc-500">
-                  {idx + 1}
+                  {idx < 3 ? (
+                    <span
+                      className={cn(
+                        "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold",
+                        idx === 0 &&
+                          "bg-amber-400/25 text-amber-600 ring-1 ring-amber-400/60 dark:text-amber-300",
+                        idx === 1 &&
+                          "bg-sky-300/20 text-slate-600 ring-1 ring-sky-300/55 dark:text-cyan-200",
+                        idx === 2 &&
+                          "bg-orange-400/20 text-orange-700 ring-1 ring-orange-400/50 dark:text-orange-300"
+                      )}
+                    >
+                      {idx + 1}
+                    </span>
+                  ) : (
+                    idx + 1
+                  )}
                 </TableCell>
                 <TableCell className="px-2 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">

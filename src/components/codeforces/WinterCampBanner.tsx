@@ -19,8 +19,16 @@ export function WinterCampBanner() {
       aria-label="ICPC AAST Aswan Winter Training Camp"
       className={
         isArctic
-          ? "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-cyan-200/45 bg-[#0c2036]/80 px-4 py-3.5 backdrop-blur-md shadow-[inset_0_0_32px_rgba(125,211,252,0.28),inset_0_2px_0_rgba(224,242,254,0.58),0_0_26px_rgba(56,189,248,0.16),0_10px_30px_rgba(2,10,20,0.6)] sm:px-6 sm:py-4"
+          ? "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-cyan-100/60 bg-[#0d2238]/65 px-4 py-3.5 backdrop-blur-lg sm:px-6 sm:py-4"
           : "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-[#b4d2e2] bg-[#faf6ec]/90 px-4 py-3.5 backdrop-blur-md shadow-[inset_0_0_26px_rgba(176,218,240,0.34),inset_0_2px_0_rgba(255,255,255,0.95),0_6px_22px_rgba(45,70,88,0.1)] sm:px-6 sm:py-4"
+      }
+      style={
+        isArctic
+          ? {
+              backgroundImage:
+                "radial-gradient(ellipse 180px 56px at 0% 0%, rgba(235, 248, 255, 0.42), transparent 72%), radial-gradient(ellipse 180px 56px at 100% 0%, rgba(235, 248, 255, 0.4), transparent 72%), radial-gradient(ellipse 180px 52px at 0% 100%, rgba(205, 238, 255, 0.32), transparent 72%), radial-gradient(ellipse 180px 52px at 100% 100%, rgba(205, 238, 255, 0.32), transparent 72%), linear-gradient(160deg, rgba(28, 66, 102, 0.45) 0%, rgba(11, 28, 48, 0.72) 100%)",
+            }
+          : undefined
       }
     >
       {/* Subtle frost snow-cap top sheen */}
@@ -104,7 +112,14 @@ export function WinterCampBanner() {
               </defs>
 
               {/* Soft warm campfire ambient glow */}
-              <ellipse cx="152" cy="48" rx="46" ry="20" fill="url(#arcticCampfireGlow)" />
+              <ellipse
+                cx="152"
+                cy="48"
+                rx="46"
+                ry="20"
+                fill="url(#arcticCampfireGlow)"
+                className="arctic-campfire-flame"
+              />
 
               {/* Left snow-capped mountains */}
               <path
@@ -146,11 +161,22 @@ export function WinterCampBanner() {
                 fillOpacity="0.94"
               />
 
-              {/* Subtle snow ground line */}
+              {/* Subtle starry sky specks */}
+              <circle cx="24" cy="12" r="0.9" fill="#e0f2fe" opacity="0.7" />
+              <circle cx="72" cy="9" r="0.7" fill="#bae6fd" opacity="0.6" />
+              <circle cx="192" cy="11" r="0.9" fill="#e0f2fe" opacity="0.65" />
+              <circle cx="264" cy="14" r="0.8" fill="#bae6fd" opacity="0.6" />
+
+              {/* Soft snow drift hill beneath campfire & laptop */}
+              <path
+                d="M110 58C132 49 172 48 202 58H110Z"
+                fill="#dbeafe"
+                fillOpacity="0.82"
+              />
               <path
                 d="M2 58H278"
-                stroke="#7dd3fc"
-                strokeOpacity="0.4"
+                stroke="#bae6fd"
+                strokeOpacity="0.5"
                 strokeWidth="1.2"
                 strokeLinecap="round"
               />
@@ -175,11 +201,13 @@ export function WinterCampBanner() {
               <path
                 d="M149 33C154 39 157 44 156 49C155 53 152 54 149 54C145 54 142 52 142 48C142 43 145 38 149 33Z"
                 fill="#f97316"
+                className="arctic-campfire-flame"
               />
               {/* Inner bright flame */}
               <path
                 d="M149 40C152 44 153 47 152 50C151.5 52 150 53 149 53C147 53 145.5 51.5 145.5 49C145.5 46 147 43 149 40Z"
                 fill="#fde047"
+                className="arctic-campfire-flame"
               />
               {/* Floating sparks */}
               <circle cx="145" cy="30" r="1" fill="#fed7aa" opacity="0.85" />
