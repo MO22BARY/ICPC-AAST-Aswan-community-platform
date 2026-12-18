@@ -88,7 +88,8 @@ export function XpPodiumCard({
   return (
     <div
       className={cn(
-        "relative flex flex-col justify-between space-y-3 rounded-xl p-4 text-center",
+        "winter-podium-card relative flex flex-col justify-between space-y-3 rounded-xl p-4 text-center transition-transform duration-200 hover:-translate-y-0.5",
+        `winter-podium-${rank}`,
         // Same grid row, so every card shares a bottom edge; the top margin only
         // lowers the top, which is what makes 1st read as the tallest step.
         rank === 1 && "order-1 sm:order-2",

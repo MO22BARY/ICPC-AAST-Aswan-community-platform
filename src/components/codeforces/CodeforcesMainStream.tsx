@@ -69,18 +69,25 @@ export function CodeforcesMainStream({
   const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
+  const [season, setSeason] = useState<"winter" | "previous">("winter");
+  const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
+  const [isLoadingSeason, setIsLoadingSeason] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   // `people` is every account the feed may turn into a name: an author or an @mention.
   const { announcements, people } = useRealtimeAnnouncements();
 
-  // Synchronize real trainees from database
+  // Synchronize real trainees from database for the selected scoreboard season
   useEffect(() => {
+    let cancelled = false;
     async function loadRealData() {
+      setIsLoadingSeason(true);
       try {
-        const usersRes = await fetch("/api/scoreboard")
+        const usersRes = await fetch(`/api/scoreboard?season=${season}`)
           .then((r) => r.json())
-          .catch(() => ({ trainees: [] }));
-        if (usersRes.trainees && usersRes.trainees.length > 0) {
+          .catch(() => ({ trainees: [], winterCampStartDate: null }));
+        if (cancelled) return;
+        setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
+        if (Array.isArray(usersRes.trainees)) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
             const squadName = u.group || u.squad?.name || "Unassigned";
@@ -99,7 +106,7 @@ export function CodeforcesMainStream({
               level: u.level ?? null,
               cfHandle: u.cfHandle || "",
               cfAvatar: u.cfAvatar || "",
-              cfRating: u.cfRating || 0,
+              cfRating: u.cfRating ?? null,
               cfRank: u.cfRank || "Unrated",
               titleColor: u.titleColor ?? null,
               isVerified: Boolean(u.isVerified),
@@ -120,10 +127,15 @@ export function CodeforcesMainStream({
         }
       } catch (e) {
         console.error("Failed to load real trainees in MainStream", e);
+      } finally {
+        if (!cancelled) setIsLoadingSeason(false);
       }
     }
     loadRealData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [season]);
 
   // Marks today's puzzle answered in this browser session. The server grades
   // the answer and owns XP idempotency; this only drives the local UI state.
@@ -259,7 +271,15 @@ export function CodeforcesMainStream({
       {/* ========================================================
        * 3. TAB: SCOREBOARD (COMMUNITY LEADERBOARD)
        * ======================================================== */}
-      {activeTab === "SCOREBOARD" && <MasterScoreboard trainees={trainees} />}
+      {activeTab === "SCOREBOARD" && (
+        <MasterScoreboard
+          trainees={trainees}
+          season={season}
+          onSeasonChange={setSeason}
+          winterCampStartDate={winterCampStartDate}
+          isLoadingSeason={isLoadingSeason}
+        />
+      )}
 
       {/* ========================================================
        * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)

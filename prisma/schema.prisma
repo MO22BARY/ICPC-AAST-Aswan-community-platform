@@ -463,3 +463,15 @@ model AttentionItem {
 
   @@index([isActive, startsAt])
 }
+
+// ==========================================
+// PLATFORM SETTINGS (ADMIN-MANAGED CONFIG)
+// ==========================================
+
+// Lightweight key/value store for admin-configurable platform settings such as
+// the Winter Camp scoreboard start date (`winter_camp_start_date`).
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

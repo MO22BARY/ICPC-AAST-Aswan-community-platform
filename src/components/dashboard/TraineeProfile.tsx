@@ -30,6 +30,7 @@ import {
   traineeTitleLabel,
 } from "@/lib/community-title";
 import { podiumFrameClass } from "@/lib/podium-frame";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
 
 export interface TraineeProfileProps {
@@ -121,6 +122,8 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
   const router = useRouter();
   const { update } = useSession();
+  const { theme } = useCFTheme();
+  const winterActive = isWinterTheme(theme);
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingKind = useRef<Kind>("avatar");
 
@@ -262,8 +265,22 @@ export function TraineeProfile(props: TraineeProfileProps) {
        * up to 320px, and the avatar still straddles the edge. */}
       <div
         ref={coverRef}
-        className="h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800"
-        style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
+        className={cn(
+          "h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800",
+          !coverUrl && winterActive && "border-b border-sky-200/60 dark:border-cyan-400/25"
+        )}
+        style={
+          coverUrl
+            ? { backgroundImage: `url("${coverUrl}")` }
+            : winterActive
+              ? {
+                  backgroundImage:
+                    theme === "arctic"
+                      ? `linear-gradient(135deg, rgba(8, 22, 38, 0.72) 0%, rgba(16, 48, 72, 0.55) 55%, rgba(8, 17, 29, 0.82) 100%), url("/images/winter-camp-bg.jpg")`
+                      : `linear-gradient(180deg, rgba(245, 240, 226, 0.12) 0%, rgba(220, 231, 236, 0.22) 100%), url("/images/winter-camp-bg.jpg")`,
+                }
+              : undefined
+        }
         aria-hidden
       />
 

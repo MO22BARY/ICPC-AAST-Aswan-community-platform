@@ -78,9 +78,14 @@ export function SheetProgressBar({
       aria-valuenow={solved}
       aria-valuemin={0}
       aria-valuemax={total}
-      className="h-1.5 w-full overflow-hidden bg-gray-200 dark:bg-zinc-800"
+      className="winter-progress-track h-1.5 w-full overflow-hidden bg-gray-200 dark:bg-zinc-800"
     >
-      <div className="h-full bg-emerald-500 transition-[width] duration-500 ease-out" style={{ width: `${percent}%` }} />
+      <div
+        className={`winter-progress-fill h-full bg-emerald-500 transition-[width] duration-500 ease-out${
+          percent >= 100 ? " winter-progress-complete" : ""
+        }`}
+        style={{ width: `${percent}%` }}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { AdminGroupsManager } from "@/components/dashboard/AdminGroupsManager";
 import { AdminCodeforcesSheetsManager } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 import { AdminDailyPuzzleManager } from "@/components/dashboard/AdminDailyPuzzleManager";
 import { AdminXpAdjustManager } from "@/components/dashboard/AdminXpAdjustManager";
+import { AdminSeasonSettingsManager } from "@/components/dashboard/AdminSeasonSettingsManager";
 import { AdminAttentionManager } from "@/components/dashboard/AdminAttentionManager";
 import {
   AdminStaffRolesManager,
@@ -202,7 +203,12 @@ export function AdminDashboardTabs({
 
       {tab === "sheets" && <AdminCodeforcesSheetsManager initialSheets={sheets} />}
 
-      {tab === "xp" && <AdminXpAdjustManager trainees={trainees} />}
+      {tab === "xp" && (
+        <div className="space-y-5">
+          {canManage(role, "staff") && <AdminSeasonSettingsManager />}
+          <AdminXpAdjustManager trainees={trainees} />
+        </div>
+      )}
 
       {tab === "puzzle" && <AdminDailyPuzzleManager />}
 

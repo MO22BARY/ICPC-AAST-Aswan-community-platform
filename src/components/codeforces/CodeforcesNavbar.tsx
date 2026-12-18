@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
 import { ThemeToggle } from "./ThemeToggle";
-import { Menu, MoreVertical } from "lucide-react";
+import { Menu, MoreVertical, Snowflake } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
 import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
@@ -14,7 +14,7 @@ import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { NotificationsBell } from "./NotificationsBell";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
@@ -109,17 +109,32 @@ export function CodeforcesNavbar({
       ? "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
       : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
 
+    const winterTabFrost =
+      isWinterTheme(theme) && isActive && !stacked ? (
+        <span
+          aria-hidden="true"
+          className={
+            theme === "arctic"
+              ? "pointer-events-none absolute -bottom-[7px] left-1/2 z-10 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full bg-[#0d2236] text-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.95)] ring-1 ring-cyan-300/70"
+              : "pointer-events-none absolute -bottom-[7px] left-1/2 z-10 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full bg-[#eef7fb] text-[#3c789c] shadow-[0_0_8px_rgba(94,174,214,0.85)] ring-1 ring-[#9ecce2]"
+          }
+        >
+          <Snowflake className="h-2.5 w-2.5" />
+        </span>
+      ) : null;
+
     if (canHandleInPage) {
       return (
         <Button
           key={tab.id}
           variant="ghost"
           onClick={() => handleInPage(tab.id)}
-          className={`h-auto cursor-pointer whitespace-nowrap rounded-none px-3 py-2 text-xs font-bold tracking-tight text-gray-700 sm:px-4 sm:text-[13px] dark:text-gray-300 ${
+          className={`relative h-auto cursor-pointer whitespace-nowrap rounded-none px-3 py-2 text-xs font-bold tracking-tight text-gray-700 sm:px-4 sm:text-[13px] dark:text-gray-300 ${
             isActive ? activeClasses : idleClasses
           } ${stacked ? "w-full justify-start border-l-2 py-2.5" : "border-b-2"}`}
         >
           {tab.label}
+          {winterTabFrost}
         </Button>
       );
     }
@@ -129,11 +144,12 @@ export function CodeforcesNavbar({
         key={tab.id}
         href={tab.href || getTabHref(tab.id)}
         onClick={closePanels}
-        className={`cf-nav-tab whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
+        className={`cf-nav-tab relative whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
           stacked ? "block border-l-2 py-2.5" : "border-b-2"
         } ${isActive ? activeClasses : idleClasses}`}
       >
         {tab.label}
+        {winterTabFrost}
       </Link>
     );
   };
@@ -196,7 +212,7 @@ export function CodeforcesNavbar({
 
       {/* Upper Utility Bar */}
       <div className="relative max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {theme === "winter" && (
+        {isWinterTheme(theme) && (
           <svg
             aria-hidden="true"
             viewBox="0 0 220 44"
@@ -206,14 +222,14 @@ export function CodeforcesNavbar({
           >
             <path
               d="M10 44C42 40 74 22 110 4C146 22 178 40 210 44H10Z"
-              fill="#7f9fb1"
-              fillOpacity="0.45"
-              stroke="#5c7e92"
+              fill={theme === "arctic" ? "#1e4b6e" : "#7f9fb1"}
+              fillOpacity={theme === "arctic" ? "0.55" : "0.45"}
+              stroke={theme === "arctic" ? "#38bdf8" : "#5c7e92"}
               strokeWidth="1"
             />
             <path
               d="M110 4L92 17L101 15L107 20L114 15L121 19L128 16L110 4Z"
-              fill="#fdfbf6"
+              fill={theme === "arctic" ? "#cffafe" : "#fdfbf6"}
             />
           </svg>
         )}
@@ -294,7 +310,7 @@ export function CodeforcesNavbar({
        *  screen reads under the logo; a phone folds the same tabs into ☰. */}
       <div className="hidden border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:block">
         <div className="mx-auto max-w-[1240px] px-4">
-          <nav className="no-scrollbar flex items-center overflow-x-auto py-0.5">
+          <nav className="no-scrollbar flex items-center overflow-x-auto py-1">
             {navTabs.map((tab) => renderTab(tab, false))}
           </nav>
         </div>

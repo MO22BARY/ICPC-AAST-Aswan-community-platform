@@ -19,6 +19,7 @@ import {
   Check,
   ShieldAlert,
   Settings,
+  Snowflake,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill, type PillColor } from "@/components/data-display/status-pill";
@@ -152,7 +153,35 @@ export function DailyPuzzleCard({
       )}
 
       {/* Main Puzzle Card: ONLY PUZZLE FOR TODAY */}
-      <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
+      <div className="relative rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 overflow-hidden">
+        {/* Celebratory icy snowburst when solved */}
+        {feedback === "correct" && (
+          <div
+            aria-hidden="true"
+            className="winter-snowburst pointer-events-none absolute inset-x-0 top-10 z-20 flex justify-center overflow-visible"
+          >
+            {Array.from({ length: 14 }, (_, i) => {
+              const angle = -165 + i * 12;
+              const dist = 65 + (i % 3) * 32;
+              const rad = (angle * Math.PI) / 180;
+              const tx = Math.round(Math.cos(rad) * dist);
+              const ty = Math.round(Math.sin(rad) * dist) - 10;
+              return (
+                <Snowflake
+                  key={i}
+                  className="winter-burst-flake absolute h-3.5 w-3.5 text-sky-400 dark:text-cyan-300"
+                  style={
+                    {
+                      "--burst-x": `${tx}px`,
+                      "--burst-y": `${ty}px`,
+                      animationDelay: `${(i % 4) * 45}ms`,
+                    } as React.CSSProperties
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
         {/* Title Bar */}
         <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -164,7 +193,7 @@ export function DailyPuzzleCard({
 
           <div className="flex items-center gap-3 text-xs font-mono">
             {/* Countdown to the next lab midnight */}
-            <div className="flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400">
+            <div className="winter-puzzle-timer flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-gray-500 dark:text-gray-400">
               <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
               <span>{labOffset ? `Resets in (${labOffset}):` : "Resets in:"}</span>
               <strong className="text-gray-800 dark:text-gray-200">{resetCountdown}</strong>

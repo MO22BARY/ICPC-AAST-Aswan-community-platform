@@ -6,10 +6,11 @@
 // come from the same rows that drive `totalXp`, so the breakdown always sums
 // back to the displayed total.
 
-import { XpType } from "@prisma/client";
+import { Prisma, XpType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface XpBuckets {
+  totalXp: number;
   attendanceXp: number;
   sheetsXp: number;
   contestsXp: number;
@@ -57,6 +58,7 @@ const COUNTER_BY_TYPE: Partial<Record<XpType, XpSumColumn>> = {
 
 function emptyBuckets(): XpBuckets {
   return {
+    totalXp: 0,
     attendanceXp: 0,
     sheetsXp: 0,
     contestsXp: 0,
@@ -72,11 +74,15 @@ function emptyBuckets(): XpBuckets {
 
 /**
  * One grouped ledger query for the whole community. Returns a Map so callers
- * merge buckets per user without N+1 round-trips.
+ * merge buckets per user without N+1 round-trips. Pass `createdAtFilter` to
+ * scope the breakdown to a season (e.g. Winter Camp vs Previous Scoreboard).
  */
-export async function getXpBucketsByUser(): Promise<Map<string, XpBuckets>> {
+export async function getXpBucketsByUser(
+  createdAtFilter?: Prisma.DateTimeFilter
+): Promise<Map<string, XpBuckets>> {
   const rows = await prisma.xpTransaction.groupBy({
     by: ["userId", "type"],
+    where: createdAtFilter ? { createdAt: createdAtFilter } : undefined,
     _sum: { amount: true },
     _count: { _all: true },
   });
@@ -90,8 +96,11 @@ export async function getXpBucketsByUser(): Promise<Map<string, XpBuckets>> {
       bucketsByUser.set(row.userId, buckets);
     }
 
+    const amount = row._sum.amount ?? 0;
+    buckets.totalXp += amount;
+
     const sumColumn = BUCKET_BY_TYPE[row.type];
-    if (sumColumn) buckets[sumColumn] += row._sum.amount ?? 0;
+    if (sumColumn) buckets[sumColumn] += amount;
 
     const countColumn = COUNTER_BY_TYPE[row.type];
     if (countColumn) buckets[countColumn] += row._count._all;

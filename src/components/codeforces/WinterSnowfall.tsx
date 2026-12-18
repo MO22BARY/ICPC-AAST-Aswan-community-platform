@@ -2,7 +2,7 @@
 "use client";
 
 import React from "react";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 
 interface Flake {
   id: number;
@@ -34,8 +34,8 @@ const FLAKES: Flake[] = Array.from({ length: 36 }, (_, i) => {
  * completely non-interactive, and automatically hidden under prefers-reduced-motion.
  */
 export function WinterSnowfall() {
-  const { theme } = useCFTheme();
-  if (theme !== "winter") return null;
+  const { theme, snowEnabled } = useCFTheme();
+  if (!isWinterTheme(theme) || !snowEnabled) return null;
 
   return (
     <div
