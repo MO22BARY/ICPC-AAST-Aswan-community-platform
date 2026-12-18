@@ -40,7 +40,7 @@ export function CfAuthShell({
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground transition-colors duration-300 ease-in-out">
-      <header className="w-full border-b border-gray-300 bg-gray-50 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-900">
+      <header className="relative z-40 w-full border-b border-gray-300 bg-gray-50 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-900">
         {/* Phone strip: the same compact handles the app navbar parks at the top. */}
         <div className="mx-auto flex max-w-[1240px] items-center justify-between border-b border-gray-300 bg-gray-100 px-1.5 py-1 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:hidden">
           <Button
@@ -126,17 +126,17 @@ export function CfAuthShell({
             <ThemeToggle
               variant="outline"
               size="sm"
-              className="hidden border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:border-sky-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 lg:inline-flex"
+              className="winter-pill hidden rounded-full border-gray-300 bg-white p-1.5 font-medium text-gray-700 hover:border-sky-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 lg:inline-flex"
             />
 
-            <div className="winter-pill flex items-center gap-1.5 rounded-full border border-gray-200/80 bg-white/70 px-3 py-0.5 dark:border-zinc-700/80 dark:bg-zinc-800/70">
+            <div className="winter-pill flex items-center gap-1.5 rounded-full border border-gray-200/80 bg-white/70 px-3 py-1 dark:border-zinc-700/80 dark:bg-zinc-800/70">
               {account === "login" ? (
                 <>
                   <span className="font-bold text-gray-900 dark:text-gray-100">Enter</span>
                   <span className="text-gray-400">|</span>
                   <Link
                     href="/register"
-                    className="inline-flex items-center py-2.5 font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="inline-flex items-center font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Register
                   </Link>
@@ -145,7 +145,7 @@ export function CfAuthShell({
                 <>
                   <Link
                     href="/login"
-                    className="inline-flex items-center py-2.5 font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="inline-flex items-center font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Enter
                   </Link>
