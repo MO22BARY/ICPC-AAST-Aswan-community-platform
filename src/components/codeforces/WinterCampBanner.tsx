@@ -16,12 +16,17 @@ export function WinterCampBanner() {
   return (
     <section
       aria-label="ICPC AAST Aswan Winter Training Camp"
-      className="winter-banner relative mb-4 overflow-hidden rounded-lg border border-[#cbb994] bg-[#faf6ec]/95 px-4 py-3.5 shadow-[0_2px_10px_rgba(45,58,68,0.08)] sm:px-6 sm:py-4"
+      className="winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-[#cbb994] bg-[#faf6ec]/90 px-4 py-3.5 backdrop-blur-md shadow-[0_6px_22px_rgba(45,70,88,0.09)] sm:px-6 sm:py-4"
     >
+      {/* Subtle frost snow-cap top sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#d8ebf4] via-white to-[#d8ebf4] opacity-90"
+      />
       {/* Inner double parchment scroll frame */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-1.5 rounded-[5px] border border-[#dfd2b5]"
+        className="pointer-events-none absolute inset-1.5 rounded-[7px] border border-[#dfd2b5]/90"
       />
 
       <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">

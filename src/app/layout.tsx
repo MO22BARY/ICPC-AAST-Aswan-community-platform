@@ -30,7 +30,7 @@ const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("cf-theme"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="cf-theme-dark dark" suppressHydrationWarning>
+    <html lang="en" className="cf-theme-winter light" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

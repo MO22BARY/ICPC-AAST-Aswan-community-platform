@@ -118,7 +118,7 @@ export function CodeforcesSidebar({
     .slice(0, 3);
 
   return (
-    <aside className="w-full space-y-4 font-sans text-xs">
+    <aside className="w-full space-y-5 font-sans text-xs">
       {/* ========================================================
        * 1. PAY ATTENTION — THE NEXT CONTEST OR DEADLINE
        * ======================================================== */}

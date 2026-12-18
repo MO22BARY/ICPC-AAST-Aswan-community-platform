@@ -24,7 +24,7 @@ const CFThemeContext = createContext<CFThemeContextType>({
 });
 
 export function CFThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<CFTheme>("dark");
+  const [theme, setThemeState] = useState<CFTheme>("winter");
 
   const applyThemeToDOM = (themeToApply: CFTheme) => {
     if (typeof document === "undefined") return;
@@ -48,7 +48,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const saved = localStorage.getItem("cf-theme") as CFTheme | null;
     const initial =
-      saved === "classic" || saved === "dark" || saved === "winter" ? saved : "dark";
+      saved === "classic" || saved === "dark" || saved === "winter" ? saved : "winter";
     setThemeState(initial);
     applyThemeToDOM(initial);
   }, []);

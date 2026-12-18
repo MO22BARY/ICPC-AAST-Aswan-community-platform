@@ -223,9 +223,10 @@ export function CodeforcesNavbar({
         </div>
 
         {/* Right: Controls (notifications, theme toggle, Enter | Register) */}
-        <div className="flex items-center gap-3 sm:gap-4 text-xs font-sans">
-          {/* Server Time Display (Authentic CF style) */}
-          <div className="hidden lg:flex items-center gap-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
+        <div className="flex items-center gap-2 sm:gap-2.5 text-xs font-sans">
+          {/* Server Time Pill */}
+          <div className="winter-pill hidden lg:flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-[11px] text-gray-500 dark:text-gray-400 font-mono">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
             <span>Server time:</span>
             <span className="font-semibold text-gray-700 dark:text-gray-300">{serverTime || "—"}</span>
           </div>
@@ -235,8 +236,8 @@ export function CodeforcesNavbar({
           {/* Theme switcher — on a phone it lives in the top strip instead. */}
           {themeToggle(`${boxedThemeToggle} hidden lg:inline-flex`)}
 
-          {/* Auth links: Enter | Register */}
-          <div className="flex items-center gap-2 border-l border-gray-300 dark:border-zinc-700 pl-3">
+          {/* Auth Pill: User | Logout or Enter | Register */}
+          <div className="winter-pill flex items-center gap-2 rounded-full border border-gray-200/80 bg-white/70 px-3 py-1 dark:border-zinc-700/80 dark:bg-zinc-800/70">
             {session?.user ? (
               <div className="flex items-center gap-2.5">
                 {/* The account names itself with its username and opens his own

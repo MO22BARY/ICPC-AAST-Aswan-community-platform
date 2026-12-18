@@ -145,11 +145,48 @@
   }
 
   /* =========================================================================
-   * Winter Camp — Ukiyo-e snowy mountain & warm washi parchment theme.
-   * Light-surface editorial aesthetic: warm rice-paper cards (#faf6ec),
-   * sumi-ink text (#1f2933, >13:1 contrast), glacial slate-blue primary
-   * (#3c6e8c), and antique gold (#b88c4a) / terracotta (#c2573c) accents.
+   * Winter Camp — Premium Ukiyo-e snowy mountain & frosted parchment theme.
+   * Warm rice-paper frosted glass (#faf6ec), sumi-ink text (#1f2933, >13:1),
+   * frosted glacier buttons with crystalline shimmer, and layered snowfall.
    * ========================================================================= */
+  @keyframes winter-snow-fall {
+    0% {
+      transform: translate3d(0, -8vh, 0);
+    }
+    50% {
+      transform: translate3d(var(--snow-sway, 20px), 52vh, 0);
+    }
+    100% {
+      transform: translate3d(0, 108vh, 0);
+    }
+  }
+
+  @keyframes winter-ice-shimmer {
+    0% {
+      transform: translateX(-130%) skewX(-22deg);
+    }
+    100% {
+      transform: translateX(230%) skewX(-22deg);
+    }
+  }
+
+  .winter-snowflake {
+    position: absolute;
+    top: -12px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle at 35% 35%,
+      rgba(255, 255, 255, 0.98) 0%,
+      rgba(224, 240, 250, 0.85) 55%,
+      rgba(186, 217, 235, 0) 100%
+    );
+    box-shadow: 0 0 6px rgba(173, 212, 235, 0.55);
+    will-change: transform;
+    animation-name: winter-snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+  }
+
   .cf-theme-winter {
     color-scheme: light;
     background-color: #dce7ec;
@@ -160,7 +197,7 @@
     --card-foreground: 210 24% 16%;
     --popover: 42 56% 97%;
     --popover-foreground: 210 24% 16%;
-    --primary: 202 40% 39%;
+    --primary: 202 44% 37%;
     --primary-foreground: 42 60% 98%;
     --secondary: 41 36% 90%;
     --secondary-foreground: 210 24% 16%;
@@ -172,7 +209,7 @@
     --destructive-foreground: 42 60% 98%;
     --border: 40 31% 78%;
     --input: 40 31% 78%;
-    --ring: 202 40% 39%;
+    --ring: 202 44% 37%;
     --radius: 0.5rem;
   }
 
@@ -181,9 +218,9 @@
     background-image:
       linear-gradient(
         180deg,
-        rgba(243, 238, 224, 0.25) 0%,
-        rgba(220, 231, 236, 0.18) 45%,
-        rgba(228, 236, 238, 0.28) 100%
+        rgba(243, 238, 224, 0.22) 0%,
+        rgba(220, 231, 236, 0.14) 45%,
+        rgba(228, 236, 238, 0.24) 100%
       ),
       url('/images/winter-camp-bg.jpg');
     background-size: cover;
@@ -198,42 +235,159 @@
     background-color: transparent;
   }
 
-  /* Warm washi-parchment header & footer chrome */
+  /* Warm frosted-parchment header & footer chrome */
   .cf-theme-winter header,
   .cf-theme-winter footer {
-    background-color: rgba(245, 240, 226, 0.96) !important;
+    background-color: rgba(246, 241, 228, 0.92) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border-color: #d4c8ae !important;
   }
 
   .cf-theme-winter header > div.border-t {
-    background-color: rgba(238, 231, 213, 0.96) !important;
+    background-color: rgba(238, 231, 213, 0.9) !important;
     border-color: #d4c8ae !important;
   }
 
-  /* Warm parchment surfaces & soft woodblock elevation on cards / tables */
+  /* Frosted navbar pills */
+  .cf-theme-winter .winter-pill {
+    background-color: rgba(252, 249, 242, 0.85);
+    border-color: #d6cab2;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(45, 70, 88, 0.06);
+  }
+
+  /* Frosted washi-parchment cards with crisp snow-cap top rim */
   .cf-theme-winter .bg-white {
-    background-color: rgba(251, 248, 239, 0.94);
+    background-color: rgba(251, 248, 239, 0.9);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 
   .cf-theme-winter .bg-gray-50,
   .cf-theme-winter .bg-gray-50\/50 {
-    background-color: rgba(244, 238, 224, 0.88);
+    background-color: rgba(244, 238, 224, 0.86);
   }
 
   .cf-theme-winter .bg-gray-100,
   .cf-theme-winter .bg-gray-100\/70 {
-    background-color: rgba(236, 229, 211, 0.92);
+    background-color: rgba(235, 229, 213, 0.9);
   }
 
   .cf-theme-winter .border-gray-200,
   .cf-theme-winter .border-gray-300 {
-    border-color: #d6cab2;
+    border-color: #d5c9b0;
   }
 
   .cf-theme-winter .rounded-xl.border,
   .cf-theme-winter .rounded-lg.border,
   .cf-theme-winter .rounded.border {
-    box-shadow: 0 2px 10px rgba(45, 58, 68, 0.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 4px 16px rgba(45, 70, 88, 0.07);
+  }
+
+  /* Frosted Glacier "Freezing" Primary Buttons */
+  .cf-theme-winter button[class*="bg-sky-600"],
+  .cf-theme-winter button[class*="bg-sky-700"],
+  .cf-theme-winter a[class*="bg-sky-600"],
+  .cf-theme-winter a[class*="bg-sky-700"],
+  .cf-theme-winter button[class*="bg-primary"],
+  .cf-theme-winter a[class*="bg-primary"] {
+    position: relative;
+    overflow: hidden;
+    background-image: linear-gradient(135deg, #4b84a6 0%, #2f5e7a 100%) !important;
+    border: 1px solid #7fb4d1 !important;
+    color: #fbfaf6 !important;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.48),
+      0 2px 8px rgba(47, 94, 122, 0.24);
+    transition: transform 160ms ease, box-shadow 200ms ease, filter 180ms ease;
+  }
+
+  .cf-theme-winter button[class*="bg-sky-600"]::after,
+  .cf-theme-winter button[class*="bg-sky-700"]::after,
+  .cf-theme-winter a[class*="bg-sky-600"]::after,
+  .cf-theme-winter a[class*="bg-sky-700"]::after,
+  .cf-theme-winter button[class*="bg-primary"]::after,
+  .cf-theme-winter a[class*="bg-primary"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.36) 50%,
+      transparent 100%
+    );
+    transform: translateX(-140%) skewX(-22deg);
+    pointer-events: none;
+  }
+
+  .cf-theme-winter button[class*="bg-sky-600"]:hover:not(:disabled),
+  .cf-theme-winter button[class*="bg-sky-700"]:hover:not(:disabled),
+  .cf-theme-winter a[class*="bg-sky-600"]:hover,
+  .cf-theme-winter a[class*="bg-sky-700"]:hover,
+  .cf-theme-winter button[class*="bg-primary"]:hover:not(:disabled),
+  .cf-theme-winter a[class*="bg-primary"]:hover {
+    filter: brightness(1.06);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.65),
+      0 4px 16px rgba(60, 118, 152, 0.36),
+      0 0 0 2px rgba(154, 204, 232, 0.32);
+  }
+
+  .cf-theme-winter button[class*="bg-sky-600"]:hover:not(:disabled)::after,
+  .cf-theme-winter button[class*="bg-sky-700"]:hover:not(:disabled)::after,
+  .cf-theme-winter a[class*="bg-sky-600"]:hover::after,
+  .cf-theme-winter a[class*="bg-sky-700"]:hover::after,
+  .cf-theme-winter button[class*="bg-primary"]:hover:not(:disabled)::after,
+  .cf-theme-winter a[class*="bg-primary"]:hover::after {
+    animation: winter-ice-shimmer 650ms ease-out;
+  }
+
+  /* Secondary / outline frosted buttons */
+  .cf-theme-winter button[class*="border"]:not([class*="bg-sky"]):not([class*="bg-primary"]):not([class*="bg-emerald"]):not([class*="bg-red"]):not([class*="bg-destructive"]):hover:not(:disabled),
+  .cf-theme-winter a[class*="border"]:not([class*="bg-sky"]):not([class*="bg-primary"]):hover {
+    background-color: rgba(235, 245, 250, 0.95);
+    border-color: #7eaac4;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 8px rgba(74, 123, 152, 0.14);
+  }
+
+  /* Unified frosted inputs, textareas, selects & dialogs */
+  .cf-theme-winter input:not([type="checkbox"]):not([type="radio"]),
+  .cf-theme-winter textarea,
+  .cf-theme-winter select {
+    background-color: rgba(253, 251, 246, 0.96);
+    border-color: #cfc3aa;
+    box-shadow: inset 0 1px 2px rgba(45, 58, 68, 0.04);
+  }
+
+  .cf-theme-winter input:not([type="checkbox"]):not([type="radio"]):focus,
+  .cf-theme-winter textarea:focus,
+  .cf-theme-winter select:focus {
+    border-color: #4a7b98;
+    box-shadow: 0 0 0 2px rgba(126, 170, 196, 0.28);
+  }
+
+  .cf-theme-winter [role="dialog"],
+  .cf-theme-winter [role="listbox"] {
+    background-color: rgba(251, 248, 239, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: #cbb994;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 12px 36px rgba(31, 47, 60, 0.18);
+  }
+
+  /* Frosted table rows */
+  .cf-theme-winter thead tr {
+    background-color: rgba(238, 231, 213, 0.92);
+  }
+
+  .cf-theme-winter tbody tr:hover {
+    background-color: rgba(186, 217, 235, 0.16);
   }
 
   /* Glacial slate-blue accents for links & active winter tabs */
@@ -257,10 +411,39 @@
     color: #2f5e7a;
   }
 
+  /* Thin frosted scrollbars in Winter Camp mode */
+  .cf-theme-winter ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .cf-theme-winter ::-webkit-scrollbar-track {
+    background: #efe8d5;
+  }
+  .cf-theme-winter ::-webkit-scrollbar-thumb {
+    background: #9bb7c7;
+    border-radius: 9999px;
+    border: 2px solid #efe8d5;
+  }
+  .cf-theme-winter ::-webkit-scrollbar-thumb:hover {
+    background: #6c95ad;
+  }
+
   /* Mobile: avoid fixed background jank on iOS/Android */
   @media (max-width: 1024px) {
     .cf-theme-winter body {
       background-attachment: scroll;
+    }
+  }
+
+  /* Accessibility: honor prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    .winter-snowfall {
+      display: none !important;
+    }
+    .cf-theme-winter button::after,
+    .cf-theme-winter a::after {
+      animation: none !important;
+      display: none !important;
     }
   }
 }
