@@ -25,7 +25,7 @@ export async function POST() {
   });
   if (!currentUser?.isVerified) {
     return NextResponse.json(
-      { error: "Verify your Codeforces handle with the profile-code wizard before syncing solves." },
+      { error: "Verify your Codeforces handle with the submission verification wizard before syncing solves." },
       { status: 403 }
     );
   }
@@ -47,17 +47,29 @@ export async function POST() {
     );
   }
 
-  // Refresh rating info
+  // Refresh rating info on both PlatformHandle and User profile
   try {
     const [info] = await fetchUserInfo([platformHandle.handle]);
     if (info) {
-      await prisma.platformHandle.update({
-        where: { id: platformHandle.id },
-        data: {
-          currentRating: info.rating ?? null,
-          maxRating: info.maxRating ?? null,
-        },
-      });
+      await Promise.all([
+        prisma.platformHandle.update({
+          where: { id: platformHandle.id },
+          data: {
+            currentRating: info.rating ?? null,
+            maxRating: info.maxRating ?? null,
+          },
+        }),
+        prisma.user.update({
+          where: { id: session.user.id },
+          data: {
+            cfRating: info.rating ?? null,
+            cfRank: info.rank ?? null,
+            ...(info.avatar || info.titlePhoto
+              ? { cfAvatar: info.avatar || info.titlePhoto }
+              : {}),
+          },
+        }),
+      ]);
     }
   } catch (ratingErr) {
     console.warn("[SYNC_RATING_WARN]", ratingErr);

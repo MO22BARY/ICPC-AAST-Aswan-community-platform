@@ -67,7 +67,9 @@ export const authOptions: NextAuthOptions = {
         const ipKey = `login:ip:${requestIp(req?.headers)}`;
         const userThrottled = !peekRateLimit(userKey, LOGIN_FAILURE_ALLOWANCE).ok;
 
-        const user = await prisma.user.findUnique({ where: { username } });
+        const user = await prisma.user.findFirst({
+          where: { username: { equals: username, mode: "insensitive" } },
+        });
         if (!user || !user.passwordHash) {
           if (!peekRateLimit(ipKey, UNKNOWN_ACCOUNT_IP_ALLOWANCE).ok) return null;
           recordRateLimitFailure(ipKey, LOGIN_WINDOW_MS);

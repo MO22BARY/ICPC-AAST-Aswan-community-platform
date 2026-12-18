@@ -210,7 +210,7 @@ export function LearningHubCard({
                             href={selectedMaterial.slidesUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-amber-400 dark:hover:border-amber-700 cursor-pointer"
+                            className="cf-nav-tab flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-amber-400 dark:hover:border-amber-700 cursor-pointer"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <FileText className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -241,7 +241,7 @@ export function LearningHubCard({
                             href={selectedMaterial.recordUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-sky-400 dark:hover:border-sky-700 cursor-pointer"
+                            className="cf-nav-tab flex items-center justify-between gap-3 p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-sky-400 dark:hover:border-sky-700 cursor-pointer"
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               <Video className="w-5 h-5 text-sky-600 dark:text-sky-400 shrink-0" />

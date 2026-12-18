@@ -11,6 +11,8 @@ import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
+import { isStaff } from "@/lib/roles";
+import { deriveSquadLevel } from "@/lib/squad-level";
 
 export const dynamic = "force-dynamic";
 
@@ -22,8 +24,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { materialId, selectedOption } = body;
+    const body = await req.json().catch(() => null);
+    const { materialId, selectedOption } = (body ?? {}) as {
+      materialId?: unknown;
+      selectedOption?: unknown;
+    };
 
     if (!materialId || typeof materialId !== "string" || !selectedOption) {
       return NextResponse.json(
@@ -48,6 +53,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unknown learning material." }, { status: 404 });
     }
 
+    // Enforce level scoping: non-staff trainees can only check in on their own level's materials.
+    if (!isStaff(session.user.role)) {
+      const viewer = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { squad: { select: { name: true } } },
+      });
+      const viewerLevel = deriveSquadLevel(viewer?.squad?.name);
+      if (viewerLevel === null || viewerLevel !== material.level) {
+        return NextResponse.json(
+          { error: "Forbidden — this material belongs to a different training level." },
+          { status: 403 }
+        );
+      }
+    }
+
     const isCorrect =
       typeof selectedOption === "string" &&
       selectedOption.trim() === material.mcqAnswer.trim();
@@ -62,6 +82,12 @@ export async function POST(req: NextRequest) {
 
     const xpReward =
       Number(material.xpReward) > 0 ? Number(material.xpReward) : XP_CONFIG.LEARNING_HUB_CHECKIN;
+
+    await prisma.materialSolve.upsert({
+      where: { materialId_userId: { materialId: material.id, userId: session.user.id } },
+      update: {},
+      create: { materialId: material.id, userId: session.user.id },
+    });
 
     const result = await processLearningHubCheckIn({
       userId: session.user.id,

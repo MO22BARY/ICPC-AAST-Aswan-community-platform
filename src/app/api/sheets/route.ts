@@ -17,6 +17,7 @@ import { canManage } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { deriveSquadLevel, isAuthorableLevel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { isHttpUrl } from "@/lib/safe-url";
 
 const SHEET_XP_TYPES: XpType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE", "SHEET_COMPLETION"];
 
@@ -120,7 +121,7 @@ const createSheetSchema = z.object({
     .array(
       z.object({
         title: z.string().min(1),
-        problemUrl: z.string().url(),
+        problemUrl: z.string().url().refine(isHttpUrl, "Problem URL must be an http(s) link."),
         platform: z.enum(["CODEFORCES", "VJUDGE", "INTERNAL"]),
         rating: z.number().int().optional(),
       })

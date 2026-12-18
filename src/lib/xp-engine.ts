@@ -241,12 +241,7 @@ async function saveAttendanceChunk(
               awards.push({
                 userId,
                 amount: delta,
-                type:
-                  delta > 0
-                    ? isBootcamp
-                      ? "ATTENDANCE_BOOTCAMP"
-                      : "ATTENDANCE_SESSION"
-                    : "MANUAL_ADJUSTMENT",
+                type: isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
                 reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${
                   delta > 0 ? "+" : ""
                 }${delta} XP)`,
@@ -620,18 +615,23 @@ export async function processDailyPuzzleSolve({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  const alreadyAwarded = await findExistingAward(prisma, userId, idempotencyKey, "DAILY_PUZZLE");
-  if (alreadyAwarded) {
-    return { alreadyAwarded: true, transaction: alreadyAwarded };
-  }
-  return await executeXpTransaction({
-    userId,
-    amount: xpReward,
-    type: "DAILY_PUZZLE",
-    reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
-      idempotencyKey ? ` [${idempotencyKey}]` : ""
-    }`,
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "DAILY_PUZZLE");
+      if (alreadyAwarded) {
+        return { alreadyAwarded: true, transaction: alreadyAwarded };
+      }
+      return executeXpTransactionTx(tx, {
+        userId,
+        amount: xpReward,
+        type: "DAILY_PUZZLE",
+        reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
+          idempotencyKey ? ` [${idempotencyKey}]` : ""
+        }`,
+      });
+    },
+    { isolationLevel: "Serializable" }
+  );
 }
 
 /**
@@ -654,16 +654,47 @@ export async function processLearningHubCheckIn({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  const alreadyAwarded = await findExistingAward(prisma, userId, idempotencyKey, "LEARNING_MATERIAL");
-  if (alreadyAwarded) {
-    return { alreadyAwarded: true, transaction: alreadyAwarded };
-  }
-  return await executeXpTransaction({
-    userId,
-    amount: xpReward,
-    type: "LEARNING_MATERIAL",
-    reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
-      idempotencyKey ? ` [${idempotencyKey}]` : ""
-    }`,
-  });
+  return prisma.$transaction(
+    async (tx) => {
+      const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "LEARNING_MATERIAL");
+      if (alreadyAwarded) {
+        return { alreadyAwarded: true, transaction: alreadyAwarded };
+      }
+      return executeXpTransactionTx(tx, {
+        userId,
+        amount: xpReward,
+        type: "LEARNING_MATERIAL",
+        reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
+          idempotencyKey ? ` [${idempotencyKey}]` : ""
+        }`,
+      });
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+/**
+ * Handle Verification Bonus (+20 XP, strictly once per account, ever).
+ * Runs inside a Serializable transaction so concurrent confirms cannot double-pay.
+ */
+export async function awardHandleVerifiedOnce(userId: string, handle: string) {
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.xpTransaction.findFirst({
+        where: { userId, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
+        select: { id: true },
+      });
+      if (existing) {
+        return { alreadyAwarded: true as const, transaction: existing };
+      }
+      const result = await executeXpTransactionTx(tx, {
+        userId,
+        amount: 20,
+        type: "HANDLE_VERIFIED",
+        reason: `Codeforces Handle Verified: @${handle} (+20 XP)`,
+      });
+      return { alreadyAwarded: false as const, ...result };
+    },
+    { isolationLevel: "Serializable" }
+  );
 }

@@ -3,7 +3,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-type CFTheme = "classic" | "dark";
+type CFTheme = "classic" | "dark" | "pixel";
+
+// The cycle the navbar button walks. Pixel Art is dark-only, so it joins the
+// cycle with its own class and keeps the `dark` half of every utility pair.
+const NEXT: Record<CFTheme, CFTheme> = { classic: "dark", dark: "pixel", pixel: "classic" };
+const DARK_THEMES: ReadonlySet<CFTheme> = new Set(["dark", "pixel"]);
 
 interface CFThemeContextType {
   theme: CFTheme;
@@ -28,8 +33,9 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
     // mount directly under <body>, so a wrapper div would leave them unstyled.
     root.classList.toggle("cf-theme-dark", themeToApply === "dark");
     root.classList.toggle("cf-theme-classic", themeToApply === "classic");
+    root.classList.toggle("cf-theme-pixel", themeToApply === "pixel");
 
-    if (themeToApply === "dark") {
+    if (DARK_THEMES.has(themeToApply)) {
       root.classList.add("dark");
       root.classList.remove("light");
     } else {
@@ -40,7 +46,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem("cf-theme") as CFTheme | null;
-    const initial = saved === "classic" || saved === "dark" ? saved : "dark";
+    const initial = saved === "classic" || saved === "dark" || saved === "pixel" ? saved : "dark";
     setThemeState(initial);
     applyThemeToDOM(initial);
   }, []);
@@ -51,10 +57,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
     applyThemeToDOM(newTheme);
   };
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "classic" ? "dark" : "classic";
-    setTheme(nextTheme);
-  };
+  const toggleTheme = () => setTheme(NEXT[theme]);
 
   return (
     <CFThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>

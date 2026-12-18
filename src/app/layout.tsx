@@ -26,9 +26,14 @@ export const metadata: Metadata = {
   },
 };
 
+const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("cf-theme");if(t!=="classic"&&t!=="dark"&&t!=="pixel")return;var r=document.documentElement;r.classList.toggle("cf-theme-dark",t==="dark");r.classList.toggle("cf-theme-classic",t==="classic");r.classList.toggle("cf-theme-pixel",t==="pixel");if(t==="dark"||t==="pixel"){r.classList.add("dark");r.classList.remove("light");}else{r.classList.remove("dark");r.classList.add("light");}}catch(e){}})();`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="cf-theme-dark dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

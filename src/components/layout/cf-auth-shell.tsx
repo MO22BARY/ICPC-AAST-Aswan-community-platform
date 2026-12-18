@@ -3,11 +3,11 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Menu, Moon, Sun } from "lucide-react";
+import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
 import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
+import { ThemeToggle } from "@/components/codeforces/ThemeToggle";
 
 export type CfAuthTab = "HOME" | "SCOREBOARD" | "ENTER" | "REGISTRATION";
 
@@ -33,7 +33,6 @@ export function CfAuthShell({
   children,
   mainClassName,
 }: CfAuthShellProps) {
-  const { theme, toggleTheme } = useCFTheme();
   const [navOpen, setNavOpen] = useState(false);
 
   return (
@@ -52,20 +51,11 @@ export function CfAuthShell({
             <Menu className="h-5 w-5 text-sky-600 dark:text-sky-400" />
           </Button>
 
-          <Button
-            onClick={toggleTheme}
+          <ThemeToggle
             variant="ghost"
             size="icon"
-            title="Toggle theme"
-            aria-label="Toggle theme"
-            className="h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200"
-          >
-            {theme === "classic" ? (
-              <Moon className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
-            ) : (
-              <Sun className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
-            )}
-          </Button>
+            className="border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
+          />
         </div>
 
         {navOpen && (
@@ -108,23 +98,11 @@ export function CfAuthShell({
               </div>
             )}
 
-            <Button
+            <ThemeToggle
               variant="outline"
               size="sm"
-              onClick={toggleTheme}
-              title="Toggle theme"
-              className="hidden h-auto gap-1 rounded border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:border-sky-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 lg:inline-flex"
-            >
-              {theme === "classic" ? (
-                <>
-                  <Moon className="h-3.5 w-3.5 text-sky-600" />
-                </>
-              ) : (
-                <>
-                  <Sun className="h-3.5 w-3.5 text-amber-500" />
-                </>
-              )}
-            </Button>
+              className="hidden border-gray-300 bg-white px-2 py-1 font-medium text-gray-700 hover:border-sky-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-800 lg:inline-flex"
+            />
 
             <div className="flex items-center gap-1.5 border-l border-gray-300 pl-3 dark:border-zinc-700">
               {account === "login" ? (

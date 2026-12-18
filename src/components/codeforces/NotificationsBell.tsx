@@ -19,7 +19,25 @@ import {
 /** A trainee leaves the feed open; a sheet published behind him should still
  *  reach the bell without him reloading the page. */
 const REFRESH_MS = 5 * 60_000;
+const DEDUP_MS = 5_000;
 const READ_PREFIX = "notifications:read:";
+
+// CodeforcesNavbar mounts both `strip` (mobile) and `bar` (desktop) bells.
+// Sharing the in-flight/recent fetch keeps a single page load from hitting
+// /api/notifications twice while keeping both instances in sync across resizes.
+let sharedFetch: { at: number; promise: Promise<NotificationItem[]> } | null = null;
+
+function fetchNotificationsShared(): Promise<NotificationItem[]> {
+  const now = Date.now();
+  if (sharedFetch && now - sharedFetch.at < DEDUP_MS) {
+    return sharedFetch.promise;
+  }
+  const promise = fetch("/api/notifications", { cache: "no-store" })
+    .then((response) => response.json())
+    .then((data) => (Array.isArray(data.items) ? (data.items as NotificationItem[]) : []));
+  sharedFetch = { at: now, promise };
+  return promise;
+}
 
 const GLYPHS: Record<NotificationKind, typeof Bell> = {
   sheet: FileSpreadsheet,
@@ -57,9 +75,8 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
     if (!userId) return;
     setRead(readKeys(userId));
     try {
-      const response = await fetch("/api/notifications", { cache: "no-store" });
-      const data = await response.json();
-      setItems(Array.isArray(data.items) ? data.items : []);
+      const nextItems = await fetchNotificationsShared();
+      setItems(nextItems);
     } catch (error) {
       console.error("Failed to load notifications:", error);
     }
@@ -115,7 +132,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
         size="icon"
         aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
         aria-expanded={open}
-        aria-controls="cf-notifications-panel"
+        aria-controls={`cf-notifications-panel-${tone}`}
         title="New sheets, puzzles and materials"
         className={tone === "strip" ? stripButton : boxedButton}
       >
@@ -139,7 +156,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
         <>
           <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
-            id="cf-notifications-panel"
+            id={`cf-notifications-panel-${tone}`}
             aria-label="New sheets, puzzles and materials"
             className="absolute right-0 top-full z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] border border-gray-300 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
           >

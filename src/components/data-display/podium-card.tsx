@@ -21,7 +21,7 @@ export interface XpPodiumCardProps {
   /** The trainee's own photo, then their Codeforces userpic, then initials. */
   image: string | null;
   cfAvatar: string;
-  cfRating: number;
+  cfRating: number | null;
   /** Names wear the community-role colour when one is painted, else the CF tier. */
   titleColor?: string | null;
   group: string;

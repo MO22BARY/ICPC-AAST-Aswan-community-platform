@@ -121,6 +121,14 @@ export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<
   return all;
 }
 
+/** Fetch only the most recent `count` submissions for a handle (single CF API request). */
+export async function fetchRecentUserStatus(handle: string, count = 20): Promise<CFSubmission[]> {
+  return (await cfFetchResult(
+    `${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`,
+    handle
+  )) as CFSubmission[];
+}
+
 /** Batch-fetch rating info for multiple handles in a single request (CF supports ';'-separated handles). */
 export async function fetchUserInfo(handles: string[]): Promise<CFUserInfo[]> {
   if (handles.length === 0) return [];

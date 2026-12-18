@@ -4,9 +4,9 @@
 import React from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
-import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
-import { Sun, Moon, Menu, MoreVertical } from "lucide-react";
+import { ThemeToggle } from "./ThemeToggle";
+import { Menu, MoreVertical } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
 import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
@@ -26,7 +26,6 @@ export function CodeforcesNavbar({
   onTabChange,
 }: CodeforcesNavbarProps) {
   const { data: session } = useSession();
-  const { theme, toggleTheme } = useCFTheme();
   const serverTime = useServerClock();
   const { open: openPanel, hasSidebar, toggle: togglePanel, close: closePanels } = useMobilePanels();
 
@@ -138,20 +137,7 @@ export function CodeforcesNavbar({
   };
 
   const themeToggle = (boxClass: string) => (
-    <Button
-      onClick={toggleTheme}
-      variant="ghost"
-      size="icon"
-      title="Toggle between Classic Light & Dark Edition"
-      aria-label="Toggle theme"
-      className={`h-auto w-auto cursor-pointer rounded p-1.5 text-gray-700 dark:text-gray-200 ${boxClass}`}
-    >
-      {theme === "classic" ? (
-        <Moon className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-      ) : (
-        <Sun className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
-      )}
-    </Button>
+    <ThemeToggle variant="ghost" size="icon" className={boxClass} />
   );
 
   const handleClass =

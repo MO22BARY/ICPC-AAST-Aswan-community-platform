@@ -207,7 +207,7 @@ export default function LoginPage() {
         <aside className="w-full shrink-0 space-y-4 lg:w-72">
           <Roundbox
             title="Pay attention"
-            bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
+            bodyClassName="space-y-2 p-3 sm:p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
             <p>
               Use the unique username and password you chose during registration.
@@ -216,7 +216,7 @@ export default function LoginPage() {
 
           <Roundbox
             title="Need an account?"
-            bodyClassName="space-y-2 p-3 text-center"
+            bodyClassName="space-y-2 p-3 sm:p-3 text-center"
           >
             <p className="text-[10px] text-gray-500">
               Join our training groups (Level 1 and Level 2).

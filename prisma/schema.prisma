@@ -137,8 +137,8 @@ model User {
   totalXp          Int     @default(0)
   isVerified       Boolean @default(false)
   emailVerified    Boolean @default(false)
-  verificationCode String? // temporary random code for CF first-name verification
-  verificationHandle String? // handle associated with the active verification code
+  verificationCode String? // temporary challenge payload for CF submission verification
+  verificationHandle String? // handle associated with the active verification challenge
 
   // Trainee -> belongs to ONE squad
   squadId String?

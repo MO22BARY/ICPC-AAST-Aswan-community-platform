@@ -10,6 +10,7 @@ export function cn(...inputs: ClassValue[]) {
 /** Format a Date as "12 Aug 2025" */
 export function formatDate(date: Date | string) {
   return new Date(date).toLocaleDateString("en-GB", {
+    timeZone: "Africa/Cairo",
     day: "2-digit",
     month: "short",
     year: "numeric",

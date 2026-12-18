@@ -8,6 +8,7 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 export interface SyncButtonProps {
   onClick: () => void;
   busy: boolean;
+  disabled?: boolean;
   label?: string;
   busyLabel?: string;
   variant?: ButtonProps["variant"];
@@ -18,6 +19,7 @@ export interface SyncButtonProps {
 export function SyncButton({
   onClick,
   busy,
+  disabled = false,
   label = "Sync Solves",
   busyLabel = "Syncing...",
   variant = "primaryBlue",
@@ -30,7 +32,7 @@ export function SyncButton({
       variant={variant}
       size={size}
       onClick={onClick}
-      disabled={busy}
+      disabled={busy || disabled}
       className={cn("font-bold", className)}
     >
       <RefreshCw className={cn("h-3.5 w-3.5", busy && "animate-spin")} />

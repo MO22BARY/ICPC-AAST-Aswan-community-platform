@@ -26,8 +26,8 @@ interface PublicProfilePageProps {
 }
 
 export async function generateMetadata({ params }: PublicProfilePageProps): Promise<Metadata> {
-  const user = await prisma.user.findUnique({
-    where: { username: params.username },
+  const user = await prisma.user.findFirst({
+    where: { username: { equals: params.username, mode: "insensitive" } },
     select: { name: true, username: true },
   });
   if (!user) return { title: "Profile not found" };
@@ -38,8 +38,8 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
 }
 
 export default async function PublicProfilePage({ params }: PublicProfilePageProps) {
-  const account = await prisma.user.findUnique({
-    where: { username: params.username },
+  const account = await prisma.user.findFirst({
+    where: { username: { equals: params.username, mode: "insensitive" } },
     select: { id: true },
   });
   if (!account) notFound();

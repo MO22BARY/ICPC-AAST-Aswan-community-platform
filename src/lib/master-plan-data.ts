@@ -26,7 +26,7 @@ export interface TraineeMasterRecord {
   level: number | null; // derived from the squad name; null when it carries no marker
   cfHandle: string;
   cfAvatar: string;
-  cfRating: number;
+  cfRating: number | null;
   cfRank: string;
   /** The community-role colour key, when the account holds one. */
   titleColor?: string | null;
@@ -77,6 +77,7 @@ export interface MasterDailyPuzzle {
   correctAnswer: string;
   explanation: string;
   xpReward: number;
+  solvedByMe?: boolean;
 }
 
 export interface MasterMaterialWeek {
@@ -97,6 +98,7 @@ export interface MasterMaterialWeek {
   mcqOptions: string[];
   mcqAnswer: string;
   xpReward: number;
+  solvedByMe?: boolean;
 }
 
 export interface MasterXpTransaction {

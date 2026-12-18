@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Cinzel:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&family=Cinzel:wght@600;700;800&family=Jersey+15&family=Tiny5&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -26,6 +26,37 @@
     --input: 217.2 32.6% 18%;
     --ring: 199 89% 48%;
     --radius: 0.75rem;
+  }
+
+  /* The structural palette Tailwind reads (tailwind.config.ts, `gray`/`zinc`).
+   * Every value is Tailwind's own for that step, so Classic and Dark paint
+   * exactly what they painted before this existed. A theme overrides the
+   * channels it wants to move — that is the whole of how Pixel Art is applied
+   * to the 800+ gray and zinc utilities across the app. */
+  :root {
+    --c-gray-50: 249 250 251;
+    --c-gray-100: 243 244 246;
+    --c-gray-200: 229 231 235;
+    --c-gray-300: 209 213 219;
+    --c-gray-400: 156 163 175;
+    --c-gray-500: 107 114 128;
+    --c-gray-600: 75 85 99;
+    --c-gray-700: 55 65 81;
+    --c-gray-800: 31 41 55;
+    --c-gray-900: 17 24 39;
+    --c-gray-950: 3 7 18;
+
+    --c-zinc-50: 250 250 250;
+    --c-zinc-100: 244 244 245;
+    --c-zinc-200: 228 228 231;
+    --c-zinc-300: 212 212 216;
+    --c-zinc-400: 161 161 170;
+    --c-zinc-500: 113 113 122;
+    --c-zinc-600: 82 82 91;
+    --c-zinc-700: 63 63 70;
+    --c-zinc-800: 39 39 42;
+    --c-zinc-900: 24 24 27;
+    --c-zinc-950: 9 9 11;
   }
 
   .light {
@@ -142,5 +173,123 @@
     --input: 240 4% 18%;
     --ring: 199 89% 48%;
     --radius: 0.375rem;
+  }
+
+  /* Pixel Art — an 8-bit take on the same platform. Square corners, a 2 px
+   * black frame with a hard 4 px drop, nothing eases, a pixel face for the
+   * chrome and the SAME readable face for prose and statements.
+   *
+   * It is a dark theme: the app keeps its `dark` class, so the `dark:` half of
+   * every pair is what paints. Only the structural channels move (page, panel,
+   * line, ink) — Codeforces' semantic hues stay: sky stays link blue, amber
+   * stays gold, emerald stays Accepted, red stays Wrong answer. Rank colours
+   * keep their meaning here like everywhere else.
+   *
+   * Every rule sits in the components layer, so a utility a page already
+   * carries still wins over the theme. Where that is not true the rule says
+   * !important, because there is no way to reach a utility layer from below.
+   */
+  .cf-theme-pixel {
+    color-scheme: dark;
+    background-color: #14121e;
+    color: #f6f1e3;
+    --background: 250 25% 9%;
+    --foreground: 44 51% 93%;
+    --card: 249 26% 14%;
+    --card-foreground: 44 51% 93%;
+    --popover: 249 25% 20%;
+    --popover-foreground: 44 51% 93%;
+    --primary: 38 100% 73%;
+    --primary-foreground: 250 25% 9%;
+    --secondary: 249 25% 20%;
+    --secondary-foreground: 44 51% 93%;
+    --muted: 249 25% 20%;
+    --muted-foreground: 253 15% 64%;
+    --accent: 38 100% 73%;
+    --accent-foreground: 250 25% 9%;
+    --destructive: 350 100% 72%;
+    --destructive-foreground: 250 25% 9%;
+    --border: 249 22% 36%;
+    --input: 249 22% 36%;
+    --ring: 38 100% 73%;
+    --radius: 0px;
+
+    /* One ramp, shared by both families: low steps light, high steps dark.
+     * That direction is not a taste choice, it is how the app is already
+     * written — `dark:text-gray-100/200/300` is ink (129 uses) and
+     * `dark:bg-zinc-800/900/950` + `dark:border-zinc-700/800` are panels and
+     * lines. Invert the ramp and the ink lands on its own background.
+     * gray and zinc carry the same values because a page can ask either family
+     * for either role; cream ink, purple-navy surfaces, one purple line. */
+    --c-gray-50: 246 241 227;
+    --c-gray-100: 246 241 227;
+    --c-gray-200: 219 213 232;
+    --c-gray-300: 194 188 210;
+    --c-gray-400: 155 149 176;
+    --c-gray-500: 141 135 163;
+    --c-gray-600: 78 72 112;
+    --c-gray-700: 63 58 92;
+    --c-gray-800: 42 38 64;
+    --c-gray-900: 30 27 46;
+    --c-gray-950: 20 18 30;
+
+    --c-zinc-50: 246 241 227;
+    --c-zinc-100: 246 241 227;
+    --c-zinc-200: 219 213 232;
+    --c-zinc-300: 194 188 210;
+    --c-zinc-400: 155 149 176;
+    --c-zinc-500: 141 135 163;
+    --c-zinc-600: 78 72 112;
+    --c-zinc-700: 63 58 92;
+    --c-zinc-800: 42 38 64;
+    --c-zinc-900: 30 27 46;
+    --c-zinc-950: 20 18 30;
+  }
+
+  /* The dither is the page, not the prose: cards are opaque, so text never
+     lands on it. 3% white over the panel hue, 2 px squares on a 4 px grid. */
+  .cf-theme-pixel body {
+    background-color: #14121e;
+    background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.03) 0% 25%, transparent 0% 50%);
+    background-size: 4px 4px;
+  }
+
+  .cf-theme-pixel h1 {
+    font-family: "Jersey 15", "Tiny5", "JetBrains Mono", ui-monospace, monospace;
+    line-height: 1.1;
+    letter-spacing: 0.02em;
+  }
+
+  /* Windows get the frame; the navbar strip gets the horizon line. */
+  .cf-theme-pixel .bg-card,
+  .cf-theme-pixel .bg-popover {
+    border: 2px solid #09080f;
+    box-shadow: 4px 4px 0 0 #09080f;
+  }
+
+  .cf-theme-pixel input:not([type="checkbox"]):not([type="radio"]),
+  .cf-theme-pixel textarea,
+  .cf-theme-pixel select {
+    border-width: 2px;
+    box-shadow: 2px 2px 0 0 #09080f;
+  }
+
+  .cf-theme-pixel header {
+    border-bottom-color: #ffcd75 !important;
+  }
+
+  /* Square corners and no easing, everywhere. A utility's `rounded-*` and
+     `duration-*` live in the layer above, so these are the two places the
+     theme has to outvote them. */
+  .cf-theme-pixel *,
+  .cf-theme-pixel *::before,
+  .cf-theme-pixel *::after {
+    border-radius: 0 !important;
+    transition-duration: 0ms !important;
+  }
+
+  /* A photograph drawn on the grid is part of the look. */
+  .cf-theme-pixel img {
+    image-rendering: pixelated;
   }
 }

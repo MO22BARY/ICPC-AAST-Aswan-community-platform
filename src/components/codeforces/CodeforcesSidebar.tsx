@@ -21,8 +21,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { formatServerTime } from "@/lib/server-time";
 
 interface CodeforcesSidebarProps {
   onNavigateTab?: (tab: NavTab) => void;
@@ -36,7 +36,7 @@ interface TopTrainee {
   cfAvatar: string;
   cfHandle: string;
   /** Drives the name colour, exactly like the profile and the standings. */
-  cfRating: number;
+  cfRating: number | null;
   /** The community-role colour key, when the account holds one. */
   titleColor: string | null;
   totalXp: number;
@@ -105,9 +105,11 @@ export function CodeforcesSidebar({
   }, []);
 
   useEffect(() => {
+    if (attention.length === 0) return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [attention.length]);
 
   // A row drops out the second its contest starts; the next one takes its place.
   const upcoming = attention
@@ -137,7 +139,7 @@ export function CodeforcesSidebar({
               <p className="text-sm font-bold text-gray-900 dark:text-gray-50">{item.title}</p>
               <p
                 className="font-mono text-base font-bold text-gray-600 dark:text-zinc-300"
-                title={new Date(item.startsAt).toLocaleString()}
+                title={formatServerTime(new Date(item.startsAt), { includeDate: true })}
               >
                 {formatCountdown(item.msLeft)}
               </p>
@@ -260,7 +262,7 @@ export function CodeforcesSidebar({
             {seesEveryRoom ? `${rooms.length} Rooms` : "Your room"}
           </span>
         }
-        bodyClassName="space-y-2.5 p-3 sm:p-0 text-[11px]"
+        bodyClassName="space-y-2.5 p-3 sm:p-3 text-[11px]"
       >
         {/* Staff see every group's room, so this scrolls instead of growing the
          *  column; a trainee only ever has the one card here. */}

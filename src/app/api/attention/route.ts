@@ -41,9 +41,14 @@ const attentionSchema = z.object({
 });
 
 // GET /api/attention -> the rows to count down to. Pass ?all=1 for the whole list,
-// including the hidden and finished ones, which is what the editor needs.
+// including the hidden and finished ones, which is what the editor needs (staff only).
 export async function GET(request: NextRequest) {
-  const showAll = new URL(request.url).searchParams.get("all") === "1";
+  const wantsAll = new URL(request.url).searchParams.get("all") === "1";
+  let showAll = false;
+  if (wantsAll) {
+    const session = await getServerSession(authOptions);
+    showAll = canManage(session?.user.role, "attention");
+  }
 
   const items = await prisma.attentionItem.findMany({
     where: showAll ? {} : { isActive: true, startsAt: { gt: new Date() } },
@@ -61,7 +66,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden — Admin and Scientific only" }, { status: 403 });
   }
 
-  const parsed = attentionSchema.safeParse(await request.json());
+  const parsed = attentionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }

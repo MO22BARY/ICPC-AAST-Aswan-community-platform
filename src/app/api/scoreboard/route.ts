@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
         squad: { select: { id: true, name: true } },
         _count: {
           select: {
-            attendances: true,
+            attendances: { where: { present: true } },
           },
         },
       },
@@ -120,7 +120,7 @@ export async function GET(request: NextRequest) {
         cfHandle: user.cfHandle || "",
         cfAvatar: user.cfAvatar || "",
         cfRank: user.cfRank || "Unrated",
-        cfRating: user.cfRating || 0,
+        cfRating: user.cfRating ?? null,
         attendanceXp: buckets?.attendanceXp ?? 0,
         sheetsXp: buckets?.sheetsXp ?? 0,
         contestsXp: buckets?.contestsXp ?? 0,

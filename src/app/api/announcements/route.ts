@@ -5,7 +5,8 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { mentionedNames } from "@/lib/mentions";
-import { Role } from "@prisma/client";
+import { canManage } from "@/lib/roles";
+import { Prisma } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,7 @@ const announcementSchema = z.object({
 
 async function requireAdmin() {
   const session = await getServerSession(authOptions);
-  if (!session || session.user.role !== Role.ADMIN) return null;
+  if (!session || !canManage(session.user.role, "announcements")) return null;
   return session;
 }
 
@@ -123,7 +124,15 @@ export async function PATCH(request: NextRequest) {
   if (!id || !parsed.success) {
     return NextResponse.json({ error: parsed.success ? "Announcement id is required" : parsed.error.flatten() }, { status: 400 });
   }
-  const announcement = await prisma.announcement.update({ where: { id }, data: parsed.data });
+  const announcement = await prisma.announcement
+    .update({ where: { id }, data: parsed.data })
+    .catch((err: unknown) => {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") return null;
+      throw err;
+    });
+  if (!announcement) {
+    return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
+  }
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   return NextResponse.json({ announcement });
@@ -135,7 +144,15 @@ export async function DELETE(request: NextRequest) {
   }
   const id = new URL(request.url).searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Announcement id is required" }, { status: 400 });
-  await prisma.announcement.delete({ where: { id } });
+  const removed = await prisma.announcement
+    .delete({ where: { id } })
+    .catch((err: unknown) => {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") return null;
+      throw err;
+    });
+  if (!removed) {
+    return NextResponse.json({ error: "Announcement not found." }, { status: 404 });
+  }
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   return NextResponse.json({ success: true });
