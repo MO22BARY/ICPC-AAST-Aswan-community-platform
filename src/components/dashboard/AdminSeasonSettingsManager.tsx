@@ -78,7 +78,7 @@ export function AdminSeasonSettingsManager() {
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-4 font-sans dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 font-sans dark:border-zinc-800 dark:bg-zinc-900">
       <SectionHeader
         icon={Snowflake}
         title="Winter Camp Scoreboard Season"

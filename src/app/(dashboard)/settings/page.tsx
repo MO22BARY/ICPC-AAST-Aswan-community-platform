@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SettingsHandleManager } from "@/components/dashboard/SettingsHandleManager";
 import { ChangePasswordForm } from "@/components/dashboard/ChangePasswordForm";
+import { SettingsAppearanceCard } from "@/components/dashboard/SettingsAppearanceCard";
 
 export const metadata = {
   title: "Settings | ICPC AAST Aswan",
@@ -64,6 +65,15 @@ export default async function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Appearance &amp; snow</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SettingsAppearanceCard />
+        </CardContent>
+      </Card>
     </div>
   );
 }

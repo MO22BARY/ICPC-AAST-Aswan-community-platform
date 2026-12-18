@@ -117,7 +117,7 @@ export function AdminAccountsManager({
   }
 
   return (
-    <section className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
       <SectionHeader icon={Users} title={`Accounts (${rows.length})`} />
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Remove an account that left the community or was never meant to be here.
