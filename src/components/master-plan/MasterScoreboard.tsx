@@ -277,12 +277,12 @@ export function MasterScoreboard({
             placeholder="Search by name or CF handle..."
             className="flex-1 max-w-md"
             iconClassName="left-3 h-4 w-4"
-            inputClassName="h-11 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            inputClassName="h-10 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-sky-500 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
           {/* Group filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500 font-medium">Group:</span>
+            <span className="text-xs text-gray-500 dark:text-cyan-100/70 font-medium">Group:</span>
             <Select
               value={groupFilter}
               onValueChange={(value) => {
@@ -290,7 +290,7 @@ export function MasterScoreboard({
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 w-52 text-sm font-medium">
+              <SelectTrigger className="h-10 w-48 text-sm font-medium">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -349,8 +349,10 @@ export function MasterScoreboard({
                 <TableRow
                   key={trainee.id}
                   className={cn(
-                    "hover:bg-gray-50/70 dark:hover:bg-zinc-800/40",
-                    rank <= 3 && "bg-amber-50/20 dark:bg-amber-950/10"
+                    "transition-colors hover:bg-gray-50/70 dark:hover:bg-cyan-400/10",
+                    rank === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.08]",
+                    rank === 2 && "bg-sky-50/35 dark:bg-cyan-400/[0.06]",
+                    rank === 3 && "bg-orange-50/35 dark:bg-orange-400/[0.06]"
                   )}
                 >
                   {/* Rank: place inside the current filter, plus the community-wide
@@ -448,10 +450,21 @@ export function MasterScoreboard({
 
                   {/* Total XP */}
                   <TableCell className="whitespace-nowrap px-2 py-3 text-right font-mono sm:px-4">
-                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-extrabold text-xs text-amber-600 dark:text-amber-400 sm:text-sm">
-                      <Zap className="h-3.5 w-3.5 shrink-0 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-extrabold sm:text-[13px]",
+                        rank === 1
+                          ? "border-amber-400/60 bg-amber-100/70 text-amber-800 dark:border-amber-300/50 dark:bg-amber-400/20 dark:text-amber-200"
+                          : rank === 2
+                            ? "border-sky-300/60 bg-sky-100/60 text-sky-800 dark:border-cyan-300/45 dark:bg-cyan-400/15 dark:text-cyan-200"
+                            : rank === 3
+                              ? "border-orange-300/60 bg-orange-100/60 text-orange-800 dark:border-orange-300/45 dark:bg-orange-400/15 dark:text-orange-200"
+                              : "border-amber-300/35 bg-amber-50/50 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300"
+                      )}
+                    >
+                      <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
                       <span>{trainee.totalXp.toLocaleString()} XP</span>
-                    </div>
+                    </span>
                   </TableCell>
                 </TableRow>
               );

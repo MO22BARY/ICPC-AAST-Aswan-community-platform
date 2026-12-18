@@ -102,12 +102,22 @@ export function CodeforcesNavbar({
           tab.id === "ATTENDANCE" ||
           tab.id === "DAILY_PUZZLE")
     );
+    const isArctic = theme === "arctic";
+    const isWinter = isWinterTheme(theme);
     const activeClasses = stacked
       ? "border-sky-600 bg-white text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400"
-      : "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400";
+      : isArctic
+        ? "border-cyan-400 bg-transparent text-cyan-300 shadow-[0_6px_14px_-6px_rgba(56,189,248,0.65)] hover:bg-transparent hover:text-cyan-200"
+        : isWinter
+          ? "border-[#4b8cb0] bg-transparent text-[#1f5575] hover:bg-transparent hover:text-[#17435e]"
+          : "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400";
     const idleClasses = stacked
       ? "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
-      : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
+      : isArctic
+        ? "border-transparent text-slate-300 hover:bg-cyan-400/10 hover:text-cyan-200"
+        : isWinter
+          ? "border-transparent text-[#3a5263] hover:bg-[#dcebf4]/50 hover:text-[#1f5575]"
+          : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
 
     const winterTabFrost =
       isWinterTheme(theme) && isActive && !stacked ? (
@@ -311,7 +321,7 @@ export function CodeforcesNavbar({
        *  screen reads under the logo; a phone folds the same tabs into ☰. */}
       <div className="hidden border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:block">
         <div className="mx-auto max-w-[1240px] px-4">
-          <nav className="no-scrollbar flex items-center overflow-x-auto py-1">
+          <nav className="flex items-center gap-0.5 overflow-visible py-1.5">
             {navTabs.map((tab) => renderTab(tab, false))}
           </nav>
         </div>
