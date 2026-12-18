@@ -147,25 +147,25 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  await prisma.platformHandle.deleteMany({
-    where: { userId: session.user.id, platform: parsed.data.platform },
-  });
-
-  // Cascade the unlink onto the denormalized profile fields too, otherwise
-  // the scoreboard/verification UI would keep showing a handle that no
-  // longer belongs to this account.
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: {
-      cfHandle: null,
-      cfAvatar: null,
-      cfRating: null,
-      cfRank: null,
-      isVerified: false,
-      verificationCode: null,
-      verificationHandle: null,
-    },
-  });
+  // Delete the platform handle and clear the denormalized profile fields
+  // atomically so the account can immediately verify a different handle.
+  await prisma.$transaction([
+    prisma.platformHandle.deleteMany({
+      where: { userId: session.user.id, platform: parsed.data.platform },
+    }),
+    prisma.user.update({
+      where: { id: session.user.id },
+      data: {
+        cfHandle: null,
+        cfAvatar: null,
+        cfRating: null,
+        cfRank: null,
+        isVerified: false,
+        verificationCode: null,
+        verificationHandle: null,
+      },
+    }),
+  ]);
 
   revalidatePath("/", "layout");
   revalidatePath("/settings");
