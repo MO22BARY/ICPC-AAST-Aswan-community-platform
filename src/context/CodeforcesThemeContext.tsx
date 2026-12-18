@@ -3,7 +3,13 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 
-type CFTheme = "classic" | "dark";
+type CFTheme = "classic" | "dark" | "winter";
+
+const NEXT_THEME: Record<CFTheme, CFTheme> = {
+  classic: "dark",
+  dark: "winter",
+  winter: "classic",
+};
 
 interface CFThemeContextType {
   theme: CFTheme;
@@ -28,6 +34,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
     // mount directly under <body>, so a wrapper div would leave them unstyled.
     root.classList.toggle("cf-theme-dark", themeToApply === "dark");
     root.classList.toggle("cf-theme-classic", themeToApply === "classic");
+    root.classList.toggle("cf-theme-winter", themeToApply === "winter");
 
     if (themeToApply === "dark") {
       root.classList.add("dark");
@@ -40,7 +47,8 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const saved = localStorage.getItem("cf-theme") as CFTheme | null;
-    const initial = saved === "classic" || saved === "dark" ? saved : "dark";
+    const initial =
+      saved === "classic" || saved === "dark" || saved === "winter" ? saved : "dark";
     setThemeState(initial);
     applyThemeToDOM(initial);
   }, []);
@@ -51,7 +59,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
     applyThemeToDOM(newTheme);
   };
 
-  const toggleTheme = () => setTheme(theme === "classic" ? "dark" : "classic");
+  const toggleTheme = () => setTheme(NEXT_THEME[theme]);
 
   return (
     <CFThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>

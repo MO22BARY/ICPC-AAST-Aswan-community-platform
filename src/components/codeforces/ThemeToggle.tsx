@@ -2,7 +2,7 @@
 "use client";
 
 import React from "react";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Snowflake, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,8 @@ import { cn } from "@/lib/utils";
  */
 const GLYPH = {
   classic: { Icon: Moon, tint: "text-sky-600 dark:text-sky-400", label: "Classic light", next: "Dark" },
-  dark: { Icon: Sun, tint: "text-amber-500 dark:text-amber-400", label: "Dark", next: "Classic light" },
+  dark: { Icon: Sun, tint: "text-amber-500 dark:text-amber-400", label: "Dark", next: "Winter Camp" },
+  winter: { Icon: Snowflake, tint: "text-[#3c6e8c]", label: "Winter Camp", next: "Classic light" },
 } as const;
 
 export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof Button>) {

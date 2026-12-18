@@ -143,4 +143,124 @@
     --ring: 199 89% 48%;
     --radius: 0.375rem;
   }
+
+  /* =========================================================================
+   * Winter Camp — Ukiyo-e snowy mountain & warm washi parchment theme.
+   * Light-surface editorial aesthetic: warm rice-paper cards (#faf6ec),
+   * sumi-ink text (#1f2933, >13:1 contrast), glacial slate-blue primary
+   * (#3c6e8c), and antique gold (#b88c4a) / terracotta (#c2573c) accents.
+   * ========================================================================= */
+  .cf-theme-winter {
+    color-scheme: light;
+    background-color: #dce7ec;
+    color: #1f2933;
+    --background: 198 28% 90%;
+    --foreground: 210 24% 16%;
+    --card: 42 56% 96%;
+    --card-foreground: 210 24% 16%;
+    --popover: 42 56% 97%;
+    --popover-foreground: 210 24% 16%;
+    --primary: 202 40% 39%;
+    --primary-foreground: 42 60% 98%;
+    --secondary: 41 36% 90%;
+    --secondary-foreground: 210 24% 16%;
+    --muted: 41 34% 91%;
+    --muted-foreground: 210 14% 38%;
+    --accent: 36 45% 51%;
+    --accent-foreground: 210 24% 14%;
+    --destructive: 12 56% 48%;
+    --destructive-foreground: 42 60% 98%;
+    --border: 40 31% 78%;
+    --input: 40 31% 78%;
+    --ring: 202 40% 39%;
+    --radius: 0.5rem;
+  }
+
+  .cf-theme-winter body {
+    background-color: #dce7ec;
+    background-image:
+      linear-gradient(
+        180deg,
+        rgba(243, 238, 224, 0.25) 0%,
+        rgba(220, 231, 236, 0.18) 45%,
+        rgba(228, 236, 238, 0.28) 100%
+      ),
+      url('/images/winter-camp-bg.jpg');
+    background-size: cover;
+    background-position: center top;
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+
+  /* Keep CfPage / CfAuthShell root transparent so the Ukiyo-e winter backdrop
+   * frames the 1240px content column cleanly. */
+  .cf-theme-winter .bg-background {
+    background-color: transparent;
+  }
+
+  /* Warm washi-parchment header & footer chrome */
+  .cf-theme-winter header,
+  .cf-theme-winter footer {
+    background-color: rgba(245, 240, 226, 0.96) !important;
+    border-color: #d4c8ae !important;
+  }
+
+  .cf-theme-winter header > div.border-t {
+    background-color: rgba(238, 231, 213, 0.96) !important;
+    border-color: #d4c8ae !important;
+  }
+
+  /* Warm parchment surfaces & soft woodblock elevation on cards / tables */
+  .cf-theme-winter .bg-white {
+    background-color: rgba(251, 248, 239, 0.94);
+  }
+
+  .cf-theme-winter .bg-gray-50,
+  .cf-theme-winter .bg-gray-50\/50 {
+    background-color: rgba(244, 238, 224, 0.88);
+  }
+
+  .cf-theme-winter .bg-gray-100,
+  .cf-theme-winter .bg-gray-100\/70 {
+    background-color: rgba(236, 229, 211, 0.92);
+  }
+
+  .cf-theme-winter .border-gray-200,
+  .cf-theme-winter .border-gray-300 {
+    border-color: #d6cab2;
+  }
+
+  .cf-theme-winter .rounded-xl.border,
+  .cf-theme-winter .rounded-lg.border,
+  .cf-theme-winter .rounded.border {
+    box-shadow: 0 2px 10px rgba(45, 58, 68, 0.06);
+  }
+
+  /* Glacial slate-blue accents for links & active winter tabs */
+  .cf-theme-winter
+    a:not(.cf-nav-tab):not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]) {
+    color: #2f5e7a;
+  }
+
+  .cf-theme-winter
+    a:not(.cf-nav-tab):not([class*="text-white"]):not([class*="text-primary"]):not([class*="text-foreground"]):not([class*="bg-background"]):hover {
+    color: #21465c;
+    text-decoration: underline;
+  }
+
+  .cf-theme-winter .border-sky-600 {
+    border-color: #b88c4a;
+  }
+
+  .cf-theme-winter .text-sky-700,
+  .cf-theme-winter .text-sky-600 {
+    color: #2f5e7a;
+  }
+
+  /* Mobile: avoid fixed background jank on iOS/Android */
+  @media (max-width: 1024px) {
+    .cf-theme-winter body {
+      background-attachment: scroll;
+    }
+  }
 }

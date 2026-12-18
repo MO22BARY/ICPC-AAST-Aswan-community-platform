@@ -14,6 +14,7 @@ import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { NotificationsBell } from "./NotificationsBell";
+import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
@@ -26,6 +27,7 @@ export function CodeforcesNavbar({
   onTabChange,
 }: CodeforcesNavbarProps) {
   const { data: session } = useSession();
+  const { theme } = useCFTheme();
   const serverTime = useServerClock();
   const { open: openPanel, hasSidebar, toggle: togglePanel, close: closePanels } = useMobilePanels();
 
@@ -193,7 +195,28 @@ export function CodeforcesNavbar({
       )}
 
       {/* Upper Utility Bar */}
-      <div className="max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        {theme === "winter" && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 220 44"
+            className="pointer-events-none absolute bottom-0 left-1/2 hidden h-10 w-52 -translate-x-1/2 opacity-85 lg:block"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M10 44C42 40 74 22 110 4C146 22 178 40 210 44H10Z"
+              fill="#7f9fb1"
+              fillOpacity="0.45"
+              stroke="#5c7e92"
+              strokeWidth="1"
+            />
+            <path
+              d="M110 4L92 17L101 15L107 20L114 15L121 19L128 16L110 4Z"
+              fill="#fdfbf6"
+            />
+          </svg>
+        )}
         {/* Left: the Codeforces 3-Bar logo */}
         <div className="flex items-center gap-3 sm:gap-4">
           <CodeforcesBarsLogo />
