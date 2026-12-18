@@ -17,11 +17,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden — staff only" }, { status: 403 });
   }
 
-  // Only the Admin reads the whole directory: every manager that assigns people
-  // needs the trainee roster, and contact details stay with the Admin.
-  const traineeRosterOnly = session.user.role !== Role.ADMIN;
+  // Only staff-tool owners (Admins) read the whole directory and contact details;
+  // every other manager only needs the trainee roster.
+  const traineeRosterOnly = !canManage(session.user.role, "staff");
   const { searchParams } = new URL(request.url);
-  const requestedRole = searchParams.get("role") as Role | null;
+  const rawRole = searchParams.get("role");
+  const validRoles = new Set<string>(Object.values(Role));
+  if (!traineeRosterOnly && rawRole !== null && !validRoles.has(rawRole)) {
+    return NextResponse.json({ error: "Invalid role filter." }, { status: 400 });
+  }
+  const requestedRole = rawRole as Role | null;
   const role = traineeRosterOnly ? Role.TRAINEE : requestedRole;
   // Asking for TRAINEE means "everyone who trains here", which now includes staff
   // the owner put in a group; asking for another role stays an exact match.

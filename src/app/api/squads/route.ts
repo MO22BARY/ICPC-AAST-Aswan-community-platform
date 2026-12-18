@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { deriveSquadLevel } from "@/lib/squad-level";
@@ -11,11 +12,12 @@ import { isStaff, canManage } from "@/lib/roles";
 // GET /api/squads -> list squads (staff: all, Trainee: own squad only)
 export async function GET() {
   const session = await getServerSession(authOptions);
-  const where = !session
+  if (!session?.user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const where = isStaff(session.user.role)
     ? {}
-    : isStaff(session.user.role)
-      ? {}
-      : { id: session.user.squadId ?? "__none__" };
+    : { id: session.user.squadId ?? "__none__" };
 
   const [squads, rooms] = await Promise.all([
     prisma.squad.findMany({
@@ -59,13 +61,21 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = createSquadSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const squad = await prisma.squad.create({ data: parsed.data });
+  let squad;
+  try {
+    squad = await prisma.squad.create({ data: parsed.data });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
+      return NextResponse.json({ error: "A group with that name already exists." }, { status: 409 });
+    }
+    throw err;
+  }
 
   // Invalidate server cache so admin and trainee views immediately reflect the new group
   revalidatePath("/", "layout");

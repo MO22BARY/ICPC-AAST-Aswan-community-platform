@@ -1,44 +1,56 @@
 // src/app/api/handles/verify/route.ts
-// Anti-impersonation handle verification:
-//   1. `generate` stores a cryptographically random code server-side.
-//   2. The user puts that code into their Codeforces profile First Name.
-//   3. `confirm` reads the profile back through the Codeforces API and only
-//      marks the account verified when the stored code is actually present.
+// Anti-impersonation handle verification (submission-based):
+//   1. `generate` picks a random classic Codeforces problem + 5-minute window
+//      and stores the signed challenge server-side in `User.verificationCode`.
+//   2. The user submits intentionally invalid code to that exact problem on
+//      Codeforces to trigger a `COMPILATION_ERROR`.
+//   3. `confirm` reads the handle's recent submissions via the official
+//      Codeforces `user.status` API and only marks the account verified when
+//      a matching `COMPILATION_ERROR` submission exists within the window.
 //
 // Security rules enforced here:
-//   - The expected code ALWAYS comes from the database, never from the request
-//     body (a client-supplied code would make verification a formality).
-//   - A failed/unreachable Codeforces API call fails the verification instead
-//     of silently passing it.
+//   - The assigned problem and time window ALWAYS come from the database, never
+//     from the request body.
+//   - A failed/unreachable Codeforces API call fails verification instead of
+//     silently passing it.
 //   - The DB writes must succeed before we report success or award XP.
 //   - The +20 XP verification bonus is awarded at most once per account.
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getServerSession } from "next-auth";
-import crypto from "crypto";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { fetchUserInfo } from "@/lib/codeforces";
-import { executeXpTransaction } from "@/lib/xp-engine";
+import {
+  CF_REQUEST_SPACING_MS,
+  CodeforcesApiError,
+  fetchRecentUserStatus,
+  fetchUserInfo,
+} from "@/lib/codeforces";
+import {
+  VERIFICATION_WINDOW_SECONDS,
+  buildVerificationProblemUrl,
+  buildVerificationSubmitUrl,
+  decodeVerificationChallenge,
+  encodeVerificationChallenge,
+  findVerificationProblem,
+  matchVerificationSubmission,
+  pickVerificationProblem,
+} from "@/lib/handle-verification";
+import { awardHandleVerifiedOnce } from "@/lib/xp-engine";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-// Confirming a handle reads the CF profile back and then syncs that handle's
-// solves, so one request can chain several spaced Codeforces calls and a
-// multi-write transaction. Give it the same ceiling as the sync cron.
+// Confirming a handle checks recent CF submissions, fetches user.info, and then
+// syncs that handle's solves, so one request can chain several spaced Codeforces
+// calls and a multi-write transaction. Give it the same ceiling as the sync cron.
 export const maxDuration = 300;
 
-const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no ambiguous 0/O/1/I
+const SAMPLE_CE_SNIPPET = `// ICPC AAST Aswan — handle ownership verification
+// Submit this snippet to trigger an intentional Compilation Error (CE).
+AAST_ASWAN_VERIFY_COMPILE_ERROR;`;
 
-// Generates a readable-but-random temporary code, e.g. "AAST-K4T9M"
-function generateVerificationCode(): string {
-  let out = "";
-  for (let i = 0; i < 5; i++) {
-    out += CODE_ALPHABET[crypto.randomInt(0, CODE_ALPHABET.length)];
-  }
-  return `AAST-${out}`;
-}
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function isHandleClaimedByAnotherUser(
   handle: string,
@@ -76,10 +88,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { action, handle } = body;
+    const body = await req.json().catch(() => null);
+    const { action, handle } = (body ?? {}) as { action?: unknown; handle?: unknown };
 
-    if (!handle || typeof handle !== "string") {
+    if (!handle || typeof handle !== "string" || !handle.trim()) {
       return NextResponse.json(
         { error: "Valid Codeforces handle is required." },
         { status: 400 }
@@ -103,7 +115,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ========================================================
-    // ACTION 1: GENERATE TEMPORARY VERIFICATION CODE
+    // ACTION 1: ASSIGN A RANDOM PROBLEM + 5-MINUTE WINDOW
     // ========================================================
     if (action === "generate") {
       if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id)) {
@@ -113,40 +125,82 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const code = generateVerificationCode();
+      // Confirm the handle exists on Codeforces before asking the trainee to submit.
+      let cfUser;
+      try {
+        [cfUser] = await fetchUserInfo([cleanHandle]);
+      } catch (err) {
+        const message = err instanceof CodeforcesApiError ? err.message : "";
+        if (/not found/i.test(message)) {
+          return NextResponse.json(
+            { error: `Codeforces handle "${cleanHandle}" was not found. Check the spelling and try again.` },
+            { status: 404 }
+          );
+        }
+        return NextResponse.json(
+          { error: "Could not reach Codeforces right now. Please try again in a few seconds." },
+          { status: 503 }
+        );
+      }
+      if (!cfUser) {
+        return NextResponse.json(
+          { error: `Codeforces handle "${cleanHandle}" was not found.` },
+          { status: 404 }
+        );
+      }
 
-      // Persist BEFORE returning it — a code we never stored can never be confirmed.
+      const canonicalHandle = cfUser.handle || cleanHandle;
+      const problem = pickVerificationProblem();
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const expiresAt = issuedAt + VERIFICATION_WINDOW_SECONDS;
+      const encodedChallenge = encodeVerificationChallenge({
+        contestId: problem.contestId,
+        index: problem.index,
+        issuedAt,
+        expiresAt,
+      });
+
+      // Persist BEFORE returning it — a challenge we never stored can never be confirmed.
       try {
         await prisma.user.update({
           where: { id: session.user.id },
           data: {
-            verificationCode: code,
-            verificationHandle: cleanHandle,
+            verificationCode: encodedChallenge,
+            verificationHandle: canonicalHandle,
           },
         });
       } catch (err) {
         console.error("[VERIFY_GENERATE_ERROR]", err);
         return NextResponse.json(
-          { error: "Could not save your verification code. Please try again." },
+          { error: "Could not save your verification challenge. Please try again." },
           { status: 500 }
         );
       }
 
-      revalidatePath("/", "layout");
-      revalidatePath("/settings");
-      revalidatePath("/trainee");
-      revalidatePath("/admin");
-      revalidatePath("/scoreboard");
+      const problemCode = `${problem.contestId}${problem.index}`;
+      const problemUrl = buildVerificationProblemUrl(problem.contestId, problem.index);
+      const submitUrl = buildVerificationSubmitUrl(problem.contestId, problem.index);
+
       return NextResponse.json({
         success: true,
-        code,
-        handle: cleanHandle,
-        instructions: `Go to Codeforces Settings → Social → enter "${code}" in your First Name field and click Save Changes. Then click "Verify Now" below.`,
+        handle: canonicalHandle,
+        problem: {
+          contestId: problem.contestId,
+          index: problem.index,
+          name: problem.name,
+          code: problemCode,
+          url: problemUrl,
+          submitUrl,
+        },
+        requiredVerdict: "COMPILATION_ERROR",
+        sampleSnippet: SAMPLE_CE_SNIPPET,
+        expiresAt: new Date(expiresAt * 1000).toISOString(),
+        windowMinutes: Math.round(VERIFICATION_WINDOW_SECONDS / 60),
       });
     }
 
     // ========================================================
-    // ACTION 2: CONFIRM & VERIFY VIA CODEFORCES API
+    // ACTION 2: CONFIRM SUBMISSION VIA CODEFORCES `user.status`
     // ========================================================
     if (action === "confirm") {
       const user = await prisma.user.findUnique({
@@ -159,13 +213,10 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // The expected code must come from OUR database. Request-supplied codes
-      // are deliberately ignored — otherwise anyone could confirm by simply
-      // echoing back a value they invented.
-      const expectedCode = user?.verificationCode ?? null;
-      if (!expectedCode) {
+      const challenge = decodeVerificationChallenge(user?.verificationCode);
+      if (!challenge) {
         return NextResponse.json(
-          { error: "No active verification code found. Please generate a code first." },
+          { error: "No active verification challenge found. Please start a new challenge first." },
           { status: 400 }
         );
       }
@@ -173,16 +224,72 @@ export async function POST(req: NextRequest) {
       const expectedHandle = user?.verificationHandle;
       if (!expectedHandle || expectedHandle.toLowerCase() !== cleanHandle.toLowerCase()) {
         return NextResponse.json(
-          { error: "This token belongs to a different Codeforces handle. Generate a new token for this handle." },
+          { error: "This challenge belongs to a different Codeforces handle. Start a new challenge for this handle." },
           { status: 409 }
         );
       }
 
-      // Fetch the Codeforces profile. Verification REQUIRES a live response:
-      // if we cannot read the profile, we cannot prove ownership.
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (nowSec > challenge.expiresAt) {
+        return NextResponse.json(
+          { error: "This verification window has expired. Click Start Verification to get a new problem." },
+          { status: 410 }
+        );
+      }
+
+      const problemCode = `${challenge.contestId}${challenge.index}`;
+      const problemMeta = findVerificationProblem(challenge.contestId, challenge.index);
+      const problemLabel = problemMeta ? `${problemCode} (${problemMeta.name})` : problemCode;
+
+      // Read the handle's most recent submissions directly from Codeforces.
+      let recentSubmissions;
+      try {
+        recentSubmissions = await fetchRecentUserStatus(expectedHandle, 20);
+      } catch {
+        return NextResponse.json(
+          {
+            error:
+              "Could not read recent submissions from the Codeforces API right now. Please try again in a few seconds.",
+          },
+          { status: 503 }
+        );
+      }
+
+      const match = matchVerificationSubmission(recentSubmissions, challenge);
+      if (match.status === "testing") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Your submission on ${problemLabel} is still being judged on Codeforces. Wait a few seconds and click Verify again.`,
+          },
+          { status: 422 }
+        );
+      }
+      if (match.status === "wrong_verdict") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Found a submission on ${problemLabel} with verdict "${match.submission.verdict ?? "UNKNOWN"}", but verification requires a Compilation Error (CE). Submit the invalid snippet to trigger a Compilation Error.`,
+          },
+          { status: 422 }
+        );
+      }
+      if (match.status === "not_found") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `No Compilation Error submission was found for @${expectedHandle} on ${problemLabel} within the challenge window. Submit the snippet on Codeforces, wait a few seconds, and try again.`,
+          },
+          { status: 422 }
+        );
+      }
+
+      // Respect Codeforces' 1 req/s courtesy limit before fetching user.info.
+      await sleep(CF_REQUEST_SPACING_MS);
+
       let cfUser;
       try {
-        [cfUser] = await fetchUserInfo([cleanHandle]);
+        [cfUser] = await fetchUserInfo([expectedHandle]);
       } catch {
         cfUser = undefined;
       }
@@ -190,50 +297,37 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             error:
-              "Could not fetch this handle from the Codeforces API right now. Please try again in a few seconds.",
+              "Submission verified, but Codeforces profile info could not be fetched right now. Please click Verify again in a few seconds.",
           },
           { status: 503 }
         );
       }
 
-      const targetCode = expectedCode.trim().toLowerCase();
-      const userFirstName = (cfUser.firstName ?? "").trim().toLowerCase();
-
-      // Exact match, or inclusion (supports First Names like "Ahmed AAST-K4T9M").
-      if (!userFirstName || !userFirstName.includes(targetCode)) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `First Name on Codeforces ("${cfUser.firstName || "Empty"}") does not match "${expectedCode}". Please save your changes on Codeforces and try again in 5 seconds.`,
-          },
-          { status: 422 }
-        );
-      }
-
+      const canonicalHandle = cfUser.handle || expectedHandle;
       const avatar =
         cfUser.avatar ||
         cfUser.titlePhoto ||
-        `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanHandle}`;
+        `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(canonicalHandle)}`;
       // An unrated account has no rating/rank on Codeforces — stay null so the
       // UI falls back to "Unrated" instead of inventing a tier.
       const rating = cfUser.rating ?? null;
       const rank = cfUser.rank ?? null;
 
-      // Persist the verification. Failures here must surface — never report
-      // success for a write that did not happen. The ownership-claim check
-      // runs INSIDE the transaction so two concurrent confirms of the same
-      // handle cannot both pass a pre-check (TOCTOU).
+      // Persist the verification. The ownership-claim check runs INSIDE the
+      // transaction so two concurrent confirms of the same handle cannot both
+      // pass a pre-check (TOCTOU). `lastSyncedAt` is left untouched here so
+      // `syncHandleSubmissions` stamps it only after a real sync succeeds.
       let platformHandle: { id: string; userId: string; handle: string };
       try {
         platformHandle = await prisma.$transaction(async (tx) => {
-          if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id, tx)) {
+          if (await isHandleClaimedByAnotherUser(canonicalHandle, session.user.id, tx)) {
             throw new HandleClaimedError();
           }
 
           await tx.user.update({
             where: { id: session.user.id },
             data: {
-              cfHandle: cleanHandle,
+              cfHandle: canonicalHandle,
               cfAvatar: avatar,
               cfRating: rating,
               cfRank: rank,
@@ -246,18 +340,16 @@ export async function POST(req: NextRequest) {
           return tx.platformHandle.upsert({
             where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
             update: {
-              handle: cleanHandle,
+              handle: canonicalHandle,
               currentRating: rating,
               maxRating: cfUser.maxRating ?? rating,
-              lastSyncedAt: new Date(),
             },
             create: {
               userId: session.user.id,
               platform: "CODEFORCES",
-              handle: cleanHandle,
+              handle: canonicalHandle,
               currentRating: rating,
               maxRating: cfUser.maxRating ?? rating,
-              lastSyncedAt: new Date(),
             },
           });
         });
@@ -284,44 +376,36 @@ export async function POST(req: NextRequest) {
       let syncedNewSubmissions = 0;
       let syncError: string | null = null;
       try {
+        await sleep(CF_REQUEST_SPACING_MS);
         const result = await syncHandleSubmissions({
           id: platformHandle.id,
           userId: session.user.id,
-          handle: cleanHandle,
+          handle: canonicalHandle,
         });
         syncedNewSubmissions = result.newSubmissions;
       } catch (syncErr) {
-        // Verification is already durable. Surface the sync failure in the
-        // response so the user can retry from the dashboard without
-        // repeating the ownership verification flow.
         console.error("[VERIFY_SYNC_ERROR]", syncErr);
-        syncError = "The handle is verified, but Codeforces submissions could not be synced yet. Use Sync solves now to retry.";
+        syncError =
+          "The handle is verified, but Codeforces submissions could not be synced yet. Use Sync solved problems to retry.";
       }
 
-      // +20 XP for verification — once per account, ever, so neither
-      // re-running the wizard nor an unlink/verify cycle can farm points.
+      // +20 XP for verification — once per account, ever, inside a Serializable
+      // transaction so neither concurrent confirms nor unlink/verify cycles farm XP.
       let xpAwarded = 0;
       if (!user?.isVerified) {
-        const existingBonus = await prisma.xpTransaction.findFirst({
-          where: { userId: session.user.id, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
-          select: { id: true },
-        });
-        if (!existingBonus) {
-          try {
-            await executeXpTransaction({
-              userId: session.user.id,
-              amount: 20,
-              type: "HANDLE_VERIFIED",
-              reason: `Codeforces Handle Verified: @${cleanHandle} (+20 XP)`,
-            });
-            xpAwarded = 20;
-          } catch (xpErr) {
-            // The handle IS verified at this point; a failed bonus write should
-            // not turn the whole verification into an error.
-            console.error("[VERIFY_XP_ERROR]", xpErr);
-          }
+        try {
+          const bonus = await awardHandleVerifiedOnce(session.user.id, canonicalHandle);
+          if (!bonus.alreadyAwarded) xpAwarded = 20;
+        } catch (xpErr) {
+          console.error("[VERIFY_XP_ERROR]", xpErr);
         }
       }
+
+      revalidatePath("/", "layout");
+      revalidatePath("/settings");
+      revalidatePath("/trainee");
+      revalidatePath("/admin");
+      revalidatePath("/scoreboard");
 
       return NextResponse.json({
         success: true,
@@ -329,11 +413,12 @@ export async function POST(req: NextRequest) {
         xpAwarded,
         syncedNewSubmissions,
         syncError,
-        message: `Account verified successfully! Codeforces handle @${cleanHandle} is now securely linked to your profile.${
+        submissionId: match.submission.id,
+        message: `Account verified successfully! Codeforces handle @${canonicalHandle} is now securely linked to your profile.${
           xpAwarded ? ` +${xpAwarded} XP awarded!` : ""
         }`,
         profile: {
-          handle: cleanHandle,
+          handle: canonicalHandle,
           avatar,
           rating,
           rank,
@@ -342,10 +427,10 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ error: "Invalid action. Use 'generate' or 'confirm'." }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Handle verification error:", error);
     return NextResponse.json(
-      { error: error?.message || "Internal server error during verification." },
+      { error: error instanceof Error ? error.message : "Internal server error during verification." },
       { status: 500 }
     );
   }

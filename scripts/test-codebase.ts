@@ -32,6 +32,13 @@ import {
 } from "../src/lib/sync-budget";
 import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
 import { activeMention, applyMention, mentionedNames } from "../src/lib/mentions";
+import {
+  buildVerificationProblemUrl,
+  buildVerificationSubmitUrl,
+  decodeVerificationChallenge,
+  encodeVerificationChallenge,
+  matchVerificationSubmission,
+} from "../src/lib/handle-verification";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
@@ -1060,6 +1067,131 @@ async function runLogicSuites() {
         `${file.split("/").pop()} derives the offset instead of typing UTC+3`
       );
     }
+  }
+
+  console.log("Suite 8: Submission-Based Handle Verification");
+  {
+    const challenge = { contestId: 4, index: "A", issuedAt: 1_700_000_000, expiresAt: 1_700_000_300 };
+    const encoded = encodeVerificationChallenge(challenge);
+    const decoded = decodeVerificationChallenge(encoded);
+    assert(
+      decoded !== null &&
+        decoded.contestId === 4 &&
+        decoded.index === "A" &&
+        decoded.issuedAt === 1_700_000_000 &&
+        decoded.expiresAt === 1_700_000_300,
+      "Handle Verify",
+      "Challenge encodes and decodes cleanly"
+    );
+    assert(
+      decodeVerificationChallenge("AAST-K4T9M") === null,
+      "Handle Verify",
+      "Legacy first-name codes decode to null so trainees get a fresh submission challenge"
+    );
+    const pwEncoded = encodeVerificationChallenge(challenge, "PWV1");
+    assert(
+      decodeVerificationChallenge(pwEncoded, "PWV1") !== null &&
+        decodeVerificationChallenge(pwEncoded, "CFV1") === null &&
+        decodeVerificationChallenge(encoded, "PWV1") === null,
+      "Handle Verify",
+      "Password-reset (PWV1) and handle-verification (CFV1) challenges never collide"
+    );
+    assert(
+      buildVerificationProblemUrl(4, "a") === "https://codeforces.com/problemset/problem/4/A" &&
+        buildVerificationSubmitUrl(4, "a") === "https://codeforces.com/contest/4/submit/A",
+      "Handle Verify",
+      "Builds canonical Codeforces problem and direct submit URLs"
+    );
+
+    const matched = matchVerificationSubmission(
+      [
+        {
+          id: 101,
+          contestId: 4,
+          creationTimeSeconds: 1_700_000_045,
+          problem: { contestId: 4, index: "A", name: "Watermelon", tags: [] },
+          verdict: "COMPILATION_ERROR",
+        },
+      ],
+      challenge
+    );
+    assert(
+      matched.status === "matched" && matched.submission.id === 101,
+      "Handle Verify",
+      "Accepts COMPILATION_ERROR on the assigned problem within the window"
+    );
+
+    const wrongProblem = matchVerificationSubmission(
+      [
+        {
+          id: 102,
+          contestId: 71,
+          creationTimeSeconds: 1_700_000_045,
+          problem: { contestId: 71, index: "A", name: "Way Too Long Words", tags: [] },
+          verdict: "COMPILATION_ERROR",
+        },
+      ],
+      challenge
+    );
+    assert(
+      wrongProblem.status === "not_found",
+      "Handle Verify",
+      "Ignores submissions to a different problem"
+    );
+
+    const tooOld = matchVerificationSubmission(
+      [
+        {
+          id: 103,
+          contestId: 4,
+          creationTimeSeconds: 1_699_999_000,
+          problem: { contestId: 4, index: "A", name: "Watermelon", tags: [] },
+          verdict: "COMPILATION_ERROR",
+        },
+      ],
+      challenge
+    );
+    assert(
+      tooOld.status === "not_found",
+      "Handle Verify",
+      "Ignores old COMPILATION_ERROR submissions from before the challenge started"
+    );
+
+    const wrongVerdict = matchVerificationSubmission(
+      [
+        {
+          id: 104,
+          contestId: 4,
+          creationTimeSeconds: 1_700_000_050,
+          problem: { contestId: 4, index: "A", name: "Watermelon", tags: [] },
+          verdict: "WRONG_ANSWER",
+        },
+      ],
+      challenge
+    );
+    assert(
+      wrongVerdict.status === "wrong_verdict",
+      "Handle Verify",
+      "Reports non-CE verdicts clearly instead of passing verification"
+    );
+
+    const testing = matchVerificationSubmission(
+      [
+        {
+          id: 105,
+          contestId: 4,
+          creationTimeSeconds: 1_700_000_055,
+          problem: { contestId: 4, index: "A", name: "Watermelon", tags: [] },
+          verdict: "TESTING",
+        },
+      ],
+      challenge
+    );
+    assert(
+      testing.status === "testing",
+      "Handle Verify",
+      "Detects submissions still being judged on Codeforces"
+    );
   }
 }
 

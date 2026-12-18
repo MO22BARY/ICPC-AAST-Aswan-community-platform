@@ -56,7 +56,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (denied) return denied;
 
   const { id } = await params;
-  const parsed = attentionUpdateSchema.safeParse(await request.json());
+  const parsed = attentionUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }

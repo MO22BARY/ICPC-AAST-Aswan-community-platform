@@ -588,7 +588,7 @@ export function AdminTrainingRoomsManager({
               </Button>
             </div>
 
-            <div className="divide-y divide-gray-100 dark:divide-zinc-800 border rounded-md overflow-hidden max-h-72 overflow-y-auto">
+            <div className="divide-y divide-gray-100 dark:divide-zinc-800 border rounded-md max-h-72 overflow-y-auto">
               {displayTrainees.map((trainee) => {
                 const isPresent = attendeeMap[trainee.id] === true;
 

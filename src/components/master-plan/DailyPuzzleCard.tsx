@@ -81,7 +81,7 @@ export function DailyPuzzleCard({
     );
   }
 
-  const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id);
+  const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id) || Boolean(puzzle.solvedByMe);
 
   const handleSubmitAnswer = async () => {
     if (!selectedOption || isSubmitting) return;
@@ -110,7 +110,7 @@ export function DailyPuzzleCard({
         }
       } else {
         setFeedback("incorrect");
-        setApiFeedback(data.error || "Incorrect option. Check the explanation and try again!");
+        setApiFeedback(data.error || data.message || "Incorrect option. Try again!");
       }
     } catch {
       // The POST failed: grade only as incorrect. The answer key is not shipped

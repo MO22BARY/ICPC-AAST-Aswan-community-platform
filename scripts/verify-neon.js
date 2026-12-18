@@ -8,10 +8,12 @@ async function verify() {
   console.log("--------------------------------------------------");
 
   const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true, role: true, totalXp: true },
+    select: { id: true, name: true, role: true, totalXp: true },
+    take: 50,
   });
-  console.log(`\n✓ Found ${users.length} Users in Neon:`);
-  users.forEach((u) => console.log(`  - [${u.role}] ${u.name} <${u.email}> (XP: ${u.totalXp})`));
+  const totalUsers = await prisma.user.count();
+  console.log(`\n✓ Found ${totalUsers} Users in Neon (showing up to 50):`);
+  users.forEach((u) => console.log(`  - [${u.role}] ${u.name} (XP: ${u.totalXp})`));
 
   const squads = await prisma.squad.findMany({
     include: { _count: { select: { members: true } } },
@@ -23,7 +25,7 @@ async function verify() {
     include: { tasks: true },
   });
   console.log(`\n✓ Found ${sheets.length} Sheets in Neon:`);
-  sheets.forEach((sh) => console.log(`  - [${sh.visibility}] ${sh.title} (${sh.tasks.length} tasks)`));
+  sheets.forEach((sh) => console.log(`  - [Level ${sh.level}] ${sh.title} (${sh.tasks.length} tasks)`));
 
   const handles = await prisma.platformHandle.findMany();
   console.log(`\n✓ Found ${handles.length} Linked Platform Handles:`);

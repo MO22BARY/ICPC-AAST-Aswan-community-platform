@@ -7,6 +7,7 @@ import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
 import { prisma } from "@/lib/prisma";
+import { canManage } from "@/lib/roles";
 import { Role } from "@prisma/client";
 
 // Generates a readable-but-random temporary password, e.g. "swift-falcon-4821"
@@ -33,7 +34,7 @@ export async function POST(
     where: { id: session.user.id },
     select: { username: true, role: true },
   });
-  if (!editor || editor.role !== Role.ADMIN) {
+  if (!editor || !canManage(editor.role, "staff")) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
 

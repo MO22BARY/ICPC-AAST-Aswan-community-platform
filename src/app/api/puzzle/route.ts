@@ -148,8 +148,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { puzzleId, selectedOption } = body;
+    const body = await req.json().catch(() => null);
+    const { puzzleId, selectedOption } = (body ?? {}) as {
+      puzzleId?: unknown;
+      selectedOption?: unknown;
+    };
 
     if (!puzzleId || typeof puzzleId !== "string" || !selectedOption) {
       return NextResponse.json(
@@ -187,6 +190,13 @@ export async function POST(req: NextRequest) {
       XP_CONFIG.DAILY_PUZZLE_MAX
     );
 
+    // Record the solve row so GET /api/puzzle returns solvedByMe: true across reloads.
+    await prisma.puzzleSolve.upsert({
+      where: { puzzleId_userId: { puzzleId: puzzle.id, userId: session.user.id } },
+      update: {},
+      create: { puzzleId: puzzle.id, userId: session.user.id },
+    });
+
     const result = await processDailyPuzzleSolve({
       userId: session.user.id,
       puzzleTitle: puzzle.title,
@@ -204,6 +214,8 @@ export async function POST(req: NextRequest) {
         isCorrect: true,
         alreadyAwarded: true,
         message: `Correct answer! You already earned the XP for "${puzzle.title}" today.`,
+        correctAnswer: puzzle.correctAnswer,
+        explanation: puzzle.explanation,
         data: result,
       });
     }

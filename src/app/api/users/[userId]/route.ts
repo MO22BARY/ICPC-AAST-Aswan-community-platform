@@ -31,17 +31,17 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   if (!editor) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const isAdmin = editor.role === Role.ADMIN;
-  if (!isAdmin && !canManage(editor.role, "groups")) {
+  const canManageStaff = canManage(editor.role, "staff");
+  if (!canManageStaff && !canManage(editor.role, "groups")) {
     return NextResponse.json({ error: "Forbidden — Admins only" }, { status: 403 });
   }
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = updateUserSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
-  if (!isAdmin && parsed.data.role !== undefined) {
+  if (!canManageStaff && parsed.data.role !== undefined) {
     return NextResponse.json(
       { error: "Forbidden — only an Admin changes a role." },
       { status: 403 }
@@ -86,7 +86,13 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
     .update({
       where: { id: params.userId },
       data: parsed.data,
-      select: { id: true, name: true, email: true, role: true, squadId: true },
+      select: {
+        id: true,
+        name: true,
+        email: canManageStaff,
+        role: true,
+        squadId: true,
+      },
     })
     .catch((err: unknown) => {
       // P2025 = record does not exist -> surface a 404 instead of a raw 500.

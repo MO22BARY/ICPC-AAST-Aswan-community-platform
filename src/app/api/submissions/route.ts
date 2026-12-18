@@ -25,7 +25,7 @@ export async function GET() {
       handle: submission.user.cfHandle || "Unknown",
       problem: submission.problemId,
       title: submission.problemName,
-      rating: submission.problemRating || 0,
+      rating: submission.problemRating ?? null,
       timestamp: submission.solvedAt.toISOString(),
       squad: submission.user.squad?.name || "Unassigned",
     })),

@@ -470,14 +470,6 @@ export function AdminLearningHubManager() {
                         >
                           Week {m.week}
                         </StatusPill>
-                        {m.mcqQuestion && (
-                          <StatusPill
-                            color="emerald"
-                            className="text-[11px] dark:bg-emerald-900/40"
-                          >
-                            +{m.xpReward || 15} XP check-in
-                          </StatusPill>
-                        )}
                       </div>
 
                       {/* Topic Title */}
@@ -649,9 +641,10 @@ export function AdminLearningHubManager() {
           {/* Modal Form Body */}
           <Form
             onSubmit={handleSaveForm}
-            className="max-h-[70vh] min-h-0 space-y-4 overflow-y-auto pr-1 text-xs"
+            className="flex min-h-0 flex-1 flex-col text-xs"
           >
-            {/* Level, Week & Group */}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 pb-4">
+              {/* Level, Week & Group */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <FormField label="Training Level *" labelClassName="text-xs font-bold">
                 <Select
@@ -812,85 +805,10 @@ export function AdminLearningHubManager() {
                 />
               </FormField>
             </div>
-
-            {/* Weekly MCQ Check-in & XP */}
-            <div className="p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-950/60 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 font-bold text-gray-800 dark:text-gray-200">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Weekly MCQ Check-in &amp; XP Verification</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[11px] text-gray-500 font-mono">XP Reward:</span>
-                  <Input
-                    type="number"
-                    min={5}
-                    max={50}
-                    value={formData.xpReward}
-                    onChange={(e) =>
-                      setFormData({ ...formData, xpReward: Number(e.target.value) || 15 })
-                    }
-                    className="h-8 w-16 text-center text-xs font-mono font-bold text-emerald-600 border-gray-300 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-                  />
-                </div>
-              </div>
-
-              <FormField label="Check-in Question" labelClassName="text-[11px] text-gray-600 dark:text-gray-400">
-                <Input
-                  type="text"
-                  value={formData.mcqQuestion}
-                  onChange={(e) =>
-                    setFormData({ ...formData, mcqQuestion: e.target.value })
-                  }
-                  className="text-xs border-gray-300 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-                  placeholder="e.g. What is the average time complexity of std::sort in C++ for N elements?"
-                />
-              </FormField>
-
-              <FormField
-                label="Options (Select radio for Correct Answer)"
-                labelClassName="text-[11px] text-gray-600 dark:text-gray-400"
-              >
-                <div className="space-y-1.5">
-                  {formData.mcqOptions.map((opt, idx) => (
-                    <div key={idx} className="flex items-center gap-2">
-                      <ChoiceInput
-                        type="radio"
-                        name="correctOption"
-                        checked={formData.mcqAnswer === opt && opt.trim().length > 0}
-                        onChange={() =>
-                          setFormData({ ...formData, mcqAnswer: opt })
-                        }
-                        controlClassName="accent-emerald-600"
-                        title="Mark this option as the correct answer"
-                      />
-                      <Input
-                        type="text"
-                        value={opt}
-                        onChange={(e) => {
-                          const newOpts = [...formData.mcqOptions];
-                          const oldVal = newOpts[idx];
-                          newOpts[idx] = e.target.value;
-                          setFormData({
-                            ...formData,
-                            mcqOptions: newOpts,
-                            mcqAnswer:
-                              formData.mcqAnswer === oldVal
-                                ? e.target.value
-                                : formData.mcqAnswer,
-                          });
-                        }}
-                        className="flex-1 h-8 text-xs border-gray-300 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-                        placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </FormField>
             </div>
 
-            {/* Modal Buttons */}
-            <div className="pt-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-end gap-2">
+            {/* Modal Buttons — pinned outside the scroll area so Save never hides */}
+            <div className="shrink-0 pt-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-end gap-2">
               <Button
                 type="button"
                 onClick={() => setIsFormOpen(false)}

@@ -32,18 +32,20 @@ export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const parsed = linkHandleSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const requestedHandle = parsed.data.handle.trim();
 
   // Single CF API call: fetchUserInfo also tells us whether the handle exists
   // (an empty result / CodeforcesApiError means it doesn't), avoiding a second
   // round-trip to Codeforces that previously doubled our request rate.
   let info;
   try {
-    [info] = await fetchUserInfo([parsed.data.handle]);
+    [info] = await fetchUserInfo([requestedHandle]);
   } catch {
     return NextResponse.json({ error: "This Codeforces handle could not be found." }, { status: 404 });
   }
@@ -51,39 +53,64 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This Codeforces handle could not be found." }, { status: 404 });
   }
 
-  try {
-    const platformHandle = await prisma.platformHandle.upsert({
-      where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
-      update: {
-        handle: parsed.data.handle,
-        currentRating: info.rating ?? null,
-        maxRating: info.maxRating ?? null,
-      },
-      create: {
-        userId: session.user.id,
-        platform: "CODEFORCES",
-        handle: parsed.data.handle,
-        currentRating: info.rating ?? null,
-        maxRating: info.maxRating ?? null,
-      },
-    });
+  const canonicalHandle = info.handle || requestedHandle;
 
+  try {
     const avatar =
       info.avatar ||
       info.titlePhoto ||
-      `https://api.dicebear.com/7.x/bottts/svg?seed=${parsed.data.handle}`;
-    await prisma.user.update({
-      where: { id: session.user.id },
-      data: {
-        cfHandle: parsed.data.handle,
-        cfRating: info.rating ?? null,
-        cfRank: info.rank ?? null,
-        cfAvatar: avatar,
-      },
+      `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(canonicalHandle)}`;
+
+    const { platformHandle, handleChanged } = await prisma.$transaction(async (tx) => {
+      const existing = await tx.platformHandle.findUnique({
+        where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
+        select: { handle: true },
+      });
+      const changed =
+        !existing || existing.handle.toLowerCase() !== canonicalHandle.toLowerCase();
+
+      const updatedHandle = await tx.platformHandle.upsert({
+        where: { userId_platform: { userId: session.user.id, platform: "CODEFORCES" } },
+        update: {
+          handle: canonicalHandle,
+          currentRating: info.rating ?? null,
+          maxRating: info.maxRating ?? null,
+          ...(changed ? { lastSyncedAt: null } : {}),
+        },
+        create: {
+          userId: session.user.id,
+          platform: "CODEFORCES",
+          handle: canonicalHandle,
+          currentRating: info.rating ?? null,
+          maxRating: info.maxRating ?? null,
+        },
+      });
+
+      await tx.user.update({
+        where: { id: session.user.id },
+        data: {
+          cfHandle: canonicalHandle,
+          cfRating: info.rating ?? null,
+          cfRank: info.rank ?? null,
+          cfAvatar: avatar,
+          // Swapping to a different Codeforces handle MUST clear verification so
+          // a verified account cannot pivot onto someone else's handle and sync
+          // their solves without proving ownership.
+          ...(changed
+            ? {
+                isVerified: false,
+                verificationCode: null,
+                verificationHandle: null,
+              }
+            : {}),
+        },
+      });
+
+      return { platformHandle: updatedHandle, handleChanged: changed };
     });
 
-    // No submission sync here — solves are only recorded/awarded after the
-    // profile-code verification (see /api/handles/verify), so an unverified
+    // No submission sync here — solves are only recorded/awarded after
+    // ownership verification (see /api/handles/verify), so an unverified
     // handle can never farm XP from someone else's Codeforces account.
     revalidatePath("/", "layout");
     revalidatePath("/settings");
@@ -91,7 +118,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/admin");
     revalidatePath("/scoreboard");
 
-    return NextResponse.json({ platformHandle, needsVerification: true }, { status: 201 });
+    return NextResponse.json({ platformHandle, needsVerification: handleChanged }, { status: 201 });
   } catch (err) {
     // @@unique([platform, handle]) — this CF handle is already linked to a different account.
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
@@ -120,25 +147,25 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  await prisma.platformHandle.deleteMany({
-    where: { userId: session.user.id, platform: parsed.data.platform },
-  });
-
-  // Cascade the unlink onto the denormalized profile fields too, otherwise
-  // the scoreboard/verification UI would keep showing a handle that no
-  // longer belongs to this account.
-  await prisma.user.update({
-    where: { id: session.user.id },
-    data: {
-      cfHandle: null,
-      cfAvatar: null,
-      cfRating: null,
-      cfRank: null,
-      isVerified: false,
-      verificationCode: null,
-      verificationHandle: null,
-    },
-  });
+  // Delete the platform handle and clear the denormalized profile fields
+  // atomically so the account can immediately verify a different handle.
+  await prisma.$transaction([
+    prisma.platformHandle.deleteMany({
+      where: { userId: session.user.id, platform: parsed.data.platform },
+    }),
+    prisma.user.update({
+      where: { id: session.user.id },
+      data: {
+        cfHandle: null,
+        cfAvatar: null,
+        cfRating: null,
+        cfRank: null,
+        isVerified: false,
+        verificationCode: null,
+        verificationHandle: null,
+      },
+    }),
+  ]);
 
   revalidatePath("/", "layout");
   revalidatePath("/settings");

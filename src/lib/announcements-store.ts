@@ -47,6 +47,7 @@ export function useRealtimeAnnouncements() {
             data.announcements.map((announcement: CommunityAnnouncement & { createdAt: string }) => ({
               ...announcement,
               date: new Date(announcement.createdAt).toLocaleDateString("en-US", {
+                timeZone: "Africa/Cairo",
                 month: "short",
                 day: "numeric",
                 year: "numeric",

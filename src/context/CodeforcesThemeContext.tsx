@@ -51,10 +51,7 @@ export function CFThemeProvider({ children }: { children: React.ReactNode }) {
     applyThemeToDOM(newTheme);
   };
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "classic" ? "dark" : "classic";
-    setTheme(nextTheme);
-  };
+  const toggleTheme = () => setTheme(theme === "classic" ? "dark" : "classic");
 
   return (
     <CFThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>

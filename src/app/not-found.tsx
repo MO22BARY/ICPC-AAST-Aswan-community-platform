@@ -11,7 +11,7 @@ export default function NotFound() {
     <CfAuthShell>
       <div className="flex h-full items-center justify-center">
         <div className="w-full max-w-xl">
-          <Roundbox title="404: Page not found" aside="Error" bodyClassName="space-y-4 p-6 text-center">
+          <Roundbox title="404: Page not found" aside="Error" bodyClassName="space-y-4 p-6 sm:p-6 text-center">
             <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
               The page you are looking for does not exist or has been moved. Head back to the
               community home to continue training.

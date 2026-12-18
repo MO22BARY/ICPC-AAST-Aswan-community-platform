@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
@@ -38,15 +39,24 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const parsed = roomUpdateSchema.safeParse(await request.json());
+  const parsed = roomUpdateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
 
-  const room = await prisma.trainingRoom.update({
-    where: { id },
-    data: parsed.data,
-  });
+  const room = await prisma.trainingRoom
+    .update({
+      where: { id },
+      data: parsed.data,
+    })
+    .catch((err: unknown) => {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") return null;
+      throw err;
+    });
+
+  if (!room) {
+    return NextResponse.json({ error: "Training room not found." }, { status: 404 });
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");
@@ -66,7 +76,16 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  await prisma.trainingRoom.delete({ where: { id } });
+  const removed = await prisma.trainingRoom
+    .delete({ where: { id } })
+    .catch((err: unknown) => {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") return null;
+      throw err;
+    });
+
+  if (!removed) {
+    return NextResponse.json({ error: "Training room not found." }, { status: 404 });
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");

@@ -53,6 +53,9 @@ export default function LoginPage() {
     if (params.get("registered") === "true") {
       setSuccess("Account created. Sign in with your username and password.");
       setError("");
+    } else if (params.get("reset") === "true") {
+      setSuccess("Password reset successful. Sign in with your new password.");
+      setError("");
     }
     const err = params.get("error");
     if (err) {
@@ -191,12 +194,21 @@ export default function LoginPage() {
                     )}
                   </Button>
 
-                  <Link
-                    href="/register"
-                    className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
-                  >
-                    Register now
-                  </Link>
+                  <div className="flex items-center justify-center gap-3 sm:justify-start">
+                    <Link
+                      href="/forgot-password"
+                      className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      Forgot password?
+                    </Link>
+                    <span className="text-gray-400">|</span>
+                    <Link
+                      href="/register"
+                      className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      Register now
+                    </Link>
+                  </div>
                 </div>
               </div>
             </Form>
@@ -207,7 +219,7 @@ export default function LoginPage() {
         <aside className="w-full shrink-0 space-y-4 lg:w-72">
           <Roundbox
             title="Pay attention"
-            bodyClassName="space-y-2 p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
+            bodyClassName="space-y-2 p-3 sm:p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
             <p>
               Use the unique username and password you chose during registration.
@@ -216,7 +228,7 @@ export default function LoginPage() {
 
           <Roundbox
             title="Need an account?"
-            bodyClassName="space-y-2 p-3 text-center"
+            bodyClassName="space-y-2 p-3 sm:p-3 text-center"
           >
             <p className="text-[10px] text-gray-500">
               Join our training groups (Level 1 and Level 2).

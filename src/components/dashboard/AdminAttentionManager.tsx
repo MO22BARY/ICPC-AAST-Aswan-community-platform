@@ -10,6 +10,7 @@ import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { formatServerTime } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
@@ -377,7 +378,7 @@ export function AdminAttentionManager() {
                 </div>
 
                 <p className="mt-1.5 font-mono text-[11px] text-gray-600 dark:text-gray-400">
-                  {new Date(item.startsAt).toLocaleString()}
+                  {formatServerTime(new Date(item.startsAt), { includeDate: true })}
                   {item.url ? (
                     <>
                       {" · "}
