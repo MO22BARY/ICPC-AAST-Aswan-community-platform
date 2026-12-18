@@ -372,10 +372,11 @@ export function InstructorAttendance({
         )}
       </div>
 
-      {/* Trainees Attendance Table — a fixed-height box you scroll inside, so a
-       *  200-trainee roster never pushes the save controls off the page. */}
-      <div className="max-h-[65vh] overflow-y-auto rounded-xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <Table className="text-left border-collapse">
+      {/* Trainees Attendance Table — table scrolls inside a bounded box while
+       *  the summary and Save Attendance button stay pinned and visible below. */}
+      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="max-h-[60vh] overflow-y-auto">
+          <Table className="text-left border-collapse">
           <TableHeader>
             <TableRow className="bg-gray-50 font-bold hover:bg-gray-50 dark:bg-zinc-800/80 dark:hover:bg-zinc-800/80">
               <TableHead className="w-10 border-gray-200 py-3 text-center font-mono text-gray-700 dark:border-zinc-800 dark:text-gray-300">
@@ -451,7 +452,8 @@ export function InstructorAttendance({
               })
             )}
           </TableBody>
-        </Table>
+          </Table>
+        </div>
 
         {/* Footer Summary with Action */}
         <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 border-t border-gray-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">

@@ -641,9 +641,10 @@ export function AdminLearningHubManager() {
           {/* Modal Form Body */}
           <Form
             onSubmit={handleSaveForm}
-            className="max-h-[70vh] min-h-0 space-y-4 overflow-y-auto pr-1 text-xs"
+            className="flex min-h-0 flex-1 flex-col text-xs"
           >
-            {/* Level, Week & Group */}
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 pb-4">
+              {/* Level, Week & Group */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <FormField label="Training Level *" labelClassName="text-xs font-bold">
                 <Select
@@ -804,9 +805,10 @@ export function AdminLearningHubManager() {
                 />
               </FormField>
             </div>
+            </div>
 
-            {/* Modal Buttons */}
-            <div className="pt-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-end gap-2">
+            {/* Modal Buttons — pinned outside the scroll area so Save never hides */}
+            <div className="shrink-0 pt-3 border-t border-gray-200 dark:border-zinc-800 flex items-center justify-end gap-2">
               <Button
                 type="button"
                 onClick={() => setIsFormOpen(false)}

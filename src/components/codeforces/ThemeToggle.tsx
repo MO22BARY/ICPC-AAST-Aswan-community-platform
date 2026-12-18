@@ -2,7 +2,7 @@
 "use client";
 
 import React from "react";
-import { Gamepad2, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
@@ -14,9 +14,7 @@ import { cn } from "@/lib/utils";
  */
 const GLYPH = {
   classic: { Icon: Moon, tint: "text-sky-600 dark:text-sky-400", label: "Classic light", next: "Dark" },
-  dark: { Icon: Sun, tint: "text-amber-500 dark:text-amber-400", label: "Dark", next: "Pixel Art" },
-  // text-primary is Pixel Art's own gold, so the glyph is themed, not coloured.
-  pixel: { Icon: Gamepad2, tint: "text-primary", label: "Pixel Art", next: "Classic light" },
+  dark: { Icon: Sun, tint: "text-amber-500 dark:text-amber-400", label: "Dark", next: "Classic light" },
 } as const;
 
 export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof Button>) {
