@@ -53,6 +53,9 @@ export default function LoginPage() {
     if (params.get("registered") === "true") {
       setSuccess("Account created. Sign in with your username and password.");
       setError("");
+    } else if (params.get("reset") === "true") {
+      setSuccess("Password reset successful. Sign in with your new password.");
+      setError("");
     }
     const err = params.get("error");
     if (err) {
@@ -191,12 +194,21 @@ export default function LoginPage() {
                     )}
                   </Button>
 
-                  <Link
-                    href="/register"
-                    className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
-                  >
-                    Register now
-                  </Link>
+                  <div className="flex items-center justify-center gap-3 sm:justify-start">
+                    <Link
+                      href="/forgot-password"
+                      className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      Forgot password?
+                    </Link>
+                    <span className="text-gray-400">|</span>
+                    <Link
+                      href="/register"
+                      className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"
+                    >
+                      Register now
+                    </Link>
+                  </div>
                 </div>
               </div>
             </Form>

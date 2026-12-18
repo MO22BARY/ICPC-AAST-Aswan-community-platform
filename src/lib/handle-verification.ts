@@ -74,19 +74,28 @@ export function buildVerificationSubmitUrl(contestId: number, index: string): st
   return `https://codeforces.com/contest/${contestId}/submit/${index.toUpperCase()}`;
 }
 
+export type ChallengePrefix = "CFV1" | "PWV1";
+
 /**
  * Encodes a challenge into the existing `User.verificationCode` string column:
- * `CFV1:<contestId>:<index>:<issuedAtSec>:<expiresAtSec>`
+ * `<prefix>:<contestId>:<index>:<issuedAtSec>:<expiresAtSec>`
+ * (`CFV1` for handle verification, `PWV1` for password reset so the two flows never collide.)
  */
-export function encodeVerificationChallenge(challenge: VerificationChallenge): string {
-  return `CFV1:${challenge.contestId}:${challenge.index.toUpperCase()}:${challenge.issuedAt}:${challenge.expiresAt}`;
+export function encodeVerificationChallenge(
+  challenge: VerificationChallenge,
+  prefix: ChallengePrefix = "CFV1"
+): string {
+  return `${prefix}:${challenge.contestId}:${challenge.index.toUpperCase()}:${challenge.issuedAt}:${challenge.expiresAt}`;
 }
 
-/** Decodes a stored challenge string, or returns null for missing/legacy tokens. */
-export function decodeVerificationChallenge(raw: string | null | undefined): VerificationChallenge | null {
+/** Decodes a stored challenge string for `expectedPrefix`, or returns null for missing/mismatched tokens. */
+export function decodeVerificationChallenge(
+  raw: string | null | undefined,
+  expectedPrefix: ChallengePrefix = "CFV1"
+): VerificationChallenge | null {
   if (!raw) return null;
   const parts = raw.trim().split(":");
-  if (parts.length !== 5 || parts[0] !== "CFV1") return null;
+  if (parts.length !== 5 || parts[0] !== expectedPrefix) return null;
 
   const contestId = Number(parts[1]);
   const index = parts[2].toUpperCase();

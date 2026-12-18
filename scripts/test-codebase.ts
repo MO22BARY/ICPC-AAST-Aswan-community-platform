@@ -1088,6 +1088,14 @@ async function runLogicSuites() {
       "Handle Verify",
       "Legacy first-name codes decode to null so trainees get a fresh submission challenge"
     );
+    const pwEncoded = encodeVerificationChallenge(challenge, "PWV1");
+    assert(
+      decodeVerificationChallenge(pwEncoded, "PWV1") !== null &&
+        decodeVerificationChallenge(pwEncoded, "CFV1") === null &&
+        decodeVerificationChallenge(encoded, "PWV1") === null,
+      "Handle Verify",
+      "Password-reset (PWV1) and handle-verification (CFV1) challenges never collide"
+    );
     assert(
       buildVerificationProblemUrl(4, "a") === "https://codeforces.com/problemset/problem/4/A" &&
         buildVerificationSubmitUrl(4, "a") === "https://codeforces.com/contest/4/submit/A",
