@@ -83,6 +83,8 @@ export default async function TraineeDashboardPage({
         levelLabel={traineeLevel === null ? null : levelBadgeLabel(traineeLevel)}
         memberSince={memberSince(user.createdAt)}
         streak={streak}
+        duelRating={user.duelRating}
+        duelMaxRating={user.duelMaxRating}
         badges={badges}
         badgeCatalog={badgeCatalog}
       />

@@ -14,6 +14,7 @@ const DUEL_USER_SELECT = {
   name: true,
   cfHandle: true,
   cfRating: true,
+  duelRating: true,
   titleColor: true,
   image: true,
   cfAvatar: true,
@@ -40,7 +41,15 @@ export async function GET() {
     const [me, duels, verifiedOpponents] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, username: true, name: true, cfHandle: true, isVerified: true },
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          cfHandle: true,
+          isVerified: true,
+          duelRating: true,
+          duelMaxRating: true,
+        },
       }),
       prisma.duel.findMany({
         where: {
@@ -71,6 +80,8 @@ export async function GET() {
           cfHandle: true,
           cfRating: true,
           cfRank: true,
+          duelRating: true,
+          duelMaxRating: true,
           titleColor: true,
           squad: { select: { name: true } },
         },
@@ -131,6 +142,8 @@ export async function GET() {
         cfHandle: u.cfHandle!,
         cfRating: u.cfRating,
         cfRank: u.cfRank,
+        duelRating: u.duelRating,
+        duelMaxRating: u.duelMaxRating,
         titleColor: u.titleColor,
         group: u.squad?.name ?? null,
         wins: rec.wins,
@@ -139,11 +152,22 @@ export async function GET() {
       };
     });
 
+    const rankings = verifiedPlayers
+      .filter((u) => typeof u.duelRating === "number")
+      .sort((a, b) => {
+        const diff = (b.duelRating ?? 0) - (a.duelRating ?? 0);
+        if (diff !== 0) return diff;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.losses - b.losses;
+      });
+
     return NextResponse.json({
       currentUser: {
         id: me?.id ?? userId,
         cfHandle: me?.cfHandle ?? null,
         isVerified: Boolean(me?.isVerified && me?.cfHandle),
+        duelRating: me?.duelRating ?? null,
+        duelMaxRating: me?.duelMaxRating ?? null,
       },
       myDuel: myActiveOrWaiting,
       incomingChallenges,
@@ -153,6 +177,7 @@ export async function GET() {
       record: myRecord,
       opponents: verifiedPlayers.filter((u) => u.id !== userId),
       verifiedPlayers,
+      rankings,
     });
   } catch (err) {
     console.error("[GET /api/duels] error:", err);

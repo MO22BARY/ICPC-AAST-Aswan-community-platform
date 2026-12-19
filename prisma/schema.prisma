@@ -148,6 +148,8 @@ model User {
   cfAvatar         String?
   cfRank           String?
   cfRating         Int?
+  duelRating       Int?
+  duelMaxRating    Int?
   totalXp          Int     @default(0)
   isVerified       Boolean @default(false)
   emailVerified    Boolean @default(false)
@@ -535,8 +537,10 @@ model Duel {
   winnerId String?
   winner   User?   @relation("DuelWinner", fields: [winnerId], references: [id], onDelete: SetNull)
 
-  challengerScore Int @default(0)
-  opponentScore   Int @default(0)
+  challengerScore Int  @default(0)
+  opponentScore   Int  @default(0)
+  challengerDelta Int?
+  opponentDelta   Int?
 
   startedAt    DateTime?
   endsAt       DateTime?

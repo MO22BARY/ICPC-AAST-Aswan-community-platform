@@ -104,6 +104,8 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
           levelLabel={level === null ? null : levelBadgeLabel(level)}
           memberSince={memberSince(user.createdAt)}
           streak={streak}
+          duelRating={user.duelRating}
+          duelMaxRating={user.duelMaxRating}
           badges={badges}
         />
 

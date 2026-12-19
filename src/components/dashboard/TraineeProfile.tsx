@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Settings2,
   Star,
+  Swords,
   X,
   Zap,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import {
   type SolveStreakSummary,
 } from "@/lib/achievements";
 import { AchievementShowcase } from "@/components/dashboard/AchievementShowcase";
+import { DuelRankBadge } from "@/components/duels/DuelRankBadge";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +66,8 @@ export interface TraineeProfileProps {
   levelLabel: string | null;
   memberSince: string;
   streak?: SolveStreakSummary;
+  duelRating?: number | null;
+  duelMaxRating?: number | null;
   badges?: AchievementBadge[];
   badgeCatalog?: AchievementBadge[];
 }
@@ -128,6 +132,8 @@ export function TraineeProfile(props: TraineeProfileProps) {
     levelLabel,
     memberSince,
     streak,
+    duelRating,
+    duelMaxRating,
     badges,
     badgeCatalog,
   } = props;
@@ -463,6 +469,17 @@ export function TraineeProfile(props: TraineeProfileProps) {
             {streak.solvedToday ? (
               <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 Active today
+              </span>
+            ) : null}
+          </ProfileRow>
+        ) : null}
+
+        {typeof duelRating === "number" ? (
+          <ProfileRow icon={Swords} label="Duel rank">
+            <DuelRankBadge rating={duelRating} size="xs" />
+            {typeof duelMaxRating === "number" && duelMaxRating > duelRating ? (
+              <span className="ml-1.5 font-mono text-[11px] font-normal text-gray-500 dark:text-gray-400">
+                (peak {duelMaxRating})
               </span>
             ) : null}
           </ProfileRow>

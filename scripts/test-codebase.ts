@@ -1464,6 +1464,44 @@ async function runLogicSuites() {
       "Duels",
       "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
     );
+
+    const { computeDuelElo, getDuelRankTier } = await import("../src/lib/duel-rank");
+    const evenMatch = computeDuelElo({ challengerRating: null, opponentRating: null, outcome: 1 });
+    assert(
+      evenMatch.challengerAfter === 1216 &&
+        evenMatch.opponentAfter === 1184 &&
+        evenMatch.challengerDelta === 16 &&
+        evenMatch.opponentDelta === -16,
+      "Duel Rank",
+      "Even first match starts at 1200 and applies zero-sum K=32 Elo (+16 / -16)"
+    );
+
+    const upsetMatch = computeDuelElo({ challengerRating: 1100, opponentRating: 1500, outcome: 1 });
+    assert(
+      upsetMatch.challengerDelta >= 28 && upsetMatch.opponentDelta === -upsetMatch.challengerDelta,
+      "Duel Rank",
+      "Upset victory against higher-rated opponent awards a larger Elo gain"
+    );
+
+    const floorMatch = computeDuelElo({ challengerRating: 805, opponentRating: 805, outcome: 0 });
+    assert(
+      floorMatch.challengerAfter === 800,
+      "Duel Rank",
+      "Duel Elo never drops below the 800 floor"
+    );
+
+    assert(
+      getDuelRankTier(null).id === "unranked" &&
+        getDuelRankTier(1050).name === "Challenger" &&
+        getDuelRankTier(1216).name === "Contender" &&
+        getDuelRankTier(1350).name === "Tactician" &&
+        getDuelRankTier(1550).name === "Vanguard" &&
+        getDuelRankTier(1750).name === "Gladiator" &&
+        getDuelRankTier(1950).name === "Champion" &&
+        getDuelRankTier(2150).name === "Legend",
+      "Duel Rank",
+      "Maps every Arena rating boundary to its custom rank tier name"
+    );
   }
 }
 

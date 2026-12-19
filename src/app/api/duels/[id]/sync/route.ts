@@ -9,6 +9,7 @@ import {
   type DuelModeKey,
 } from "@/lib/duels";
 import { awardDuelXp } from "@/lib/xp-engine";
+import { computeDuelElo } from "@/lib/duel-rank";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,8 @@ export async function POST(
     const duel = await prisma.duel.findUnique({
       where: { id: duelId },
       include: {
-        challenger: { select: { id: true, username: true, cfHandle: true } },
-        opponent: { select: { id: true, username: true, cfHandle: true } },
+        challenger: { select: { id: true, username: true, cfHandle: true, duelRating: true, duelMaxRating: true } },
+        opponent: { select: { id: true, username: true, cfHandle: true, duelRating: true, duelMaxRating: true } },
         problems: { orderBy: { order: "asc" } },
       },
     });
@@ -109,6 +110,43 @@ export async function POST(
         });
       }
 
+      const eloOutcome =
+        evaluation.completed && duel.opponent
+          ? computeDuelElo({
+              challengerRating: duel.challenger.duelRating,
+              opponentRating: duel.opponent.duelRating,
+              outcome:
+                evaluation.winnerId === duel.challengerId
+                  ? 1
+                  : evaluation.winnerId === duel.opponent.id
+                    ? 0
+                    : 0.5,
+            })
+          : null;
+
+      if (eloOutcome && duel.opponent) {
+        await tx.user.update({
+          where: { id: duel.challengerId },
+          data: {
+            duelRating: eloOutcome.challengerAfter,
+            duelMaxRating: Math.max(
+              duel.challenger.duelMaxRating ?? 0,
+              eloOutcome.challengerAfter
+            ),
+          },
+        });
+        await tx.user.update({
+          where: { id: duel.opponent.id },
+          data: {
+            duelRating: eloOutcome.opponentAfter,
+            duelMaxRating: Math.max(
+              duel.opponent.duelMaxRating ?? 0,
+              eloOutcome.opponentAfter
+            ),
+          },
+        });
+      }
+
       return tx.duel.update({
         where: { id: duelId },
         data: {
@@ -120,15 +158,37 @@ export async function POST(
                 status: "COMPLETED",
                 winnerId: evaluation.winnerId,
                 completedAt: now,
+                ...(eloOutcome
+                  ? {
+                      challengerDelta: eloOutcome.challengerDelta,
+                      opponentDelta: eloOutcome.opponentDelta,
+                    }
+                  : {}),
               }
             : {}),
         },
         include: {
           challenger: {
-            select: { id: true, username: true, name: true, cfHandle: true, cfRating: true, titleColor: true },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              cfHandle: true,
+              cfRating: true,
+              duelRating: true,
+              titleColor: true,
+            },
           },
           opponent: {
-            select: { id: true, username: true, name: true, cfHandle: true, cfRating: true, titleColor: true },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              cfHandle: true,
+              cfRating: true,
+              duelRating: true,
+              titleColor: true,
+            },
           },
           winner: {
             select: { id: true, username: true, name: true, cfHandle: true },

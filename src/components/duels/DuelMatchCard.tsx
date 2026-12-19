@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DUEL_MODE_CONFIG, type DuelModeKey } from "@/lib/duels";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
+import { DuelRankBadge } from "./DuelRankBadge";
 
 export interface DuelCardUser {
   id: string;
@@ -15,6 +16,7 @@ export interface DuelCardUser {
   name: string;
   cfHandle: string | null;
   cfRating?: number | null;
+  duelRating?: number | null;
   titleColor?: string | null;
 }
 
@@ -48,6 +50,8 @@ export interface DuelCardData {
   winnerId: string | null;
   challengerScore: number;
   opponentScore: number;
+  challengerDelta?: number | null;
+  opponentDelta?: number | null;
   startedAt: string | null;
   endsAt: string | null;
   completedAt: string | null;
@@ -258,11 +262,16 @@ export function DuelMatchCard({
             >
               {challengerLabel}
             </Link>
-            {typeof duel.challenger.cfRating === "number" && (
-              <p className="mt-0.5 font-mono text-xs text-gray-500 dark:text-zinc-400">
-                {duel.challenger.cfRating}
-              </p>
-            )}
+            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+              {typeof duel.challenger.cfRating === "number" && (
+                <span className="font-mono text-xs text-gray-500 dark:text-zinc-400">
+                  CF {duel.challenger.cfRating}
+                </span>
+              )}
+              {typeof duel.challenger.duelRating === "number" && (
+                <DuelRankBadge rating={duel.challenger.duelRating} />
+              )}
+            </div>
           </div>
 
           {/* Center Countdown + Solved Counter */}
@@ -300,11 +309,16 @@ export function DuelMatchCard({
                 >
                   {opponentLabel}
                 </Link>
-                {typeof duel.opponent.cfRating === "number" && (
-                  <p className="mt-0.5 font-mono text-xs text-gray-500 dark:text-zinc-400">
-                    {duel.opponent.cfRating}
-                  </p>
-                )}
+                <div className="mt-1 flex flex-wrap items-center justify-end gap-1.5">
+                  {typeof duel.opponent.duelRating === "number" && (
+                    <DuelRankBadge rating={duel.opponent.duelRating} />
+                  )}
+                  {typeof duel.opponent.cfRating === "number" && (
+                    <span className="font-mono text-xs text-gray-500 dark:text-zinc-400">
+                      CF {duel.opponent.cfRating}
+                    </span>
+                  )}
+                </div>
               </>
             ) : (
               <p className="font-mono text-sm font-semibold italic text-gray-400 dark:text-zinc-500">
