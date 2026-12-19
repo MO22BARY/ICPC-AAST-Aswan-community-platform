@@ -65,7 +65,7 @@ export async function getUserById(id: string) {
  * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
-  const [user, handle, assignedProblemIds, allUsers, attendedSessions, ledgerCounts] =
+  const [user, handle, assignedProblemIds, allUsers, presentAttendances, ledgerRows] =
     await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
@@ -82,23 +82,34 @@ export async function getTraineeDashboardData(userId: string) {
         select: { id: true, totalXp: true },
         orderBy: { totalXp: "desc" },
       }),
-      prisma.attendance.count({
+      prisma.attendance.findMany({
         where: { userId, present: true },
+        orderBy: { markedAt: "asc" },
+        select: { markedAt: true },
       }),
-      prisma.xpTransaction.groupBy({
-        by: ["type"],
+      prisma.xpTransaction.findMany({
         where: {
           userId,
-          type: { in: ["SHEET_COMPLETION", "DAILY_PUZZLE"] },
+          type: { in: ["SHEET_COMPLETION", "DAILY_PUZZLE", "HANDLE_VERIFIED"] },
         },
-        _count: { _all: true },
+        orderBy: { createdAt: "asc" },
+        select: { type: true, createdAt: true },
       }),
     ]);
 
-  const completedSheets =
-    ledgerCounts.find((row) => row.type === "SHEET_COMPLETION")?._count._all ?? 0;
-  const puzzlesSolved =
-    ledgerCounts.find((row) => row.type === "DAILY_PUZZLE")?._count._all ?? 0;
+  const attendedSessions = presentAttendances.length;
+  const sheetRows = ledgerRows.filter((row) => row.type === "SHEET_COMPLETION");
+  const puzzleRows = ledgerRows.filter((row) => row.type === "DAILY_PUZZLE");
+  const verifiedRow = ledgerRows.find((row) => row.type === "HANDLE_VERIFIED");
+  const completedSheets = sheetRows.length;
+  const puzzlesSolved = puzzleRows.length;
+  const achievementTimestamps = {
+    firstSheetCompletedAt: sheetRows[0]?.createdAt ?? null,
+    firstPuzzleSolvedAt: puzzleRows[0]?.createdAt ?? null,
+    fourthAttendanceAt: presentAttendances[3]?.markedAt ?? null,
+    handleVerifiedAt: verifiedRow?.createdAt ?? handle?.lastSyncedAt ?? null,
+    accountCreatedAt: user?.createdAt ?? null,
+  };
 
   const [submissions, ticks] = await Promise.all([
     prisma.submission.findMany({
@@ -140,6 +151,7 @@ export async function getTraineeDashboardData(userId: string) {
     attendedSessions,
     completedSheets,
     puzzlesSolved,
+    achievementTimestamps,
   };
 }
 

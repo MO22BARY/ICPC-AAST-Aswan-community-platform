@@ -49,8 +49,16 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
     getTraineeDashboardData(account.id),
     getServerSession(authOptions),
   ]);
-  const { user, handle, solves, allUsers, attendedSessions, completedSheets, puzzlesSolved } =
-    dashboardData;
+  const {
+    user,
+    handle,
+    solves,
+    allUsers,
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    achievementTimestamps,
+  } = dashboardData;
   if (!user) notFound();
 
   // Only the owner gets the editing controls; the card itself is what everyone sees.
@@ -68,6 +76,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
     completedSheets,
     puzzlesSolved,
     communityRank: rank,
+    timestamps: achievementTimestamps,
   });
 
   return (

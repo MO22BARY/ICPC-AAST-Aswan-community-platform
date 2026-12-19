@@ -16,7 +16,7 @@ import {
   formatCairoDay,
   memberSince,
 } from "@/lib/profile-fields";
-import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
+import { computeAchievementCatalog, computeSolveStreak } from "@/lib/achievements";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +29,16 @@ export default async function TraineeDashboardPage({
   if (!session) redirect("/login");
   const userId = session.user.id;
 
-  const { user, handle, solves, allUsers, attendedSessions, completedSheets, puzzlesSolved } =
-    await getTraineeDashboardData(userId);
+  const {
+    user,
+    handle,
+    solves,
+    allUsers,
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    achievementTimestamps,
+  } = await getTraineeDashboardData(userId);
   if (!user) redirect("/login");
 
   const groupName = user.squad?.name || "Unassigned";
@@ -38,7 +46,7 @@ export default async function TraineeDashboardPage({
   const trainsHere = isTrainee(user);
   const rank = communityRank(allUsers, userId);
   const streak = computeSolveStreak(solves);
-  const badges = computeAchievementBadges({
+  const badgeCatalog = computeAchievementCatalog({
     solves,
     streak,
     isHandleVerified: Boolean(user.isVerified || handle?.handle),
@@ -46,7 +54,9 @@ export default async function TraineeDashboardPage({
     completedSheets,
     puzzlesSolved,
     communityRank: rank,
+    timestamps: achievementTimestamps,
   });
+  const badges = badgeCatalog.filter((b) => b.earned);
 
   return (
     <div className="space-y-6 font-sans">
@@ -72,6 +82,7 @@ export default async function TraineeDashboardPage({
         memberSince={memberSince(user.createdAt)}
         streak={streak}
         badges={badges}
+        badgeCatalog={badgeCatalog}
       />
 
       {trainsHere ? (
