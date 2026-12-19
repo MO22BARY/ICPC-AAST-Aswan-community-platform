@@ -57,6 +57,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
     attendedSessions,
     completedSheets,
     puzzlesSolved,
+    duelWins,
     achievementTimestamps,
   } = dashboardData;
   if (!user) notFound();
@@ -76,6 +77,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
     completedSheets,
     puzzlesSolved,
     communityRank: rank,
+    duelWins,
     timestamps: achievementTimestamps,
   });
 

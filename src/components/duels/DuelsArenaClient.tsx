@@ -5,86 +5,29 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
-  Clock,
-  ExternalLink,
+  History,
   Loader2,
   Plus,
-  RefreshCw,
+  Radio,
   ShieldAlert,
   Swords,
   Trophy,
   Users,
-  X,
-  Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
-import { EditorPanel } from "@/components/layout/editor-panel";
-import { FormField } from "@/components/forms/form-field";
 import { SearchInput } from "@/components/forms/search-input";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
-import {
-  DUEL_BRACKETS,
-  DUEL_DURATION_PRESETS,
-  DUEL_MODE_CONFIG,
-  DUEL_PROBLEM_COUNTS,
-  DUEL_RATINGS,
-  DUEL_TOPIC_TAGS,
-  type DuelModeKey,
-} from "@/lib/duels";
+import { DUEL_MODE_CONFIG } from "@/lib/duels";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
+import { DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
+import { DuelQuickLaunch, type DuelLaunchPayload } from "./DuelQuickLaunch";
 
-interface DuelUser {
-  id: string;
-  username: string;
-  name: string;
-  cfHandle: string | null;
-  cfRating?: number | null;
-  titleColor?: string | null;
-}
-
-interface DuelProblemRow {
-  id: string;
-  order: number;
-  points: number;
-  contestId: number;
-  index: string;
-  problemId: string;
-  name: string;
-  rating: number | null;
-  problemUrl: string;
-  solvedById: string | null;
-  solvedAt: string | null;
-}
-
-interface DuelRow {
-  id: string;
-  mode: DuelModeKey;
-  status: "WAITING" | "ACTIVE" | "COMPLETED" | "CANCELLED";
-  ratingMin: number;
-  ratingMax: number;
-  problemCount: number;
-  durationMinutes: number;
-  tags: string[];
-  challengerId: string;
-  opponentId: string | null;
-  winnerId: string | null;
-  challengerScore: number;
-  opponentScore: number;
-  startedAt: string | null;
-  endsAt: string | null;
-  completedAt: string | null;
-  createdAt: string;
-  challenger: DuelUser;
-  opponent: DuelUser | null;
-  winner: DuelUser | null;
-  problems: DuelProblemRow[];
-}
+type DuelRow = DuelCardData;
+type ArenaTab = "arena" | "players" | "history";
 
 interface VerifiedDuelPlayer {
   id: string;
@@ -112,94 +55,23 @@ interface DuelsPayload {
   verifiedPlayers: VerifiedDuelPlayer[];
 }
 
-function formatTimer(endsAt: string | null, nowMs: number): string {
-  if (!endsAt) return "--:--";
-  const leftSec = Math.max(0, Math.floor((Date.parse(endsAt) - nowMs) / 1000));
-  const mins = Math.floor(leftSec / 60);
-  const secs = leftSec % 60;
-  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-}
-
 export function DuelsArenaClient() {
   const [data, setData] = useState<DuelsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
 
-  // Create form state
-  const [mode, setMode] = useState<DuelModeKey>("SPRINT");
-  const [problemCount, setProblemCount] = useState<number>(1);
-  const [durationMinutes, setDurationMinutes] = useState<number>(30);
-  const [ratingMin, setRatingMin] = useState<number>(800);
-  const [ratingMax, setRatingMax] = useState<number>(1000);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  // Navigation & launch state
+  const [activeTab, setActiveTab] = useState<ArenaTab>("arena");
+  const [mobileLauncherOpen, setMobileLauncherOpen] = useState(false);
   const [opponentId, setOpponentId] = useState<string>("_open");
-  const [opponentQuery, setOpponentQuery] = useState("");
   const [directoryQuery, setDirectoryQuery] = useState("");
-  const createSectionRef = useRef<HTMLDivElement>(null);
-
-  const filteredOpponents = useMemo(() => {
-    const list = data?.opponents ?? [];
-    const q = opponentQuery.trim().toLowerCase();
-    if (!q) return list.slice(0, 12);
-    return list
-      .filter(
-        (u) =>
-          u.name.toLowerCase().includes(q) ||
-          u.username.toLowerCase().includes(q) ||
-          u.cfHandle.toLowerCase().includes(q) ||
-          (u.group && u.group.toLowerCase().includes(q))
-      )
-      .slice(0, 12);
-  }, [data?.opponents, opponentQuery]);
-
-  const filteredDirectory = useMemo(() => {
-    const list = data?.verifiedPlayers ?? [];
-    const q = directoryQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.username.toLowerCase().includes(q) ||
-        u.cfHandle.toLowerCase().includes(q) ||
-        (u.group && u.group.toLowerCase().includes(q))
-    );
-  }, [data?.verifiedPlayers, directoryQuery]);
-
-  const selectedOpponent = useMemo(
-    () => (data?.opponents ?? []).find((o) => o.id === opponentId) ?? null,
-    [data?.opponents, opponentId]
-  );
-
-  const handleQuickChallenge = (playerId: string) => {
-    setOpponentId(playerId);
-    setOpponentQuery("");
-    setIsCreating(true);
-    setTimeout(() => {
-      createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 50);
-  };
-
-  const handleSelectMode = (nextMode: DuelModeKey) => {
-    setMode(nextMode);
-    const cfg = DUEL_MODE_CONFIG[nextMode];
-    setProblemCount(cfg.problemCount);
-    setDurationMinutes(cfg.durationMinutes);
-  };
-
-  const toggleTag = (tag: string) => {
-    setSelectedTags((prev) => {
-      if (prev.includes(tag)) return prev.filter((t) => t !== tag);
-      if (prev.length >= 5) return prev;
-      return [...prev, tag];
-    });
-  };
+  const [onlyRatedPlayers, setOnlyRatedPlayers] = useState(false);
+  const mobileLauncherRef = useRef<HTMLDivElement>(null);
 
   // Live countdown ticker & real-time arena polling (scoped only to /duels)
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [liveEnabled, setLiveEnabled] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const inFlightRef = useRef(false);
   const syncInFlightRef = useRef(false);
   const expiredSyncedRef = useRef<string | null>(null);
@@ -207,7 +79,6 @@ export function DuelsArenaClient() {
   const loadDuels = useCallback(async (opts?: { silent?: boolean }) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
-    if (!opts?.silent) setRefreshing(true);
     try {
       const res = await fetch("/api/duels", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
@@ -227,7 +98,6 @@ export function DuelsArenaClient() {
       }
     } finally {
       inFlightRef.current = false;
-      setRefreshing(false);
       setLoading(false);
     }
   }, []);
@@ -281,7 +151,7 @@ export function DuelsArenaClient() {
       syncInFlightRef.current = true;
       try {
         const res = await fetch(`/api/duels/${duelId}/sync`, { method: "POST" });
-        if (!res.ok) return; // 429 cooldown or transient CF hiccup — retry next cycle
+        if (!res.ok) return;
         const json = await res.json().catch(() => ({}));
         if (json.completed) {
           setFeedback({
@@ -310,12 +180,10 @@ export function DuelsArenaClient() {
   // Auto-sync active duel verdicts with Codeforces every 15s (respecting 8s server cooldown)
   useEffect(() => {
     if (!liveEnabled || myDuelStatus !== "ACTIVE" || !myDuelId) return;
-
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void syncActiveDuelSilently(myDuelId);
     };
-
     const id = setInterval(tick, 15_000);
     return () => clearInterval(id);
   }, [liveEnabled, myDuelStatus, myDuelId, syncActiveDuelSilently]);
@@ -329,34 +197,48 @@ export function DuelsArenaClient() {
     void syncActiveDuelSilently(myDuelId);
   }, [liveEnabled, myDuelStatus, myDuelId, myDuelEndsAt, nowMs, syncActiveDuelSilently]);
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const clampedDuration = Math.max(5, Math.min(180, Math.round(durationMinutes || 30)));
+  const filteredDirectory = useMemo(() => {
+    const list = data?.verifiedPlayers ?? [];
+    const q = directoryQuery.trim().toLowerCase();
+    return list.filter((u) => {
+      if (onlyRatedPlayers && u.cfRating === null) return false;
+      if (!q) return true;
+      return (
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.cfHandle.toLowerCase().includes(q) ||
+        (u.group && u.group.toLowerCase().includes(q))
+      );
+    });
+  }, [data?.verifiedPlayers, directoryQuery, onlyRatedPlayers]);
+
+  const handleQuickChallenge = (playerId: string) => {
+    setOpponentId(playerId);
+    setMobileLauncherOpen(true);
+    setTimeout(() => {
+      mobileLauncherRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 40);
+  };
+
+  const handleCreate = async (payload: DuelLaunchPayload) => {
     setBusyAction("create");
     setFeedback(null);
     try {
       const res = await fetch("/api/duels", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          problemCount,
-          durationMinutes: clampedDuration,
-          ratingMin,
-          ratingMax: Math.max(ratingMin, ratingMax),
-          tags: selectedTags,
-          opponentId: opponentId === "_open" ? null : opponentId,
-        }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ text: json.error || "Could not create duel.", ok: false });
         return;
       }
-      setIsCreating(false);
+      setMobileLauncherOpen(false);
+      setOpponentId("_open");
       setFeedback({
         text:
-          opponentId === "_open"
+          payload.opponentId === null
             ? "Open lobby duel posted! Waiting for an opponent to accept."
             : "Challenge sent! Waiting for your opponent to accept.",
         ok: true,
@@ -440,7 +322,7 @@ export function DuelsArenaClient() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white p-12 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex items-center justify-center rounded-2xl border border-gray-200/90 bg-white/95 p-14 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/90">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-sky-500" />
         Loading Duels Arena…
       </div>
@@ -450,97 +332,120 @@ export function DuelsArenaClient() {
   const verified = Boolean(data?.currentUser?.isVerified);
   const myDuel = data?.myDuel ?? null;
   const record = data?.record ?? { wins: 0, losses: 0, draws: 0 };
+  const openLobby = data?.openLobby ?? [];
+  const liveSpectateDuels = (data?.liveArena ?? []).filter((d) => d.id !== myDuel?.id);
+  const verifiedPlayers = data?.verifiedPlayers ?? [];
+  const recentDuels = data?.recentDuels ?? [];
+  const arenaBadgeCount = openLobby.length + liveSpectateDuels.length;
 
   return (
     <div className="space-y-5 font-sans">
-      {/* Arena Header */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Swords className="h-5 w-5 text-sky-600 dark:text-cyan-300" aria-hidden="true" />
-            <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 sm:text-2xl">
-              1v1 Codeforces Duels
-            </h1>
-            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-              <span className="rounded-full border border-emerald-300/70 bg-emerald-50/80 px-2.5 py-0.5 font-bold text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-950/40 dark:text-emerald-300">
-                {record.wins}W
-              </span>
-              <span className="rounded-full border border-rose-300/70 bg-rose-50/80 px-2.5 py-0.5 font-bold text-rose-700 dark:border-rose-400/35 dark:bg-rose-950/40 dark:text-rose-300">
-                {record.losses}L
-              </span>
-              {record.draws > 0 && (
-                <span className="rounded-full border border-gray-300/70 bg-gray-100/80 px-2.5 py-0.5 font-bold text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  {record.draws}D
-                </span>
-              )}
+      {/* Slim Frosted Arena Header */}
+      <header className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-sky-200/80 bg-sky-50 text-sky-600 dark:border-cyan-500/30 dark:bg-cyan-950/50 dark:text-cyan-300">
+                <Swords className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-50 sm:text-xl">
+                1v1 Codeforces Duels
+              </h1>
             </div>
+            <p className="text-xs text-gray-500 dark:text-zinc-400">
+              Live unsolved Codeforces problems with automatic verdict sync.
+            </p>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Live unsolved Codeforces problems judged by Codeforces. Winner earns <strong>+15 XP</strong>, participant earns <strong>+5 XP</strong> (max 2 rewarded duels/day, 1 per opponent/day).
-          </p>
-        </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setLiveEnabled((v) => !v)}
-            title={
-              liveEnabled
-                ? "Live auto-updates active on this page — click to pause"
-                : "Live updates paused — click to resume"
-            }
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold transition-colors cursor-pointer",
-              liveEnabled
-                ? "border-emerald-300/80 bg-emerald-50/90 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300"
-                : "border-gray-300 bg-gray-100 text-gray-600 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
-            )}
-          >
-            <span className="relative flex h-2 w-2">
-              {liveEnabled && (
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-              )}
-              <span
-                className={cn(
-                  "relative inline-flex h-2 w-2 rounded-full",
-                  liveEnabled ? "bg-emerald-500" : "bg-gray-400 dark:bg-zinc-500"
-                )}
-              />
-            </span>
-            {liveEnabled ? "Live" : "Paused"}
-          </button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => loadDuels()}
-            disabled={refreshing}
-            className="gap-1.5 text-xs"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-            Refresh
-          </Button>
-          {verified && !myDuel && !isCreating && (
-            <Button
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
               type="button"
-              variant="primaryBlue"
-              size="sm"
-              onClick={() => setIsCreating(true)}
-              className="gap-1.5 text-xs font-bold"
+              onClick={() => setLiveEnabled((v) => !v)}
+              title={
+                liveEnabled
+                  ? "Live auto-updates active on this page — click to pause"
+                  : "Live updates paused — click to resume"
+              }
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 text-[11px] font-bold transition-colors cursor-pointer",
+                liveEnabled
+                  ? "border-emerald-300/80 bg-emerald-50/90 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-gray-300 bg-gray-100 text-gray-600 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+              )}
             >
-              <Plus className="h-3.5 w-3.5" />
-              New Duel
-            </Button>
-          )}
-        </div>
-      </div>
+              <span className="relative flex h-2 w-2">
+                {liveEnabled && (
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                )}
+                <span
+                  className={cn(
+                    "relative inline-flex h-2 w-2 rounded-full",
+                    liveEnabled ? "bg-emerald-500" : "bg-gray-400 dark:bg-zinc-500"
+                  )}
+                />
+              </span>
+              {liveEnabled ? "Live" : "Paused"}
+            </button>
 
+            {verified && !myDuel && (
+              <Button
+                type="button"
+                variant="primaryBlue"
+                size="sm"
+                onClick={() => setMobileLauncherOpen((v) => !v)}
+                className="h-8 gap-1.5 text-xs font-bold lg:hidden"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Duel
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Compact Metric Strip */}
+        <div className="grid grid-cols-3 divide-x divide-gray-200/80 border-t border-gray-200/80 bg-gray-50/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/40">
+          <div className="px-4 py-2.5 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
+              Your Record
+            </p>
+            <p className="mt-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
+              <span className="text-emerald-600 dark:text-emerald-400">{record.wins}W</span>
+              <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
+              <span className="text-rose-600 dark:text-rose-400">{record.losses}L</span>
+              {record.draws > 0 && (
+                <>
+                  <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
+                  <span className="text-gray-600 dark:text-zinc-300">{record.draws}D</span>
+                </>
+              )}
+            </p>
+          </div>
+          <div className="px-4 py-2.5 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
+              Live Matches
+            </p>
+            <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-gray-900 dark:text-gray-100 sm:text-sm">
+              {(data?.liveArena ?? []).length}
+            </p>
+          </div>
+          <div className="px-4 py-2.5 sm:px-5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
+              Verified Players
+            </p>
+            <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-gray-900 dark:text-gray-100 sm:text-sm">
+              {verifiedPlayers.length}
+            </p>
+          </div>
+        </div>
+      </header>
+
+      {/* Unverified Notice (Mobile & Top Visibility) */}
       {!verified && (
-        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 p-4 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100 sm:flex-row sm:items-center">
+        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-amber-300/80 bg-amber-50/90 p-3.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/30 dark:text-amber-100 sm:flex-row sm:items-center lg:hidden">
           <div className="flex items-center gap-2.5">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
             <span>
-              <strong>Verify your Codeforces handle</strong> to create or accept 1v1 Duels (Codeforces verifies every Accepted verdict).
+              <strong>Verify your Codeforces handle</strong> to create or accept 1v1 Duels.
             </span>
           </div>
           <Button asChild size="sm" variant="primaryBlue" className="shrink-0 text-xs font-bold">
@@ -560,500 +465,22 @@ export function DuelsArenaClient() {
         </AlertBanner>
       )}
 
-      {/* Collapsible Create Duel Drawer */}
-      <div ref={createSectionRef}>
-      {isCreating && (
-        <EditorPanel
-          title="Launch a 1v1 Codeforces Duel"
-          accent="sky"
-          onClose={() => setIsCreating(false)}
-        >
-          <form onSubmit={handleCreate} className="space-y-4 text-xs">
-            {/* 1. Mode Selection */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {(["SPRINT", "LOCKOUT"] as DuelModeKey[]).map((key) => {
-                const cfg = DUEL_MODE_CONFIG[key];
-                const active = mode === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => handleSelectMode(key)}
-                    className={cn(
-                      "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
-                      active
-                        ? "border-sky-500 bg-sky-50/70 ring-1 ring-sky-400/50 dark:border-cyan-400 dark:bg-cyan-950/30"
-                        : "border-gray-200 bg-white hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-900/60"
-                    )}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-gray-900 dark:text-gray-100">{cfg.label}</span>
-                      <StatusPill color={key === "LOCKOUT" ? "amber" : "sky"}>
-                        Default {cfg.problemCount}p · {cfg.durationMinutes}m
-                      </StatusPill>
-                    </div>
-                    <p className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
-                      {cfg.summary}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* 2. Problem Count & Time Limit */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FormField
-                label="Problems"
-                hint={`Point ladder: ${Array.from({ length: problemCount }, (_, i) => (i + 1) * 100).join(" · ")} pts`}
-              >
-                <div className="flex flex-wrap gap-1.5">
-                  {DUEL_PROBLEM_COUNTS.map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setProblemCount(n)}
-                      className={cn(
-                        "h-9 min-w-[40px] rounded-lg border px-3 font-mono text-xs font-bold transition-colors cursor-pointer",
-                        problemCount === n
-                          ? "border-sky-500 bg-sky-600 text-white dark:border-cyan-400 dark:bg-cyan-500 dark:text-slate-950"
-                          : "border-gray-200 bg-white text-gray-700 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                      )}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
-              </FormField>
-
-              <FormField label="Time Limit (minutes)" hint="Presets or any custom value from 5 to 180 min.">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {DUEL_DURATION_PRESETS.map((mins) => (
-                    <button
-                      key={mins}
-                      type="button"
-                      onClick={() => setDurationMinutes(mins)}
-                      className={cn(
-                        "h-9 rounded-lg border px-2.5 font-mono text-xs font-bold transition-colors cursor-pointer",
-                        durationMinutes === mins
-                          ? "border-sky-500 bg-sky-600 text-white dark:border-cyan-400 dark:bg-cyan-500 dark:text-slate-950"
-                          : "border-gray-200 bg-white text-gray-700 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                      )}
-                    >
-                      {mins}m
-                    </button>
-                  ))}
-                  <Input
-                    type="number"
-                    min={5}
-                    max={180}
-                    step={5}
-                    aria-label="Custom minutes"
-                    value={durationMinutes}
-                    onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                    className="h-9 w-20 font-mono text-xs font-bold"
-                  />
-                </div>
-              </FormField>
-            </div>
-
-            {/* 3. Custom Rating Range (Min - Max) + Quick Presets */}
-            <div className="space-y-2 rounded-xl border border-gray-200/80 bg-gray-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/35">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-gray-600 dark:text-zinc-300">
-                  Problem Rating Range
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {DUEL_BRACKETS.map((b) => {
-                    const isPreset = ratingMin === b.ratingMin && ratingMax === b.ratingMax;
-                    return (
-                      <button
-                        key={b.id}
-                        type="button"
-                        onClick={() => {
-                          setRatingMin(b.ratingMin);
-                          setRatingMax(b.ratingMax);
-                        }}
-                        className={cn(
-                          "rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer",
-                          isPreset
-                            ? "border-sky-500 bg-sky-100 text-sky-800 dark:border-cyan-400/70 dark:bg-cyan-500/20 dark:text-cyan-200"
-                            : "border-gray-200 bg-white text-gray-600 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                        )}
-                      >
-                        {b.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <FormField label="Min Rating">
-                  <Select
-                    value={String(ratingMin)}
-                    onValueChange={(v) => {
-                      const nextMin = Number(v);
-                      setRatingMin(nextMin);
-                      if (ratingMax < nextMin) setRatingMax(nextMin);
-                    }}
-                  >
-                    <SelectTrigger className="h-9 font-mono text-xs font-bold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DUEL_RATINGS.map((r) => (
-                        <SelectItem key={r} value={String(r)}>
-                          ★ {r}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-
-                <FormField label="Max Rating">
-                  <Select
-                    value={String(ratingMax)}
-                    onValueChange={(v) => {
-                      const nextMax = Number(v);
-                      setRatingMax(nextMax);
-                      if (ratingMin > nextMax) setRatingMin(nextMax);
-                    }}
-                  >
-                    <SelectTrigger className="h-9 font-mono text-xs font-bold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {DUEL_RATINGS.filter((r) => r >= ratingMin).map((r) => (
-                        <SelectItem key={r} value={String(r)}>
-                          ★ {r}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormField>
-
-                <FormField label="Opponent" className="col-span-2 sm:col-span-1">
-                  <div className="space-y-1.5">
-                    {selectedOpponent ? (
-                      <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-sky-400/70 bg-sky-50/70 px-2.5 text-xs dark:border-cyan-400/50 dark:bg-cyan-950/40">
-                        <span className="truncate font-bold text-sky-900 dark:text-cyan-100">
-                          {selectedOpponent.name}{" "}
-                          <span className="font-mono font-normal opacity-75">
-                            @{selectedOpponent.cfHandle}
-                          </span>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setOpponentId("_open")}
-                          aria-label="Switch back to Open Lobby"
-                          className="shrink-0 text-sky-700 hover:text-rose-500 dark:text-cyan-200 cursor-pointer"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
-                      <SearchInput
-                        value={opponentQuery}
-                        onChange={setOpponentQuery}
-                        placeholder="Open Lobby (or search opponent...)"
-                        inputClassName="h-9 rounded-lg text-xs"
-                      />
-                    )}
-                    {!selectedOpponent && opponentQuery.trim().length > 0 && (
-                      <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-white divide-y divide-gray-100 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:divide-zinc-800">
-                        {filteredOpponents.length === 0 ? (
-                          <p className="px-2.5 py-2 text-[11px] text-gray-400">
-                            No verified player matches &ldquo;{opponentQuery}&rdquo;.
-                          </p>
-                        ) : (
-                          filteredOpponents.map((opp) => (
-                            <button
-                              key={opp.id}
-                              type="button"
-                              onClick={() => {
-                                setOpponentId(opp.id);
-                                setOpponentQuery("");
-                              }}
-                              className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-sky-50 dark:hover:bg-zinc-800 cursor-pointer"
-                            >
-                              <span className="min-w-0 truncate">
-                                <span className="font-bold text-gray-900 dark:text-gray-100">
-                                  {opp.name}
-                                </span>{" "}
-                                <span className="font-mono text-[10px] text-gray-500 dark:text-zinc-400">
-                                  @{opp.cfHandle}
-                                </span>
-                              </span>
-                              <span className="shrink-0 font-mono text-[10px] text-sky-600 dark:text-cyan-300">
-                                {opp.cfRating ? `★ ${opp.cfRating}` : "Unrated"}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </FormField>
-              </div>
-            </div>
-
-            {/* 4. Optional Codeforces Topic Tags */}
-            <FormField
-              label={`Topic Tags (optional${selectedTags.length > 0 ? ` · ${selectedTags.length}/5 selected` : " · Any topic"})`}
-              hint="Leave empty for all topics, or pick up to 5 Codeforces tags."
-            >
-              <div className="flex flex-wrap gap-1.5">
-                {DUEL_TOPIC_TAGS.map((tag) => {
-                  const active = selectedTags.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => toggleTag(tag)}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer",
-                        active
-                          ? "border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-400/70 dark:bg-amber-500/20 dark:text-amber-200"
-                          : "border-gray-200 bg-white text-gray-600 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                      )}
-                    >
-                      #{tag}
-                    </button>
-                  );
-                })}
-                {selectedTags.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedTags([])}
-                    className="rounded-full px-2 py-1 text-[11px] font-semibold text-gray-400 hover:text-rose-500 cursor-pointer"
-                  >
-                    Clear tags
-                  </button>
-                )}
-              </div>
-            </FormField>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800">
-              <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                {problemCount} {problemCount === 1 ? "problem" : "problems"} · ★ {ratingMin}–{ratingMax} · {durationMinutes} min
-                {selectedTags.length > 0 ? ` · ${selectedTags.map((t) => `#${t}`).join(" ")}` : ""}
-              </span>
-              <div className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setIsCreating(false)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primaryBlue"
-                  size="sm"
-                  disabled={busyAction === "create"}
-                  className="gap-1.5 font-bold"
-                >
-                  {busyAction === "create" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Swords className="h-3.5 w-3.5" />
-                  )}
-                  Create Duel
-                </Button>
-              </div>
-            </div>
-          </form>
-        </EditorPanel>
-      )}
-      </div>
-
-      {/* Active or Waiting My Duel Card */}
-      {myDuel && (
-        <section className="space-y-4 rounded-2xl border-2 border-sky-400/70 bg-white p-5 shadow-md dark:border-cyan-400/50 dark:bg-zinc-900">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-3 dark:border-zinc-800">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusPill color={myDuel.status === "ACTIVE" ? "emerald" : "amber"}>
-                {myDuel.status === "ACTIVE" ? "LIVE DUEL" : "WAITING FOR OPPONENT"}
-              </StatusPill>
-              <StatusPill color="sky">{DUEL_MODE_CONFIG[myDuel.mode].label}</StatusPill>
-              <span className="font-mono text-xs text-gray-500 dark:text-zinc-400">
-                {myDuel.problemCount}p · ★ {myDuel.ratingMin}–{myDuel.ratingMax} · {myDuel.durationMinutes}m
-                {myDuel.tags?.length > 0 ? ` · ${myDuel.tags.map((t) => `#${t}`).join(" ")}` : ""}
-              </span>
-            </div>
-
-            {myDuel.status === "ACTIVE" ? (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-300/70 bg-sky-50 px-3 py-1 font-mono text-sm font-extrabold text-sky-700 dark:border-cyan-400/40 dark:bg-cyan-950/50 dark:text-cyan-200">
-                  <Clock className="h-3.5 w-3.5" />
-                  {formatTimer(myDuel.endsAt, nowMs)}
-                </span>
-                <Button
-                  type="button"
-                  variant="primaryBlue"
-                  size="sm"
-                  disabled={busyAction === `sync:${myDuel.id}`}
-                  onClick={() => handleSync(myDuel.id)}
-                  className="gap-1.5 font-bold"
-                >
-                  {busyAction === `sync:${myDuel.id}` ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Zap className="h-3.5 w-3.5" />
-                  )}
-                  Check Solves
-                </Button>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busyAction === `cancel:${myDuel.id}`}
-                onClick={() => handleCancel(myDuel.id)}
-                className="gap-1.5 text-xs text-rose-600 hover:text-rose-700 dark:text-rose-400"
-              >
-                <X className="h-3.5 w-3.5" />
-                Cancel Challenge
-              </Button>
-            )}
-          </div>
-
-          {/* VS Scoreboard Banner */}
-          <div className="grid grid-cols-1 items-center gap-3 rounded-xl border border-gray-200/80 bg-gray-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/40 sm:grid-cols-[1fr_auto_1fr]">
-            <div className="flex items-center justify-between sm:justify-start sm:gap-4">
-              <div>
-                <Link
-                  href={`/profile/${encodeURIComponent(myDuel.challenger.username)}`}
-                  className={cn(
-                    "cf-nav-tab text-sm font-extrabold hover:underline",
-                    displayNameClass(
-                      myDuel.challenger.username,
-                      myDuel.challenger.cfRating,
-                      myDuel.challenger.titleColor
-                    )
-                  )}
-                >
-                  {myDuel.challenger.name}
-                </Link>
-                <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                  @{myDuel.challenger.cfHandle}
-                </p>
-              </div>
-              <span className="font-mono text-2xl font-black text-sky-700 dark:text-cyan-300 sm:ml-auto">
-                {myDuel.challengerScore}
-              </span>
-            </div>
-
-            <div className="text-center font-mono text-xs font-black tracking-widest text-amber-500">
-              VS
-            </div>
-
-            <div className="flex items-center justify-between sm:flex-row-reverse sm:gap-4">
-              <div className="sm:text-right">
-                {myDuel.opponent ? (
-                  <>
-                    <Link
-                      href={`/profile/${encodeURIComponent(myDuel.opponent.username)}`}
-                      className={cn(
-                        "cf-nav-tab text-sm font-extrabold hover:underline",
-                        displayNameClass(
-                          myDuel.opponent.username,
-                          myDuel.opponent.cfRating,
-                          myDuel.opponent.titleColor
-                        )
-                      )}
-                    >
-                      {myDuel.opponent.name}
-                    </Link>
-                    <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                      @{myDuel.opponent.cfHandle}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm font-semibold italic text-gray-400">
-                    Waiting in Open Lobby…
-                  </p>
-                )}
-              </div>
-              <span className="font-mono text-2xl font-black text-sky-700 dark:text-cyan-300 sm:mr-auto">
-                {myDuel.opponentScore}
-              </span>
-            </div>
-          </div>
-
-          {/* Active Duel Problems */}
-          {myDuel.problems.length > 0 && (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              {myDuel.problems.map((prob) => {
-                const solver =
-                  prob.solvedById === myDuel.challengerId
-                    ? myDuel.challenger
-                    : prob.solvedById === myDuel.opponentId
-                      ? myDuel.opponent
-                      : null;
-                return (
-                  <div
-                    key={prob.id}
-                    className={cn(
-                      "flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors",
-                      solver
-                        ? "border-emerald-400/70 bg-emerald-50/60 dark:border-emerald-500/40 dark:bg-emerald-950/25"
-                        : "border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/70"
-                    )}
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <StatusPill color={solver ? "emerald" : "amber"} className="font-mono">
-                          {prob.points} pts
-                        </StatusPill>
-                        {prob.rating && (
-                          <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                            ★ {prob.rating}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                        {prob.problemId} — {prob.name}
-                      </h3>
-                    </div>
-
-                    {solver ? (
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        Locked by {solver.name}
-                      </div>
-                    ) : (
-                      <Button asChild size="sm" variant="primaryBlue" className="w-full gap-1.5 text-xs font-bold">
-                        <a
-                          href={prob.problemUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="cf-nav-tab"
-                        >
-                          <ExternalLink className="h-3.5 w-3.5" />
-                          Solve on Codeforces
-                        </a>
-                      </Button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* Incoming Direct Challenges */}
+      {/* Pinned Priority Zone: Incoming Direct Challenges */}
       {(data?.incomingChallenges?.length ?? 0) > 0 && (
-        <section className="space-y-3 rounded-2xl border border-amber-300/80 bg-white p-4 dark:border-amber-500/40 dark:bg-zinc-900 sm:p-5">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100">
-            <Swords className="h-4 w-4 text-amber-500" />
-            Direct Challenges for You ({data!.incomingChallenges.length})
-          </h2>
-          <div className="space-y-2">
+        <section className="overflow-hidden rounded-2xl border border-amber-300/90 bg-white/95 shadow-sm dark:border-amber-500/45 dark:bg-zinc-900/90">
+          <div className="flex items-center justify-between border-b border-amber-200/80 bg-amber-50/80 px-4 py-2.5 dark:border-amber-500/25 dark:bg-amber-950/35 sm:px-5">
+            <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
+              <Swords className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
+              Incoming Challenges ({data!.incomingChallenges.length})
+            </h2>
+          </div>
+          <div className="divide-y divide-gray-100 dark:divide-zinc-800">
             {data!.incomingChallenges.map((d) => (
               <div
                 key={d.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 p-3.5 dark:border-zinc-800"
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
               >
-                <div className="space-y-0.5">
+                <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
                     {d.challenger.name} challenged you to {DUEL_MODE_CONFIG[d.mode].label}
                   </p>
@@ -1069,6 +496,7 @@ export function DuelsArenaClient() {
                     size="sm"
                     disabled={busyAction !== null}
                     onClick={() => handleCancel(d.id)}
+                    className="h-8 text-xs"
                   >
                     Decline
                   </Button>
@@ -1078,7 +506,7 @@ export function DuelsArenaClient() {
                     size="sm"
                     disabled={busyAction !== null || !verified}
                     onClick={() => handleAccept(d.id)}
-                    className="gap-1.5 font-bold"
+                    className="h-8 gap-1.5 text-xs font-bold"
                   >
                     {busyAction === `accept:${d.id}` ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1094,201 +522,351 @@ export function DuelsArenaClient() {
         </section>
       )}
 
-      {/* Open Lobby */}
-      <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100">
-            <Users className="h-4 w-4 text-sky-600 dark:text-cyan-300" />
-            Open Lobby ({data?.openLobby.length ?? 0})
-          </h2>
-        </div>
+      {/* Pinned Priority Zone: Your Active / Waiting Duel */}
+      {myDuel && (
+        <DuelMatchCard
+          duel={myDuel}
+          nowMs={nowMs}
+          isParticipant
+          isSyncing={busyAction === `sync:${myDuel.id}`}
+          isCancelling={busyAction === `cancel:${myDuel.id}`}
+          onSync={handleSync}
+          onCancel={handleCancel}
+        />
+      )}
 
-        {(data?.openLobby.length ?? 0) === 0 ? (
-          <EmptyState
-            icon={Swords}
-            title="No open challenges right now"
-            hint="Click New Duel to open a Sprint or Lockout lobby for teammates to join."
+      {/* Mobile Collapsible Quick-Launch */}
+      <div ref={mobileLauncherRef} className="lg:hidden">
+        {mobileLauncherOpen && (
+          <DuelQuickLaunch
+            verified={verified}
+            hasActiveDuel={Boolean(myDuel)}
+            opponents={data?.opponents ?? []}
+            opponentId={opponentId}
+            onOpponentIdChange={setOpponentId}
+            busy={busyAction === "create"}
+            onSubmit={handleCreate}
+            onCloseMobile={() => setMobileLauncherOpen(false)}
           />
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {data!.openLobby.map((d) => (
-              <div
-                key={d.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 p-3.5 dark:border-zinc-800"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">
-                      {d.challenger.name}
-                    </span>
-                    <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
-                      {DUEL_MODE_CONFIG[d.mode].label}
-                    </StatusPill>
-                  </div>
-                  <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                    @{d.challenger.cfHandle} · {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes}m
-                    {d.tags?.length > 0 ? ` · ${d.tags.map((t) => `#${t}`).join(" ")}` : ""}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="primaryBlue"
-                  size="sm"
-                  disabled={busyAction !== null || !verified || Boolean(myDuel)}
-                  onClick={() => handleAccept(d.id)}
-                  className="shrink-0 gap-1.5 text-xs font-bold"
-                >
-                  {busyAction === `accept:${d.id}` ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Swords className="h-3.5 w-3.5" />
-                  )}
-                  Accept
-                </Button>
-              </div>
-            ))}
-          </div>
         )}
-      </section>
+      </div>
 
-      {/* Verified Codeforces Players Directory */}
-      <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-              Verified on Codeforces ({data?.verifiedPlayers?.length ?? 0})
-            </h2>
-          </div>
-          <SearchInput
-            value={directoryQuery}
-            onChange={setDirectoryQuery}
-            placeholder="Search verified players by name, @handle, or group..."
-            className="w-full sm:w-72"
-            inputClassName="h-8 rounded-lg text-xs"
-          />
-        </div>
-
-        {filteredDirectory.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title="No verified players match your search"
-            hint="Try a different name, Codeforces handle, or group."
-          />
-        ) : (
-          <div className="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredDirectory.map((player) => {
-              const isMe = player.id === data?.currentUser?.id;
+      {/* Main 2-Column Split Workspace */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {/* Left Column: Segmented Tabbed Arena */}
+        <div className="min-w-0 space-y-4">
+          {/* Segmented Tab Bar */}
+          <div
+            role="tablist"
+            aria-label="Duels Arena views"
+            className="grid w-full grid-cols-3 items-center gap-1 rounded-xl border border-gray-200/90 bg-gray-100/80 p-1 dark:border-zinc-800 dark:bg-zinc-900/90 sm:inline-flex sm:w-auto"
+          >
+            {(
+              [
+                { id: "arena" as ArenaTab, label: "Arena", count: arenaBadgeCount, icon: Radio },
+                { id: "players" as ArenaTab, label: "Players", count: verifiedPlayers.length, icon: Users },
+                { id: "history" as ArenaTab, label: "History", count: recentDuels.length, icon: History },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const selected = activeTab === tab.id;
               return (
-                <div
-                  key={player.id}
-                  className="flex items-center justify-between gap-2.5 rounded-xl border border-gray-200/90 bg-gray-50/40 p-3 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        href={`/profile/${encodeURIComponent(player.username)}`}
-                        className={cn(
-                          "cf-nav-tab truncate text-xs font-bold hover:underline",
-                          displayNameClass(player.username, player.cfRating, player.titleColor)
-                        )}
-                      >
-                        {player.name}
-                      </Link>
-                      {isMe && (
-                        <span className="rounded bg-sky-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200">
-                          You
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
-                      <CfHandleLink
-                        handle={player.cfHandle}
-                        className="text-sky-600 dark:text-cyan-300"
-                      />
-                      {player.cfRating !== null && (
-                        <span className="text-gray-500 dark:text-zinc-400">
-                          · ★ {player.cfRating}
-                        </span>
-                      )}
-                      {(player.wins > 0 || player.losses > 0) && (
-                        <span className="text-emerald-600 dark:text-emerald-400">
-                          · {player.wins}W-{player.losses}L
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {!isMe && verified && !myDuel && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleQuickChallenge(player.id)}
-                      className="h-7 shrink-0 gap-1 px-2.5 text-[11px] font-bold hover:border-sky-400 hover:text-sky-700 dark:hover:border-cyan-400 dark:hover:text-cyan-200"
-                    >
-                      <Swords className="h-3 w-3" />
-                      Duel
-                    </Button>
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "inline-flex min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-semibold transition-all sm:gap-1.5 sm:px-3 cursor-pointer",
+                    selected
+                      ? "bg-white text-gray-900 shadow-sm ring-1 ring-gray-200/80 dark:bg-zinc-800 dark:text-gray-50 dark:ring-zinc-700"
+                      : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                   )}
-                </div>
+                >
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{tab.label}</span>
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums",
+                      selected
+                        ? "bg-sky-100 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200"
+                        : "bg-gray-200/80 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
               );
             })}
           </div>
-        )}
-      </section>
 
-      {/* Recent Completed Duels */}
-      <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-gray-900 dark:text-gray-100">
-          <Trophy className="h-4 w-4 text-amber-500" />
-          Recent Duels ({data?.recentDuels.length ?? 0})
-        </h2>
-
-        {(data?.recentDuels.length ?? 0) === 0 ? (
-          <EmptyState
-            icon={Trophy}
-            title="No completed duels yet"
-            hint="Finish your first Sprint or Lockout match to appear on the arena log."
-          />
-        ) : (
-          <div className="divide-y divide-gray-100 dark:divide-zinc-800">
-            {data!.recentDuels.map((d) => (
-              <div
-                key={d.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
-                    {d.mode}
-                  </StatusPill>
-                  <span className="font-bold text-gray-900 dark:text-gray-100">
-                    {d.challenger.name}
-                  </span>
-                  <span className="font-mono font-extrabold text-sky-700 dark:text-cyan-300">
-                    {d.challengerScore} – {d.opponentScore}
-                  </span>
-                  <span className="font-bold text-gray-900 dark:text-gray-100">
-                    {d.opponent?.name ?? "Unknown"}
-                  </span>
+          {/* TAB 1: Lobby & Live Arena */}
+          {activeTab === "arena" && (
+            <div className="space-y-4">
+              {/* Open Lobby */}
+              <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+                <div className="flex items-center justify-between border-b border-gray-200/80 bg-gray-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50 sm:px-5">
+                  <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-zinc-200">
+                    <Users className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-300" />
+                    Open Lobby ({openLobby.length})
+                  </h2>
                 </div>
-                <div className="flex items-center gap-2 font-mono text-[11px]">
-                  {d.winner ? (
-                    <StatusPill color="emerald" icon={<Trophy className="h-2.5 w-2.5" />}>
-                      {d.winner.name}
-                    </StatusPill>
+
+                <div className="p-4">
+                  {openLobby.length === 0 ? (
+                    <EmptyState
+                      icon={Swords}
+                      title="No open challenges right now"
+                      hint="Post an open lobby from Quick Launch so teammates can jump in."
+                    />
                   ) : (
-                    <StatusPill color="neutral">Draw</StatusPill>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {openLobby.map((d) => (
+                        <div
+                          key={d.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-200/90 bg-gray-50/40 p-3.5 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">
+                                {d.challenger.name}
+                              </span>
+                              <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
+                                {DUEL_MODE_CONFIG[d.mode].label}
+                              </StatusPill>
+                            </div>
+                            <p className="truncate font-mono text-[11px] text-gray-500 dark:text-zinc-400">
+                              @{d.challenger.cfHandle} · {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes}m
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="primaryBlue"
+                            size="sm"
+                            disabled={busyAction !== null || !verified || Boolean(myDuel)}
+                            onClick={() => handleAccept(d.id)}
+                            className="h-8 shrink-0 gap-1.5 px-3 text-xs font-bold"
+                          >
+                            {busyAction === `accept:${d.id}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Swords className="h-3.5 w-3.5" />
+                            )}
+                            Accept
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
                   )}
-                  <span className="text-gray-400">
-                    ★ {d.ratingMin}–{d.ratingMax}
-                  </span>
+                </div>
+              </section>
+
+              {/* Live Arena (Spectating Other Matches) */}
+              {liveSpectateDuels.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 px-1">
+                    <span className="relative flex h-2.5 w-2.5">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    </span>
+                    <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-zinc-200">
+                      Live Arena ({liveSpectateDuels.length})
+                    </h2>
+                  </div>
+                  <div className="space-y-4">
+                    {liveSpectateDuels.map((duel) => (
+                      <DuelMatchCard key={duel.id} duel={duel} nowMs={nowMs} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: Verified on Codeforces Directory */}
+          {activeTab === "players" && (
+            <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+              <div className="flex flex-col gap-2.5 border-b border-gray-200/80 bg-gray-50/80 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/50 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-zinc-200">
+                    Verified on Codeforces ({filteredDirectory.length})
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOnlyRatedPlayers((v) => !v)}
+                    className={cn(
+                      "h-8 whitespace-nowrap rounded-lg border px-2.5 text-[11px] font-semibold transition-colors cursor-pointer",
+                      onlyRatedPlayers
+                        ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-cyan-400 dark:bg-cyan-950/40 dark:text-cyan-200"
+                        : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                    )}
+                  >
+                    Rated only
+                  </button>
+                  <SearchInput
+                    value={directoryQuery}
+                    onChange={setDirectoryQuery}
+                    placeholder="Search name, @handle, group..."
+                    className="w-full sm:w-56"
+                    inputClassName="h-8 rounded-lg text-xs"
+                  />
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+
+              <div className="p-4">
+                {filteredDirectory.length === 0 ? (
+                  <EmptyState
+                    icon={Users}
+                    title="No verified players match"
+                    hint="Try clearing the search or turning off the Rated filter."
+                  />
+                ) : (
+                  <div className="grid max-h-[540px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                    {filteredDirectory.map((player) => {
+                      const isMe = player.id === data?.currentUser?.id;
+                      const isSelected = opponentId === player.id;
+                      return (
+                        <div
+                          key={player.id}
+                          className={cn(
+                            "flex items-center justify-between gap-2.5 rounded-xl border p-3 transition-colors",
+                            isSelected
+                              ? "border-sky-400 bg-sky-50/60 dark:border-cyan-400/60 dark:bg-cyan-950/30"
+                              : "border-gray-200/90 bg-gray-50/40 hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40"
+                          )}
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/profile/${encodeURIComponent(player.username)}`}
+                                className={cn(
+                                  "cf-nav-tab truncate text-xs font-bold hover:underline",
+                                  displayNameClass(player.username, player.cfRating, player.titleColor)
+                                )}
+                              >
+                                {player.name}
+                              </Link>
+                              {isMe && (
+                                <span className="rounded bg-sky-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                              <CfHandleLink
+                                handle={player.cfHandle}
+                                className="text-sky-600 dark:text-cyan-300"
+                              />
+                              {player.cfRating !== null && (
+                                <span className="text-gray-500 dark:text-zinc-400">
+                                  · ★ {player.cfRating}
+                                </span>
+                              )}
+                              {(player.wins > 0 || player.losses > 0) && (
+                                <span className="text-emerald-600 dark:text-emerald-400">
+                                  · {player.wins}W-{player.losses}L
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {!isMe && verified && !myDuel && (
+                            <Button
+                              type="button"
+                              variant={isSelected ? "primaryBlue" : "outline"}
+                              size="sm"
+                              onClick={() => handleQuickChallenge(player.id)}
+                              className="h-7 shrink-0 gap-1 px-2.5 text-[11px] font-bold"
+                            >
+                              <Swords className="h-3 w-3" />
+                              {isSelected ? "Selected" : "Duel"}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+
+          {/* TAB 3: Recent Duel History */}
+          {activeTab === "history" && (
+            <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
+              <div className="flex items-center justify-between border-b border-gray-200/80 bg-gray-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50 sm:px-5">
+                <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-zinc-200">
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                  Recent Duels ({recentDuels.length})
+                </h2>
+              </div>
+
+              <div className="p-4">
+                {recentDuels.length === 0 ? (
+                  <EmptyState
+                    icon={Trophy}
+                    title="No completed duels yet"
+                    hint="Finish your first Sprint or Lockout match to appear on the arena log."
+                  />
+                ) : (
+                  <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+                    {recentDuels.map((d) => (
+                      <div
+                        key={d.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
+                            {d.mode}
+                          </StatusPill>
+                          <span className="font-bold text-gray-900 dark:text-gray-100">
+                            {d.challenger.name}
+                          </span>
+                          <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-sky-700 dark:bg-zinc-800 dark:text-cyan-300">
+                            {d.challengerScore} – {d.opponentScore}
+                          </span>
+                          <span className="font-bold text-gray-900 dark:text-gray-100">
+                            {d.opponent?.name ?? "Unknown"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono text-[11px]">
+                          {d.winner ? (
+                            <StatusPill color="emerald" icon={<Trophy className="h-2.5 w-2.5" />}>
+                              {d.winner.name}
+                            </StatusPill>
+                          ) : (
+                            <StatusPill color="neutral">Draw</StatusPill>
+                          )}
+                          <span className="text-gray-400">
+                            ★ {d.ratingMin}–{d.ratingMax}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Right Column: Sticky Quick-Launch Sidebar (Desktop) */}
+        <aside className="hidden lg:block lg:sticky lg:top-20">
+          <DuelQuickLaunch
+            verified={verified}
+            hasActiveDuel={Boolean(myDuel)}
+            opponents={data?.opponents ?? []}
+            opponentId={opponentId}
+            onOpponentIdChange={setOpponentId}
+            busy={busyAction === "create"}
+            onSubmit={handleCreate}
+          />
+        </aside>
+      </div>
     </div>
   );
 }

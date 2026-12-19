@@ -1277,6 +1277,40 @@ async function runLogicSuites() {
       "Achievements",
       "Unqualified account earns zero badges (nothing fabricated)"
     );
+
+    const duelBadges1 = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+      duelWins: 1,
+      timestamps: { firstDuelWinAt: new Date("2026-12-19T14:00:00Z") },
+    });
+    const duelBadges5 = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+      duelWins: 5,
+      timestamps: {
+        firstDuelWinAt: new Date("2026-12-19T14:00:00Z"),
+        fifthDuelWinAt: new Date("2026-12-20T14:00:00Z"),
+      },
+    });
+    assert(
+      duelBadges1.map((b) => b.id).join(",") === "duel_victor" &&
+        duelBadges1[0].earnedOn === "2026-12-19" &&
+        duelBadges5.some((b) => b.id === "duel_victor") &&
+        duelBadges5.some((b) => b.id === "duel_gladiator" && b.earnedOn === "2026-12-20"),
+      "Achievements",
+      "Awards Duel Victor (1+ win) and Arena Gladiator (5+ wins) from real duel victories"
+    );
   }
 
   // =========================================================================
@@ -1396,6 +1430,39 @@ async function runLogicSuites() {
         tagPick.every((p) => p.problemId === "1901A" || p.problemId === "1902B"),
       "Duels",
       "Custom problemCount and topic tags filter picks matching unsolved problems with scaled points"
+    );
+
+    const attemptEval = evaluateDuelVerdicts({
+      mode: "LOCKOUT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [
+        { id: "p1", problemId: "1901A", points: 100, solvedById: null, solvedAt: null },
+        { id: "p2", problemId: "1902B", points: 200, solvedById: null, solvedAt: null },
+      ],
+      challengerSubs: [
+        { id: 10, creationTimeSeconds: startSec + 30, verdict: "COMPILATION_ERROR", problem: { contestId: 1901, index: "A" } },
+        { id: 11, creationTimeSeconds: startSec + 60, verdict: "WRONG_ANSWER", problem: { contestId: 1901, index: "A" } },
+        { id: 12, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+      ],
+      opponentSubs: [
+        { id: 13, creationTimeSeconds: startSec - 10, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
+        { id: 14, creationTimeSeconds: startSec + 45, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
+        { id: 15, creationTimeSeconds: startSec + 90, verdict: "TIME_LIMIT_EXCEEDED", problem: { contestId: 1902, index: "B" } },
+      ],
+      now: new Date("2026-12-19T12:15:00Z"),
+    });
+    const p1Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p1");
+    const p2Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p2");
+    assert(
+      p1Att?.challengerAttempts === 1 &&
+        p1Att?.opponentAttempts === 0 &&
+        p2Att?.challengerAttempts === 0 &&
+        p2Att?.opponentAttempts === 2,
+      "Duels",
+      "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
     );
   }
 }

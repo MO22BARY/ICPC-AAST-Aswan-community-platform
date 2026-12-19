@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Check, CloudSnow, Moon, Snowflake, Sun } from "lucide-react";
+import { Check, ChevronDown, CloudSnow, Moon, Snowflake, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   isWinterTheme,
@@ -85,24 +85,32 @@ export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof
         aria-expanded={open}
         {...props}
         className={cn(
-          "h-auto w-auto cursor-pointer rounded p-1.5 text-gray-700 dark:text-gray-200",
+          "inline-flex h-7 w-auto cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold text-gray-700 transition-colors dark:text-gray-200",
           className
         )}
       >
-        <ActiveIcon className={cn("h-3.5 w-3.5", active.tint)} />
+        <ActiveIcon className={cn("h-3.5 w-3.5 shrink-0", active.tint)} />
+        <span className="hidden sm:inline">{active.label}</span>
+        <ChevronDown
+          className={cn(
+            "h-3 w-3 shrink-0 opacity-60 transition-transform duration-150",
+            open && "rotate-180"
+          )}
+          aria-hidden="true"
+        />
       </Button>
 
       {open && (
         <>
           <div
-            className="fixed inset-0 z-50"
+            className="fixed inset-0 z-[90]"
             aria-hidden="true"
             onClick={() => setOpen(false)}
           />
           <div
             role="menu"
             aria-label="Choose theme"
-            className="winter-popover absolute right-0 top-full z-[60] mt-1.5 w-64 rounded-xl border border-gray-300 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+            className="winter-popover absolute right-0 top-full z-[100] mt-1.5 w-64 rounded-xl border border-gray-300 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
           >
             <div className="px-2 pb-1.5 pt-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
               Appearance

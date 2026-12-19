@@ -176,15 +176,15 @@ export function CodeforcesNavbar({
     "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
 
   const boxedThemeToggle = isWinterTheme(theme)
-    ? "winter-pill rounded-full border border-gray-300 bg-white p-1.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
-    : "border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
+    ? "winter-pill rounded-full border border-gray-300 bg-white px-2.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
+    : "rounded-full border border-gray-300 bg-white px-2.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
 
   return (
     <header className="relative z-40 w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
       {/* Phone strip: the handles Codeforces parks at the very top of the
        *  page — the dashes open the tabs, the bell reports new content, and the
        *  dots open the feed's sidebar. */}
-      <div className="mx-auto flex max-w-[1240px] items-center justify-between border-b border-gray-300 bg-gray-100 px-1.5 py-1 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:hidden">
+      <div className="relative z-30 mx-auto flex max-w-[1240px] items-center justify-between border-b border-gray-300 bg-gray-100 px-1.5 py-1 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:hidden">
         <Button
           onClick={() => togglePanel("tabs")}
           variant="ghost"
@@ -226,7 +226,7 @@ export function CodeforcesNavbar({
       )}
 
       {/* Upper Utility Bar */}
-      <div className="relative max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="relative z-20 max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         {isWinterTheme(theme) && (
           <svg
             aria-hidden="true"

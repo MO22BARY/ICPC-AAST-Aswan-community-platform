@@ -566,9 +566,11 @@ model DuelProblem {
   rating     Int?
   problemUrl String
 
-  solvedById String?
-  solvedBy   User?     @relation("DuelProblemSolver", fields: [solvedById], references: [id], onDelete: SetNull)
-  solvedAt   DateTime?
+  solvedById         String?
+  solvedBy           User?     @relation("DuelProblemSolver", fields: [solvedById], references: [id], onDelete: SetNull)
+  solvedAt           DateTime?
+  challengerAttempts Int       @default(0)
+  opponentAttempts   Int       @default(0)
 
   @@unique([duelId, order])
   @@index([duelId])

@@ -65,7 +65,7 @@ export async function getUserById(id: string) {
  * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
-  const [user, handle, assignedProblemIds, allUsers, presentAttendances, ledgerRows] =
+  const [user, handle, assignedProblemIds, allUsers, presentAttendances, ledgerRows, wonDuels] =
     await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
@@ -95,6 +95,11 @@ export async function getTraineeDashboardData(userId: string) {
         orderBy: { createdAt: "asc" },
         select: { type: true, createdAt: true },
       }),
+      prisma.duel.findMany({
+        where: { winnerId: userId, status: "COMPLETED" },
+        orderBy: { completedAt: "asc" },
+        select: { completedAt: true, updatedAt: true },
+      }),
     ]);
 
   const attendedSessions = presentAttendances.length;
@@ -103,12 +108,15 @@ export async function getTraineeDashboardData(userId: string) {
   const verifiedRow = ledgerRows.find((row) => row.type === "HANDLE_VERIFIED");
   const completedSheets = sheetRows.length;
   const puzzlesSolved = puzzleRows.length;
+  const duelWins = wonDuels.length;
   const achievementTimestamps = {
     firstSheetCompletedAt: sheetRows[0]?.createdAt ?? null,
     firstPuzzleSolvedAt: puzzleRows[0]?.createdAt ?? null,
     fourthAttendanceAt: presentAttendances[3]?.markedAt ?? null,
     handleVerifiedAt: verifiedRow?.createdAt ?? handle?.lastSyncedAt ?? null,
     accountCreatedAt: user?.createdAt ?? null,
+    firstDuelWinAt: wonDuels[0]?.completedAt ?? wonDuels[0]?.updatedAt ?? null,
+    fifthDuelWinAt: wonDuels[4]?.completedAt ?? wonDuels[4]?.updatedAt ?? null,
   };
 
   const [submissions, ticks] = await Promise.all([
@@ -151,6 +159,7 @@ export async function getTraineeDashboardData(userId: string) {
     attendedSessions,
     completedSheets,
     puzzlesSolved,
+    duelWins,
     achievementTimestamps,
   };
 }

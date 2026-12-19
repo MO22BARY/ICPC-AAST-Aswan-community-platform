@@ -3,7 +3,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { Snowflake } from "lucide-react";
 import { AswanEmblem } from "@/components/common/AswanEmblem";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 
@@ -77,22 +76,6 @@ export function CodeforcesBarsLogo({
             }
           >
             Don&apos;t stop trying. Sometimes you will reach.
-          </span>
-        )}
-
-        {isWinter && showSubtitle && !isSm && (
-          <span
-            className={
-              isArctic
-                ? "mt-1.5 inline-flex w-fit items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-950/70 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-cyan-200 shadow-[0_0_12px_rgba(56,189,248,0.25),inset_0_1px_0_rgba(186,235,255,0.25)]"
-                : "mt-1.5 inline-flex w-fit items-center gap-1 rounded-full border border-[#a8cde0] bg-gradient-to-r from-[#eaf4f9] to-[#f8f4ea] px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-[#2c5a75] shadow-[inset_0_1px_0_rgba(255,255,255,0.95)]"
-            }
-          >
-            <Snowflake
-              className={isArctic ? "h-2.5 w-2.5 text-cyan-300" : "h-2.5 w-2.5 text-[#4a85a8]"}
-              aria-hidden="true"
-            />
-            <span>WINTER CAMP &bull; 2027</span>
           </span>
         )}
       </div>

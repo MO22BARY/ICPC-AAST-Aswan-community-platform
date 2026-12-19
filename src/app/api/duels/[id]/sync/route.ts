@@ -80,6 +80,8 @@ export async function POST(
         points: p.points,
         solvedById: p.solvedById,
         solvedAt: p.solvedAt,
+        challengerAttempts: p.challengerAttempts,
+        opponentAttempts: p.opponentAttempts,
       })),
       challengerSubs,
       opponentSubs,
@@ -93,6 +95,16 @@ export async function POST(
           data: {
             solvedById: solved.solvedById,
             solvedAt: solved.solvedAt,
+          },
+        });
+      }
+
+      for (const att of evaluation.problemAttempts) {
+        await tx.duelProblem.update({
+          where: { id: att.problemRowId },
+          data: {
+            challengerAttempts: att.challengerAttempts,
+            opponentAttempts: att.opponentAttempts,
           },
         });
       }

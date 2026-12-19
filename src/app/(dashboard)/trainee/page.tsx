@@ -37,6 +37,7 @@ export default async function TraineeDashboardPage({
     attendedSessions,
     completedSheets,
     puzzlesSolved,
+    duelWins,
     achievementTimestamps,
   } = await getTraineeDashboardData(userId);
   if (!user) redirect("/login");
@@ -54,6 +55,7 @@ export default async function TraineeDashboardPage({
     completedSheets,
     puzzlesSolved,
     communityRank: rank,
+    duelWins,
     timestamps: achievementTimestamps,
   });
   const badges = badgeCatalog.filter((b) => b.earned);

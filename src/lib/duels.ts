@@ -180,10 +180,19 @@ export interface DuelProblemState {
   points: number;
   solvedById: string | null;
   solvedAt: Date | null;
+  challengerAttempts?: number;
+  opponentAttempts?: number;
+}
+
+export interface DuelProblemAttemptSummary {
+  problemRowId: string;
+  challengerAttempts: number;
+  opponentAttempts: number;
 }
 
 export interface DuelEvaluationResult {
   newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[];
+  problemAttempts: DuelProblemAttemptSummary[];
   challengerScore: number;
   opponentScore: number;
   completed: boolean;
@@ -231,7 +240,27 @@ export function evaluateDuelVerdicts(input: {
     return best;
   };
 
+  const countWrongAttempts = (
+    subs: CfDuelSubmission[],
+    problemId: string,
+    cutoffSec: number
+  ): number => {
+    let wrong = 0;
+    for (const s of subs) {
+      if (!s.verdict || s.verdict === "OK" || s.verdict === "TESTING" || s.verdict === "COMPILATION_ERROR") {
+        continue;
+      }
+      const cid = s.problem.contestId ?? s.contestId;
+      if (!cid) continue;
+      if (cfProblemKey(cid, s.problem.index) !== problemId) continue;
+      if (s.creationTimeSeconds < startSec || s.creationTimeSeconds > cutoffSec) continue;
+      wrong++;
+    }
+    return wrong;
+  };
+
   const newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[] = [];
+  const problemAttempts: DuelProblemAttemptSummary[] = [];
   let challengerScore = 0;
   let opponentScore = 0;
   let totalPoints = 0;
@@ -240,6 +269,7 @@ export function evaluateDuelVerdicts(input: {
   for (const prob of input.problems) {
     totalPoints += prob.points;
     let owner = prob.solvedById;
+    let solvedAt = prob.solvedAt;
 
     if (!owner) {
       const cSub = earliestOk(input.challengerSubs, prob.problemId);
@@ -252,27 +282,45 @@ export function evaluateDuelVerdicts(input: {
             ? { userId: input.challengerId, sub: cSub }
             : { userId: input.opponentId, sub: oSub };
         owner = winnerSub.userId;
+        solvedAt = new Date(winnerSub.sub.creationTimeSeconds * 1000);
         newlySolved.push({
           problemRowId: prob.id,
           solvedById: owner,
-          solvedAt: new Date(winnerSub.sub.creationTimeSeconds * 1000),
+          solvedAt,
         });
       } else if (cSub) {
         owner = input.challengerId;
+        solvedAt = new Date(cSub.creationTimeSeconds * 1000);
         newlySolved.push({
           problemRowId: prob.id,
           solvedById: owner,
-          solvedAt: new Date(cSub.creationTimeSeconds * 1000),
+          solvedAt,
         });
       } else if (oSub) {
         owner = input.opponentId;
+        solvedAt = new Date(oSub.creationTimeSeconds * 1000);
         newlySolved.push({
           problemRowId: prob.id,
           solvedById: owner,
-          solvedAt: new Date(oSub.creationTimeSeconds * 1000),
+          solvedAt,
         });
       }
     }
+
+    const cutoffSec = solvedAt ? Math.min(endSec, Math.floor(solvedAt.getTime() / 1000)) : endSec;
+    const cWrong = Math.max(
+      prob.challengerAttempts ?? 0,
+      countWrongAttempts(input.challengerSubs, prob.problemId, cutoffSec)
+    );
+    const oWrong = Math.max(
+      prob.opponentAttempts ?? 0,
+      countWrongAttempts(input.opponentSubs, prob.problemId, cutoffSec)
+    );
+    problemAttempts.push({
+      problemRowId: prob.id,
+      challengerAttempts: cWrong,
+      opponentAttempts: oWrong,
+    });
 
     if (owner) {
       solvedCount++;
@@ -297,6 +345,7 @@ export function evaluateDuelVerdicts(input: {
 
   return {
     newlySolved,
+    problemAttempts,
     challengerScore,
     opponentScore,
     completed,

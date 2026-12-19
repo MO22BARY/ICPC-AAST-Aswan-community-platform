@@ -25,7 +25,8 @@ export type BadgeTone =
   | "teal"
   | "violet"
   | "indigo"
-  | "slate";
+  | "slate"
+  | "rose";
 
 export type BadgeIconKey =
   | "flame"
@@ -36,7 +37,8 @@ export type BadgeIconKey =
   | "shield"
   | "moon"
   | "sparkles"
-  | "target";
+  | "target"
+  | "swords";
 
 export type BadgeShape =
   | "royal-coin"
@@ -46,7 +48,9 @@ export type BadgeShape =
   | "shield-crest"
   | "diamond-prism"
   | "night-coin"
-  | "pioneer-coin";
+  | "pioneer-coin"
+  | "duel-crest"
+  | "duel-champion";
 
 export interface AchievementBadge {
   id: string;
@@ -77,6 +81,7 @@ export interface AchievementInput {
   completedSheets: number;
   puzzlesSolved: number;
   communityRank: number | null;
+  duelWins?: number;
   /** Optional real timestamps for exact "Earned on" dates. */
   timestamps?: {
     firstSheetCompletedAt?: Date | null;
@@ -84,6 +89,8 @@ export interface AchievementInput {
     fourthAttendanceAt?: Date | null;
     handleVerifiedAt?: Date | null;
     accountCreatedAt?: Date | null;
+    firstDuelWinAt?: Date | null;
+    fifthDuelWinAt?: Date | null;
   };
 }
 
@@ -392,8 +399,49 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
     earned: input.isHandleVerified,
   };
 
+  const duelWins = input.duelWins ?? 0;
+  const duelVictorBadge: AchievementBadge = {
+    id: "duel_victor",
+    label: "Duel Victor",
+    tagline: "First blood in the 1v1 Codeforces Arena.",
+    description:
+      duelWins >= 1
+        ? `Won ${duelWins} live 1v1 Codeforces ${duelWins === 1 ? "duel" : "duels"}.`
+        : "Win your first 1v1 Codeforces duel in the Arena.",
+    milestone: duelWins >= 1 ? `${duelWins}W` : "0/1 win",
+    earnedOn: duelWins >= 1 && ts?.firstDuelWinAt ? cairoDateString(ts.firstDuelWinAt) : null,
+    ringText: "1V1 ARENA VICTOR • CODEFORCES DUELS •",
+    centerLabel: duelWins >= 1 ? `${duelWins}W` : "1W",
+    tone: "rose",
+    icon: "swords",
+    shape: "duel-crest",
+    earned: duelWins >= 1,
+    progress: { current: Math.min(duelWins, 1), target: 1, unit: "win" },
+  };
+
+  const duelGladiatorBadge: AchievementBadge = {
+    id: "duel_gladiator",
+    label: "Arena Gladiator",
+    tagline: "Battle-tested across five victorious 1v1 Codeforces duels.",
+    description:
+      duelWins >= 5
+        ? `Claimed ${duelWins} victories in the 1v1 Codeforces Arena.`
+        : "Win 5 live 1v1 Codeforces duels to earn the Gladiator crest.",
+    milestone: duelWins >= 5 ? `${duelWins}W` : `${duelWins}/5 wins`,
+    earnedOn: duelWins >= 5 && ts?.fifthDuelWinAt ? cairoDateString(ts.fifthDuelWinAt) : null,
+    ringText: "ARENA GLADIATOR • 5+ DUEL VICTORIES •",
+    centerLabel: duelWins >= 5 ? `${duelWins}W` : "5W",
+    tone: "gold",
+    icon: "swords",
+    shape: "duel-champion",
+    earned: duelWins >= 5,
+    progress: { current: Math.min(duelWins, 5), target: 5, unit: "wins" },
+  };
+
   return [
     top3Badge,
+    duelGladiatorBadge,
+    duelVictorBadge,
     streakBadge,
     solveBadge,
     sheetBadge,

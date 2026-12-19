@@ -469,6 +469,116 @@ export function AchievementMedallion({
           <circle cx="80" cy="80" r="70" fill={`url(#${shineId})`} />
         </g>
       )}
+
+      {badge.shape === "duel-crest" && (
+        <g filter={`url(#${shadowId})`}>
+          <defs>
+            <radialGradient id={gradId} cx="35%" cy="25%" r="75%">
+              <stop offset="0%" stopColor="#fb7185" />
+              <stop offset="48%" stopColor="#be123c" />
+              <stop offset="100%" stopColor="#4c0519" />
+            </radialGradient>
+            <linearGradient id={rimId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#ffe4e6" />
+              <stop offset="45%" stopColor="#fda4af" />
+              <stop offset="100%" stopColor="#9f1239" />
+            </linearGradient>
+          </defs>
+          <circle cx="80" cy="80" r="70" fill={`url(#${gradId})`} stroke={`url(#${rimId})`} strokeWidth="4.5" />
+          <circle cx="80" cy="80" r="62" stroke="#fecdd3" strokeOpacity="0.4" strokeWidth="1" />
+          <text
+            fill="#ffe4e6"
+            fontSize="8.8"
+            fontWeight="800"
+            letterSpacing="1.6"
+            fontFamily="ui-sans-serif, system-ui, sans-serif"
+          >
+            <textPath href={`#${outerRingId}`} startOffset="0%">
+              {badge.ringText}
+            </textPath>
+          </text>
+          <circle cx="80" cy="80" r="38" fill="#2a0814" stroke="#fda4af" strokeOpacity="0.6" strokeWidth="1.5" />
+          {/* Crossed Swords Emblem */}
+          <g stroke="#f8fafc" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+            <line x1="60" y1="60" x2="96" y2="96" />
+            <line x1="100" y1="60" x2="64" y2="96" />
+          </g>
+          {/* Sword guards & pommels in gold */}
+          <g stroke="#fcd34d" strokeWidth="3.2" strokeLinecap="round">
+            <line x1="62" y1="88" x2="72" y2="98" />
+            <line x1="98" y1="88" x2="88" y2="98" />
+          </g>
+          <circle cx="80" cy="56" r="3" fill="#fef08a" />
+          <text
+            x="80"
+            y="108"
+            textAnchor="middle"
+            fill="#ffe4e6"
+            fontSize="11"
+            fontWeight="900"
+            letterSpacing="1"
+            fontFamily="ui-monospace, monospace"
+          >
+            {badge.centerLabel ?? "1W"}
+          </text>
+          <circle cx="80" cy="80" r="70" fill={`url(#${shineId})`} />
+        </g>
+      )}
+
+      {badge.shape === "duel-champion" && (
+        <g filter={`url(#${shadowId})`}>
+          <defs>
+            <radialGradient id={gradId} cx="35%" cy="22%" r="76%">
+              <stop offset="0%" stopColor="#fde68a" />
+              <stop offset="42%" stopColor="#d97706" />
+              <stop offset="100%" stopColor="#451a03" />
+            </radialGradient>
+            <linearGradient id={rimId} x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#fef9c3" />
+              <stop offset="50%" stopColor="#f59e0b" />
+              <stop offset="100%" stopColor="#fef08a" />
+            </linearGradient>
+          </defs>
+          <polygon
+            points="80,8 101,18 124,18 136,38 152,55 148,80 152,105 136,122 124,142 101,142 80,152 59,142 36,142 24,122 8,105 12,80 8,55 24,38 36,18 59,18"
+            fill={`url(#${gradId})`}
+            stroke={`url(#${rimId})`}
+            strokeWidth="3.5"
+          />
+          <circle cx="80" cy="80" r="52" fill="#0c1e35" stroke="#fcd34d" strokeWidth="2.5" />
+          <circle cx="80" cy="80" r="46" stroke="#38bdf8" strokeOpacity="0.45" strokeWidth="1" />
+          {/* Crown above crossed swords */}
+          <path
+            d="M67 54 L71 44 L80 50 L89 44 L93 54 Z"
+            fill="#fde047"
+            stroke="#fffbeb"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          {/* Crossed Swords in platinum + cyan edge */}
+          <g stroke="#e0f2fe" strokeWidth="4.2" strokeLinecap="round">
+            <line x1="60" y1="62" x2="98" y2="98" />
+            <line x1="100" y1="62" x2="62" y2="98" />
+          </g>
+          <g stroke="#fbbf24" strokeWidth="3.4" strokeLinecap="round">
+            <line x1="62" y1="90" x2="72" y2="100" />
+            <line x1="98" y1="90" x2="88" y2="100" />
+          </g>
+          <text
+            x="80"
+            y="114"
+            textAnchor="middle"
+            fill="#fef08a"
+            fontSize="12"
+            fontWeight="900"
+            letterSpacing="1.2"
+            fontFamily="ui-monospace, monospace"
+          >
+            {badge.centerLabel ?? "5W"}
+          </text>
+          <circle cx="80" cy="80" r="68" fill={`url(#${shineId})`} />
+        </g>
+      )}
     </svg>
   );
 }
