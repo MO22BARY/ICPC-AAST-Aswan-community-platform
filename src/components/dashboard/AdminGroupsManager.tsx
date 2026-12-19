@@ -733,7 +733,11 @@ export function AdminGroupsManager({
                             {member.name}
                           </span>
                           <span className="truncate font-mono text-[10px] text-gray-400">
-                            {member.cfHandle ? `@${member.cfHandle}` : member.email}
+                            {member.cfHandle
+                              ? `@${member.cfHandle}`
+                              : member.email && !member.email.endsWith(".invalid")
+                                ? member.email
+                                : "No CF handle"}
                           </span>
                         </div>
 

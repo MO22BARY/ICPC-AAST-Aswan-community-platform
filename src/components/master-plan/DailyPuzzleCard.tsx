@@ -68,7 +68,7 @@ export function DailyPuzzleCard({
   if (!puzzle) {
     if (isRealtimeSyncing) {
       return (
-        <div className="rounded-xl border border-gray-200 dark:border-zinc-800 p-5 text-sm text-muted-foreground">
+        <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900">
           {"Loading today's puzzle..."}
         </div>
       );
@@ -77,7 +77,7 @@ export function DailyPuzzleCard({
       <EmptyState
         icon={Sparkles}
         title="No daily puzzle has been published yet."
-        className="rounded-xl border border-gray-200 dark:border-zinc-800 text-sm"
+        className="rounded-xl border border-gray-200 bg-white text-sm dark:border-zinc-800 dark:bg-zinc-900"
       />
     );
   }

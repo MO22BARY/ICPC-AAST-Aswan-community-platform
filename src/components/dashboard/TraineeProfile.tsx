@@ -327,15 +327,19 @@ export function TraineeProfile(props: TraineeProfileProps) {
                   <ImagePlus className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
                   Change photo
                 </label>
-                <span className="text-gray-400">|</span>
-                <Button
-                  variant="link"
-                  disabled={busy !== null || !avatarUrl}
-                  onClick={() => removeImage("avatar")}
-                  className="h-auto p-0 text-[11px] font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
-                >
-                  Remove
-                </Button>
+                {avatarUrl && (
+                  <>
+                    <span className="text-gray-400">|</span>
+                    <Button
+                      variant="link"
+                      disabled={busy !== null}
+                      onClick={() => removeImage("avatar")}
+                      className="h-auto p-0 text-[11px] font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
+                    >
+                      Remove
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           ) : null}
