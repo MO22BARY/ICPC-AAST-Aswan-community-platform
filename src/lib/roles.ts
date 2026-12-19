@@ -54,6 +54,13 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   attention: { label: "Pay attention", href: "/admin?tab=attention", roles: ["ADMIN", "SCIENTIFIC"] },
 };
 
+/** Staff roles authorized to create, start, and end Community Contests (/contests). */
+export const CONTEST_MANAGER_ROLES = ["ADMIN", "SCIENTIFIC", "TRAINING"] as const;
+
+export function canManageContests(role?: string | null): boolean {
+  return Boolean(role && (CONTEST_MANAGER_ROLES as readonly string[]).includes(role));
+}
+
 const TOOL_ORDER: StaffTool[] = Object.keys(STAFF_TOOLS) as StaffTool[];
 
 /** Staff, as opposed to a trainee — used wherever a trainee only sees his own group. */

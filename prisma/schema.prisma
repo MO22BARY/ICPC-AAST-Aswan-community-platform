@@ -73,6 +73,13 @@ enum DuelStatus {
   CANCELLED
 }
 
+enum ContestStatus {
+  UPCOMING
+  LIVE
+  ENDED
+  CANCELLED
+}
+
 enum PuzzleCategory {
   BUG_HUNT
   TIME_COMPLEXITY
@@ -184,6 +191,11 @@ model User {
   duelsAsOpponent    Duel[]        @relation("DuelOpponent")
   duelsWon           Duel[]        @relation("DuelWinner")
   duelProblemsSolved DuelProblem[] @relation("DuelProblemSolver")
+
+  // Community Contests (Gyms)
+  createdContests      Contest[]            @relation("ContestCreator")
+  contestEntries       ContestParticipant[]
+  contestSubmissions   ContestSubmission[]
 
   accounts Account[]
   sessions Session[]
@@ -578,4 +590,92 @@ model DuelProblem {
 
   @@unique([duelId, order])
   @@index([duelId])
+}
+
+// ==========================================
+// COMMUNITY CONTESTS (GYMS WITH DECAYING SCORES)
+// ==========================================
+
+model Contest {
+  id              String        @id @default(cuid())
+  title           String
+  description     String?
+  durationMinutes Int           @default(120)
+  status          ContestStatus @default(UPCOMING)
+
+  createdById String
+  createdBy   User   @relation("ContestCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  startedAt    DateTime?
+  endsAt       DateTime?
+  endedAt      DateTime?
+  lastSyncedAt DateTime?
+  xpAwarded    Boolean   @default(false)
+
+  problems     ContestProblem[]
+  participants ContestParticipant[]
+  submissions  ContestSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model ContestProblem {
+  id          String  @id @default(cuid())
+  contestId   String
+  contest     Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  order       Int
+  label       String  // "A", "B", "C", ...
+  contestIdCf Int
+  index       String
+  problemId   String  // e.g. "1900A"
+  name        String
+  rating      Int?
+  problemUrl  String
+  basePoints  Int     @default(1000)
+
+  submissions ContestSubmission[]
+
+  @@unique([contestId, order])
+  @@index([contestId])
+}
+
+model ContestParticipant {
+  id          String    @id @default(cuid())
+  contestId   String
+  contest     Contest   @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  totalScore  Int       @default(0)
+  solvedCount Int       @default(0)
+  lastSolveAt DateTime?
+  joinedAt    DateTime  @default(now())
+
+  submissions ContestSubmission[]
+
+  @@unique([contestId, userId])
+  @@index([contestId, totalScore])
+}
+
+model ContestSubmission {
+  id            String             @id @default(cuid())
+  contestId     String
+  contest       Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   ContestParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  problemId     String
+  problem       ContestProblem     @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  solved        Boolean   @default(false)
+  pointsEarned  Int       @default(0)
+  wrongAttempts Int       @default(0)
+  solvedAt      DateTime?
+  solveMinute   Int?
+
+  @@unique([participantId, problemId])
+  @@index([contestId, userId])
 }

@@ -1503,6 +1503,92 @@ async function runLogicSuites() {
       "Maps every Arena rating boundary to its custom rank tier name"
     );
   }
+
+  // =========================================================================
+  // Suite 11: Community Contests (Gyms & Codeforces Round Decaying Scores)
+  // =========================================================================
+  console.log("Suite 11: Community Contests (Decaying Scores)");
+  {
+    const {
+      parseContestProblemInput,
+      computeDecayingProblemScore,
+      evaluateContestParticipant,
+    } = await import("../src/lib/contests");
+
+    const fromCode = parseContestProblemInput("1900A");
+    const fromUrl = parseContestProblemInput("https://codeforces.com/contest/1901/problem/B");
+    assert(
+      fromCode?.problemId === "1900A" &&
+        fromUrl?.problemId === "1901B" &&
+        parseContestProblemInput("not-a-problem") === null,
+      "Contests",
+      "Parses both short Codeforces codes and problem URLs while rejecting invalid inputs"
+    );
+
+    const atStart = computeDecayingProblemScore({
+      basePoints: 1000,
+      durationMinutes: 120,
+      elapsedMinutes: 0,
+      wrongAttempts: 0,
+    });
+    const atHalf = computeDecayingProblemScore({
+      basePoints: 1000,
+      durationMinutes: 120,
+      elapsedMinutes: 60,
+      wrongAttempts: 0,
+    });
+    const atHalfWithWa = computeDecayingProblemScore({
+      basePoints: 1000,
+      durationMinutes: 120,
+      elapsedMinutes: 60,
+      wrongAttempts: 2,
+    });
+    const atEndFloor = computeDecayingProblemScore({
+      basePoints: 1000,
+      durationMinutes: 120,
+      elapsedMinutes: 120,
+      wrongAttempts: 10,
+    });
+    assert(
+      atStart === 1000 &&
+        atHalf === 650 &&
+        atHalfWithWa === 550 &&
+        atEndFloor === 300,
+      "Contests",
+      "Decays linearly from 100% to 30% floor and deducts 50 pts per wrong submission"
+    );
+
+    const cStart = new Date("2026-12-19T14:00:00Z");
+    const cEnd = new Date("2026-12-19T16:00:00Z");
+    const cStartSec = Math.floor(cStart.getTime() / 1000);
+    const ev = evaluateContestParticipant({
+      participantId: "part1",
+      userId: "u1",
+      startedAt: cStart,
+      endsAt: cEnd,
+      durationMinutes: 120,
+      problems: [
+        { id: "cp1", problemId: "1900A", basePoints: 1000 },
+        { id: "cp2", problemId: "1901B", basePoints: 1500 },
+      ],
+      submissions: [
+        { id: 1, creationTimeSeconds: cStartSec + 60, verdict: "COMPILATION_ERROR", problem: { contestId: 1900, index: "A" } },
+        { id: 2, creationTimeSeconds: cStartSec + 300, verdict: "WRONG_ANSWER", problem: { contestId: 1900, index: "A" } },
+        { id: 3, creationTimeSeconds: cStartSec + 3600, verdict: "OK", problem: { contestId: 1900, index: "A" } },
+        { id: 4, creationTimeSeconds: cStartSec + 4000, verdict: "WRONG_ANSWER", problem: { contestId: 1901, index: "B" } },
+      ],
+    });
+    assert(
+      ev.solvedCount === 1 &&
+        ev.totalScore === 600 &&
+        ev.problemResults[0].wrongAttempts === 1 &&
+        ev.problemResults[0].solveMinute === 60 &&
+        ev.problemResults[1].solved === false &&
+        ev.problemResults[1].wrongAttempts === 1,
+      "Contests",
+      "Evaluates real Codeforces verdicts with decaying points, WA penalty, and CE exclusion"
+    );
+  }
 }
 
 async function runDatabaseSuites() {

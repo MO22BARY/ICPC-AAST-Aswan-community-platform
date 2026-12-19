@@ -47,6 +47,8 @@ export function CodeforcesNavbar({
         return "/?tab=daily_puzzle";
       case "DUELS":
         return "/duels";
+      case "CONTESTS":
+        return "/contests";
       case "SETTINGS":
         return "/settings";
       default:
@@ -69,6 +71,7 @@ export function CodeforcesNavbar({
           // Staff has a dashboard too — it just shows his profile and his tools.
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
+          { id: "CONTESTS", label: "CONTESTS", href: "/contests" },
           // Community settings opens on the viewer's own section: an Operation,
           // Training or Scientific account never sees a tab it cannot run.
           {
@@ -86,6 +89,7 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
+          { id: "CONTESTS", label: "CONTESTS", href: "/contests" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
