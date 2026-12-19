@@ -1,7 +1,7 @@
 // src/components/duels/DuelsArenaClient.tsx
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -25,6 +25,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { EditorPanel } from "@/components/layout/editor-panel";
 import { FormField } from "@/components/forms/form-field";
+import { SearchInput } from "@/components/forms/search-input";
+import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import {
   DUEL_BRACKETS,
   DUEL_DURATION_PRESETS,
@@ -84,6 +86,20 @@ interface DuelRow {
   problems: DuelProblemRow[];
 }
 
+interface VerifiedDuelPlayer {
+  id: string;
+  username: string;
+  name: string;
+  cfHandle: string;
+  cfRating: number | null;
+  cfRank: string | null;
+  titleColor: string | null;
+  group: string | null;
+  wins: number;
+  losses: number;
+  draws: number;
+}
+
 interface DuelsPayload {
   currentUser: { id: string; cfHandle: string | null; isVerified: boolean };
   myDuel: DuelRow | null;
@@ -92,7 +108,8 @@ interface DuelsPayload {
   liveArena: DuelRow[];
   recentDuels: DuelRow[];
   record: { wins: number; losses: number; draws: number };
-  opponents: { id: string; username: string; name: string; cfHandle: string | null }[];
+  opponents: VerifiedDuelPlayer[];
+  verifiedPlayers: VerifiedDuelPlayer[];
 }
 
 function formatTimer(endsAt: string | null, nowMs: number): string {
@@ -118,6 +135,51 @@ export function DuelsArenaClient() {
   const [ratingMax, setRatingMax] = useState<number>(1000);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [opponentId, setOpponentId] = useState<string>("_open");
+  const [opponentQuery, setOpponentQuery] = useState("");
+  const [directoryQuery, setDirectoryQuery] = useState("");
+  const createSectionRef = useRef<HTMLDivElement>(null);
+
+  const filteredOpponents = useMemo(() => {
+    const list = data?.opponents ?? [];
+    const q = opponentQuery.trim().toLowerCase();
+    if (!q) return list.slice(0, 12);
+    return list
+      .filter(
+        (u) =>
+          u.name.toLowerCase().includes(q) ||
+          u.username.toLowerCase().includes(q) ||
+          u.cfHandle.toLowerCase().includes(q) ||
+          (u.group && u.group.toLowerCase().includes(q))
+      )
+      .slice(0, 12);
+  }, [data?.opponents, opponentQuery]);
+
+  const filteredDirectory = useMemo(() => {
+    const list = data?.verifiedPlayers ?? [];
+    const q = directoryQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (u) =>
+        u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
+        u.cfHandle.toLowerCase().includes(q) ||
+        (u.group && u.group.toLowerCase().includes(q))
+    );
+  }, [data?.verifiedPlayers, directoryQuery]);
+
+  const selectedOpponent = useMemo(
+    () => (data?.opponents ?? []).find((o) => o.id === opponentId) ?? null,
+    [data?.opponents, opponentId]
+  );
+
+  const handleQuickChallenge = (playerId: string) => {
+    setOpponentId(playerId);
+    setOpponentQuery("");
+    setIsCreating(true);
+    setTimeout(() => {
+      createSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
 
   const handleSelectMode = (nextMode: DuelModeKey) => {
     setMode(nextMode);
@@ -370,6 +432,7 @@ export function DuelsArenaClient() {
       )}
 
       {/* Collapsible Create Duel Drawer */}
+      <div ref={createSectionRef}>
       {isCreating && (
         <EditorPanel
           title="Launch a 1v1 Codeforces Duel"
@@ -541,19 +604,66 @@ export function DuelsArenaClient() {
                 </FormField>
 
                 <FormField label="Opponent" className="col-span-2 sm:col-span-1">
-                  <Select value={opponentId} onValueChange={setOpponentId}>
-                    <SelectTrigger className="h-9 text-xs font-semibold">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="_open">Open Lobby (anyone verified)</SelectItem>
-                      {(data?.opponents ?? []).map((opp) => (
-                        <SelectItem key={opp.id} value={opp.id}>
-                          {opp.name} (@{opp.cfHandle ?? opp.username})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="space-y-1.5">
+                    {selectedOpponent ? (
+                      <div className="flex h-9 items-center justify-between gap-2 rounded-lg border border-sky-400/70 bg-sky-50/70 px-2.5 text-xs dark:border-cyan-400/50 dark:bg-cyan-950/40">
+                        <span className="truncate font-bold text-sky-900 dark:text-cyan-100">
+                          {selectedOpponent.name}{" "}
+                          <span className="font-mono font-normal opacity-75">
+                            @{selectedOpponent.cfHandle}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setOpponentId("_open")}
+                          aria-label="Switch back to Open Lobby"
+                          className="shrink-0 text-sky-700 hover:text-rose-500 dark:text-cyan-200 cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <SearchInput
+                        value={opponentQuery}
+                        onChange={setOpponentQuery}
+                        placeholder="Open Lobby (or search opponent...)"
+                        inputClassName="h-9 rounded-lg text-xs"
+                      />
+                    )}
+                    {!selectedOpponent && opponentQuery.trim().length > 0 && (
+                      <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-white divide-y divide-gray-100 shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:divide-zinc-800">
+                        {filteredOpponents.length === 0 ? (
+                          <p className="px-2.5 py-2 text-[11px] text-gray-400">
+                            No verified player matches &ldquo;{opponentQuery}&rdquo;.
+                          </p>
+                        ) : (
+                          filteredOpponents.map((opp) => (
+                            <button
+                              key={opp.id}
+                              type="button"
+                              onClick={() => {
+                                setOpponentId(opp.id);
+                                setOpponentQuery("");
+                              }}
+                              className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-sky-50 dark:hover:bg-zinc-800 cursor-pointer"
+                            >
+                              <span className="min-w-0 truncate">
+                                <span className="font-bold text-gray-900 dark:text-gray-100">
+                                  {opp.name}
+                                </span>{" "}
+                                <span className="font-mono text-[10px] text-gray-500 dark:text-zinc-400">
+                                  @{opp.cfHandle}
+                                </span>
+                              </span>
+                              <span className="shrink-0 font-mono text-[10px] text-sky-600 dark:text-cyan-300">
+                                {opp.cfRating ? `★ ${opp.cfRating}` : "Unrated"}
+                              </span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </FormField>
               </div>
             </div>
@@ -622,6 +732,7 @@ export function DuelsArenaClient() {
           </form>
         </EditorPanel>
       )}
+      </div>
 
       {/* Active or Waiting My Duel Card */}
       {myDuel && (
@@ -907,6 +1018,93 @@ export function DuelsArenaClient() {
                 </Button>
               </div>
             ))}
+          </div>
+        )}
+      </section>
+
+      {/* Verified Codeforces Players Directory */}
+      <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+              Verified on Codeforces ({data?.verifiedPlayers?.length ?? 0})
+            </h2>
+          </div>
+          <SearchInput
+            value={directoryQuery}
+            onChange={setDirectoryQuery}
+            placeholder="Search verified players by name, @handle, or group..."
+            className="w-full sm:w-72"
+            inputClassName="h-8 rounded-lg text-xs"
+          />
+        </div>
+
+        {filteredDirectory.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No verified players match your search"
+            hint="Try a different name, Codeforces handle, or group."
+          />
+        ) : (
+          <div className="grid max-h-[420px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2 lg:grid-cols-3">
+            {filteredDirectory.map((player) => {
+              const isMe = player.id === data?.currentUser?.id;
+              return (
+                <div
+                  key={player.id}
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-gray-200/90 bg-gray-50/40 p-3 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        href={`/profile/${encodeURIComponent(player.username)}`}
+                        className={cn(
+                          "cf-nav-tab truncate text-xs font-bold hover:underline",
+                          displayNameClass(player.username, player.cfRating, player.titleColor)
+                        )}
+                      >
+                        {player.name}
+                      </Link>
+                      {isMe && (
+                        <span className="rounded bg-sky-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200">
+                          You
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                      <CfHandleLink
+                        handle={player.cfHandle}
+                        className="text-sky-600 dark:text-cyan-300"
+                      />
+                      {player.cfRating !== null && (
+                        <span className="text-gray-500 dark:text-zinc-400">
+                          · ★ {player.cfRating}
+                        </span>
+                      )}
+                      {(player.wins > 0 || player.losses > 0) && (
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          · {player.wins}W-{player.losses}L
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {!isMe && verified && !myDuel && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleQuickChallenge(player.id)}
+                      className="h-7 shrink-0 gap-1 px-2.5 text-[11px] font-bold hover:border-sky-400 hover:text-sky-700 dark:hover:border-cyan-400 dark:hover:text-cyan-200"
+                    >
+                      <Swords className="h-3 w-3" />
+                      Duel
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </section>

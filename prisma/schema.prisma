@@ -171,10 +171,11 @@ model User {
   taskProgress TaskProgress[]
 
   // XP Master Plan Relations
-  xpTransactions XpTransaction[]
-  attendances    Attendance[]
-  puzzleSolves   PuzzleSolve[]
-  materialSolves MaterialSolve[]
+  xpTransactions    XpTransaction[]
+  attendances       Attendance[]
+  puzzleSolves      PuzzleSolve[]
+  materialSolves    MaterialSolve[]
+  notificationReads NotificationRead[]
 
   // 1v1 Codeforces Duels
   duelsAsChallenger  Duel[]        @relation("DuelChallenger")
@@ -494,6 +495,21 @@ model PlatformSetting {
   key       String   @id
   value     String
   updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// PERSISTENT PER-USER NOTIFICATION READS
+// ==========================================
+
+model NotificationRead {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String   // e.g. "sheet:<id>", "material:<id>", "puzzle:<id>"
+  readAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([userId])
 }
 
 // ==========================================

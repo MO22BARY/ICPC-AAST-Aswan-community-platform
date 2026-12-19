@@ -3,6 +3,7 @@
 
 import React, { useState, useMemo, useDeferredValue, useRef } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import { displayNameClass } from "@/lib/community-title";
@@ -125,39 +126,55 @@ export function MasterScoreboard({
     tableTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const isWinterEmpty =
+    season === "winter" &&
+    Boolean(winterCampStartDate) &&
+    sortedTrainees.every((t) => (t.totalXp || 0) === 0);
+
   return (
     <div className="space-y-4 font-sans">
       {/* ========================================================
-       * 1. HEADER (SEASON SWITCHER: WINTER CAMP | PREVIOUS SCOREBOARD)
+       * 1. HEADER (SEASON SWITCHER: WINTER CAMP 2027 | SEASON 2026)
        * ======================================================== */}
-      <div className="winter-scoreboard-header flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+      <div
+        className={cn(
+          "winter-scoreboard-header flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-colors",
+          season === "previous"
+            ? "border-amber-300/70 bg-gradient-to-r from-amber-50/90 via-stone-50/80 to-white/85 dark:border-amber-500/35 dark:from-amber-950/35 dark:via-zinc-900/75 dark:to-zinc-900/70"
+            : "border-cyan-300/75 bg-gradient-to-r from-sky-50/90 via-cyan-50/75 to-white/85 dark:border-cyan-400/45 dark:from-cyan-950/55 dark:via-sky-950/45 dark:to-slate-900/65"
+        )}
+      >
         <div className="flex items-center gap-3">
           {season === "previous" ? (
-            <History className="w-5 h-5 shrink-0 text-sky-600 dark:text-sky-400" />
+            <History className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
           ) : (
-            <Trophy className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <Snowflake className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
           )}
           <div>
             <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100 flex items-center gap-2">
               <span>
                 {season === "previous"
-                  ? "Previous Scoreboard"
+                  ? "Season 2026 Scoreboard"
                   : winterCampStartDate
-                    ? "Winter Camp Standings"
+                    ? "Winter Camp 2027 Standings"
                     : "Community Standings"}
               </span>
-              {season === "winter" && (
-                <Snowflake
-                  aria-hidden="true"
-                  className="winter-only-icon hidden h-4 w-4 text-[#4a85a8]"
-                />
+              {season === "winter" && winterCampStartDate && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/80 bg-cyan-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200">
+                  Winter Camp
+                </span>
+              )}
+              {season === "previous" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200">
+                  2026 Archive
+                </span>
               )}
             </h1>
             {winterCampStartDate && (
-              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-400">
+              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
                 {season === "previous"
-                  ? `Archived standings before ${winterCampStartDate}`
-                  : `Winter Camp XP since ${winterCampStartDate}`}
+                  ? `Season 2026 standings · XP earned before ${winterCampStartDate}`
+                  : `Winter Camp season · XP earned from ${winterCampStartDate} (Cairo midnight)`}
               </p>
             )}
           </div>
@@ -168,7 +185,7 @@ export function MasterScoreboard({
             <div
               role="tablist"
               aria-label="Scoreboard season"
-              className="inline-flex rounded-lg border border-gray-200 bg-gray-100 p-0.5 dark:border-zinc-700 dark:bg-zinc-800"
+              className="inline-flex rounded-lg border border-gray-200 bg-gray-100/90 p-0.5 dark:border-zinc-700 dark:bg-zinc-800/90"
             >
               <button
                 type="button"
@@ -182,7 +199,7 @@ export function MasterScoreboard({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
                   season === "winter"
-                    ? "bg-white text-sky-700 shadow-sm dark:bg-zinc-900 dark:text-cyan-300"
+                    ? "bg-white text-sky-700 shadow-sm dark:bg-cyan-950/90 dark:text-cyan-200"
                     : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 )}
               >
@@ -201,12 +218,12 @@ export function MasterScoreboard({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
                   season === "previous"
-                    ? "bg-white text-sky-700 shadow-sm dark:bg-zinc-900 dark:text-cyan-300"
+                    ? "bg-white text-amber-700 shadow-sm dark:bg-amber-950/70 dark:text-amber-200"
                     : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
                 )}
               >
                 <History className="h-3.5 w-3.5" />
-                <span>Previous Scoreboard</span>
+                <span>Season 2026</span>
               </button>
             </div>
           )}
@@ -217,10 +234,40 @@ export function MasterScoreboard({
         </div>
       </div>
 
+      {/* Winter Camp Kickoff Banner when the new season hasn't recorded XP yet */}
+      {isWinterEmpty && onSeasonChange && (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-cyan-300/80 bg-gradient-to-r from-sky-50/95 via-cyan-50/85 to-white/90 p-4 text-xs dark:border-cyan-400/40 dark:from-cyan-950/60 dark:via-sky-950/50 dark:to-slate-900/70 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5">
+            <Snowflake className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-300" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-sky-950 dark:text-cyan-100">
+                Winter Camp 2027 starts {winterCampStartDate} (Cairo midnight)
+              </p>
+              <p className="text-sky-800/85 dark:text-cyan-200/80">
+                Everyone starts fresh at 0 XP for Winter Camp — all earlier points remain safely preserved in Season 2026.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="primaryBlue"
+            size="sm"
+            onClick={() => {
+              onSeasonChange("previous");
+              setPage(1);
+            }}
+            className="shrink-0 gap-1.5 text-xs font-bold"
+          >
+            <History className="h-3.5 w-3.5" />
+            View Season 2026
+          </Button>
+        </div>
+      )}
+
       {/* ========================================================
        * 2. TOP 3 PODIUM (ONLY ESSENTIALS: NAME, HANDLE, GROUP, XP)
        * ======================================================== */}
-      {topThree.length >= 3 && (
+      {!isWinterEmpty && topThree.length >= 3 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <XpPodiumCard
             rank={2}

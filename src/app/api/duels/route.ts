@@ -61,13 +61,21 @@ export async function GET() {
       }),
       prisma.user.findMany({
         where: {
-          id: { not: userId },
           isVerified: true,
           cfHandle: { not: null },
         },
-        select: { id: true, username: true, name: true, cfHandle: true },
-        orderBy: { totalXp: "desc" },
-        take: 100,
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          cfHandle: true,
+          cfRating: true,
+          cfRank: true,
+          titleColor: true,
+          squad: { select: { name: true } },
+        },
+        orderBy: [{ cfRating: "desc" }, { totalXp: "desc" }],
+        take: 500,
       }),
     ]);
 
@@ -92,23 +100,44 @@ export async function GET() {
     const liveArena = duels.filter((d) => d.status === "ACTIVE");
     const recentDuels = duels.filter((d) => d.status === "COMPLETED").slice(0, 20);
 
-    // Personal W/L/D record across all completed duels
-    const myCompleted = await prisma.duel.findMany({
-      where: {
-        status: "COMPLETED",
-        OR: [{ challengerId: userId }, { opponentId: userId }],
-      },
-      select: { winnerId: true },
+    // W/L/D records across all completed duels (for both current user and Verified Players directory)
+    const allCompleted = await prisma.duel.findMany({
+      where: { status: "COMPLETED" },
+      select: { challengerId: true, opponentId: true, winnerId: true },
     });
 
-    let wins = 0;
-    let losses = 0;
-    let draws = 0;
-    for (const d of myCompleted) {
-      if (!d.winnerId) draws++;
-      else if (d.winnerId === userId) wins++;
-      else losses++;
+    const recordMap = new Map<string, { wins: number; losses: number; draws: number }>();
+    const bump = (uid: string, field: "wins" | "losses" | "draws") => {
+      const cur = recordMap.get(uid) ?? { wins: 0, losses: 0, draws: 0 };
+      cur[field]++;
+      recordMap.set(uid, cur);
+    };
+    for (const d of allCompleted) {
+      const players = [d.challengerId, d.opponentId].filter((x): x is string => Boolean(x));
+      for (const pid of players) {
+        if (!d.winnerId) bump(pid, "draws");
+        else if (d.winnerId === pid) bump(pid, "wins");
+        else bump(pid, "losses");
+      }
     }
+
+    const myRecord = recordMap.get(userId) ?? { wins: 0, losses: 0, draws: 0 };
+    const verifiedPlayers = verifiedOpponents.map((u) => {
+      const rec = recordMap.get(u.id) ?? { wins: 0, losses: 0, draws: 0 };
+      return {
+        id: u.id,
+        username: u.username,
+        name: u.name,
+        cfHandle: u.cfHandle!,
+        cfRating: u.cfRating,
+        cfRank: u.cfRank,
+        titleColor: u.titleColor,
+        group: u.squad?.name ?? null,
+        wins: rec.wins,
+        losses: rec.losses,
+        draws: rec.draws,
+      };
+    });
 
     return NextResponse.json({
       currentUser: {
@@ -121,8 +150,9 @@ export async function GET() {
       openLobby,
       liveArena,
       recentDuels,
-      record: { wins, losses, draws },
-      opponents: verifiedOpponents,
+      record: myRecord,
+      opponents: verifiedPlayers.filter((u) => u.id !== userId),
+      verifiedPlayers,
     });
   } catch (err) {
     console.error("[GET /api/duels] error:", err);
