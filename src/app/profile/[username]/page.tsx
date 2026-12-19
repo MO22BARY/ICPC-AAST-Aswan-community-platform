@@ -58,7 +58,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const trainsHere = isTrainee(user);
 
   return (
-    <CfPage activeTab="SCOREBOARD">
+    <CfPage>
       <div className="space-y-6 font-sans">
         <TraineeProfile
           username={user.username}

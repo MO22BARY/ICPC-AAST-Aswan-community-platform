@@ -8,7 +8,7 @@ import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
 import { MobilePanelsProvider } from "@/components/layout/mobile-panels";
 
 export interface CfPageProps {
-  activeTab: NavTab;
+  activeTab?: NavTab;
   onTabChange?: (tab: NavTab) => void;
   children: ReactNode;
   mainClassName?: string;

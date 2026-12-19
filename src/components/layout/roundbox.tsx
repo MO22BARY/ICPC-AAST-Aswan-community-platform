@@ -26,7 +26,11 @@ export function Roundbox({ title, aside, children, bodyClassName, className }: R
         )}
       >
         <span>{title}</span>
-        {aside && <span className="font-mono text-[11px] font-normal text-gray-500">{aside}</span>}
+        {aside && (
+          <span className="font-mono text-[11px] font-normal text-gray-500 dark:text-zinc-300">
+            {aside}
+          </span>
+        )}
       </div>
       <div className={cn("p-5 text-xs sm:p-7", bodyClassName)}>{children}</div>
     </div>

@@ -41,7 +41,7 @@ export function SearchInput({
         placeholder={placeholder}
         aria-label={placeholder}
         className={cn(
-          "h-auto py-1.5 pl-9 pr-7 text-xs",
+          "h-auto py-1.5 pl-9 pr-7 text-xs [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none",
           !clearable && "pr-2",
           inputClassName
         )}

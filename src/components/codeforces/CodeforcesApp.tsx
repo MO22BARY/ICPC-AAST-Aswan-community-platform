@@ -70,7 +70,7 @@ export function CodeforcesApp() {
     }
 
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {
-      router.push("/login");
+      router.push(`/login?callbackUrl=${encodeURIComponent(`/?tab=${tab.toLowerCase()}`)}`);
       return;
     }
 

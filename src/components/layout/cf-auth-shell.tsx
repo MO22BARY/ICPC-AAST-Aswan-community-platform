@@ -57,7 +57,7 @@ export function CfAuthShell({
           <ThemeToggle
             variant="ghost"
             size="icon"
-            className="border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
+            className="rounded-full border border-gray-300 bg-white hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
           />
         </div>
 
@@ -112,7 +112,7 @@ export function CfAuthShell({
           )}
           <CodeforcesBarsLogo />
 
-          <div className="ml-auto flex items-center gap-2 font-sans text-xs sm:gap-2.5">
+          <div className="flex items-center gap-2 font-sans text-xs sm:gap-2.5 lg:ml-auto">
             {serverTime !== undefined && (
               <div className="winter-pill hidden items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 font-mono text-[11px] text-gray-500 lg:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />

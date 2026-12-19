@@ -18,7 +18,7 @@ import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
 
 interface CodeforcesNavbarProps {
-  activeTab: NavTab;
+  activeTab?: NavTab;
   onTabChange?: (tab: NavTab) => void;
 }
 

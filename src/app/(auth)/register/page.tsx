@@ -146,13 +146,13 @@ export default function RegisterPage() {
             bodyClassName="space-y-2 p-3 sm:p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
             <p>Choose a unique username and strong password to create your account.</p>
-            <div className="border-t border-gray-100 pt-1 text-[10px] text-gray-500 dark:border-zinc-800">
+            <div className="border-t border-gray-100 pt-1 text-[10px] text-gray-500 dark:border-zinc-800 dark:text-zinc-300">
               You can connect your Codeforces handle later from Settings.
             </div>
           </Roundbox>
 
           <Roundbox title="Already registered?" bodyClassName="space-y-2 p-3 sm:p-3 text-center">
-            <p className="text-[10px] text-gray-500">
+            <p className="text-[10px] text-gray-500 dark:text-zinc-300">
               Log into your existing trainee or admin account.
             </p>
             <Button
