@@ -1,6 +1,7 @@
 // src/components/duels/DuelMatchCard.tsx
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { ExternalLink, Loader2, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,7 @@ export function DuelMatchCard({
   onSync,
   onCancel,
 }: DuelMatchCardProps) {
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const challengerSolved = duel.problems.filter((p) => p.solvedById === duel.challengerId).length;
   const opponentSolved = duel.problems.filter((p) => p.solvedById === duel.opponentId).length;
   const isWaiting = duel.status === "WAITING";
@@ -187,18 +189,53 @@ export function DuelMatchCard({
           <span className="font-mono text-xs font-semibold tracking-wide text-gray-500 dark:text-zinc-400">
             ★ {duel.ratingMin}–{duel.ratingMax}
           </span>
-          {isParticipant && isWaiting && onCancel && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isCancelling}
-              onClick={() => onCancel(duel.id)}
-              className="h-7 gap-1 px-2.5 text-[11px] text-rose-600 hover:text-rose-700 dark:text-rose-400"
-            >
-              <X className="h-3 w-3" />
-              Cancel
-            </Button>
+          {isParticipant && (isWaiting || isActive) && onCancel && (
+            isActive && !confirmCancel ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isCancelling}
+                onClick={() => setConfirmCancel(true)}
+                className="h-7 gap-1 px-2.5 text-[11px] text-rose-600 hover:text-rose-700 dark:text-rose-400"
+              >
+                <X className="h-3 w-3" />
+                Cancel
+              </Button>
+            ) : (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isCancelling}
+                  onClick={() => {
+                    setConfirmCancel(false);
+                    onCancel(duel.id);
+                  }}
+                  className="h-7 gap-1 border-rose-300 bg-rose-50 px-2.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-300"
+                >
+                  {isCancelling ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <X className="h-3 w-3" />
+                  )}
+                  {isActive ? "Confirm Cancel" : "Cancel"}
+                </Button>
+                {isActive && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={isCancelling}
+                    onClick={() => setConfirmCancel(false)}
+                    className="h-7 px-2 text-[11px] text-gray-500"
+                  >
+                    Keep
+                  </Button>
+                )}
+              </div>
+            )
           )}
         </div>
       </div>
