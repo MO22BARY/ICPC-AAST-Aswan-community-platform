@@ -30,12 +30,12 @@ export function EditorPanel({
   return (
     <div
       className={cn(
-        "space-y-3 rounded-lg border bg-white p-4 dark:bg-zinc-900",
+        "space-y-4 rounded-xl border bg-white p-5 shadow-sm dark:bg-zinc-900",
         accentBorder[accent],
         className
       )}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 pb-2 dark:border-zinc-800">
+      <div className="flex items-center justify-between border-b border-gray-200 pb-2.5 dark:border-zinc-800">
         <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">{title}</h3>
         <Button
           type="button"

@@ -87,6 +87,7 @@ export function AdminGroupsManager({
   const [editDescription, setEditDescription] = useState("");
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingSquadId, setDeletingSquadId] = useState<string | null>(null);
+  const [groupQuery, setGroupQuery] = useState("");
 
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -360,6 +361,25 @@ export function AdminGroupsManager({
     candidateTrainees.length > 0 &&
     candidateTrainees.every((trainee) => selectedUserIds.includes(trainee.id));
 
+  const filteredSquads = useMemo(() => {
+    const q = groupQuery.trim().toLowerCase();
+    if (!q) return squads;
+    return squads.filter((squad) => {
+      if (
+        squad.name.toLowerCase().includes(q) ||
+        (squad.description && squad.description.toLowerCase().includes(q))
+      ) {
+        return true;
+      }
+      return userList.some(
+        (u) =>
+          (u.squadId === squad.id || u.squad?.id === squad.id) &&
+          (u.name.toLowerCase().includes(q) ||
+            (u.cfHandle && u.cfHandle.toLowerCase().includes(q)))
+      );
+    });
+  }, [squads, userList, groupQuery]);
+
   return (
     <div className="space-y-4 font-sans">
       <SectionHeader
@@ -596,25 +616,48 @@ export function AdminGroupsManager({
         </EditorPanel>
       )}
 
-      {squads.length === 0 && (
+      {squads.length === 0 ? (
         <EmptyState
           icon={Users}
           title="No training groups yet"
           hint="Create a group, then add the trainees who attend it."
+          className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
         />
-      )}
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SearchInput
+              value={groupQuery}
+              onChange={setGroupQuery}
+              placeholder="Filter groups or trainees..."
+              className="w-full sm:w-72"
+            />
+            {groupQuery.trim() && (
+              <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
+                Showing {filteredSquads.length} of {squads.length} groups
+              </span>
+            )}
+          </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {squads.map((squad) => {
-          const squadMembers = userList.filter(
-            (u) => u.squadId === squad.id || u.squad?.id === squad.id
-          );
+          {filteredSquads.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No matching groups"
+              hint="Try a different group name, trainee name, or Codeforces handle."
+              className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {filteredSquads.map((squad) => {
+                const squadMembers = userList.filter(
+                  (u) => u.squadId === squad.id || u.squad?.id === squad.id
+                );
 
-          return (
-            <div
-              key={squad.id}
-              className="space-y-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
-            >
+                return (
+                  <div
+                    key={squad.id}
+                    className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
+                  >
               <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-zinc-800">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
@@ -674,7 +717,7 @@ export function AdminGroupsManager({
 
               <div className="space-y-1.5">
                 {squadMembers.length === 0 ? (
-                  <p className="rounded border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
+                  <p className="rounded-lg border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
                     No trainees in this group yet.
                   </p>
                 ) : (
@@ -714,7 +757,10 @@ export function AdminGroupsManager({
             </div>
           );
         })}
-      </div>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

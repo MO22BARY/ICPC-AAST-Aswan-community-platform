@@ -27,8 +27,8 @@ export function AdminSeasonSettingsManager() {
   useEffect(() => {
     let cancelled = false;
     fetch("/api/settings/season", { cache: "no-store" })
-      .then((res) => res.json())
-      .then((data) => {
+      .then((res) => (res.ok ? res.json().catch(() => ({})) : {}))
+      .then((data: { winterCampStartDate?: unknown }) => {
         if (cancelled) return;
         const current = typeof data.winterCampStartDate === "string" ? data.winterCampStartDate : null;
         setSavedDate(current);

@@ -531,7 +531,7 @@ export function AdminTrainingRoomsManager({
           </div>
 
           {activeSessionRoom.isOnline && activeSessionRoom.meetingUrl && (
-            <div className="p-3 rounded-md bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="p-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-300 dark:border-sky-800 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-sky-900 dark:text-sky-300 font-bold">
                 <Globe className="w-4 h-4 text-sky-600" />
                 <span>Online virtual session active ({activeSessionRoom.meetingPlatform || "Google Meet"})</span>
@@ -540,7 +540,7 @@ export function AdminTrainingRoomsManager({
                 href={activeSessionRoom.meetingUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition-colors"
+                className="cf-nav-tab inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs transition-colors"
               >
                 <Video className="w-3.5 h-3.5" />
                 <span>Open live meeting link</span>
@@ -548,7 +548,7 @@ export function AdminTrainingRoomsManager({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-zinc-800/40 p-3 rounded-md">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-gray-50 dark:bg-zinc-800/40 p-3 rounded-lg">
             <FormField
               label="Session Topic / Lab Title:"
               labelClassName="text-gray-600 dark:text-gray-400"
@@ -588,7 +588,7 @@ export function AdminTrainingRoomsManager({
               </Button>
             </div>
 
-            <div className="divide-y divide-gray-100 dark:divide-zinc-800 border rounded-md max-h-72 overflow-y-auto">
+            <div className="divide-y divide-gray-100 dark:divide-zinc-800 border rounded-lg max-h-72 overflow-y-auto">
               {displayTrainees.map((trainee) => {
                 const isPresent = attendeeMap[trainee.id] === true;
 
@@ -655,10 +655,10 @@ export function AdminTrainingRoomsManager({
             <div className="flex items-center gap-2">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 onClick={() => setActiveSessionRoom(null)}
-                className="h-auto cursor-pointer rounded border border-gray-300 bg-transparent px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-transparent hover:text-gray-600 dark:border-zinc-700 dark:text-gray-300 dark:hover:text-gray-300"
+                className="border-gray-300 text-xs font-medium text-gray-600 dark:border-zinc-700 dark:text-gray-300"
               >
                 Cancel
               </Button>
@@ -668,7 +668,7 @@ export function AdminTrainingRoomsManager({
                 size="sm"
                 disabled={isCommitting}
                 onClick={handleCommitSession}
-                className="h-auto cursor-pointer gap-1.5 rounded bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 hover:text-white"
+                className="cursor-pointer gap-1.5 rounded-lg bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700"
               >
                 <Zap className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
                 <span>{isCommitting ? "Saving Session..." : "Save & Commit Session (+XP)"}</span>
@@ -688,15 +688,15 @@ export function AdminTrainingRoomsManager({
               ? "Reading the saved rooms…"
               : "Use Add Room to create the first training room or online session link."
           }
-          className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
+          className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
         />
       ) : (
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {rooms.map((room) => {
           return (
             <div
               key={room.id}
-              className="p-4 rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 hover:border-amber-400/60 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between"
+              className="p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3 hover:border-amber-400/60 transition-[color,background-color,border-color,box-shadow,transform] flex flex-col justify-between"
             >
               <div className="space-y-2">
                 {/* Header row */}
