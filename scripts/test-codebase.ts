@@ -77,6 +77,7 @@ import {
   withReadKey,
 } from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
+import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -1191,6 +1192,89 @@ async function runLogicSuites() {
       testing.status === "testing",
       "Handle Verify",
       "Detects submissions still being judged on Codeforces"
+    );
+  }
+
+  // =========================================================================
+  // Suite 9: Solve Streak & Real Achievement Badges
+  // =========================================================================
+  console.log("Suite 9: Solve Streak & Real Achievement Badges");
+  {
+    const now = new Date("2026-12-19T12:00:00Z"); // 14:00 Cairo (UTC+2)
+
+    const emptyStreak = computeSolveStreak([], now);
+    assert(
+      emptyStreak.currentStreak === 0 && emptyStreak.longestStreak === 0 && !emptyStreak.solvedToday,
+      "Achievements",
+      "Empty solve history produces zero streak"
+    );
+
+    const activeSolves = [
+      { solvedAt: new Date("2026-12-19T09:00:00Z") }, // Dec 19 Cairo
+      { solvedAt: new Date("2026-12-19T10:00:00Z") }, // duplicate day ignored
+      { solvedAt: new Date("2026-12-18T15:00:00Z") }, // Dec 18 Cairo
+      { solvedAt: new Date("2026-12-17T20:00:00Z") }, // Dec 17 Cairo
+      { solvedAt: new Date("2026-12-10T10:00:00Z") }, // gap
+    ];
+    const activeStreak = computeSolveStreak(activeSolves, now);
+    assert(
+      activeStreak.currentStreak === 3 &&
+        activeStreak.longestStreak === 3 &&
+        activeStreak.solvedToday &&
+        activeStreak.activeDays === 4,
+      "Achievements",
+      "Counts consecutive Cairo lab days and deduplicates same-day solves"
+    );
+
+    // Yesterday grace window keeps streak alive before today's first solve
+    const graceSolves = [
+      { solvedAt: new Date("2026-12-18T12:00:00Z") },
+      { solvedAt: new Date("2026-12-17T12:00:00Z") },
+    ];
+    const graceStreak = computeSolveStreak(graceSolves, now);
+    assert(
+      graceStreak.currentStreak === 2 && !graceStreak.solvedToday,
+      "Achievements",
+      "Preserves an active streak through yesterday's grace window"
+    );
+
+    // Night owl detection uses Cairo civil time (00:30 Cairo = 22:30Z previous UTC day in winter)
+    const nightSolves = [{ solvedAt: new Date("2026-12-18T22:30:00Z") }];
+    const badges = computeAchievementBadges({
+      solves: nightSolves,
+      streak: computeSolveStreak(nightSolves, now),
+      isHandleVerified: true,
+      attendedSessions: 4,
+      completedSheets: 1,
+      puzzlesSolved: 2,
+      communityRank: 2,
+    });
+    const badgeIds = badges.map((b) => b.id);
+    assert(
+      badgeIds.includes("top_3") &&
+        badgeIds.includes("first_solve") &&
+        badgeIds.includes("sheet_crusher") &&
+        badgeIds.includes("iron_attendance") &&
+        badgeIds.includes("puzzle_mind") &&
+        badgeIds.includes("night_owl") &&
+        badgeIds.includes("cf_verified"),
+      "Achievements",
+      "Awards every earned badge strictly from real activity facts"
+    );
+
+    const blankBadges = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: 20,
+    });
+    assert(
+      blankBadges.length === 0,
+      "Achievements",
+      "Unqualified account earns zero badges (nothing fabricated)"
     );
   }
 }

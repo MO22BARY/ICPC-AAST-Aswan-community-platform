@@ -6,15 +6,22 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import {
+  Award,
   Building2,
   CalendarClock,
   CheckCircle2,
+  Flame,
   Globe,
   ImagePlus,
+  Moon,
   Pencil,
   RefreshCw,
   Settings2,
+  Shield,
+  Sparkles,
   Star,
+  Target,
+  Trophy,
   X,
   Zap,
 } from "lucide-react";
@@ -30,8 +37,42 @@ import {
   traineeTitleLabel,
 } from "@/lib/community-title";
 import { podiumFrameClass } from "@/lib/podium-frame";
+import {
+  type AchievementBadge,
+  type BadgeIconKey,
+  type BadgeTone,
+  type SolveStreakSummary,
+} from "@/lib/achievements";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
+
+const BADGE_TONES: Record<BadgeTone, string> = {
+  gold: "border-amber-400/70 bg-amber-100/80 text-amber-800 dark:border-amber-400/50 dark:bg-amber-500/15 dark:text-amber-200",
+  amber:
+    "border-orange-300/80 bg-orange-50/90 text-orange-800 dark:border-orange-400/45 dark:bg-orange-500/15 dark:text-orange-200",
+  emerald:
+    "border-emerald-300/80 bg-emerald-50/90 text-emerald-800 dark:border-emerald-400/45 dark:bg-emerald-500/15 dark:text-emerald-200",
+  sky: "border-sky-300/80 bg-sky-50/90 text-sky-800 dark:border-sky-400/45 dark:bg-sky-500/15 dark:text-sky-200",
+  teal: "border-teal-300/80 bg-teal-50/90 text-teal-800 dark:border-teal-400/45 dark:bg-teal-500/15 dark:text-teal-200",
+  violet:
+    "border-violet-300/80 bg-violet-50/90 text-violet-800 dark:border-violet-400/45 dark:bg-violet-500/15 dark:text-violet-200",
+  indigo:
+    "border-indigo-300/80 bg-indigo-50/90 text-indigo-800 dark:border-indigo-400/45 dark:bg-indigo-500/15 dark:text-indigo-200",
+  slate:
+    "border-slate-300/80 bg-slate-100/90 text-slate-700 dark:border-slate-400/40 dark:bg-slate-500/15 dark:text-slate-200",
+};
+
+const BADGE_ICONS: Record<BadgeIconKey, typeof Trophy> = {
+  flame: Flame,
+  trophy: Trophy,
+  check: CheckCircle2,
+  zap: Zap,
+  award: Award,
+  shield: Shield,
+  moon: Moon,
+  sparkles: Sparkles,
+  target: Target,
+};
 
 export interface TraineeProfileProps {
   username: string;
@@ -57,6 +98,8 @@ export interface TraineeProfileProps {
   groupName: string;
   levelLabel: string | null;
   memberSince: string;
+  streak?: SolveStreakSummary;
+  badges?: AchievementBadge[];
 }
 
 type Kind = "avatar" | "cover";
@@ -118,6 +161,8 @@ export function TraineeProfile(props: TraineeProfileProps) {
     groupName,
     levelLabel,
     memberSince,
+    streak,
+    badges,
   } = props;
 
   const router = useRouter();
@@ -437,6 +482,25 @@ export function TraineeProfile(props: TraineeProfileProps) {
           {solvesCount}
         </ProfileRow>
 
+        {streak && (streak.currentStreak > 0 || streak.longestStreak > 0) ? (
+          <ProfileRow icon={Flame} label="Solve streak">
+            <span className="font-mono text-orange-600 dark:text-amber-300">
+              {streak.currentStreak} {streak.currentStreak === 1 ? "day" : "days"}
+            </span>
+            {streak.longestStreak > streak.currentStreak ? (
+              <span className="font-normal text-gray-500 dark:text-gray-400">
+                {" "}
+                (best {streak.longestStreak})
+              </span>
+            ) : null}
+            {streak.solvedToday ? (
+              <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                Active today
+              </span>
+            ) : null}
+          </ProfileRow>
+        ) : null}
+
         {/* The squad row says where a trainee trains, so it only ever shows for
          *  one — a staff account that trains in no group has nothing to put here. */}
         {isTrainee ? (
@@ -457,6 +521,30 @@ export function TraineeProfile(props: TraineeProfileProps) {
           <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-400 dark:text-gray-500">
             <RefreshCw className="h-3 w-3" aria-hidden />
             Handle last synced {lastSyncedAt}
+          </div>
+        ) : null}
+
+        {badges && badges.length > 0 ? (
+          <div
+            aria-label="Achievements"
+            className="flex flex-wrap items-center gap-1.5 border-t border-gray-200/70 pt-3 mt-2 dark:border-zinc-800/80"
+          >
+            {badges.map((badge) => {
+              const Icon = BADGE_ICONS[badge.icon];
+              return (
+                <span
+                  key={badge.id}
+                  title={badge.description}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-tight transition-transform hover:-translate-y-0.5",
+                    BADGE_TONES[badge.tone]
+                  )}
+                >
+                  <Icon className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  <span>{badge.label}</span>
+                </span>
+              );
+            })}
           </div>
         ) : null}
 

@@ -16,6 +16,7 @@ import {
   formatCairoDay,
   memberSince,
 } from "@/lib/profile-fields";
+import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
 
 export const dynamic = "force-dynamic";
 
@@ -28,12 +29,24 @@ export default async function TraineeDashboardPage({
   if (!session) redirect("/login");
   const userId = session.user.id;
 
-  const { user, handle, solves, allUsers } = await getTraineeDashboardData(userId);
+  const { user, handle, solves, allUsers, attendedSessions, completedSheets, puzzlesSolved } =
+    await getTraineeDashboardData(userId);
   if (!user) redirect("/login");
 
   const groupName = user.squad?.name || "Unassigned";
   const traineeLevel = deriveSquadLevel(user.squad?.name);
   const trainsHere = isTrainee(user);
+  const rank = communityRank(allUsers, userId);
+  const streak = computeSolveStreak(solves);
+  const badges = computeAchievementBadges({
+    solves,
+    streak,
+    isHandleVerified: Boolean(user.isVerified || handle?.handle),
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    communityRank: rank,
+  });
 
   return (
     <div className="space-y-6 font-sans">
@@ -52,11 +65,13 @@ export default async function TraineeDashboardPage({
         lastSyncedAt={handle?.lastSyncedAt ? formatCairoDay(handle.lastSyncedAt) : null}
         totalXp={user.totalXp}
         // Ranking is strictly by XP among trainees, matching the public standings.
-        communityRank={communityRank(allUsers, userId)}
+        communityRank={rank}
         solvesCount={solves.length}
         groupName={groupName}
         levelLabel={traineeLevel === null ? null : levelBadgeLabel(traineeLevel)}
         memberSince={memberSince(user.createdAt)}
+        streak={streak}
+        badges={badges}
       />
 
       {trainsHere ? (

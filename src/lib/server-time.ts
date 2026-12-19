@@ -38,7 +38,7 @@ const labClockFormatter = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** Cairo wall-clock fields for an instant, read from the IANA zone rather than a constant. */
-function labClockParts(at: Date): LabClockParts {
+export function labClockParts(at: Date): LabClockParts {
   const fields: Record<string, string> = {};
   for (const part of labClockFormatter.formatToParts(at)) {
     if (part.type !== "literal") fields[part.type] = part.value;

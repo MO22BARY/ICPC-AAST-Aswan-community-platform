@@ -65,23 +65,40 @@ export async function getUserById(id: string) {
  * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
-  const [user, handle, assignedProblemIds, allUsers] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      include: { squad: true },
-    }),
-    prisma.platformHandle.findUnique({
-      where: { userId_platform: { userId, platform: "CODEFORCES" } },
-    }),
-    loadAssignedProblemIds(userId),
-    prisma.user.findMany({
-      // Everyone who trains here, so the dashboard rank and the public standings
-      // count the same population — including staff put in a training group.
-      where: traineeWhere(),
-      select: { id: true, totalXp: true },
-      orderBy: { totalXp: "desc" },
-    }),
-  ]);
+  const [user, handle, assignedProblemIds, allUsers, attendedSessions, ledgerCounts] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: { squad: true },
+      }),
+      prisma.platformHandle.findUnique({
+        where: { userId_platform: { userId, platform: "CODEFORCES" } },
+      }),
+      loadAssignedProblemIds(userId),
+      prisma.user.findMany({
+        // Everyone who trains here, so the dashboard rank and the public standings
+        // count the same population — including staff put in a training group.
+        where: traineeWhere(),
+        select: { id: true, totalXp: true },
+        orderBy: { totalXp: "desc" },
+      }),
+      prisma.attendance.count({
+        where: { userId, present: true },
+      }),
+      prisma.xpTransaction.groupBy({
+        by: ["type"],
+        where: {
+          userId,
+          type: { in: ["SHEET_COMPLETION", "DAILY_PUZZLE"] },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+  const completedSheets =
+    ledgerCounts.find((row) => row.type === "SHEET_COMPLETION")?._count._all ?? 0;
+  const puzzlesSolved =
+    ledgerCounts.find((row) => row.type === "DAILY_PUZZLE")?._count._all ?? 0;
 
   const [submissions, ticks] = await Promise.all([
     prisma.submission.findMany({
@@ -115,7 +132,15 @@ export async function getTraineeDashboardData(userId: string) {
       })),
   ].sort((a, b) => b.solvedAt.getTime() - a.solvedAt.getTime());
 
-  return { user, handle, solves, allUsers };
+  return {
+    user,
+    handle,
+    solves,
+    allUsers,
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+  };
 }
 
 /**
