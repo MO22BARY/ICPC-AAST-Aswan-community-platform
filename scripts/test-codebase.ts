@@ -1381,6 +1381,22 @@ async function runLogicSuites() {
       "Duels",
       "Expired duel with tied score completes cleanly as a draw"
     );
+
+    const tagPick = pickDuelProblems(pool, solved, {
+      mode: "SPRINT",
+      problemCount: 2,
+      ratingMin: 800,
+      ratingMax: 1000,
+      tags: ["math", "binary search"],
+      rng: () => 0.2,
+    });
+    assert(
+      tagPick.length === 2 &&
+        tagPick.map((p) => p.points).join(",") === "100,200" &&
+        tagPick.every((p) => p.problemId === "1901A" || p.problemId === "1902B"),
+      "Duels",
+      "Custom problemCount and topic tags filter picks matching unsolved problems with scaled points"
+    );
   }
 }
 

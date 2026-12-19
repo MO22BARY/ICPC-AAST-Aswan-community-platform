@@ -18,6 +18,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -26,7 +27,11 @@ import { EditorPanel } from "@/components/layout/editor-panel";
 import { FormField } from "@/components/forms/form-field";
 import {
   DUEL_BRACKETS,
+  DUEL_DURATION_PRESETS,
   DUEL_MODE_CONFIG,
+  DUEL_PROBLEM_COUNTS,
+  DUEL_RATINGS,
+  DUEL_TOPIC_TAGS,
   type DuelModeKey,
 } from "@/lib/duels";
 import { displayNameClass } from "@/lib/community-title";
@@ -61,7 +66,9 @@ interface DuelRow {
   status: "WAITING" | "ACTIVE" | "COMPLETED" | "CANCELLED";
   ratingMin: number;
   ratingMax: number;
+  problemCount: number;
   durationMinutes: number;
+  tags: string[];
   challengerId: string;
   opponentId: string | null;
   winnerId: string | null;
@@ -105,8 +112,27 @@ export function DuelsArenaClient() {
 
   // Create form state
   const [mode, setMode] = useState<DuelModeKey>("SPRINT");
-  const [bracketId, setBracketId] = useState(DUEL_BRACKETS[0].id);
+  const [problemCount, setProblemCount] = useState<number>(1);
+  const [durationMinutes, setDurationMinutes] = useState<number>(30);
+  const [ratingMin, setRatingMin] = useState<number>(800);
+  const [ratingMax, setRatingMax] = useState<number>(1000);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [opponentId, setOpponentId] = useState<string>("_open");
+
+  const handleSelectMode = (nextMode: DuelModeKey) => {
+    setMode(nextMode);
+    const cfg = DUEL_MODE_CONFIG[nextMode];
+    setProblemCount(cfg.problemCount);
+    setDurationMinutes(cfg.durationMinutes);
+  };
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags((prev) => {
+      if (prev.includes(tag)) return prev.filter((t) => t !== tag);
+      if (prev.length >= 5) return prev;
+      return [...prev, tag];
+    });
+  };
 
   // Live countdown ticker
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -143,7 +169,7 @@ export function DuelsArenaClient() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    const bracket = DUEL_BRACKETS.find((b) => b.id === bracketId) ?? DUEL_BRACKETS[0];
+    const clampedDuration = Math.max(5, Math.min(180, Math.round(durationMinutes || 30)));
     setBusyAction("create");
     setFeedback(null);
     try {
@@ -152,8 +178,11 @@ export function DuelsArenaClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode,
-          ratingMin: bracket.ratingMin,
-          ratingMax: bracket.ratingMax,
+          problemCount,
+          durationMinutes: clampedDuration,
+          ratingMin,
+          ratingMax: Math.max(ratingMin, ratingMax),
+          tags: selectedTags,
           opponentId: opponentId === "_open" ? null : opponentId,
         }),
       });
@@ -348,6 +377,7 @@ export function DuelsArenaClient() {
           onClose={() => setIsCreating(false)}
         >
           <form onSubmit={handleCreate} className="space-y-4 text-xs">
+            {/* 1. Mode Selection */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {(["SPRINT", "LOCKOUT"] as DuelModeKey[]).map((key) => {
                 const cfg = DUEL_MODE_CONFIG[key];
@@ -356,7 +386,7 @@ export function DuelsArenaClient() {
                   <button
                     key={key}
                     type="button"
-                    onClick={() => setMode(key)}
+                    onClick={() => handleSelectMode(key)}
                     className={cn(
                       "rounded-xl border p-3.5 text-left transition-all cursor-pointer",
                       active
@@ -367,7 +397,7 @@ export function DuelsArenaClient() {
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-gray-900 dark:text-gray-100">{cfg.label}</span>
                       <StatusPill color={key === "LOCKOUT" ? "amber" : "sky"}>
-                        {cfg.durationMinutes} min
+                        Default {cfg.problemCount}p · {cfg.durationMinutes}m
                       </StatusPill>
                     </div>
                     <p className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
@@ -378,57 +408,216 @@ export function DuelsArenaClient() {
               })}
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Problem Rating Bracket">
-                <Select value={bracketId} onValueChange={setBracketId}>
-                  <SelectTrigger className="h-9 text-xs font-semibold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DUEL_BRACKETS.map((b) => (
-                      <SelectItem key={b.id} value={b.id}>
-                        {b.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            {/* 2. Problem Count & Time Limit */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField
+                label="Problems"
+                hint={`Point ladder: ${Array.from({ length: problemCount }, (_, i) => (i + 1) * 100).join(" · ")} pts`}
+              >
+                <div className="flex flex-wrap gap-1.5">
+                  {DUEL_PROBLEM_COUNTS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setProblemCount(n)}
+                      className={cn(
+                        "h-9 min-w-[40px] rounded-lg border px-3 font-mono text-xs font-bold transition-colors cursor-pointer",
+                        problemCount === n
+                          ? "border-sky-500 bg-sky-600 text-white dark:border-cyan-400 dark:bg-cyan-500 dark:text-slate-950"
+                          : "border-gray-200 bg-white text-gray-700 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      )}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
               </FormField>
 
-              <FormField label="Opponent">
-                <Select value={opponentId} onValueChange={setOpponentId}>
-                  <SelectTrigger className="h-9 text-xs font-semibold">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="_open">Open Lobby (anyone verified can join)</SelectItem>
-                    {(data?.opponents ?? []).map((opp) => (
-                      <SelectItem key={opp.id} value={opp.id}>
-                        {opp.name} (@{opp.cfHandle ?? opp.username})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <FormField label="Time Limit (minutes)" hint="Presets or any custom value from 5 to 180 min.">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {DUEL_DURATION_PRESETS.map((mins) => (
+                    <button
+                      key={mins}
+                      type="button"
+                      onClick={() => setDurationMinutes(mins)}
+                      className={cn(
+                        "h-9 rounded-lg border px-2.5 font-mono text-xs font-bold transition-colors cursor-pointer",
+                        durationMinutes === mins
+                          ? "border-sky-500 bg-sky-600 text-white dark:border-cyan-400 dark:bg-cyan-500 dark:text-slate-950"
+                          : "border-gray-200 bg-white text-gray-700 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                      )}
+                    >
+                      {mins}m
+                    </button>
+                  ))}
+                  <Input
+                    type="number"
+                    min={5}
+                    max={180}
+                    step={5}
+                    aria-label="Custom minutes"
+                    value={durationMinutes}
+                    onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                    className="h-9 w-20 font-mono text-xs font-bold"
+                  />
+                </div>
               </FormField>
             </div>
 
-            <div className="flex justify-end gap-2 border-t border-gray-100 pt-3 dark:border-zinc-800">
-              <Button type="button" variant="outline" size="sm" onClick={() => setIsCreating(false)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant="primaryBlue"
-                size="sm"
-                disabled={busyAction === "create"}
-                className="gap-1.5 font-bold"
-              >
-                {busyAction === "create" ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Swords className="h-3.5 w-3.5" />
+            {/* 3. Custom Rating Range (Min - Max) + Quick Presets */}
+            <div className="space-y-2 rounded-xl border border-gray-200/80 bg-gray-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-950/35">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-gray-600 dark:text-zinc-300">
+                  Problem Rating Range
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {DUEL_BRACKETS.map((b) => {
+                    const isPreset = ratingMin === b.ratingMin && ratingMax === b.ratingMax;
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        onClick={() => {
+                          setRatingMin(b.ratingMin);
+                          setRatingMax(b.ratingMax);
+                        }}
+                        className={cn(
+                          "rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold transition-colors cursor-pointer",
+                          isPreset
+                            ? "border-sky-500 bg-sky-100 text-sky-800 dark:border-cyan-400/70 dark:bg-cyan-500/20 dark:text-cyan-200"
+                            : "border-gray-200 bg-white text-gray-600 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                        )}
+                      >
+                        {b.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <FormField label="Min Rating">
+                  <Select
+                    value={String(ratingMin)}
+                    onValueChange={(v) => {
+                      const nextMin = Number(v);
+                      setRatingMin(nextMin);
+                      if (ratingMax < nextMin) setRatingMax(nextMin);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 font-mono text-xs font-bold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DUEL_RATINGS.map((r) => (
+                        <SelectItem key={r} value={String(r)}>
+                          ★ {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+
+                <FormField label="Max Rating">
+                  <Select
+                    value={String(ratingMax)}
+                    onValueChange={(v) => {
+                      const nextMax = Number(v);
+                      setRatingMax(nextMax);
+                      if (ratingMin > nextMax) setRatingMin(nextMax);
+                    }}
+                  >
+                    <SelectTrigger className="h-9 font-mono text-xs font-bold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DUEL_RATINGS.filter((r) => r >= ratingMin).map((r) => (
+                        <SelectItem key={r} value={String(r)}>
+                          ★ {r}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+
+                <FormField label="Opponent" className="col-span-2 sm:col-span-1">
+                  <Select value={opponentId} onValueChange={setOpponentId}>
+                    <SelectTrigger className="h-9 text-xs font-semibold">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="_open">Open Lobby (anyone verified)</SelectItem>
+                      {(data?.opponents ?? []).map((opp) => (
+                        <SelectItem key={opp.id} value={opp.id}>
+                          {opp.name} (@{opp.cfHandle ?? opp.username})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              </div>
+            </div>
+
+            {/* 4. Optional Codeforces Topic Tags */}
+            <FormField
+              label={`Topic Tags (optional${selectedTags.length > 0 ? ` · ${selectedTags.length}/5 selected` : " · Any topic"})`}
+              hint="Leave empty for all topics, or pick up to 5 Codeforces tags."
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {DUEL_TOPIC_TAGS.map((tag) => {
+                  const active = selectedTags.includes(tag);
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => toggleTag(tag)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors cursor-pointer",
+                        active
+                          ? "border-amber-400 bg-amber-100 text-amber-900 dark:border-amber-400/70 dark:bg-amber-500/20 dark:text-amber-200"
+                          : "border-gray-200 bg-white text-gray-600 hover:border-sky-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                      )}
+                    >
+                      #{tag}
+                    </button>
+                  );
+                })}
+                {selectedTags.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTags([])}
+                    className="rounded-full px-2 py-1 text-[11px] font-semibold text-gray-400 hover:text-rose-500 cursor-pointer"
+                  >
+                    Clear tags
+                  </button>
                 )}
-                Create Duel
-              </Button>
+              </div>
+            </FormField>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800">
+              <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
+                {problemCount} {problemCount === 1 ? "problem" : "problems"} · ★ {ratingMin}–{ratingMax} · {durationMinutes} min
+                {selectedTags.length > 0 ? ` · ${selectedTags.map((t) => `#${t}`).join(" ")}` : ""}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setIsCreating(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primaryBlue"
+                  size="sm"
+                  disabled={busyAction === "create"}
+                  className="gap-1.5 font-bold"
+                >
+                  {busyAction === "create" ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Swords className="h-3.5 w-3.5" />
+                  )}
+                  Create Duel
+                </Button>
+              </div>
             </div>
           </form>
         </EditorPanel>
@@ -444,7 +633,8 @@ export function DuelsArenaClient() {
               </StatusPill>
               <StatusPill color="sky">{DUEL_MODE_CONFIG[myDuel.mode].label}</StatusPill>
               <span className="font-mono text-xs text-gray-500 dark:text-zinc-400">
-                Rating {myDuel.ratingMin}–{myDuel.ratingMax}
+                {myDuel.problemCount}p · ★ {myDuel.ratingMin}–{myDuel.ratingMax} · {myDuel.durationMinutes}m
+                {myDuel.tags?.length > 0 ? ` · ${myDuel.tags.map((t) => `#${t}`).join(" ")}` : ""}
               </span>
             </div>
 
@@ -628,7 +818,8 @@ export function DuelsArenaClient() {
                     {d.challenger.name} challenged you to {DUEL_MODE_CONFIG[d.mode].label}
                   </p>
                   <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                    Rating {d.ratingMin}–{d.ratingMax} · {d.durationMinutes} min
+                    {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes} min
+                    {d.tags?.length > 0 ? ` · ${d.tags.map((t) => `#${t}`).join(" ")}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -695,7 +886,8 @@ export function DuelsArenaClient() {
                     </StatusPill>
                   </div>
                   <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                    @{d.challenger.cfHandle} · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes}m
+                    @{d.challenger.cfHandle} · {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes}m
+                    {d.tags?.length > 0 ? ` · ${d.tags.map((t) => `#${t}`).join(" ")}` : ""}
                   </p>
                 </div>
                 <Button

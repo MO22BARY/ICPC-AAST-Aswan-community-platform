@@ -90,14 +90,17 @@ export async function POST(
     const combinedSolved = new Set<string>([...challengerSolved, ...opponentSolved]);
     const picked = pickDuelProblems(pool, combinedSolved, {
       mode: duel.mode as DuelModeKey,
+      problemCount: duel.problemCount,
       ratingMin: duel.ratingMin,
       ratingMax: duel.ratingMax,
+      tags: duel.tags,
     });
 
     if (picked.length === 0) {
+      const tagHint = duel.tags.length > 0 ? ` with tags [${duel.tags.join(", ")}]` : "";
       return NextResponse.json(
         {
-          error: `No unsolved Codeforces problems found in ${duel.ratingMin}–${duel.ratingMax} for both handles. Try another bracket.`,
+          error: `Not enough unsolved Codeforces problems (${duel.problemCount} needed) in ${duel.ratingMin}–${duel.ratingMax}${tagHint} for both handles. Try widening the rating range or clearing tags.`,
         },
         { status: 422 }
       );

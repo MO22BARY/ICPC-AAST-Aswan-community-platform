@@ -21,8 +21,11 @@ const DUEL_USER_SELECT = {
 
 const createDuelSchema = z.object({
   mode: z.enum(["SPRINT", "LOCKOUT"]).default("SPRINT"),
-  ratingMin: z.number().int().min(800).max(2400).default(800),
-  ratingMax: z.number().int().min(800).max(2600).default(1000),
+  problemCount: z.number().int().min(1).max(6).optional(),
+  durationMinutes: z.number().int().min(5).max(180).optional(),
+  ratingMin: z.number().int().min(800).max(3000).default(800),
+  ratingMax: z.number().int().min(800).max(3000).default(1000),
+  tags: z.array(z.string().trim().min(1).max(40)).max(5).optional().default([]),
   opponentId: z.string().min(1).optional().nullable(),
 });
 
@@ -147,7 +150,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { mode, ratingMin, ratingMax, opponentId } = parsed.data;
+    const { mode, problemCount, durationMinutes, ratingMin, ratingMax, tags, opponentId } = parsed.data;
     if (ratingMax < ratingMin) {
       return NextResponse.json(
         { error: "Max rating must be greater than or equal to min rating." },
@@ -201,13 +204,19 @@ export async function POST(req: Request) {
     }
 
     const cfg = DUEL_MODE_CONFIG[mode as DuelModeKey];
+    const finalProblemCount = problemCount ?? cfg.problemCount;
+    const finalDuration = durationMinutes ?? cfg.durationMinutes;
+    const cleanTags = Array.from(new Set(tags.map((t) => t.toLowerCase())));
+
     const duel = await prisma.duel.create({
       data: {
         mode,
         status: "WAITING",
         ratingMin,
         ratingMax,
-        durationMinutes: cfg.durationMinutes,
+        problemCount: finalProblemCount,
+        durationMinutes: finalDuration,
+        tags: cleanTags,
         challengerId: userId,
         opponentId: opponentId || null,
       },

@@ -16,8 +16,30 @@ export const DUEL_BRACKETS: DuelBracket[] = [
   { id: "l1", label: "800–1000 · Level 1", ratingMin: 800, ratingMax: 1000 },
   { id: "l2", label: "1100–1300 · Level 2", ratingMin: 1100, ratingMax: 1300 },
   { id: "mid", label: "1400–1600 · Specialist", ratingMin: 1400, ratingMax: 1600 },
-  { id: "high", label: "1700–1900 · Expert", ratingMin: 1700, ratingMax: 1900 },
+  { id: "high", label: "1700–2000 · Expert", ratingMin: 1700, ratingMax: 2000 },
 ];
+
+/** Valid Codeforces problem ratings in 100-pt steps (800..3000). */
+export const DUEL_RATINGS: number[] = Array.from({ length: 23 }, (_, i) => 800 + i * 100);
+
+export const DUEL_DURATION_PRESETS = [15, 30, 45, 60, 90, 120] as const;
+
+export const DUEL_PROBLEM_COUNTS = [1, 2, 3, 4, 5, 6] as const;
+
+export const DUEL_TOPIC_TAGS = [
+  "implementation",
+  "math",
+  "greedy",
+  "dp",
+  "graphs",
+  "binary search",
+  "data structures",
+  "strings",
+  "sortings",
+  "two pointers",
+  "number theory",
+  "trees",
+] as const;
 
 export const DUEL_MODE_CONFIG: Record<
   DuelModeKey,
@@ -86,23 +108,31 @@ export function pickDuelProblems(
   solvedSet: Set<string>,
   opts: {
     mode: DuelModeKey;
+    problemCount?: number;
     ratingMin: number;
     ratingMax: number;
+    tags?: string[];
     rng?: () => number;
   }
 ): PickedDuelProblem[] {
   const rng = opts.rng ?? Math.random;
   const cfg = DUEL_MODE_CONFIG[opts.mode];
+  const count = Math.max(1, Math.min(6, opts.problemCount ?? cfg.problemCount));
+  const wantedTags = (opts.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
 
   const eligible = pool.filter((p) => {
     if (!p.contestId || !p.index || typeof p.rating !== "number") return false;
     if (p.rating < opts.ratingMin || p.rating > opts.ratingMax) return false;
     if (p.tags?.includes("*special")) return false;
+    if (wantedTags.length > 0) {
+      const pTags = (p.tags ?? []).map((t) => t.toLowerCase());
+      if (!wantedTags.some((t) => pTags.includes(t))) return false;
+    }
     if (solvedSet.has(cfProblemKey(p.contestId, p.index))) return false;
     return true;
   });
 
-  if (eligible.length < cfg.problemCount) {
+  if (eligible.length < count) {
     return [];
   }
 
@@ -117,7 +147,7 @@ export function pickDuelProblems(
   const chosen: CfProblemCandidate[] = [];
   const usedContests = new Set<number>();
   for (const cand of arr) {
-    if (chosen.length >= cfg.problemCount) break;
+    if (chosen.length >= count) break;
     if (!usedContests.has(cand.contestId)) {
       chosen.push(cand);
       usedContests.add(cand.contestId);
@@ -125,16 +155,16 @@ export function pickDuelProblems(
   }
   // Fallback if fewer than N distinct contests existed
   for (const cand of arr) {
-    if (chosen.length >= cfg.problemCount) break;
+    if (chosen.length >= count) break;
     if (!chosen.includes(cand)) chosen.push(cand);
   }
 
-  // Sort ascending by rating so Lockout assigns 100 / 200 / 300 to easy / med / hard
+  // Sort ascending by rating so points scale cleanly (100, 200, 300, ..., 600)
   chosen.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
 
   return chosen.map((p, idx) => ({
     order: idx,
-    points: cfg.points[idx] ?? 100,
+    points: (idx + 1) * 100,
     contestId: p.contestId,
     index: p.index,
     problemId: cfProblemKey(p.contestId, p.index),

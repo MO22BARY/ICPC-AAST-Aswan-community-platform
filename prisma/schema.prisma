@@ -506,7 +506,9 @@ model Duel {
   status          DuelStatus @default(WAITING)
   ratingMin       Int        @default(800)
   ratingMax       Int        @default(1000)
+  problemCount    Int        @default(1)
   durationMinutes Int        @default(30)
+  tags            String[]   @default([])
 
   challengerId String
   challenger   User   @relation("DuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
