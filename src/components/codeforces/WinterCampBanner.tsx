@@ -52,12 +52,12 @@ export function WinterCampBanner() {
 
       <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-start gap-2 sm:items-center">
             <Snowflake
               className={
                 isArctic
-                  ? "h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
-                  : "h-4 w-4 shrink-0 text-[#4a7b98]"
+                  ? "mt-0.5 h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] sm:mt-0"
+                  : "mt-0.5 h-4 w-4 shrink-0 text-[#4a7b98] sm:mt-0"
               }
               aria-hidden="true"
             />
@@ -73,8 +73,8 @@ export function WinterCampBanner() {
             <Snowflake
               className={
                 isArctic
-                  ? "hidden h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] sm:inline-block"
-                  : "hidden h-4 w-4 shrink-0 text-[#4a7b98] sm:inline-block"
+                  ? "hidden h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] lg:inline-block"
+                  : "hidden h-4 w-4 shrink-0 text-[#4a7b98] lg:inline-block"
               }
               aria-hidden="true"
             />

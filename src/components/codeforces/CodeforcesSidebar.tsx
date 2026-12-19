@@ -91,10 +91,16 @@ export function CodeforcesSidebar({
   const seesEveryRoom = isStaff(session?.user?.role);
 
   useEffect(() => {
+    const fetchJson = async (url: string) => {
+      const response = await fetch(url);
+      if (!response.ok) return {};
+      return response.json().catch(() => ({}));
+    };
+
     Promise.all([
-      fetch(`/api/scoreboard?limit=${TOP_ROWS}`).then((response) => response.json()),
-      fetch("/api/rooms").then((response) => response.json()),
-      fetch("/api/attention").then((response) => response.json()),
+      fetchJson(`/api/scoreboard?limit=${TOP_ROWS}`),
+      fetchJson("/api/rooms"),
+      fetchJson("/api/attention"),
     ])
       .then(([scoreboard, roomData, attentionData]) => {
         setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, TOP_ROWS) : []);
@@ -171,7 +177,7 @@ export function CodeforcesSidebar({
             <span> Top Trainees </span>
           </span>
         }
-        aside={<span className="font-mono text-[10px] text-gray-400 dark:text-zinc-500">Top {TOP_ROWS}</span>}
+        aside={<span className="font-mono text-[10px] text-gray-500 dark:text-zinc-300">Top {TOP_ROWS}</span>}
         bodyClassName="p-0 sm:p-0"
       >
         {/* One compact line per trainee — plain rank number, small photo, user,
@@ -280,7 +286,7 @@ export function CodeforcesSidebar({
           </span>
         }
         aside={
-          <span className="text-[10px]">
+          <span className="text-[10px] text-gray-500 dark:text-zinc-300">
             {seesEveryRoom ? `${rooms.length} Rooms` : "Your room"}
           </span>
         }

@@ -15,10 +15,10 @@ export function getRankTier(rating: number | null | undefined): {
   isLegendary?: boolean;
 } {
   if (rating == null || rating === 0) {
-    return { title: "Unrated", colorHex: "#71717a", bgHex: "#f4f4f5", textClass: "text-zinc-500" };
+    return { title: "Unrated", colorHex: "#71717a", bgHex: "#f4f4f5", textClass: "text-zinc-500 dark:text-zinc-300" };
   }
   if (rating < 1200) {
-    return { title: "Newbie", colorHex: "#808080", bgHex: "#f3f4f6", textClass: "text-gray-500" };
+    return { title: "Newbie", colorHex: "#808080", bgHex: "#f3f4f6", textClass: "text-gray-500 dark:text-zinc-300" };
   }
   if (rating < 1400) {
     return { title: "Pupil", colorHex: "#008000", bgHex: "#ecfdf5", textClass: "text-green-600 dark:text-green-500" };

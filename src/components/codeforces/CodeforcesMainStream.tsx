@@ -153,11 +153,13 @@ export function CodeforcesMainStream({
         <div className="space-y-5">
           {/* Community Announcements & Updates */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+            <div className="flex items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-2">
+              <h3 className="rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
                 Announcements &amp; Training Updates
               </h3>
-              <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-mono text-gray-500 dark:text-zinc-400">
+                ICPC AAST Aswan
+              </span>
             </div>
 
             {announcements.map((ann) => {
@@ -173,15 +175,15 @@ export function CodeforcesMainStream({
                 }`}
               >
                 <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     {ann.isPinned && (
-                      <StatusPill color="amber">PINNED</StatusPill>
+                      <StatusPill color="amber" className="shrink-0 whitespace-nowrap">PINNED</StatusPill>
                     )}
-                    <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                    <h2 className="min-w-0 text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
                     </h2>
                   </div>
-                  <StatusPill color="sky">
+                  <StatusPill color="sky" className="shrink-0 whitespace-nowrap">
                     {ann.category}
                   </StatusPill>
                 </div>
