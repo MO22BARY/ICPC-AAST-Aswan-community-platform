@@ -21,22 +21,43 @@ import {
 const REFRESH_MS = 5 * 60_000;
 const DEDUP_MS = 5_000;
 const READ_PREFIX = "notifications:read:";
+const READ_SYNC_EVENT = "icpc:notifications-read";
+
+interface NotificationsPayload {
+  items: NotificationItem[];
+  readKeys: string[];
+}
 
 // CodeforcesNavbar mounts both `strip` (mobile) and `bar` (desktop) bells.
 // Sharing the in-flight/recent fetch keeps a single page load from hitting
 // /api/notifications twice while keeping both instances in sync across resizes.
-let sharedFetch: { at: number; promise: Promise<NotificationItem[]> } | null = null;
+let sharedFetch: { at: number; promise: Promise<NotificationsPayload> } | null = null;
 
-function fetchNotificationsShared(): Promise<NotificationItem[]> {
+function fetchNotificationsShared(): Promise<NotificationsPayload> {
   const now = Date.now();
   if (sharedFetch && now - sharedFetch.at < DEDUP_MS) {
     return sharedFetch.promise;
   }
   const promise = fetch("/api/notifications", { cache: "no-store" })
-    .then((response) => response.json())
-    .then((data) => (Array.isArray(data.items) ? (data.items as NotificationItem[]) : []));
+    .then((response) => (response.ok ? response.json().catch(() => ({})) : {}))
+    .then((data: { items?: unknown; readKeys?: unknown }) => ({
+      items: Array.isArray(data.items) ? (data.items as NotificationItem[]) : [],
+      readKeys: Array.isArray(data.readKeys)
+        ? data.readKeys.filter((k): k is string => typeof k === "string")
+        : [],
+    }));
   sharedFetch = { at: now, promise };
   return promise;
+}
+
+function persistReadKeysToServer(keys: string[]) {
+  if (keys.length === 0) return;
+  fetch("/api/notifications/read", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ keys }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 const GLYPHS: Record<NotificationKind, typeof Bell> = {
@@ -73,10 +94,21 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
 
   const load = useCallback(async () => {
     if (!userId) return;
-    setRead(readKeys(userId));
+    const localKeys = readKeys(userId);
+    setRead(localKeys);
     try {
-      const nextItems = await fetchNotificationsShared();
-      setItems(nextItems);
+      const payload = await fetchNotificationsShared();
+      setItems(payload.items);
+      // Merge server-persisted read keys with any local keys so read state survives
+      // across logins, devices, and browsers.
+      let merged = localKeys;
+      for (const key of payload.readKeys) {
+        merged = withReadKey(merged, key);
+      }
+      if (merged.length !== localKeys.length) {
+        writeReadKeys(userId, merged);
+      }
+      setRead(merged);
     } catch (error) {
       console.error("Failed to load notifications:", error);
     }
@@ -86,7 +118,12 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
     if (!userId) return;
     load();
     const timer = setInterval(load, REFRESH_MS);
-    return () => clearInterval(timer);
+    const onSync = () => setRead(readKeys(userId));
+    window.addEventListener(READ_SYNC_EVENT, onSync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(READ_SYNC_EVENT, onSync);
+    };
   }, [userId, load]);
 
   useEffect(() => {
@@ -109,9 +146,27 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
    *  Merging off the stored list, not off this render's copy, so two marks clicked
    *  one after another cannot overwrite each other. */
   const markRead = (item: NotificationItem) => {
-    const next = withReadKey(readKeys(userId), notificationKey(item));
+    const key = notificationKey(item);
+    const next = withReadKey(readKeys(userId), key);
     writeReadKeys(userId, next);
     setRead(next);
+    sharedFetch = null;
+    window.dispatchEvent(new CustomEvent(READ_SYNC_EVENT));
+    persistReadKeysToServer([key]);
+  };
+
+  const markAllRead = () => {
+    if (visible.length === 0) return;
+    const keysToMark = visible.map((item) => notificationKey(item));
+    let next = readKeys(userId);
+    for (const key of keysToMark) {
+      next = withReadKey(next, key);
+    }
+    writeReadKeys(userId, next);
+    setRead(next);
+    sharedFetch = null;
+    window.dispatchEvent(new CustomEvent(READ_SYNC_EVENT));
+    persistReadKeysToServer(keysToMark);
   };
 
   // Two shapes, one behaviour — the same split the theme toggle uses: a bare
@@ -122,7 +177,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
   const stripButton =
     "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
   const boxedButton =
-    "h-auto w-auto cursor-pointer rounded border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200";
+    "winter-pill h-auto w-auto cursor-pointer rounded-full border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200";
 
   return (
     <div className={cn("relative", tone === "strip" ? "lg:hidden" : "hidden lg:block")}>
@@ -154,18 +209,31 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
 
       {open && (
         <>
-          <div className="fixed inset-0 z-30" aria-hidden="true" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 z-[90]" aria-hidden="true" onClick={() => setOpen(false)} />
           <div
             id={`cf-notifications-panel-${tone}`}
             aria-label="New sheets, puzzles and materials"
-            className="absolute right-0 top-full z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] border border-gray-300 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+            className="winter-popover absolute right-0 top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-300 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
           >
             {visible.length === 0 ? (
               <p className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
                 No new sheets, puzzles or materials.
               </p>
             ) : (
-              <ul className="max-h-80 overflow-y-auto py-1">
+              <>
+                <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2 dark:border-zinc-800">
+                  <span className="text-[11px] font-bold text-gray-700 dark:text-zinc-200">
+                    Notifications ({unread})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={markAllRead}
+                    className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-cyan-300 cursor-pointer"
+                  >
+                    Mark all read
+                  </button>
+                </div>
+                <ul className="max-h-80 overflow-y-auto py-1">
                 {visible.map((item) => {
                   const Glyph = GLYPHS[item.kind];
                   return (
@@ -204,7 +272,8 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
                     </li>
                   );
                 })}
-              </ul>
+                </ul>
+              </>
             )}
           </div>
         </>

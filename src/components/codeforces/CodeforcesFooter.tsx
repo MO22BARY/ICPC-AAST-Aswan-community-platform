@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
 import { AswanEmblem } from "@/components/common/AswanEmblem";
 import { DiscordMark } from "@/components/common/DiscordMark";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { labOffsetLabel } from "@/lib/server-time";
 
 // Where the community itself lives, each one drawn with its own mark. The YouTube
@@ -30,19 +31,34 @@ export function CodeforcesFooter() {
   // Read once on mount: the offset flips with DST, and the server-rendered copy
   // must not claim a number that only holds for half the year.
   const [labOffset, setLabOffset] = useState("");
+  const { theme } = useCFTheme();
+  const isWinter = isWinterTheme(theme);
   useEffect(() => setLabOffset(labOffsetLabel()), []);
 
   return (
-    <footer className="w-full bg-gray-50 dark:bg-zinc-900 border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors duration-300 ease-in-out">
+    <footer className="relative w-full bg-gray-50 dark:bg-zinc-900 border-t border-gray-300 dark:border-zinc-800 py-6 mt-12 text-xs text-gray-500 dark:text-gray-400 font-sans transition-colors duration-300 ease-in-out">
       <div className="max-w-[1240px] mx-auto px-4 flex flex-col items-center justify-center space-y-3 text-center">
-        {/* Official Community Logo (221.png Emblem) & Motto */}
+        {/* Official Community Logo (or Winter Camp Emblem in winter modes) & Motto */}
         <Link
           href="/"
-          className="inline-flex items-center gap-3 select-none"
+          className="cf-nav-tab inline-flex items-center gap-3 select-none"
         >
-          <div className="relative shrink-0 rounded-lg overflow-hidden bg-black border border-amber-500/40 flex items-center justify-center">
-            <AswanEmblem size={48} />
-          </div>
+          {isWinter ? (
+            <div className="relative shrink-0 rounded-xl overflow-hidden bg-[#faf6ec] border-2 border-[#9ecce2] shadow-[0_0_12px_rgba(126,188,218,0.4)] flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/winter-camp-logo.jpg"
+                alt="ICPC AAST Aswan Winter Camp Emblem"
+                width={48}
+                height={48}
+                className="block h-12 w-12 object-cover"
+              />
+            </div>
+          ) : (
+            <div className="relative shrink-0 rounded-lg overflow-hidden bg-black border border-amber-500/40 flex items-center justify-center">
+              <AswanEmblem size={48} />
+            </div>
+          )}
 
           <div className="flex flex-col text-left justify-center leading-none">
             <span className="font-mono font-black tracking-tight text-base sm:text-lg text-sky-700 dark:text-sky-400 uppercase">
@@ -73,7 +89,7 @@ export function CodeforcesFooter() {
         {/* Community Info */}
         <div className="text-[11px] space-y-1">
           <div className="text-gray-600 dark:text-gray-400 font-mono">
-            &copy; 2026 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
+            &copy; 2027 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
           <div className="text-gray-400 text-[10px] font-mono">
             Server time{labOffset ? ` (${labOffset})` : ""} &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub

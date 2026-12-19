@@ -65,23 +65,59 @@ export async function getUserById(id: string) {
  * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
-  const [user, handle, assignedProblemIds, allUsers] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      include: { squad: true },
-    }),
-    prisma.platformHandle.findUnique({
-      where: { userId_platform: { userId, platform: "CODEFORCES" } },
-    }),
-    loadAssignedProblemIds(userId),
-    prisma.user.findMany({
-      // Everyone who trains here, so the dashboard rank and the public standings
-      // count the same population — including staff put in a training group.
-      where: traineeWhere(),
-      select: { id: true, totalXp: true },
-      orderBy: { totalXp: "desc" },
-    }),
-  ]);
+  const [user, handle, assignedProblemIds, allUsers, presentAttendances, ledgerRows, wonDuels] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        include: { squad: true },
+      }),
+      prisma.platformHandle.findUnique({
+        where: { userId_platform: { userId, platform: "CODEFORCES" } },
+      }),
+      loadAssignedProblemIds(userId),
+      prisma.user.findMany({
+        // Everyone who trains here, so the dashboard rank and the public standings
+        // count the same population — including staff put in a training group.
+        where: traineeWhere(),
+        select: { id: true, totalXp: true },
+        orderBy: { totalXp: "desc" },
+      }),
+      prisma.attendance.findMany({
+        where: { userId, present: true },
+        orderBy: { markedAt: "asc" },
+        select: { markedAt: true },
+      }),
+      prisma.xpTransaction.findMany({
+        where: {
+          userId,
+          type: { in: ["SHEET_COMPLETION", "DAILY_PUZZLE", "HANDLE_VERIFIED"] },
+        },
+        orderBy: { createdAt: "asc" },
+        select: { type: true, createdAt: true },
+      }),
+      prisma.duel.findMany({
+        where: { winnerId: userId, status: "COMPLETED" },
+        orderBy: { completedAt: "asc" },
+        select: { completedAt: true, updatedAt: true },
+      }),
+    ]);
+
+  const attendedSessions = presentAttendances.length;
+  const sheetRows = ledgerRows.filter((row) => row.type === "SHEET_COMPLETION");
+  const puzzleRows = ledgerRows.filter((row) => row.type === "DAILY_PUZZLE");
+  const verifiedRow = ledgerRows.find((row) => row.type === "HANDLE_VERIFIED");
+  const completedSheets = sheetRows.length;
+  const puzzlesSolved = puzzleRows.length;
+  const duelWins = wonDuels.length;
+  const achievementTimestamps = {
+    firstSheetCompletedAt: sheetRows[0]?.createdAt ?? null,
+    firstPuzzleSolvedAt: puzzleRows[0]?.createdAt ?? null,
+    fourthAttendanceAt: presentAttendances[3]?.markedAt ?? null,
+    handleVerifiedAt: verifiedRow?.createdAt ?? handle?.lastSyncedAt ?? null,
+    accountCreatedAt: user?.createdAt ?? null,
+    firstDuelWinAt: wonDuels[0]?.completedAt ?? wonDuels[0]?.updatedAt ?? null,
+    fifthDuelWinAt: wonDuels[4]?.completedAt ?? wonDuels[4]?.updatedAt ?? null,
+  };
 
   const [submissions, ticks] = await Promise.all([
     prisma.submission.findMany({
@@ -115,7 +151,17 @@ export async function getTraineeDashboardData(userId: string) {
       })),
   ].sort((a, b) => b.solvedAt.getTime() - a.solvedAt.getTime());
 
-  return { user, handle, solves, allUsers };
+  return {
+    user,
+    handle,
+    solves,
+    allUsers,
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    duelWins,
+    achievementTimestamps,
+  };
 }
 
 /**

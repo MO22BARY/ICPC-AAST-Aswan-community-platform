@@ -8,6 +8,7 @@ import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
 import { CodeforcesSidebar } from "./CodeforcesSidebar";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
+import { WinterCampBanner } from "./WinterCampBanner";
 import { CfPage } from "@/components/layout/cf-page";
 import { CfTwoColumn } from "@/components/layout/cf-two-column";
 
@@ -69,7 +70,7 @@ export function CodeforcesApp() {
     }
 
     if (!session?.user && tab !== "HOME" && tab !== "SCOREBOARD") {
-      router.push("/login");
+      router.push(`/login?callbackUrl=${encodeURIComponent(`/?tab=${tab.toLowerCase()}`)}`);
       return;
     }
 
@@ -81,6 +82,7 @@ export function CodeforcesApp() {
 
   return (
     <CfPage activeTab={activeTab} onTabChange={handleTabChange} hasSidebar>
+      <WinterCampBanner />
       <CfTwoColumn
         main={
           <CodeforcesMainStream activeTab={activeTab} onTabChange={handleTabChange} />

@@ -250,7 +250,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   };
 
   return (
-    <div className="space-y-3 font-sans">
+    <div className="space-y-4 font-sans">
       <SectionHeader
         icon={Megaphone}
         title={`Announcements (${announcements.length})`}
@@ -407,7 +407,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         </EditorPanel>
       )}
 
-      <div className="space-y-2">
+      <div className="space-y-3">
         {announcements.length === 0 ? (
           <EmptyState
             icon={Megaphone}
@@ -417,13 +417,13 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                 ? "Reading the community feed…"
                 : "Use New Announcement to post the first update."
             }
-            className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
+            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
           />
         ) : (
           announcements.map((ann) => (
             <div
               key={ann.id}
-              className={`rounded-lg border bg-white p-3.5 transition-colors dark:bg-zinc-900 ${
+              className={`rounded-xl border bg-white p-4 transition-colors dark:bg-zinc-900 ${
                 ann.isPinned
                   ? "border-amber-300 bg-amber-50/15 dark:border-amber-800/80 dark:bg-amber-950/10"
                   : "border-gray-200 dark:border-zinc-800"
@@ -432,11 +432,11 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {ann.isPinned && (
-                    <StatusPill color="amber" icon={<Pin className="h-2.5 w-2.5" />}>
+                    <StatusPill color="amber" className="shrink-0 whitespace-nowrap" icon={<Pin className="h-2.5 w-2.5" />}>
                       Pinned
                     </StatusPill>
                   )}
-                  <StatusPill color="sky">{ann.category}</StatusPill>
+                  <StatusPill color="sky" className="shrink-0 whitespace-nowrap">{ann.category}</StatusPill>
                   <h3 className="truncate text-xs font-bold text-gray-900 dark:text-gray-100 sm:text-sm">
                     {ann.title}
                   </h3>

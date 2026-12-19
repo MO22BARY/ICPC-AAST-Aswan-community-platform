@@ -91,10 +91,16 @@ export function CodeforcesSidebar({
   const seesEveryRoom = isStaff(session?.user?.role);
 
   useEffect(() => {
+    const fetchJson = async (url: string) => {
+      const response = await fetch(url);
+      if (!response.ok) return {};
+      return response.json().catch(() => ({}));
+    };
+
     Promise.all([
-      fetch(`/api/scoreboard?limit=${TOP_ROWS}`).then((response) => response.json()),
-      fetch("/api/rooms").then((response) => response.json()),
-      fetch("/api/attention").then((response) => response.json()),
+      fetchJson(`/api/scoreboard?limit=${TOP_ROWS}`),
+      fetchJson("/api/rooms"),
+      fetchJson("/api/attention"),
     ])
       .then(([scoreboard, roomData, attentionData]) => {
         setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, TOP_ROWS) : []);
@@ -118,7 +124,7 @@ export function CodeforcesSidebar({
     .slice(0, 3);
 
   return (
-    <aside className="w-full space-y-4 font-sans text-xs">
+    <aside className="w-full space-y-5 font-sans text-xs">
       {/* ========================================================
        * 1. PAY ATTENTION — THE NEXT CONTEST OR DEADLINE
        * ======================================================== */}
@@ -171,7 +177,7 @@ export function CodeforcesSidebar({
             <span> Top Trainees </span>
           </span>
         }
-        aside={<span className="font-mono text-[10px] text-gray-400 dark:text-zinc-500">Top {TOP_ROWS}</span>}
+        aside={<span className="font-mono text-[10px] text-gray-500 dark:text-zinc-300">Top {TOP_ROWS}</span>}
         bodyClassName="p-0 sm:p-0"
       >
         {/* One compact line per trainee — plain rank number, small photo, user,
@@ -192,9 +198,31 @@ export function CodeforcesSidebar({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/60">
             {topTrainees.map((trainee, idx) => (
-              <TableRow key={trainee.id} className="border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50">
+              <TableRow
+                key={trainee.id}
+                className={cn(
+                  "border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50",
+                  idx === 0 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
+                )}
+              >
                 <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-400 dark:text-zinc-500">
-                  {idx + 1}
+                  {idx < 3 ? (
+                    <span
+                      className={cn(
+                        "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold",
+                        idx === 0 &&
+                          "bg-amber-400/25 text-amber-600 ring-1 ring-amber-400/60 dark:text-amber-300",
+                        idx === 1 &&
+                          "bg-sky-300/20 text-slate-600 ring-1 ring-sky-300/55 dark:text-cyan-200",
+                        idx === 2 &&
+                          "bg-orange-400/20 text-orange-700 ring-1 ring-orange-400/50 dark:text-orange-300"
+                      )}
+                    >
+                      {idx + 1}
+                    </span>
+                  ) : (
+                    idx + 1
+                  )}
                 </TableCell>
                 <TableCell className="px-2 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
@@ -258,7 +286,7 @@ export function CodeforcesSidebar({
           </span>
         }
         aside={
-          <span className="text-[10px]">
+          <span className="text-[10px] text-gray-500 dark:text-zinc-300">
             {seesEveryRoom ? `${rooms.length} Rooms` : "Your room"}
           </span>
         }

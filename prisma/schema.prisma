@@ -56,7 +56,21 @@ enum XpType {
   DAILY_PUZZLE             // +10 to +20 XP
   LEARNING_MATERIAL        // +15 XP
   HANDLE_VERIFIED          // +20 XP, once per account
+  DUEL_WIN                 // +15 XP, capped per day
+  DUEL_PARTICIPATION       // +5 XP, capped per day
   MANUAL_ADJUSTMENT        // custom
+}
+
+enum DuelMode {
+  SPRINT   // 1 problem, 30 min, first AC wins
+  LOCKOUT  // 3 problems (100/200/300 pts), 45 min, first AC locks each problem
+}
+
+enum DuelStatus {
+  WAITING
+  ACTIVE
+  COMPLETED
+  CANCELLED
 }
 
 enum PuzzleCategory {
@@ -157,10 +171,17 @@ model User {
   taskProgress TaskProgress[]
 
   // XP Master Plan Relations
-  xpTransactions XpTransaction[]
-  attendances    Attendance[]
-  puzzleSolves   PuzzleSolve[]
-  materialSolves MaterialSolve[]
+  xpTransactions    XpTransaction[]
+  attendances       Attendance[]
+  puzzleSolves      PuzzleSolve[]
+  materialSolves    MaterialSolve[]
+  notificationReads NotificationRead[]
+
+  // 1v1 Codeforces Duels
+  duelsAsChallenger  Duel[]        @relation("DuelChallenger")
+  duelsAsOpponent    Duel[]        @relation("DuelOpponent")
+  duelsWon           Duel[]        @relation("DuelWinner")
+  duelProblemsSolved DuelProblem[] @relation("DuelProblemSolver")
 
   accounts Account[]
   sessions Session[]
@@ -462,4 +483,95 @@ model AttentionItem {
   updatedAt DateTime @updatedAt
 
   @@index([isActive, startsAt])
+}
+
+// ==========================================
+// PLATFORM SETTINGS (ADMIN-MANAGED CONFIG)
+// ==========================================
+
+// Lightweight key/value store for admin-configurable platform settings such as
+// the Winter Camp scoreboard start date (`winter_camp_start_date`).
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+// ==========================================
+// PERSISTENT PER-USER NOTIFICATION READS
+// ==========================================
+
+model NotificationRead {
+  id     String   @id @default(cuid())
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key    String   // e.g. "sheet:<id>", "material:<id>", "puzzle:<id>"
+  readAt DateTime @default(now())
+
+  @@unique([userId, key])
+  @@index([userId])
+}
+
+// ==========================================
+// 1v1 CODEFORCES DUELS (SPRINT & LOCKOUT)
+// ==========================================
+
+model Duel {
+  id              String     @id @default(cuid())
+  mode            DuelMode   @default(SPRINT)
+  status          DuelStatus @default(WAITING)
+  ratingMin       Int        @default(800)
+  ratingMax       Int        @default(1000)
+  problemCount    Int        @default(1)
+  durationMinutes Int        @default(30)
+  tags            String[]   @default([])
+
+  challengerId String
+  challenger   User   @relation("DuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
+
+  opponentId String?
+  opponent   User?   @relation("DuelOpponent", fields: [opponentId], references: [id], onDelete: SetNull)
+
+  winnerId String?
+  winner   User?   @relation("DuelWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+
+  challengerScore Int @default(0)
+  opponentScore   Int @default(0)
+
+  startedAt    DateTime?
+  endsAt       DateTime?
+  completedAt  DateTime?
+  lastSyncedAt DateTime?
+
+  problems DuelProblem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([challengerId, status])
+  @@index([opponentId, status])
+}
+
+model DuelProblem {
+  id         String @id @default(cuid())
+  duelId     String
+  duel       Duel   @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  order      Int
+  points     Int    @default(100)
+  contestId  Int
+  index      String
+  problemId  String // e.g. "1900A"
+  name       String
+  rating     Int?
+  problemUrl String
+
+  solvedById         String?
+  solvedBy           User?     @relation("DuelProblemSolver", fields: [solvedById], references: [id], onDelete: SetNull)
+  solvedAt           DateTime?
+  challengerAttempts Int       @default(0)
+  opponentAttempts   Int       @default(0)
+
+  @@unique([duelId, order])
+  @@index([duelId])
 }

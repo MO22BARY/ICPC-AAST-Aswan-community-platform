@@ -15,6 +15,7 @@ const ROLE_PREFIXES: Record<string, string[]> = {
   // Every account has a my-dashboard; the pages themselves decide what a
   // staff member who trains in no group is allowed to open.
   "/trainee": ALL_ROLES,
+  "/duels": ALL_ROLES,
   "/settings": ALL_ROLES, // account settings — every authenticated role
 };
 
@@ -50,5 +51,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/admin/:path*", "/trainee/:path*", "/settings/:path*"],
+  matcher: ["/admin/:path*", "/trainee/:path*", "/duels/:path*", "/settings/:path*"],
 };

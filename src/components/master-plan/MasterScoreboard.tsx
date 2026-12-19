@@ -3,11 +3,12 @@
 
 import React, { useState, useMemo, useDeferredValue, useRef } from "react";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import { displayNameClass } from "@/lib/community-title";
 import { pageEntries } from "@/lib/pagination";
-import { ChevronLeft, ChevronRight, Trophy, Zap } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, Snowflake, Trophy, Zap } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import {
@@ -35,6 +36,10 @@ import { cn } from "@/lib/utils";
 
 interface MasterScoreboardProps {
   trainees: TraineeMasterRecord[];
+  season?: "winter" | "previous";
+  onSeasonChange?: (season: "winter" | "previous") => void;
+  winterCampStartDate?: string | null;
+  isLoadingSeason?: boolean;
 }
 
 // Header-row styling layered on top of the ui/table TableHead primitive.
@@ -52,6 +57,10 @@ const pagerItemClass =
 
 export function MasterScoreboard({
   trainees,
+  season = "winter",
+  onSeasonChange,
+  winterCampStartDate = null,
+  isLoadingSeason = false,
 }: MasterScoreboardProps) {
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState<string>("all");
@@ -117,32 +126,148 @@ export function MasterScoreboard({
     tableTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  const isWinterEmpty =
+    season === "winter" &&
+    Boolean(winterCampStartDate) &&
+    sortedTrainees.every((t) => (t.totalXp || 0) === 0);
+
   return (
     <div className="space-y-4 font-sans">
       {/* ========================================================
-       * 1. HEADER (CLEAN & MINIMALIST)
+       * 1. HEADER (SEASON SWITCHER: WINTER CAMP 2027 | SEASON 2026)
        * ======================================================== */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+      <div
+        className={cn(
+          "winter-scoreboard-header flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-colors",
+          season === "previous"
+            ? "border-amber-300/70 bg-gradient-to-r from-amber-50/90 via-stone-50/80 to-white/85 dark:border-amber-500/35 dark:from-amber-950/35 dark:via-zinc-900/75 dark:to-zinc-900/70"
+            : "border-cyan-300/75 bg-gradient-to-r from-sky-50/90 via-cyan-50/75 to-white/85 dark:border-cyan-400/45 dark:from-cyan-950/55 dark:via-sky-950/45 dark:to-slate-900/65"
+        )}
+      >
         <div className="flex items-center gap-3">
-          <Trophy className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          {season === "previous" ? (
+            <History className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          ) : (
+            <Snowflake className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
+          )}
           <div>
             <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100 flex items-center gap-2">
-              Community Standings
+              <span>
+                {season === "previous"
+                  ? "Season 2026 Scoreboard"
+                  : winterCampStartDate
+                    ? "Winter Camp 2027 Standings"
+                    : "Community Standings"}
+              </span>
+              {season === "winter" && winterCampStartDate && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/80 bg-cyan-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200">
+                  Winter Camp
+                </span>
+              )}
+              {season === "previous" && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200">
+                  2026 Archive
+                </span>
+              )}
             </h1>
+            {winterCampStartDate && (
+              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
+                {season === "previous"
+                  ? `Season 2026 standings · XP earned before ${winterCampStartDate}`
+                  : `Winter Camp season · XP earned from ${winterCampStartDate} (Cairo midnight)`}
+              </p>
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto font-mono text-xs">
-          <span className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-medium">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto font-mono text-xs">
+          {onSeasonChange && winterCampStartDate && (
+            <div
+              role="tablist"
+              aria-label="Scoreboard season"
+              className="inline-flex rounded-lg border border-gray-200 bg-gray-100/90 p-0.5 dark:border-zinc-700 dark:bg-zinc-800/90"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={season === "winter"}
+                disabled={isLoadingSeason}
+                onClick={() => {
+                  onSeasonChange("winter");
+                  setPage(1);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                  season === "winter"
+                    ? "bg-white text-sky-700 shadow-sm dark:bg-cyan-950/90 dark:text-cyan-200"
+                    : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                )}
+              >
+                <Snowflake className="h-3.5 w-3.5" />
+                <span>Winter Camp</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={season === "previous"}
+                disabled={isLoadingSeason}
+                onClick={() => {
+                  onSeasonChange("previous");
+                  setPage(1);
+                }}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                  season === "previous"
+                    ? "bg-white text-amber-700 shadow-sm dark:bg-amber-950/70 dark:text-amber-200"
+                    : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                )}
+              >
+                <History className="h-3.5 w-3.5" />
+                <span>Season 2026</span>
+              </button>
+            </div>
+          )}
+
+          <span className="winter-pill px-3 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-medium border border-transparent">
             {sortedTrainees.length} {sortedTrainees.length === 1 ? "Trainee" : "Trainees"}
           </span>
         </div>
       </div>
 
+      {/* Winter Camp Kickoff Banner when the new season hasn't recorded XP yet */}
+      {isWinterEmpty && onSeasonChange && (
+        <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-cyan-300/80 bg-gradient-to-r from-sky-50/95 via-cyan-50/85 to-white/90 p-4 text-xs dark:border-cyan-400/40 dark:from-cyan-950/60 dark:via-sky-950/50 dark:to-slate-900/70 sm:flex-row sm:items-center">
+          <div className="flex items-start gap-2.5">
+            <Snowflake className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-300" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-sky-950 dark:text-cyan-100">
+                Winter Camp 2027 starts {winterCampStartDate} (Cairo midnight)
+              </p>
+              <p className="text-sky-800/85 dark:text-cyan-200/80">
+                Everyone starts fresh at 0 XP for Winter Camp — all earlier points remain safely preserved in Season 2026.
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant="primaryBlue"
+            size="sm"
+            onClick={() => {
+              onSeasonChange("previous");
+              setPage(1);
+            }}
+            className="shrink-0 gap-1.5 text-xs font-bold"
+          >
+            <History className="h-3.5 w-3.5" />
+            View Season 2026
+          </Button>
+        </div>
+      )}
+
       {/* ========================================================
        * 2. TOP 3 PODIUM (ONLY ESSENTIALS: NAME, HANDLE, GROUP, XP)
        * ======================================================== */}
-      {topThree.length >= 3 && (
+      {!isWinterEmpty && topThree.length >= 3 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <XpPodiumCard
             rank={2}
@@ -199,12 +324,12 @@ export function MasterScoreboard({
             placeholder="Search by name or CF handle..."
             className="flex-1 max-w-md"
             iconClassName="left-3 h-4 w-4"
-            inputClassName="h-11 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-amber-500 focus-visible:ring-amber-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            inputClassName="h-10 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-sky-500 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
           {/* Group filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500 font-medium">Group:</span>
+            <span className="text-xs text-gray-500 dark:text-cyan-100/70 font-medium">Group:</span>
             <Select
               value={groupFilter}
               onValueChange={(value) => {
@@ -212,7 +337,7 @@ export function MasterScoreboard({
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-11 w-52 text-sm font-medium">
+              <SelectTrigger className="h-10 w-48 text-sm font-medium">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -233,7 +358,7 @@ export function MasterScoreboard({
        * ======================================================== */}
       <div
         ref={tableTop}
-        className="scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
+        className="winter-scoreboard-table scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
       >
         {/* Fixed layout: long names truncate instead of widening the table
          *  past the screen and forcing the XP cell to wrap. */}
@@ -271,8 +396,10 @@ export function MasterScoreboard({
                 <TableRow
                   key={trainee.id}
                   className={cn(
-                    "hover:bg-gray-50/70 dark:hover:bg-zinc-800/40",
-                    rank <= 3 && "bg-amber-50/20 dark:bg-amber-950/10"
+                    "transition-colors hover:bg-gray-50/70 dark:hover:bg-cyan-400/10",
+                    rank === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.08]",
+                    rank === 2 && "bg-sky-50/35 dark:bg-cyan-400/[0.06]",
+                    rank === 3 && "bg-orange-50/35 dark:bg-orange-400/[0.06]"
                   )}
                 >
                   {/* Rank: place inside the current filter, plus the community-wide
@@ -370,10 +497,21 @@ export function MasterScoreboard({
 
                   {/* Total XP */}
                   <TableCell className="whitespace-nowrap px-2 py-3 text-right font-mono sm:px-4">
-                    <div className="inline-flex items-center gap-1.5 whitespace-nowrap font-extrabold text-xs text-amber-600 dark:text-amber-400 sm:text-sm">
-                      <Zap className="h-3.5 w-3.5 shrink-0 fill-amber-500 text-amber-600 dark:fill-amber-400 dark:text-amber-400" />
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-extrabold sm:text-[13px]",
+                        rank === 1
+                          ? "border-amber-400/60 bg-amber-100/70 text-amber-800 dark:border-amber-300/50 dark:bg-amber-400/20 dark:text-amber-200"
+                          : rank === 2
+                            ? "border-sky-300/60 bg-sky-100/60 text-sky-800 dark:border-cyan-300/45 dark:bg-cyan-400/15 dark:text-cyan-200"
+                            : rank === 3
+                              ? "border-orange-300/60 bg-orange-100/60 text-orange-800 dark:border-orange-300/45 dark:bg-orange-400/15 dark:text-orange-200"
+                              : "border-amber-300/35 bg-amber-50/50 text-amber-700 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-300"
+                      )}
+                    >
+                      <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
                       <span>{trainee.totalXp.toLocaleString()} XP</span>
-                    </div>
+                    </span>
                   </TableCell>
                 </TableRow>
               );

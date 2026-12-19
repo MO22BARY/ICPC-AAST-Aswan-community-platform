@@ -69,18 +69,25 @@ export function CodeforcesMainStream({
   const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
+  const [season, setSeason] = useState<"winter" | "previous">("winter");
+  const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
+  const [isLoadingSeason, setIsLoadingSeason] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   // `people` is every account the feed may turn into a name: an author or an @mention.
   const { announcements, people } = useRealtimeAnnouncements();
 
-  // Synchronize real trainees from database
+  // Synchronize real trainees from database for the selected scoreboard season
   useEffect(() => {
+    let cancelled = false;
     async function loadRealData() {
+      setIsLoadingSeason(true);
       try {
-        const usersRes = await fetch("/api/scoreboard")
+        const usersRes = await fetch(`/api/scoreboard?season=${season}`)
           .then((r) => r.json())
-          .catch(() => ({ trainees: [] }));
-        if (usersRes.trainees && usersRes.trainees.length > 0) {
+          .catch(() => ({ trainees: [], winterCampStartDate: null }));
+        if (cancelled) return;
+        setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
+        if (Array.isArray(usersRes.trainees)) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
             const squadName = u.group || u.squad?.name || "Unassigned";
@@ -99,7 +106,7 @@ export function CodeforcesMainStream({
               level: u.level ?? null,
               cfHandle: u.cfHandle || "",
               cfAvatar: u.cfAvatar || "",
-              cfRating: u.cfRating || 0,
+              cfRating: u.cfRating ?? null,
               cfRank: u.cfRank || "Unrated",
               titleColor: u.titleColor ?? null,
               isVerified: Boolean(u.isVerified),
@@ -120,10 +127,15 @@ export function CodeforcesMainStream({
         }
       } catch (e) {
         console.error("Failed to load real trainees in MainStream", e);
+      } finally {
+        if (!cancelled) setIsLoadingSeason(false);
       }
     }
     loadRealData();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [season]);
 
   // Marks today's puzzle answered in this browser session. The server grades
   // the answer and owns XP idempotency; this only drives the local UI state.
@@ -141,11 +153,13 @@ export function CodeforcesMainStream({
         <div className="space-y-5">
           {/* Community Announcements & Updates */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between border-b border-gray-200 dark:border-zinc-800 pb-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
+            <div className="flex items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-2">
+              <h3 className="rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
                 Announcements &amp; Training Updates
               </h3>
-              <span className="text-[11px] font-mono text-gray-400">ICPC AAST Aswan</span>
+              <span className="shrink-0 whitespace-nowrap text-[11px] font-mono text-gray-500 dark:text-zinc-400">
+                ICPC AAST Aswan
+              </span>
             </div>
 
             {announcements.map((ann) => {
@@ -161,15 +175,15 @@ export function CodeforcesMainStream({
                 }`}
               >
                 <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-2.5 border-b border-gray-300 dark:border-zinc-700 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     {ann.isPinned && (
-                      <StatusPill color="amber">PINNED</StatusPill>
+                      <StatusPill color="amber" className="shrink-0 whitespace-nowrap">PINNED</StatusPill>
                     )}
-                    <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                    <h2 className="min-w-0 text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
                     </h2>
                   </div>
-                  <StatusPill color="sky">
+                  <StatusPill color="sky" className="shrink-0 whitespace-nowrap">
                     {ann.category}
                   </StatusPill>
                 </div>
@@ -212,15 +226,36 @@ export function CodeforcesMainStream({
                   {ann.actionLabel && (
                     <div className="pt-2">
                       <Button
-                        variant="outline"
+                        variant={
+                          ann.actionTab === "DAILY_PUZZLE"
+                            ? "default"
+                            : ann.actionTab === "SCOREBOARD"
+                              ? "default"
+                              : "outline"
+                        }
                         onClick={() => {
                           if (ann.actionTab) {
                             onTabChange(ann.actionTab as NavTab);
                           }
                         }}
-                        className="h-auto gap-1.5 px-3 py-1.5 text-xs font-bold"
+                        className={cn(
+                          "h-auto gap-1.5 px-3.5 py-1.5 text-xs font-bold",
+                          ann.actionTab === "DAILY_PUZZLE" &&
+                            "bg-sky-600 text-white hover:bg-sky-700",
+                          ann.actionTab === "SCOREBOARD" &&
+                            "bg-amber-500 text-zinc-950 hover:bg-amber-600"
+                        )}
                       >
-                        <Trophy className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                        <Trophy
+                          className={cn(
+                            "w-3.5 h-3.5",
+                            ann.actionTab === "DAILY_PUZZLE"
+                              ? "text-current"
+                              : ann.actionTab === "SCOREBOARD"
+                                ? "text-current"
+                                : "text-amber-600 dark:text-amber-400"
+                          )}
+                        />
                         <span>{ann.actionLabel}</span>
                       </Button>
                     </div>
@@ -259,20 +294,35 @@ export function CodeforcesMainStream({
       {/* ========================================================
        * 3. TAB: SCOREBOARD (COMMUNITY LEADERBOARD)
        * ======================================================== */}
-      {activeTab === "SCOREBOARD" && <MasterScoreboard trainees={trainees} />}
+      {activeTab === "SCOREBOARD" && (
+        <MasterScoreboard
+          trainees={trainees}
+          season={season}
+          onSeasonChange={setSeason}
+          winterCampStartDate={winterCampStartDate}
+          isLoadingSeason={isLoadingSeason}
+        />
+      )}
 
       {/* ========================================================
        * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)
        * ======================================================== */}
       {activeTab === "DAILY_PUZZLE" && (
         canTakeAttendance(session?.user?.role) ? (
-          <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
+          <div className="rounded-xl border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
             <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
               Daily Puzzle is for Trainees Only
             </h3>
-            <p className="text-xs text-gray-500 max-w-md mx-auto">
-              Daily Puzzle challenges are designed exclusively for trainees to play and earn XP. This page is removed from the admin role.
+            <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-md mx-auto">
+              Daily Puzzle challenges are for trainees to play and earn XP. Manage or publish puzzles from Community Settings &rarr; Challenge.
             </p>
+            <div className="pt-1">
+              <Button asChild variant="primaryBlue" size="sm" className="text-xs font-bold">
+                <Link href="/admin?tab=puzzle" className="cf-nav-tab">
+                  Manage Daily Puzzles
+                </Link>
+              </Button>
+            </div>
           </div>
         ) : (
           <DailyPuzzleCard

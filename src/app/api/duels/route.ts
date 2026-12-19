@@ -1,0 +1,265 @@
+// src/app/api/duels/route.ts
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { z } from "zod";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { DUEL_MODE_CONFIG, type DuelModeKey } from "@/lib/duels";
+
+export const dynamic = "force-dynamic";
+
+const DUEL_USER_SELECT = {
+  id: true,
+  username: true,
+  name: true,
+  cfHandle: true,
+  cfRating: true,
+  titleColor: true,
+  image: true,
+  cfAvatar: true,
+} as const;
+
+const createDuelSchema = z.object({
+  mode: z.enum(["SPRINT", "LOCKOUT"]).default("SPRINT"),
+  problemCount: z.number().int().min(1).max(6).optional(),
+  durationMinutes: z.number().int().min(5).max(180).optional(),
+  ratingMin: z.number().int().min(800).max(3000).default(800),
+  ratingMax: z.number().int().min(800).max(3000).default(1000),
+  tags: z.array(z.string().trim().min(1).max(40)).max(5).optional().default([]),
+  opponentId: z.string().min(1).optional().nullable(),
+});
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const userId = session.user.id;
+
+  try {
+    const [me, duels, verifiedOpponents] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, username: true, name: true, cfHandle: true, isVerified: true },
+      }),
+      prisma.duel.findMany({
+        where: {
+          OR: [
+            { status: "WAITING" },
+            { status: "ACTIVE" },
+            { status: "COMPLETED" },
+          ],
+        },
+        orderBy: { createdAt: "desc" },
+        take: 60,
+        include: {
+          challenger: { select: DUEL_USER_SELECT },
+          opponent: { select: DUEL_USER_SELECT },
+          winner: { select: DUEL_USER_SELECT },
+          problems: { orderBy: { order: "asc" } },
+        },
+      }),
+      prisma.user.findMany({
+        where: {
+          isVerified: true,
+          cfHandle: { not: null },
+        },
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          cfHandle: true,
+          cfRating: true,
+          cfRank: true,
+          titleColor: true,
+          squad: { select: { name: true } },
+        },
+        orderBy: [{ cfRating: "desc" }, { totalXp: "desc" }],
+        take: 500,
+      }),
+    ]);
+
+    const myActiveOrWaiting =
+      duels.find(
+        (d) =>
+          (d.status === "ACTIVE" || d.status === "WAITING") &&
+          (d.challengerId === userId || d.opponentId === userId)
+      ) ?? null;
+
+    const incomingChallenges = duels.filter(
+      (d) => d.status === "WAITING" && d.opponentId === userId
+    );
+
+    const openLobby = duels.filter(
+      (d) =>
+        d.status === "WAITING" &&
+        d.opponentId === null &&
+        d.challengerId !== userId
+    );
+
+    const liveArena = duels.filter((d) => d.status === "ACTIVE");
+    const recentDuels = duels.filter((d) => d.status === "COMPLETED").slice(0, 20);
+
+    // W/L/D records across all completed duels (for both current user and Verified Players directory)
+    const allCompleted = await prisma.duel.findMany({
+      where: { status: "COMPLETED" },
+      select: { challengerId: true, opponentId: true, winnerId: true },
+    });
+
+    const recordMap = new Map<string, { wins: number; losses: number; draws: number }>();
+    const bump = (uid: string, field: "wins" | "losses" | "draws") => {
+      const cur = recordMap.get(uid) ?? { wins: 0, losses: 0, draws: 0 };
+      cur[field]++;
+      recordMap.set(uid, cur);
+    };
+    for (const d of allCompleted) {
+      const players = [d.challengerId, d.opponentId].filter((x): x is string => Boolean(x));
+      for (const pid of players) {
+        if (!d.winnerId) bump(pid, "draws");
+        else if (d.winnerId === pid) bump(pid, "wins");
+        else bump(pid, "losses");
+      }
+    }
+
+    const myRecord = recordMap.get(userId) ?? { wins: 0, losses: 0, draws: 0 };
+    const verifiedPlayers = verifiedOpponents.map((u) => {
+      const rec = recordMap.get(u.id) ?? { wins: 0, losses: 0, draws: 0 };
+      return {
+        id: u.id,
+        username: u.username,
+        name: u.name,
+        cfHandle: u.cfHandle!,
+        cfRating: u.cfRating,
+        cfRank: u.cfRank,
+        titleColor: u.titleColor,
+        group: u.squad?.name ?? null,
+        wins: rec.wins,
+        losses: rec.losses,
+        draws: rec.draws,
+      };
+    });
+
+    return NextResponse.json({
+      currentUser: {
+        id: me?.id ?? userId,
+        cfHandle: me?.cfHandle ?? null,
+        isVerified: Boolean(me?.isVerified && me?.cfHandle),
+      },
+      myDuel: myActiveOrWaiting,
+      incomingChallenges,
+      openLobby,
+      liveArena,
+      recentDuels,
+      record: myRecord,
+      opponents: verifiedPlayers.filter((u) => u.id !== userId),
+      verifiedPlayers,
+    });
+  } catch (err) {
+    console.error("[GET /api/duels] error:", err);
+    return NextResponse.json(
+      { error: "Duels table is not available yet or database unreachable." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const userId = session.user.id;
+
+  try {
+    const body = await req.json();
+    const parsed = createDuelSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid duel settings.", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { mode, problemCount, durationMinutes, ratingMin, ratingMax, tags, opponentId } = parsed.data;
+    if (ratingMax < ratingMin) {
+      return NextResponse.json(
+        { error: "Max rating must be greater than or equal to min rating." },
+        { status: 400 }
+      );
+    }
+
+    const me = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, cfHandle: true, isVerified: true },
+    });
+    if (!me?.isVerified || !me.cfHandle) {
+      return NextResponse.json(
+        { error: "Verify your Codeforces handle in Settings before creating a duel." },
+        { status: 403 }
+      );
+    }
+
+    if (opponentId && opponentId === userId) {
+      return NextResponse.json(
+        { error: "You cannot challenge yourself." },
+        { status: 400 }
+      );
+    }
+
+    if (opponentId) {
+      const opp = await prisma.user.findUnique({
+        where: { id: opponentId },
+        select: { id: true, isVerified: true, cfHandle: true },
+      });
+      if (!opp?.isVerified || !opp.cfHandle) {
+        return NextResponse.json(
+          { error: "That opponent does not have a verified Codeforces handle." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const existing = await prisma.duel.findFirst({
+      where: {
+        status: { in: ["WAITING", "ACTIVE"] },
+        OR: [{ challengerId: userId }, { opponentId: userId }],
+      },
+      select: { id: true, status: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: "Finish or cancel your current duel before starting a new one." },
+        { status: 409 }
+      );
+    }
+
+    const cfg = DUEL_MODE_CONFIG[mode as DuelModeKey];
+    const finalProblemCount = problemCount ?? cfg.problemCount;
+    const finalDuration = durationMinutes ?? cfg.durationMinutes;
+    const cleanTags = Array.from(new Set(tags.map((t) => t.toLowerCase())));
+
+    const duel = await prisma.duel.create({
+      data: {
+        mode,
+        status: "WAITING",
+        ratingMin,
+        ratingMax,
+        problemCount: finalProblemCount,
+        durationMinutes: finalDuration,
+        tags: cleanTags,
+        challengerId: userId,
+        opponentId: opponentId || null,
+      },
+      include: {
+        challenger: { select: DUEL_USER_SELECT },
+        opponent: { select: DUEL_USER_SELECT },
+        problems: true,
+      },
+    });
+
+    return NextResponse.json({ duel }, { status: 201 });
+  } catch (err) {
+    console.error("[POST /api/duels] error:", err);
+    return NextResponse.json({ error: "Could not create duel." }, { status: 500 });
+  }
+}

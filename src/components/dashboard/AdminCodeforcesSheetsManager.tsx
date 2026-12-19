@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminCodeforcesSheetsManager.tsx
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
@@ -22,6 +22,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { FormField } from "@/components/forms/form-field";
 import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Form } from "@/components/forms/form";
+import { SearchInput } from "@/components/forms/search-input";
+import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -95,6 +97,20 @@ export function AdminCodeforcesSheetsManager({
   const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
   const [isCreatingSheet, setIsCreatingSheet] = useState(false);
+  const [levelFilter, setLevelFilter] = useState<"all" | number>("all");
+  const [sheetQuery, setSheetQuery] = useState("");
+
+  const filteredSheets = useMemo(() => {
+    const q = sheetQuery.trim().toLowerCase();
+    return sheets.filter((sheet) => {
+      if (levelFilter !== "all" && sheet.level !== levelFilter) return false;
+      if (!q) return true;
+      return (
+        sheet.title.toLowerCase().includes(q) ||
+        (sheet.description?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [sheets, levelFilter, sheetQuery]);
 
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(
     initialSheets.length > 0 ? initialSheets[0].id : null
@@ -661,15 +677,51 @@ export function AdminCodeforcesSheetsManager({
         </EditorPanel>
       )}
 
+      {/* Filter Toolbar */}
+      {sheets.length > 0 && (
+        <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Level
+            </span>
+            <SegmentedToggle<"all" | number>
+              ariaLabel="Filter sheets by level"
+              value={levelFilter}
+              onChange={setLevelFilter}
+              options={[
+                { value: "all", label: `All (${sheets.length})` },
+                ...AUTHORABLE_LEVELS.map((lvl) => ({
+                  value: lvl,
+                  label: `${levelBadgeLabel(lvl)} (${sheets.filter((s) => s.level === lvl).length})`,
+                })),
+              ]}
+            />
+          </div>
+
+          <SearchInput
+            value={sheetQuery}
+            onChange={setSheetQuery}
+            placeholder="Search sheet title..."
+            className="w-full sm:w-64"
+          />
+        </div>
+      )}
+
       {/* Sheets List with Accordion */}
       <div className="space-y-3">
         {sheets.length === 0 ? (
           <EmptyState
             title={'No curriculum sheets created yet. Click "Add Sheet (Codeforces Link)" to add your first Codeforces sheet!'}
-            className="rounded border border-dashed border-gray-300 dark:border-zinc-800"
+            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-800"
+          />
+        ) : filteredSheets.length === 0 ? (
+          <EmptyState
+            title="No sheets match this filter"
+            hint="Pick another level or clear the search query."
+            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-800"
           />
         ) : (
-          sheets.map((sheet) => {
+          filteredSheets.map((sheet) => {
             const isExpanded = expandedSheetId === sheet.id;
             const taskCount = sheet.tasks?.length || 0;
             const cfSheetUrl = extractCodeforcesSheetUrl(sheet);
@@ -677,10 +729,10 @@ export function AdminCodeforcesSheetsManager({
             return (
               <div
                 key={sheet.id}
-                className="rounded-lg border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
+                className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
               >
                 {/* Header row */}
-                <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                     <div className="min-w-0">
@@ -688,7 +740,7 @@ export function AdminCodeforcesSheetsManager({
                         <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
                           {sheet.title}
                         </span>
-                        <StatusPill color="teal" className="shrink-0">
+                        <StatusPill color="teal" className="shrink-0 whitespace-nowrap">
                           {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
                         </StatusPill>
                       </div>
@@ -709,7 +761,7 @@ export function AdminCodeforcesSheetsManager({
                         href={cfSheetUrl}
                         target="_blank"
                         rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors"
+                        className="cf-nav-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors"
                         title="Open this sheet on Codeforces"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />

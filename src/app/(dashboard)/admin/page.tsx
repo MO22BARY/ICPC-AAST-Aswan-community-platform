@@ -5,12 +5,9 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
-import { Button } from "@/components/ui/button";
-import { StatCard } from "@/components/data-display/stat-card";
 import { isTrainee, canManage, isStaff, roleHome, STAFF_ROLES } from "@/lib/roles";
 import { isFounder } from "@/lib/founder";
-import { Globe, Trophy, Calendar, Users, Layers, FileText } from "lucide-react";
-import Link from "next/link";
+import { Users, Layers, FileText } from "lucide-react";
 import {
   TraineeMasterRecord,
 } from "@/lib/master-plan-data";
@@ -89,7 +86,7 @@ export default async function AdminCommunitySettingsPage() {
       level: deriveSquadLevel(u.squad?.name),
       cfHandle: u.cfHandle || "",
       cfAvatar: u.cfAvatar || "",
-      cfRating: u.cfRating || 0,
+      cfRating: u.cfRating ?? null,
       cfRank: u.cfRank || "Unrated",
       isVerified: u.isVerified,
       attendanceXp: buckets?.attendanceXp ?? 0,
@@ -115,50 +112,39 @@ export default async function AdminCommunitySettingsPage() {
   }));
 
   return (
-    <div className="space-y-6 font-sans">
-      <div className="flex flex-col gap-5 border-b border-gray-200 pb-5 dark:border-zinc-800 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Community settings
-          </h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Manage the essentials your community sees every day.
+    <div className="space-y-5 font-sans">
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 sm:text-2xl">
+              Community settings
+            </h1>
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50/80 px-2.5 py-0.5 font-semibold text-sky-700 dark:border-sky-400/30 dark:bg-sky-950/40 dark:text-sky-300">
+                <Users className="h-3 w-3" aria-hidden="true" />
+                {totalTrainees} trainees
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50/80 px-2.5 py-0.5 font-semibold text-teal-700 dark:border-teal-400/30 dark:bg-teal-950/40 dark:text-teal-300">
+                <Layers className="h-3 w-3" aria-hidden="true" />
+                {totalGroups} groups
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50/80 px-2.5 py-0.5 font-semibold text-amber-700 dark:border-amber-400/30 dark:bg-amber-950/40 dark:text-amber-300">
+                <FileText className="h-3 w-3" aria-hidden="true" />
+                {totalSheets} sheets
+              </span>
+            </div>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            Organize announcements, training content, operations, and member access from one place.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {/* The solve sweep moves sheet XP, so it sits with the sheets tool. */}
-          {canManage(role, "sheets") && <AdminSyncSolvesButton />}
-
-          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
-            <Link href="/" className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Feed</span>
-            </Link>
-          </Button>
-
-          {canManage(role, "attendance") && (
-            <Button asChild size="sm" variant="outline" className="h-9 text-xs">
-              <Link href="/admin/attendance" className="flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                <span>Attendance</span>
-              </Link>
-            </Button>
-          )}
-
-          <Button asChild size="sm" variant="outline" className="h-9 text-xs">
-            <Link href="/?tab=scoreboard" className="flex items-center gap-1.5">
-              <Trophy className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>Scoreboard</span>
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <StatCard accent="sky" icon={Users} label="Trainees" value={totalTrainees} className="p-3" />
-        <StatCard accent="teal" icon={Layers} label="Groups" value={totalGroups} className="p-3" />
-        <StatCard accent="amber" icon={FileText} label="Sheets" value={totalSheets} className="p-3" />
+        {/* The solve sweep moves sheet XP, so it stays pinned as the primary action. */}
+        {canManage(role, "sheets") && (
+          <div className="shrink-0">
+            <AdminSyncSolvesButton />
+          </div>
+        )}
       </div>
 
       <AdminDashboardTabs

@@ -5,12 +5,12 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { podiumFrameClass } from "@/lib/podium-frame";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
-import { Crown, Zap } from "lucide-react";
+import { Crown, Snowflake, Zap } from "lucide-react";
 
 /* ------------------------------------------------------------------ *
- * XpPodiumCard — the top-3 XP standings cards. Each place wears its
- * metal (gold / silver / bronze) as a tinted surface, corner brackets
- * and a soft glow behind the framed photo.
+ * XpPodiumCard — Frosted Ice-Crystal Championship frames for the top-3
+ * XP standings. Double-layered crystalline pedestals with Gold (#1),
+ * Glacial-Silver (#2), and Warm-Bronze (#3) metallic rims.
  * ------------------------------------------------------------------ */
 
 export interface XpPodiumCardProps {
@@ -30,45 +30,84 @@ export interface XpPodiumCardProps {
 
 interface Metal {
   card: string;
+  innerFrame: string;
   bracket: string;
   glow: string;
+  crest: string;
+  crestLabel: string;
   badge: string;
   chip: string;
+  topAccent: string;
 }
 
 const metals: Record<1 | 2 | 3, Metal> = {
   1: {
-    card: "border-2 border-amber-400/90 bg-amber-50/60 shadow-[0_0_30px_-12px_rgba(245,158,11,0.8)] dark:border-amber-500/70 dark:bg-amber-500/10 dark:shadow-[0_0_34px_-12px_rgba(245,158,11,0.55)]",
-    bracket: "border-amber-400 dark:border-amber-400/80",
-    glow: "shadow-[0_0_20px_-2px_rgba(245,158,11,0.7)] dark:shadow-[0_0_22px_-2px_rgba(245,158,11,0.55)]",
-    badge: "bg-amber-400 text-amber-950",
-    chip: "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400",
+    card: "border-2 border-amber-400/90 bg-amber-50/70 shadow-[0_0_34px_-10px_rgba(245,158,11,0.75)] dark:border-amber-300/75 dark:bg-amber-500/10 dark:shadow-[0_0_40px_-10px_rgba(251,191,36,0.55)]",
+    innerFrame: "border-amber-300/60 dark:border-amber-300/30",
+    bracket: "border-amber-400 dark:border-amber-300",
+    glow: "ring-2 ring-amber-400/70 shadow-[0_0_26px_-2px_rgba(245,158,11,0.75)] dark:ring-amber-300/75 dark:shadow-[0_0_28px_-2px_rgba(251,191,36,0.65)]",
+    crest: "border-amber-400/70 bg-amber-100/90 text-amber-800 dark:border-amber-300/60 dark:bg-amber-400/20 dark:text-amber-200",
+    crestLabel: "#1 CHAMPION",
+    badge: "bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950",
+    chip: "border-amber-400/70 bg-gradient-to-r from-amber-100 to-amber-50 text-amber-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:border-amber-300/55 dark:from-amber-400/25 dark:to-amber-500/15 dark:text-amber-200",
+    topAccent: "from-transparent via-amber-300 to-transparent",
   },
   2: {
-    card: "border border-zinc-300 bg-zinc-50 shadow-[0_0_26px_-14px_rgba(113,113,122,0.8)] dark:border-zinc-500/70 dark:bg-zinc-400/10 dark:shadow-[0_0_30px_-14px_rgba(161,161,170,0.5)]",
-    bracket: "border-zinc-400 dark:border-zinc-400/70",
-    glow: "shadow-[0_0_18px_-2px_rgba(113,113,122,0.6)] dark:shadow-[0_0_20px_-2px_rgba(161,161,170,0.5)]",
-    badge: "bg-zinc-300 text-zinc-900 dark:bg-zinc-500 dark:text-zinc-50",
-    chip: "border-zinc-400/50 bg-zinc-200/70 text-zinc-700 dark:bg-zinc-500/20 dark:text-zinc-200",
+    card: "border border-sky-300/80 bg-sky-50/60 shadow-[0_0_28px_-12px_rgba(56,189,248,0.55)] dark:border-cyan-300/65 dark:bg-cyan-500/10 dark:shadow-[0_0_34px_-12px_rgba(103,232,249,0.45)]",
+    innerFrame: "border-sky-200/70 dark:border-cyan-300/25",
+    bracket: "border-sky-400/85 dark:border-cyan-300/85",
+    glow: "ring-2 ring-sky-300/70 shadow-[0_0_22px_-2px_rgba(56,189,248,0.55)] dark:ring-cyan-300/70 dark:shadow-[0_0_24px_-2px_rgba(103,232,249,0.55)]",
+    crest: "border-sky-300/70 bg-sky-100/90 text-sky-800 dark:border-cyan-300/55 dark:bg-cyan-400/20 dark:text-cyan-100",
+    crestLabel: "#2 RUNNER-UP",
+    badge: "bg-gradient-to-br from-sky-200 to-slate-300 text-slate-900 dark:from-cyan-200 dark:to-sky-400 dark:text-slate-950",
+    chip: "border-sky-300/70 bg-gradient-to-r from-sky-100 to-slate-50 text-sky-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:border-cyan-300/50 dark:from-cyan-400/20 dark:to-sky-500/15 dark:text-cyan-100",
+    topAccent: "from-transparent via-cyan-300 to-transparent",
   },
   3: {
-    card: "border border-orange-300 bg-orange-50/70 shadow-[0_0_26px_-14px_rgba(194,120,3,0.8)] dark:border-amber-600/70 dark:bg-orange-600/10 dark:shadow-[0_0_30px_-14px_rgba(217,119,6,0.5)]",
-    bracket: "border-orange-500/80 dark:border-amber-500/80",
-    glow: "shadow-[0_0_18px_-2px_rgba(194,120,3,0.6)] dark:shadow-[0_0_20px_-2px_rgba(217,119,6,0.5)]",
-    badge: "bg-orange-700 text-orange-50 dark:bg-amber-600 dark:text-amber-50",
-    chip: "border-orange-400/50 bg-orange-200/60 text-orange-800 dark:bg-amber-600/20 dark:text-amber-200",
+    card: "border border-orange-300/85 bg-orange-50/65 shadow-[0_0_28px_-12px_rgba(234,88,12,0.5)] dark:border-orange-400/60 dark:bg-orange-500/10 dark:shadow-[0_0_32px_-12px_rgba(251,146,60,0.45)]",
+    innerFrame: "border-orange-200/70 dark:border-orange-300/25",
+    bracket: "border-orange-400/85 dark:border-orange-300/85",
+    glow: "ring-2 ring-orange-400/65 shadow-[0_0_22px_-2px_rgba(234,88,12,0.5)] dark:ring-orange-300/65 dark:shadow-[0_0_24px_-2px_rgba(251,146,60,0.5)]",
+    crest: "border-orange-300/70 bg-orange-100/90 text-orange-800 dark:border-orange-300/50 dark:bg-orange-400/20 dark:text-orange-200",
+    crestLabel: "#3 PODIUM",
+    badge: "bg-gradient-to-br from-orange-400 to-amber-700 text-orange-50",
+    chip: "border-orange-300/70 bg-gradient-to-r from-orange-100 to-amber-50 text-orange-800 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:border-orange-300/45 dark:from-orange-400/20 dark:to-amber-600/15 dark:text-orange-200",
+    topAccent: "from-transparent via-orange-300 to-transparent",
   },
 };
 
-/** The four metal corners that make the card read as a framed award. */
-function CornerFrame({ className }: { className: string }) {
+/** Double-layered crystalline corner brackets & inner frost bevel. */
+function CrystallineFrame({
+  bracketClass,
+  innerFrameClass,
+  topAccentClass,
+}: {
+  bracketClass: string;
+  innerFrameClass: string;
+  topAccentClass: string;
+}) {
   return (
-    <span aria-hidden className="pointer-events-none absolute inset-1.5">
-      <span className={cn("absolute left-0 top-0 h-3 w-3 border-l-2 border-t-2", className)} />
-      <span className={cn("absolute right-0 top-0 h-3 w-3 border-r-2 border-t-2", className)} />
-      <span className={cn("absolute bottom-0 left-0 h-3 w-3 border-b-2 border-l-2", className)} />
-      <span className={cn("absolute bottom-0 right-0 h-3 w-3 border-b-2 border-r-2", className)} />
-    </span>
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-x-6 top-0 h-[2px] bg-gradient-to-r opacity-90",
+          topAccentClass
+        )}
+      />
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-1.5 rounded-[10px] border",
+          innerFrameClass
+        )}
+      >
+        <span className={cn("absolute -left-px -top-px h-3.5 w-3.5 rounded-tl-[8px] border-l-2 border-t-2", bracketClass)} />
+        <span className={cn("absolute -right-px -top-px h-3.5 w-3.5 rounded-tr-[8px] border-r-2 border-t-2", bracketClass)} />
+        <span className={cn("absolute -bottom-px -left-px h-3.5 w-3.5 rounded-bl-[8px] border-b-2 border-l-2", bracketClass)} />
+        <span className={cn("absolute -bottom-px -right-px h-3.5 w-3.5 rounded-br-[8px] border-b-2 border-r-2", bracketClass)} />
+      </span>
+    </>
   );
 }
 
@@ -88,20 +127,42 @@ export function XpPodiumCard({
   return (
     <div
       className={cn(
-        "relative flex flex-col justify-between space-y-3 rounded-xl p-4 text-center",
+        "winter-podium-card relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center transition-all duration-200 hover:-translate-y-1",
+        `winter-podium-${rank}`,
         // Same grid row, so every card shares a bottom edge; the top margin only
         // lowers the top, which is what makes 1st read as the tallest step.
         rank === 1 && "order-1 sm:order-2",
         rank === 2 && "order-2 sm:order-1 sm:mt-6",
-        rank === 3 && "order-3 sm:mt-12",
+        rank === 3 && "order-3 sm:mt-11",
         m.card
       )}
     >
-      <CornerFrame className={m.bracket} />
+      <CrystallineFrame
+        bracketClass={m.bracket}
+        innerFrameClass={m.innerFrame}
+        topAccentClass={m.topAccent}
+      />
 
-      <div className="space-y-1.5">
+      {/* Top Championship Crest Pill */}
+      <div className="relative flex justify-center">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wider",
+            m.crest
+          )}
+        >
+          {rank === 1 ? (
+            <Crown className="h-3 w-3" aria-hidden="true" />
+          ) : (
+            <Snowflake className="h-3 w-3" aria-hidden="true" />
+          )}
+          <span>{m.crestLabel}</span>
+        </span>
+      </div>
+
+      {/* Avatar + Identity */}
+      <div className="relative space-y-2">
         <div className="relative inline-flex">
-          {/* The photo opens the platform profile, like the name below it. */}
           <Link
             href={`/profile/${encodeURIComponent(username)}`}
             title={`${name}'s profile`}
@@ -109,7 +170,8 @@ export function XpPodiumCard({
           >
             <Avatar
               className={cn(
-                "h-16 w-16 border-2 border-white bg-gray-100 dark:border-zinc-900 dark:bg-zinc-800",
+                rank === 1 ? "h-20 w-20" : "h-16 w-16",
+                "border-2 border-white bg-gray-100 dark:border-zinc-900 dark:bg-zinc-800",
                 podiumFrameClass(rank),
                 m.glow
               )}
@@ -121,15 +183,15 @@ export function XpPodiumCard({
               </AvatarFallback>
             </Avatar>
           </Link>
-          <span className="absolute -bottom-1 -right-2">
+          <span className="absolute -bottom-1 -right-1.5">
             {rank === 1 ? (
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white text-amber-500 dark:border-zinc-900 dark:bg-zinc-900">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-md dark:border-zinc-900">
                 <Crown className="h-3.5 w-3.5" />
               </span>
             ) : (
               <span
                 className={cn(
-                  "inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white font-mono text-[11px] font-bold dark:border-zinc-900",
+                  "inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-white font-mono text-[11px] font-extrabold shadow-sm dark:border-zinc-900",
                   m.badge
                 )}
               >
@@ -138,7 +200,8 @@ export function XpPodiumCard({
             )}
           </span>
         </div>
-        <div>
+
+        <div className="space-y-0.5">
           <Link
             href={`/profile/${encodeURIComponent(username)}`}
             className={cn(
@@ -155,22 +218,24 @@ export function XpPodiumCard({
               className={cn(
                 "text-xs font-mono",
                 rank === 1
-                  ? "font-bold text-amber-600 dark:text-amber-400"
-                  : "text-sky-600 dark:text-sky-400"
+                  ? "font-bold text-amber-600 dark:text-amber-300"
+                  : "text-sky-600 dark:text-cyan-300"
               )}
             />
           ) : null}
         </div>
-        <span className="inline-block text-[11px] font-medium text-gray-500 dark:text-zinc-400">
+
+        <span className="inline-block rounded-full border border-gray-200/80 bg-white/50 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:border-cyan-300/20 dark:bg-slate-900/50 dark:text-cyan-100/75">
           {group}
         </span>
       </div>
 
-      <div>
+      {/* Bottom XP Energy Pill */}
+      <div className="relative pt-1">
         <div
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full border font-mono font-bold",
-            rank === 1 ? "px-3.5 py-1.5 text-base font-extrabold" : "px-3 py-1 text-sm",
+            "inline-flex items-center gap-1.5 rounded-full border font-mono font-extrabold",
+            rank === 1 ? "px-4 py-1.5 text-base" : "px-3.5 py-1 text-sm",
             m.chip
           )}
         >

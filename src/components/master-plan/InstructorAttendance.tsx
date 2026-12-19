@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
+import { SearchInput } from "@/components/forms/search-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee } from "@/types";
@@ -162,6 +163,7 @@ export function InstructorAttendance({
 
   // 2. Filter & Search State
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // 3. Session info state (defaults to today on the Cairo lab clock)
   const todayLabDate = useMemo(() => cairoDateString(), []);
@@ -233,16 +235,33 @@ export function InstructorAttendance({
     setPresentMap((prev) => ({ ...prev, [traineeId]: !prev[traineeId] }));
   };
 
-  // Filtered trainees list
+  // Filtered trainees list (group + search)
   const filteredTrainees = useMemo(() => {
-    if (selectedGroupKey === "all") return activeTraineesList;
+    let list = activeTraineesList;
     if (selectedGroupKey === UNASSIGNED_GROUP_KEY) {
-      return activeTraineesList.filter(
-        (t) => !dbSquads.some((s) => s.name === t.group)
-      );
+      list = list.filter((t) => !dbSquads.some((s) => s.name === t.group));
+    } else if (selectedGroupKey !== "all") {
+      list = list.filter((t) => t.group === selectedGroupKey);
     }
-    return activeTraineesList.filter((t) => t.group === selectedGroupKey);
-  }, [activeTraineesList, selectedGroupKey, dbSquads]);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (t) =>
+        t.name.toLowerCase().includes(q) ||
+        t.cfHandle.toLowerCase().includes(q) ||
+        t.group.toLowerCase().includes(q)
+    );
+  }, [activeTraineesList, selectedGroupKey, dbSquads, searchQuery]);
+
+  const setAllFiltered = (present: boolean) => {
+    setPresentMap((prev) => {
+      const next = { ...prev };
+      filteredTrainees.forEach((t) => {
+        next[t.id] = present;
+      });
+      return next;
+    });
+  };
 
   // Metrics
   const presentCount = filteredTrainees.filter((t) => presentMap[t.id]).length;
@@ -344,8 +363,17 @@ export function InstructorAttendance({
                 </SelectContent>
               </Select>
             </FormField>
+            <FormField label="Search" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+              <SearchInput
+                value={searchQuery}
+                onChange={setSearchQuery}
+                placeholder="Name or handle..."
+                className="w-48 sm:w-56"
+                inputClassName="h-9 rounded-lg text-xs"
+              />
+            </FormField>
           </div>
-          <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
             {canEditSession && (
               <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30.">
                 <ChoiceInput
@@ -357,7 +385,33 @@ export function InstructorAttendance({
                 <span className="font-bold text-gray-600 dark:text-gray-300">Bootcamp (+50 XP)</span>
               </label>
             )}
-            <span>{presentCount} present</span>
+            {filteredTrainees.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAllFiltered(true)}
+                  className="h-7 px-2.5 text-[11px] font-semibold"
+                >
+                  Mark all
+                </Button>
+                {presentCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setAllFiltered(false)}
+                    className="h-7 px-2 text-[11px] text-gray-500 hover:text-red-600 dark:text-zinc-400"
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+            )}
+            <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+              {presentCount} / {filteredTrainees.length} present
+            </span>
           </div>
         </div>
 
@@ -385,7 +439,7 @@ export function InstructorAttendance({
               <TableHead className="border-gray-200 px-4 py-3 text-gray-700 dark:border-zinc-800 dark:text-gray-300">
                 Trainee
               </TableHead>
-              <TableHead className="border-gray-200 py-3 text-center text-gray-700 dark:border-zinc-800 dark:text-gray-300">
+              <TableHead className="w-36 border-gray-200 px-4 py-3 text-right text-gray-700 dark:border-zinc-800 dark:text-gray-300">
                 Attendance
               </TableHead>
             </TableRow>
@@ -430,20 +484,20 @@ export function InstructorAttendance({
                     </TableCell>
 
                     {/* Attendance Toggle Button */}
-                    <TableCell className="py-3.5 px-3 text-center">
+                    <TableCell className="py-3 px-4 text-right">
                       <Button
                         type="button"
                         variant="ghost"
                         onClick={() => togglePresent(trainee.id)}
                         className={cn(
-                          "h-auto w-full py-2 px-3 rounded-lg text-xs transition-colors cursor-pointer flex items-center justify-center gap-1.5",
+                          "ml-auto h-auto min-w-[104px] py-1.5 px-3.5 rounded-full text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5",
                           isPresent
-                            ? "bg-emerald-600 font-extrabold text-white hover:bg-emerald-700 hover:text-white"
-                            : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-gray-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-emerald-950/30 dark:hover:text-gray-300"
+                            ? "bg-emerald-600 font-extrabold text-white shadow-sm hover:bg-emerald-700 hover:text-white"
+                            : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300"
                         )}
                         title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
                       >
-                        <Check className={`w-4 h-4 ${isPresent ? "stroke-[3]" : "opacity-40"}`} />
+                        <Check className={`w-3.5 h-3.5 ${isPresent ? "stroke-[3]" : "opacity-45"}`} />
                         <span>{isPresent ? "Present" : "Attend"}</span>
                       </Button>
                     </TableCell>

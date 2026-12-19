@@ -297,7 +297,7 @@ export function AdminLearningHubManager() {
       )}
 
       {/* Control Card Header */}
-      <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
         <SectionHeader
           icon={BookOpen}
           title={
@@ -367,7 +367,7 @@ export function AdminLearningHubManager() {
       {/* Trainee View Live Preview */}
       {isPreviewMode ? (
         <div className="space-y-2">
-          <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 p-3 rounded-lg flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
+          <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 p-3 rounded-xl flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
             <div className="flex items-center gap-2">
               <Eye className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               <span>
@@ -391,7 +391,7 @@ export function AdminLearningHubManager() {
         /* Management Cards List */
         <div className="space-y-3">
           {filteredMaterials.length === 0 ? (
-            <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
               {!isLoaded ? (
                 <EmptyState
                   icon={BookOpen}
@@ -452,7 +452,7 @@ export function AdminLearningHubManager() {
               return (
                 <div
                   key={m.id}
-                  className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
+                  className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                     <div className="space-y-1.5 flex-1 min-w-0">

@@ -18,6 +18,7 @@ import {
   formatCairoDay,
   memberSince,
 } from "@/lib/profile-fields";
+import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +49,17 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
     getTraineeDashboardData(account.id),
     getServerSession(authOptions),
   ]);
-  const { user, handle, solves, allUsers } = dashboardData;
+  const {
+    user,
+    handle,
+    solves,
+    allUsers,
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    duelWins,
+    achievementTimestamps,
+  } = dashboardData;
   if (!user) notFound();
 
   // Only the owner gets the editing controls; the card itself is what everyone sees.
@@ -56,9 +67,22 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const groupName = user.squad?.name || "Unassigned";
   const level = deriveSquadLevel(user.squad?.name);
   const trainsHere = isTrainee(user);
+  const rank = communityRank(allUsers, user.id);
+  const streak = computeSolveStreak(solves);
+  const badges = computeAchievementBadges({
+    solves,
+    streak,
+    isHandleVerified: Boolean(user.isVerified || handle?.handle),
+    attendedSessions,
+    completedSheets,
+    puzzlesSolved,
+    communityRank: rank,
+    duelWins,
+    timestamps: achievementTimestamps,
+  });
 
   return (
-    <CfPage activeTab="SCOREBOARD">
+    <CfPage>
       <div className="space-y-6 font-sans">
         <TraineeProfile
           username={user.username}
@@ -74,11 +98,13 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
           cfAvatar={user.cfAvatar}
           lastSyncedAt={handle?.lastSyncedAt ? formatCairoDay(handle.lastSyncedAt) : null}
           totalXp={user.totalXp}
-          communityRank={communityRank(allUsers, user.id)}
+          communityRank={rank}
           solvesCount={solves.length}
           groupName={groupName}
           levelLabel={level === null ? null : levelBadgeLabel(level)}
           memberSince={memberSince(user.createdAt)}
+          streak={streak}
+          badges={badges}
         />
 
         {/* The solve record is public too, so a visitor sees the same activity

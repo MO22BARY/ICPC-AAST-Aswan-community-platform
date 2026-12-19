@@ -77,6 +77,8 @@ import {
   withReadKey,
 } from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
+import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
+import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -1191,6 +1193,276 @@ async function runLogicSuites() {
       testing.status === "testing",
       "Handle Verify",
       "Detects submissions still being judged on Codeforces"
+    );
+  }
+
+  // =========================================================================
+  // Suite 9: Solve Streak & Real Achievement Badges
+  // =========================================================================
+  console.log("Suite 9: Solve Streak & Real Achievement Badges");
+  {
+    const now = new Date("2026-12-19T12:00:00Z"); // 14:00 Cairo (UTC+2)
+
+    const emptyStreak = computeSolveStreak([], now);
+    assert(
+      emptyStreak.currentStreak === 0 && emptyStreak.longestStreak === 0 && !emptyStreak.solvedToday,
+      "Achievements",
+      "Empty solve history produces zero streak"
+    );
+
+    const activeSolves = [
+      { solvedAt: new Date("2026-12-19T09:00:00Z") }, // Dec 19 Cairo
+      { solvedAt: new Date("2026-12-19T10:00:00Z") }, // duplicate day ignored
+      { solvedAt: new Date("2026-12-18T15:00:00Z") }, // Dec 18 Cairo
+      { solvedAt: new Date("2026-12-17T20:00:00Z") }, // Dec 17 Cairo
+      { solvedAt: new Date("2026-12-10T10:00:00Z") }, // gap
+    ];
+    const activeStreak = computeSolveStreak(activeSolves, now);
+    assert(
+      activeStreak.currentStreak === 3 &&
+        activeStreak.longestStreak === 3 &&
+        activeStreak.solvedToday &&
+        activeStreak.activeDays === 4,
+      "Achievements",
+      "Counts consecutive Cairo lab days and deduplicates same-day solves"
+    );
+
+    // Yesterday grace window keeps streak alive before today's first solve
+    const graceSolves = [
+      { solvedAt: new Date("2026-12-18T12:00:00Z") },
+      { solvedAt: new Date("2026-12-17T12:00:00Z") },
+    ];
+    const graceStreak = computeSolveStreak(graceSolves, now);
+    assert(
+      graceStreak.currentStreak === 2 && !graceStreak.solvedToday,
+      "Achievements",
+      "Preserves an active streak through yesterday's grace window"
+    );
+
+    // Night owl detection uses Cairo civil time (00:30 Cairo = 22:30Z previous UTC day in winter)
+    const nightSolves = [{ solvedAt: new Date("2026-12-18T22:30:00Z") }];
+    const badges = computeAchievementBadges({
+      solves: nightSolves,
+      streak: computeSolveStreak(nightSolves, now),
+      isHandleVerified: true,
+      attendedSessions: 4,
+      completedSheets: 1,
+      puzzlesSolved: 2,
+      communityRank: 2,
+    });
+    const badgeIds = badges.map((b) => b.id);
+    assert(
+      badgeIds.includes("top_3") &&
+        badgeIds.includes("first_solve") &&
+        badgeIds.includes("sheet_crusher") &&
+        badgeIds.includes("iron_attendance") &&
+        badgeIds.includes("puzzle_mind") &&
+        badgeIds.includes("night_owl") &&
+        badgeIds.includes("cf_verified"),
+      "Achievements",
+      "Awards every earned badge strictly from real activity facts"
+    );
+
+    const blankBadges = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: 20,
+    });
+    assert(
+      blankBadges.length === 0,
+      "Achievements",
+      "Unqualified account earns zero badges (nothing fabricated)"
+    );
+
+    const duelBadges1 = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+      duelWins: 1,
+      timestamps: { firstDuelWinAt: new Date("2026-12-19T14:00:00Z") },
+    });
+    const duelBadges5 = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+      duelWins: 5,
+      timestamps: {
+        firstDuelWinAt: new Date("2026-12-19T14:00:00Z"),
+        fifthDuelWinAt: new Date("2026-12-20T14:00:00Z"),
+      },
+    });
+    assert(
+      duelBadges1.map((b) => b.id).join(",") === "duel_victor" &&
+        duelBadges1[0].earnedOn === "2026-12-19" &&
+        duelBadges5.some((b) => b.id === "duel_victor") &&
+        duelBadges5.some((b) => b.id === "duel_gladiator" && b.earnedOn === "2026-12-20"),
+      "Achievements",
+      "Awards Duel Victor (1+ win) and Arena Gladiator (5+ wins) from real duel victories"
+    );
+  }
+
+  // =========================================================================
+  // Suite 10: 1v1 Codeforces Duels (Picker & Verdict Evaluator)
+  // =========================================================================
+  console.log("Suite 10: 1v1 Codeforces Duels");
+  {
+    const pool = [
+      { contestId: 1900, index: "A", name: "Cover in Water", rating: 800, tags: ["greedy"] },
+      { contestId: 1901, index: "A", name: "Line Trip", rating: 900, tags: ["math"] },
+      { contestId: 1902, index: "B", name: "Getting Points", rating: 1000, tags: ["binary search"] },
+      { contestId: 1903, index: "A", name: "Halloumi Boxes", rating: 800, tags: ["sortings"] },
+      { contestId: 1904, index: "C", name: "Special Problem", rating: 900, tags: ["*special"] },
+    ];
+    const solved = new Set<string>(["1900A"]);
+
+    const sprintPick = pickDuelProblems(pool, solved, {
+      mode: "SPRINT",
+      ratingMin: 800,
+      ratingMax: 1000,
+      rng: () => 0.1,
+    });
+    assert(
+      sprintPick.length === 1 &&
+        sprintPick[0].problemId !== "1900A" &&
+        sprintPick[0].problemId !== "1904C" &&
+        sprintPick[0].points === 100,
+      "Duels",
+      "Sprint picks 1 unsolved non-special problem worth 100 pts"
+    );
+
+    const lockoutPick = pickDuelProblems(pool, solved, {
+      mode: "LOCKOUT",
+      ratingMin: 800,
+      ratingMax: 1000,
+      rng: () => 0.25,
+    });
+    assert(
+      lockoutPick.length === 3 &&
+        lockoutPick.map((p) => p.points).join(",") === "100,200,300" &&
+        (lockoutPick[0].rating ?? 0) <= (lockoutPick[1].rating ?? 0) &&
+        (lockoutPick[1].rating ?? 0) <= (lockoutPick[2].rating ?? 0),
+      "Duels",
+      "Lockout picks 3 unsolved problems sorted ascending with 100/200/300 pts"
+    );
+
+    const startedAt = new Date("2026-12-19T12:00:00Z");
+    const endsAt = new Date("2026-12-19T12:45:00Z");
+    const startSec = Math.floor(startedAt.getTime() / 1000);
+
+    // Clinch test: challenger solves 200 + 300 = 500 pts (> 300 half) -> duel completes early
+    const clinchEval = evaluateDuelVerdicts({
+      mode: "LOCKOUT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [
+        { id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null },
+        { id: "p2", problemId: "1901A", points: 200, solvedById: null, solvedAt: null },
+        { id: "p3", problemId: "1902B", points: 300, solvedById: null, solvedAt: null },
+      ],
+      challengerSubs: [
+        // Before start -> must be ignored!
+        { id: 1, creationTimeSeconds: startSec - 60, verdict: "OK", problem: { contestId: 1903, index: "A" } },
+        // Non-OK -> must be ignored!
+        { id: 2, creationTimeSeconds: startSec + 30, verdict: "WRONG_ANSWER", problem: { contestId: 1903, index: "A" } },
+        // Valid solves on p2 (200) and p3 (300)
+        { id: 3, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+        { id: 4, creationTimeSeconds: startSec + 300, verdict: "OK", problem: { contestId: 1902, index: "B" } },
+      ],
+      opponentSubs: [
+        // Solved p2 AFTER challenger -> challenger keeps lock
+        { id: 5, creationTimeSeconds: startSec + 180, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+      ],
+      now: new Date("2026-12-19T12:10:00Z"),
+    });
+    assert(
+      clinchEval.challengerScore === 500 &&
+        clinchEval.opponentScore === 0 &&
+        clinchEval.completed &&
+        clinchEval.winnerId === "u1" &&
+        clinchEval.newlySolved.length === 2,
+      "Duels",
+      "First AC locks problems, ignores pre-start/WA submissions, and clinches Lockout early"
+    );
+
+    // Expired draw test
+    const drawEval = evaluateDuelVerdicts({
+      mode: "SPRINT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [{ id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null }],
+      challengerSubs: [],
+      opponentSubs: [],
+      now: new Date("2026-12-19T12:46:00Z"),
+    });
+    assert(
+      drawEval.completed && drawEval.winnerId === null,
+      "Duels",
+      "Expired duel with tied score completes cleanly as a draw"
+    );
+
+    const tagPick = pickDuelProblems(pool, solved, {
+      mode: "SPRINT",
+      problemCount: 2,
+      ratingMin: 800,
+      ratingMax: 1000,
+      tags: ["math", "binary search"],
+      rng: () => 0.2,
+    });
+    assert(
+      tagPick.length === 2 &&
+        tagPick.map((p) => p.points).join(",") === "100,200" &&
+        tagPick.every((p) => p.problemId === "1901A" || p.problemId === "1902B"),
+      "Duels",
+      "Custom problemCount and topic tags filter picks matching unsolved problems with scaled points"
+    );
+
+    const attemptEval = evaluateDuelVerdicts({
+      mode: "LOCKOUT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [
+        { id: "p1", problemId: "1901A", points: 100, solvedById: null, solvedAt: null },
+        { id: "p2", problemId: "1902B", points: 200, solvedById: null, solvedAt: null },
+      ],
+      challengerSubs: [
+        { id: 10, creationTimeSeconds: startSec + 30, verdict: "COMPILATION_ERROR", problem: { contestId: 1901, index: "A" } },
+        { id: 11, creationTimeSeconds: startSec + 60, verdict: "WRONG_ANSWER", problem: { contestId: 1901, index: "A" } },
+        { id: 12, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+      ],
+      opponentSubs: [
+        { id: 13, creationTimeSeconds: startSec - 10, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
+        { id: 14, creationTimeSeconds: startSec + 45, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
+        { id: 15, creationTimeSeconds: startSec + 90, verdict: "TIME_LIMIT_EXCEEDED", problem: { contestId: 1902, index: "B" } },
+      ],
+      now: new Date("2026-12-19T12:15:00Z"),
+    });
+    const p1Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p1");
+    const p2Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p2");
+    assert(
+      p1Att?.challengerAttempts === 1 &&
+        p1Att?.opponentAttempts === 0 &&
+        p2Att?.challengerAttempts === 0 &&
+        p2Att?.opponentAttempts === 2,
+      "Duels",
+      "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
     );
   }
 }

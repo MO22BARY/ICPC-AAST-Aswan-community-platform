@@ -6,5 +6,6 @@ export type NavTab =
   | "COMMUNITY_SETTINGS"
   | "MY_DASHBOARD"
   | "DAILY_PUZZLE"
+  | "DUELS"
   | "SETTINGS"
   | "VERIFY_HANDLE";

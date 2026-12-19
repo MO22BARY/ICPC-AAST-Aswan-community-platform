@@ -170,7 +170,7 @@ export function ConsistencyHeatmap({
 
   return (
     <div className="space-y-5 font-sans">
-      <div className="rounded border border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
+      <div className="winter-heatmap-card rounded border border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900 sm:p-5">
         <div className="flex justify-end">
           <Select value={year} onValueChange={setYear}>
             <SelectTrigger

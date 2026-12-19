@@ -9,6 +9,7 @@ import {
   Building2,
   CalendarClock,
   CheckCircle2,
+  Flame,
   Globe,
   ImagePlus,
   Pencil,
@@ -30,6 +31,12 @@ import {
   traineeTitleLabel,
 } from "@/lib/community-title";
 import { podiumFrameClass } from "@/lib/podium-frame";
+import {
+  type AchievementBadge,
+  type SolveStreakSummary,
+} from "@/lib/achievements";
+import { AchievementShowcase } from "@/components/dashboard/AchievementShowcase";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
 
 export interface TraineeProfileProps {
@@ -56,6 +63,9 @@ export interface TraineeProfileProps {
   groupName: string;
   levelLabel: string | null;
   memberSince: string;
+  streak?: SolveStreakSummary;
+  badges?: AchievementBadge[];
+  badgeCatalog?: AchievementBadge[];
 }
 
 type Kind = "avatar" | "cover";
@@ -117,10 +127,15 @@ export function TraineeProfile(props: TraineeProfileProps) {
     groupName,
     levelLabel,
     memberSince,
+    streak,
+    badges,
+    badgeCatalog,
   } = props;
 
   const router = useRouter();
   const { update } = useSession();
+  const { theme } = useCFTheme();
+  const winterActive = isWinterTheme(theme);
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingKind = useRef<Kind>("avatar");
 
@@ -138,9 +153,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
   const titleClass = titleColorClass(titleColor) ?? nameClass;
   const podiumFrame = podiumFrameClass(communityRank);
   const shownAvatar = avatarUrl ?? cfAvatar;
-  // The Codeforces userpic CDN refuses hotlinked requests, so a dead URL degrades to initials.
+  const isDefaultCfPlaceholder = Boolean(shownAvatar && /no-avatar/i.test(shownAvatar));
+  // The Codeforces userpic CDN refuses hotlinked requests, and `no-avatar.jpg` is a stark
+  // white square on dark glass — both degrade cleanly to a frosted monogram.
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
-  const showAvatarImage = shownAvatar !== null && shownAvatar !== failedAvatar;
+  const showAvatarImage =
+    shownAvatar !== null && !isDefaultCfPlaceholder && shownAvatar !== failedAvatar;
   const avatarRef = useRef<HTMLImageElement>(null);
   const initials = fullName.trim().slice(0, 2).toUpperCase() || username.slice(0, 2).toUpperCase();
 
@@ -262,13 +280,27 @@ export function TraineeProfile(props: TraineeProfileProps) {
        * up to 320px, and the avatar still straddles the edge. */}
       <div
         ref={coverRef}
-        className="h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800"
-        style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
+        className={cn(
+          "h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800",
+          !coverUrl && winterActive && "border-b border-sky-200/60 dark:border-cyan-400/25"
+        )}
+        style={
+          coverUrl
+            ? { backgroundImage: `url("${coverUrl}")` }
+            : winterActive
+              ? {
+                  backgroundImage:
+                    theme === "arctic"
+                      ? `linear-gradient(135deg, rgba(8, 22, 38, 0.72) 0%, rgba(16, 48, 72, 0.55) 55%, rgba(8, 17, 29, 0.82) 100%), url("/images/winter-camp-bg.jpg")`
+                      : `linear-gradient(180deg, rgba(245, 240, 226, 0.12) 0%, rgba(220, 231, 236, 0.22) 100%), url("/images/winter-camp-bg.jpg")`,
+                }
+              : undefined
+        }
         aria-hidden
       />
 
       <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-start sm:gap-6 sm:px-6">
-        <div className="-mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
+        <div className="relative z-10 -mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
           {showAvatarImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -284,7 +316,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
           ) : (
             <div
               className={cn(
-                "flex h-24 w-24 items-center justify-center rounded border-4 border-white bg-gray-100 font-mono text-2xl font-bold text-gray-400 dark:border-zinc-900 dark:bg-zinc-800 dark:text-zinc-500 sm:h-28 sm:w-28",
+                "flex h-24 w-24 items-center justify-center rounded-xl border-4 border-white bg-gradient-to-br from-sky-100 via-slate-100 to-cyan-50 font-mono text-2xl font-bold text-sky-700 shadow-sm dark:border-zinc-900 dark:from-sky-950/90 dark:via-slate-900/90 dark:to-cyan-950/80 dark:text-cyan-200 sm:h-28 sm:w-28",
                 podiumFrame
               )}
             >
@@ -310,15 +342,19 @@ export function TraineeProfile(props: TraineeProfileProps) {
                   <ImagePlus className="mr-1 inline h-3.5 w-3.5 align-[-2px]" />
                   Change photo
                 </label>
-                <span className="text-gray-400">|</span>
-                <Button
-                  variant="link"
-                  disabled={busy !== null || !avatarUrl}
-                  onClick={() => removeImage("avatar")}
-                  className="h-auto p-0 text-[11px] font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
-                >
-                  Remove
-                </Button>
+                {avatarUrl && (
+                  <>
+                    <span className="text-gray-400">|</span>
+                    <Button
+                      variant="link"
+                      disabled={busy !== null}
+                      onClick={() => removeImage("avatar")}
+                      className="h-auto p-0 text-[11px] font-bold text-gray-500 hover:text-red-600 dark:text-gray-400"
+                    >
+                      Remove
+                    </Button>
+                  </>
+                )}
               </div>
             </>
           ) : null}
@@ -413,6 +449,25 @@ export function TraineeProfile(props: TraineeProfileProps) {
           {solvesCount}
         </ProfileRow>
 
+        {streak && (streak.currentStreak > 0 || streak.longestStreak > 0) ? (
+          <ProfileRow icon={Flame} label="Solve streak">
+            <span className="font-mono text-orange-600 dark:text-amber-300">
+              {streak.currentStreak} {streak.currentStreak === 1 ? "day" : "days"}
+            </span>
+            {streak.longestStreak > streak.currentStreak ? (
+              <span className="font-normal text-gray-500 dark:text-gray-400">
+                {" "}
+                (best {streak.longestStreak})
+              </span>
+            ) : null}
+            {streak.solvedToday ? (
+              <span className="ml-1.5 inline-flex items-center rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                Active today
+              </span>
+            ) : null}
+          </ProfileRow>
+        ) : null}
+
         {/* The squad row says where a trainee trains, so it only ever shows for
          *  one — a staff account that trains in no group has nothing to put here. */}
         {isTrainee ? (
@@ -435,6 +490,13 @@ export function TraineeProfile(props: TraineeProfileProps) {
             Handle last synced {lastSyncedAt}
           </div>
         ) : null}
+
+        <AchievementShowcase
+          username={username}
+          earnedBadges={badges ?? []}
+          catalog={badgeCatalog}
+          canEdit={canEdit}
+        />
 
         {canEdit ? (
           <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-bold">

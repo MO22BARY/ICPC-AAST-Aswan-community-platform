@@ -37,7 +37,7 @@ export async function GET() {
   // Only the columns the panel shows are selected. A material row holds the MCQ
   // answer and a puzzle holds the correct option, and neither belongs in a feed
   // whose only job is to announce that something new exists.
-  const [sheets, materials, puzzles] = await Promise.all([
+  const [sheets, materials, puzzles, readRows] = await Promise.all([
     cohortWhere
       ? prisma.sheet.findMany({
           where: cohortWhere,
@@ -61,6 +61,14 @@ export async function GET() {
       take: MAX_NOTIFICATIONS,
       select: { id: true, title: true, date: true, createdAt: true },
     }),
+    prisma.notificationRead
+      .findMany({
+        where: { userId: session.user.id },
+        select: { key: true },
+        orderBy: { readAt: "desc" },
+        take: 100,
+      })
+      .catch(() => [] as { key: string }[]),
   ]);
 
   const items = mergeNotifications([
@@ -96,5 +104,8 @@ export async function GET() {
     ),
   ]);
 
-  return NextResponse.json({ items });
+  return NextResponse.json({
+    items,
+    readKeys: readRows.map((row) => row.key),
+  });
 }
