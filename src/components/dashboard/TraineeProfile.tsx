@@ -333,7 +333,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
       />
 
       <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-start sm:gap-6 sm:px-6">
-        <div className="-mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
+        <div className="relative z-10 -mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
           {showAvatarImage ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
