@@ -196,24 +196,38 @@ export function DuelsArenaClient() {
     });
   };
 
-  // Live countdown ticker
+  // Live countdown ticker & real-time arena polling (scoped only to /duels)
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [liveEnabled, setLiveEnabled] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const inFlightRef = useRef(false);
+  const syncInFlightRef = useRef(false);
+  const expiredSyncedRef = useRef<string | null>(null);
 
-  const loadDuels = useCallback(async () => {
+  const loadDuels = useCallback(async (opts?: { silent?: boolean }) => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
+    if (!opts?.silent) setRefreshing(true);
     try {
       const res = await fetch("/api/duels", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFeedback({
-          text: typeof json.error === "string" ? json.error : "Could not load duels.",
-          ok: false,
-        });
+        if (!opts?.silent) {
+          setFeedback({
+            text: typeof json.error === "string" ? json.error : "Could not load duels.",
+            ok: false,
+          });
+        }
         return;
       }
       setData(json as DuelsPayload);
     } catch {
-      setFeedback({ text: "Could not reach the duels server.", ok: false });
+      if (!opts?.silent) {
+        setFeedback({ text: "Could not reach the duels server.", ok: false });
+      }
     } finally {
+      inFlightRef.current = false;
+      setRefreshing(false);
       setLoading(false);
     }
   }, []);
@@ -222,12 +236,98 @@ export function DuelsArenaClient() {
     loadDuels();
   }, [loadDuels]);
 
+  const myDuelId = data?.myDuel?.id ?? null;
+  const myDuelStatus = data?.myDuel?.status ?? null;
+  const myDuelEndsAt = data?.myDuel?.endsAt ?? null;
+  const hasLiveArena = (data?.liveArena?.length ?? 0) > 0;
+
+  // Tick 1s countdown when user has an active duel or any live arena duel is running
   useEffect(() => {
-    if (!data?.myDuel || data.myDuel.status !== "ACTIVE") return;
+    if (myDuelStatus !== "ACTIVE" && !hasLiveArena) return;
     setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(id);
-  }, [data?.myDuel]);
+  }, [myDuelStatus, hasLiveArena]);
+
+  // Adaptive background polling for lobby, challenges, active duel, and live arena
+  useEffect(() => {
+    if (!liveEnabled) return;
+    const intervalMs = myDuelStatus === "WAITING" || myDuelStatus === "ACTIVE" ? 4_000 : 8_000;
+
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadDuels({ silent: true });
+    };
+
+    const id = setInterval(tick, intervalMs);
+
+    const handleResume = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void loadDuels({ silent: true });
+    };
+
+    window.addEventListener("focus", handleResume);
+    document.addEventListener("visibilitychange", handleResume);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("focus", handleResume);
+      document.removeEventListener("visibilitychange", handleResume);
+    };
+  }, [liveEnabled, myDuelStatus, loadDuels]);
+
+  const syncActiveDuelSilently = useCallback(
+    async (duelId: string) => {
+      if (syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
+      try {
+        const res = await fetch(`/api/duels/${duelId}/sync`, { method: "POST" });
+        if (!res.ok) return; // 429 cooldown or transient CF hiccup — retry next cycle
+        const json = await res.json().catch(() => ({}));
+        if (json.completed) {
+          setFeedback({
+            text: "Duel complete! Final verdicts synced from Codeforces and eligible XP awarded.",
+            ok: true,
+          });
+          await loadDuels({ silent: true });
+        } else if (json.newlySolvedCount > 0) {
+          setFeedback({
+            text: `${json.newlySolvedCount} new Accepted ${
+              json.newlySolvedCount === 1 ? "solve" : "solves"
+            } locked!`,
+            ok: true,
+          });
+          await loadDuels({ silent: true });
+        }
+      } catch {
+        // Ignore transient network errors during background sync
+      } finally {
+        syncInFlightRef.current = false;
+      }
+    },
+    [loadDuels]
+  );
+
+  // Auto-sync active duel verdicts with Codeforces every 15s (respecting 8s server cooldown)
+  useEffect(() => {
+    if (!liveEnabled || myDuelStatus !== "ACTIVE" || !myDuelId) return;
+
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void syncActiveDuelSilently(myDuelId);
+    };
+
+    const id = setInterval(tick, 15_000);
+    return () => clearInterval(id);
+  }, [liveEnabled, myDuelStatus, myDuelId, syncActiveDuelSilently]);
+
+  // Auto-finalize active duel the moment its countdown reaches 00:00
+  useEffect(() => {
+    if (!liveEnabled || myDuelStatus !== "ACTIVE" || !myDuelId || !myDuelEndsAt) return;
+    if (nowMs < Date.parse(myDuelEndsAt)) return;
+    if (expiredSyncedRef.current === myDuelId) return;
+    expiredSyncedRef.current = myDuelId;
+    void syncActiveDuelSilently(myDuelId);
+  }, [liveEnabled, myDuelStatus, myDuelId, myDuelEndsAt, nowMs, syncActiveDuelSilently]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -381,14 +481,43 @@ export function DuelsArenaClient() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setLiveEnabled((v) => !v)}
+            title={
+              liveEnabled
+                ? "Live auto-updates active on this page — click to pause"
+                : "Live updates paused — click to resume"
+            }
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold transition-colors cursor-pointer",
+              liveEnabled
+                ? "border-emerald-300/80 bg-emerald-50/90 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-950/40 dark:text-emerald-300"
+                : "border-gray-300 bg-gray-100 text-gray-600 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400"
+            )}
+          >
+            <span className="relative flex h-2 w-2">
+              {liveEnabled && (
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              )}
+              <span
+                className={cn(
+                  "relative inline-flex h-2 w-2 rounded-full",
+                  liveEnabled ? "bg-emerald-500" : "bg-gray-400 dark:bg-zinc-500"
+                )}
+              />
+            </span>
+            {liveEnabled ? "Live" : "Paused"}
+          </button>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            onClick={loadDuels}
+            onClick={() => loadDuels()}
+            disabled={refreshing}
             className="gap-1.5 text-xs"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
             Refresh
           </Button>
           {verified && !myDuel && !isCreating && (
