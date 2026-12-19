@@ -141,9 +141,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
   const titleClass = titleColorClass(titleColor) ?? nameClass;
   const podiumFrame = podiumFrameClass(communityRank);
   const shownAvatar = avatarUrl ?? cfAvatar;
-  // The Codeforces userpic CDN refuses hotlinked requests, so a dead URL degrades to initials.
+  const isDefaultCfPlaceholder = Boolean(shownAvatar && /no-avatar/i.test(shownAvatar));
+  // The Codeforces userpic CDN refuses hotlinked requests, and `no-avatar.jpg` is a stark
+  // white square on dark glass — both degrade cleanly to a frosted monogram.
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
-  const showAvatarImage = shownAvatar !== null && shownAvatar !== failedAvatar;
+  const showAvatarImage =
+    shownAvatar !== null && !isDefaultCfPlaceholder && shownAvatar !== failedAvatar;
   const avatarRef = useRef<HTMLImageElement>(null);
   const initials = fullName.trim().slice(0, 2).toUpperCase() || username.slice(0, 2).toUpperCase();
 
@@ -301,7 +304,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
           ) : (
             <div
               className={cn(
-                "flex h-24 w-24 items-center justify-center rounded border-4 border-white bg-gray-100 font-mono text-2xl font-bold text-gray-400 dark:border-zinc-900 dark:bg-zinc-800 dark:text-zinc-500 sm:h-28 sm:w-28",
+                "flex h-24 w-24 items-center justify-center rounded-xl border-4 border-white bg-gradient-to-br from-sky-100 via-slate-100 to-cyan-50 font-mono text-2xl font-bold text-sky-700 shadow-sm dark:border-zinc-900 dark:from-sky-950/90 dark:via-slate-900/90 dark:to-cyan-950/80 dark:text-cyan-200 sm:h-28 sm:w-28",
                 podiumFrame
               )}
             >

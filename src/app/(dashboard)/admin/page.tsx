@@ -113,7 +113,7 @@ export default async function AdminCommunitySettingsPage() {
 
   return (
     <div className="space-y-5 font-sans">
-      <div className="flex flex-col gap-3 border-b border-gray-200 pb-4 dark:border-zinc-800 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-2xl border border-gray-200/80 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100 sm:text-2xl">

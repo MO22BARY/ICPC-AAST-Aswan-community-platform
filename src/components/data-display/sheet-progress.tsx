@@ -23,6 +23,7 @@ function sheetLevelLabel(level: number): string {
 
 export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl }: SheetProgressProps) {
   const complete = total > 0 && solved >= total;
+  const percent = total > 0 ? Math.round((solved / total) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -30,26 +31,44 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h3>
           {typeof level === "number" && <StatusPill color="sky">{sheetLevelLabel(level)}</StatusPill>}
+          {total > 0 && (
+            <StatusPill color={complete ? "emerald" : "neutral"} className="font-mono">
+              {percent}%
+            </StatusPill>
+          )}
           {complete && (
             <StatusPill color="emerald" icon={<CheckCircle2 className="h-3 w-3" />}>
               Complete
             </StatusPill>
           )}
         </div>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           {total === 0 ? (
-            "No problems listed yet — they appear here once the coach imports the sheet."
+            <span>No problems listed yet — they appear here once the coach imports the sheet.</span>
           ) : (
             <>
-              {solved} / {total} solved 
+              <span className="font-mono font-semibold text-gray-700 dark:text-zinc-200">
+                {solved} / {total} solved
+              </span>
+              {xpEarned > 0 && (
+                <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                  +{xpEarned.toLocaleString()} XP earned
+                </span>
+              )}
             </>
           )}
-        </p>
+        </div>
       </div>
 
       {sheetUrl && (
         <Button asChild size="sm" className="shrink-0 gap-1.5">
-          <a href={sheetUrl} target="_blank" rel="noopener noreferrer" title="Open this sheet on Codeforces">
+          <a
+            href={sheetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="cf-nav-tab"
+            title="Open this sheet on Codeforces"
+          >
             <ExternalLink className="h-3.5 w-3.5" />
             Open on Codeforces
           </a>
@@ -78,7 +97,7 @@ export function SheetProgressBar({
       aria-valuenow={solved}
       aria-valuemin={0}
       aria-valuemax={total}
-      className="winter-progress-track h-1.5 w-full overflow-hidden bg-gray-200 dark:bg-zinc-800"
+      className="winter-progress-track h-2 w-full overflow-hidden bg-gray-200 dark:bg-zinc-800"
     >
       <div
         className={`winter-progress-fill h-full bg-emerald-500 transition-[width] duration-500 ease-out${
