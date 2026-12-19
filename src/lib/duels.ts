@@ -1,0 +1,341 @@
+// src/lib/duels.ts
+// 1v1 Codeforces Duels — Pure Problem Picker, Verdict Evaluator, and CF API Helpers.
+// Codeforces is the judge: every problem comes from problemset.problems and every
+// solve is verified from user.status after duel.startedAt.
+
+export type DuelModeKey = "SPRINT" | "LOCKOUT";
+
+export interface DuelBracket {
+  id: string;
+  label: string;
+  ratingMin: number;
+  ratingMax: number;
+}
+
+export const DUEL_BRACKETS: DuelBracket[] = [
+  { id: "l1", label: "800–1000 · Level 1", ratingMin: 800, ratingMax: 1000 },
+  { id: "l2", label: "1100–1300 · Level 2", ratingMin: 1100, ratingMax: 1300 },
+  { id: "mid", label: "1400–1600 · Specialist", ratingMin: 1400, ratingMax: 1600 },
+  { id: "high", label: "1700–1900 · Expert", ratingMin: 1700, ratingMax: 1900 },
+];
+
+export const DUEL_MODE_CONFIG: Record<
+  DuelModeKey,
+  { label: string; durationMinutes: number; problemCount: number; points: number[]; summary: string }
+> = {
+  SPRINT: {
+    label: "Quick Sprint",
+    durationMinutes: 30,
+    problemCount: 1,
+    points: [100],
+    summary: "1 problem · 30 min · First AC wins",
+  },
+  LOCKOUT: {
+    label: "Lockout 1v1",
+    durationMinutes: 45,
+    problemCount: 3,
+    points: [100, 200, 300],
+    summary: "3 problems (100/200/300 pts) · 45 min · First AC locks each problem",
+  },
+};
+
+export interface CfProblemCandidate {
+  contestId: number;
+  index: string;
+  name: string;
+  rating?: number;
+  tags?: string[];
+}
+
+export interface PickedDuelProblem {
+  order: number;
+  points: number;
+  contestId: number;
+  index: string;
+  problemId: string;
+  name: string;
+  rating: number | null;
+  problemUrl: string;
+}
+
+export interface CfDuelSubmission {
+  id: number;
+  contestId?: number;
+  creationTimeSeconds: number;
+  verdict?: string;
+  problem: {
+    contestId?: number;
+    index: string;
+  };
+}
+
+export function cfProblemKey(contestId: number, index: string): string {
+  return `${contestId}${index.toUpperCase()}`;
+}
+
+export function cfProblemUrl(contestId: number, index: string): string {
+  return `https://codeforces.com/problemset/problem/${contestId}/${encodeURIComponent(index)}`;
+}
+
+/**
+ * Pure problem picker: selects 1 (Sprint) or 3 (Lockout) problems in `[ratingMin, ratingMax]`
+ * that neither player has ever solved on Codeforces.
+ */
+export function pickDuelProblems(
+  pool: CfProblemCandidate[],
+  solvedSet: Set<string>,
+  opts: {
+    mode: DuelModeKey;
+    ratingMin: number;
+    ratingMax: number;
+    rng?: () => number;
+  }
+): PickedDuelProblem[] {
+  const rng = opts.rng ?? Math.random;
+  const cfg = DUEL_MODE_CONFIG[opts.mode];
+
+  const eligible = pool.filter((p) => {
+    if (!p.contestId || !p.index || typeof p.rating !== "number") return false;
+    if (p.rating < opts.ratingMin || p.rating > opts.ratingMax) return false;
+    if (p.tags?.includes("*special")) return false;
+    if (solvedSet.has(cfProblemKey(p.contestId, p.index))) return false;
+    return true;
+  });
+
+  if (eligible.length < cfg.problemCount) {
+    return [];
+  }
+
+  // Fisher-Yates partial shuffle for unbiased random picks
+  const arr = [...eligible];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+
+  // Prefer distinct contests so problems don't share story/themes
+  const chosen: CfProblemCandidate[] = [];
+  const usedContests = new Set<number>();
+  for (const cand of arr) {
+    if (chosen.length >= cfg.problemCount) break;
+    if (!usedContests.has(cand.contestId)) {
+      chosen.push(cand);
+      usedContests.add(cand.contestId);
+    }
+  }
+  // Fallback if fewer than N distinct contests existed
+  for (const cand of arr) {
+    if (chosen.length >= cfg.problemCount) break;
+    if (!chosen.includes(cand)) chosen.push(cand);
+  }
+
+  // Sort ascending by rating so Lockout assigns 100 / 200 / 300 to easy / med / hard
+  chosen.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
+
+  return chosen.map((p, idx) => ({
+    order: idx,
+    points: cfg.points[idx] ?? 100,
+    contestId: p.contestId,
+    index: p.index,
+    problemId: cfProblemKey(p.contestId, p.index),
+    name: p.name,
+    rating: p.rating ?? null,
+    problemUrl: cfProblemUrl(p.contestId, p.index),
+  }));
+}
+
+export interface DuelProblemState {
+  id: string;
+  problemId: string;
+  points: number;
+  solvedById: string | null;
+  solvedAt: Date | null;
+}
+
+export interface DuelEvaluationResult {
+  newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[];
+  challengerScore: number;
+  opponentScore: number;
+  completed: boolean;
+  winnerId: string | null;
+}
+
+/**
+ * Pure, deterministic duel verdict evaluator.
+ * - Only `verdict === "OK"` submissions with `startedAt <= creationTime <= endsAt` count.
+ * - First Accepted verdict locks the problem; already-locked problems never change owner.
+ * - Completes early if Sprint is solved, all Lockout problems are solved, or one player
+ *   clinches strictly more than half of the total Lockout points (e.g. >= 400 of 600).
+ */
+export function evaluateDuelVerdicts(input: {
+  mode: DuelModeKey;
+  challengerId: string;
+  opponentId: string;
+  startedAt: Date;
+  endsAt: Date;
+  problems: DuelProblemState[];
+  challengerSubs: CfDuelSubmission[];
+  opponentSubs: CfDuelSubmission[];
+  now?: Date;
+}): DuelEvaluationResult {
+  const now = input.now ?? new Date();
+  const startSec = Math.floor(input.startedAt.getTime() / 1000);
+  const endSec = Math.floor(input.endsAt.getTime() / 1000);
+
+  const earliestOk = (subs: CfDuelSubmission[], problemId: string): CfDuelSubmission | null => {
+    let best: CfDuelSubmission | null = null;
+    for (const s of subs) {
+      if (s.verdict !== "OK") continue;
+      const cid = s.problem.contestId ?? s.contestId;
+      if (!cid) continue;
+      if (cfProblemKey(cid, s.problem.index) !== problemId) continue;
+      if (s.creationTimeSeconds < startSec || s.creationTimeSeconds > endSec) continue;
+      if (
+        !best ||
+        s.creationTimeSeconds < best.creationTimeSeconds ||
+        (s.creationTimeSeconds === best.creationTimeSeconds && s.id < best.id)
+      ) {
+        best = s;
+      }
+    }
+    return best;
+  };
+
+  const newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[] = [];
+  let challengerScore = 0;
+  let opponentScore = 0;
+  let totalPoints = 0;
+  let solvedCount = 0;
+
+  for (const prob of input.problems) {
+    totalPoints += prob.points;
+    let owner = prob.solvedById;
+
+    if (!owner) {
+      const cSub = earliestOk(input.challengerSubs, prob.problemId);
+      const oSub = earliestOk(input.opponentSubs, prob.problemId);
+
+      if (cSub && oSub) {
+        const winnerSub =
+          cSub.creationTimeSeconds < oSub.creationTimeSeconds ||
+          (cSub.creationTimeSeconds === oSub.creationTimeSeconds && cSub.id <= oSub.id)
+            ? { userId: input.challengerId, sub: cSub }
+            : { userId: input.opponentId, sub: oSub };
+        owner = winnerSub.userId;
+        newlySolved.push({
+          problemRowId: prob.id,
+          solvedById: owner,
+          solvedAt: new Date(winnerSub.sub.creationTimeSeconds * 1000),
+        });
+      } else if (cSub) {
+        owner = input.challengerId;
+        newlySolved.push({
+          problemRowId: prob.id,
+          solvedById: owner,
+          solvedAt: new Date(cSub.creationTimeSeconds * 1000),
+        });
+      } else if (oSub) {
+        owner = input.opponentId;
+        newlySolved.push({
+          problemRowId: prob.id,
+          solvedById: owner,
+          solvedAt: new Date(oSub.creationTimeSeconds * 1000),
+        });
+      }
+    }
+
+    if (owner) {
+      solvedCount++;
+      if (owner === input.challengerId) challengerScore += prob.points;
+      else if (owner === input.opponentId) opponentScore += prob.points;
+    }
+  }
+
+  const expired = now.getTime() >= input.endsAt.getTime();
+  const allSolved = input.problems.length > 0 && solvedCount >= input.problems.length;
+  const clinched =
+    input.mode === "LOCKOUT" &&
+    totalPoints > 0 &&
+    (challengerScore > totalPoints / 2 || opponentScore > totalPoints / 2);
+
+  const completed = expired || allSolved || clinched;
+  let winnerId: string | null = null;
+  if (completed) {
+    if (challengerScore > opponentScore) winnerId = input.challengerId;
+    else if (opponentScore > challengerScore) winnerId = input.opponentId;
+  }
+
+  return {
+    newlySolved,
+    challengerScore,
+    opponentScore,
+    completed,
+    winnerId,
+  };
+}
+
+// =========================================================================
+// Codeforces Live API Fetchers (with 30-min problemset cache)
+// =========================================================================
+
+let cachedProblemset: { fetchedAt: number; problems: CfProblemCandidate[] } | null = null;
+const PROBLEMSET_TTL_MS = 30 * 60 * 1000;
+
+export async function fetchCfProblemset(): Promise<CfProblemCandidate[]> {
+  if (cachedProblemset && Date.now() - cachedProblemset.fetchedAt < PROBLEMSET_TTL_MS) {
+    return cachedProblemset.problems;
+  }
+  const res = await fetch("https://codeforces.com/api/problemset.problems", {
+    cache: "no-store",
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Codeforces problemset API returned HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    status: string;
+    result?: { problems?: CfProblemCandidate[] };
+    comment?: string;
+  };
+  if (data.status !== "OK" || !Array.isArray(data.result?.problems)) {
+    throw new Error(data.comment || "Codeforces problemset API returned an unexpected payload.");
+  }
+  cachedProblemset = { fetchedAt: Date.now(), problems: data.result.problems };
+  return data.result.problems;
+}
+
+export async function fetchRecentUserSubmissions(
+  handle: string,
+  count = 50
+): Promise<CfDuelSubmission[]> {
+  const url = `https://codeforces.com/api/user.status?handle=${encodeURIComponent(
+    handle
+  )}&from=1&count=${count}`;
+  const res = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Codeforces user.status failed for @${handle} (HTTP ${res.status})`);
+  }
+  const data = (await res.json()) as {
+    status: string;
+    result?: CfDuelSubmission[];
+    comment?: string;
+  };
+  if (data.status !== "OK" || !Array.isArray(data.result)) {
+    throw new Error(data.comment || `Codeforces user.status failed for @${handle}`);
+  }
+  return data.result;
+}
+
+export async function fetchUserSolvedProblemIds(handle: string): Promise<Set<string>> {
+  const subs = await fetchRecentUserSubmissions(handle, 1500);
+  const solved = new Set<string>();
+  for (const s of subs) {
+    if (s.verdict !== "OK") continue;
+    const cid = s.problem.contestId ?? s.contestId;
+    if (cid) solved.add(cfProblemKey(cid, s.problem.index));
+  }
+  return solved;
+}

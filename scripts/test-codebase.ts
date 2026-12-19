@@ -78,6 +78,7 @@ import {
 } from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
+import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -1275,6 +1276,110 @@ async function runLogicSuites() {
       blankBadges.length === 0,
       "Achievements",
       "Unqualified account earns zero badges (nothing fabricated)"
+    );
+  }
+
+  // =========================================================================
+  // Suite 10: 1v1 Codeforces Duels (Picker & Verdict Evaluator)
+  // =========================================================================
+  console.log("Suite 10: 1v1 Codeforces Duels");
+  {
+    const pool = [
+      { contestId: 1900, index: "A", name: "Cover in Water", rating: 800, tags: ["greedy"] },
+      { contestId: 1901, index: "A", name: "Line Trip", rating: 900, tags: ["math"] },
+      { contestId: 1902, index: "B", name: "Getting Points", rating: 1000, tags: ["binary search"] },
+      { contestId: 1903, index: "A", name: "Halloumi Boxes", rating: 800, tags: ["sortings"] },
+      { contestId: 1904, index: "C", name: "Special Problem", rating: 900, tags: ["*special"] },
+    ];
+    const solved = new Set<string>(["1900A"]);
+
+    const sprintPick = pickDuelProblems(pool, solved, {
+      mode: "SPRINT",
+      ratingMin: 800,
+      ratingMax: 1000,
+      rng: () => 0.1,
+    });
+    assert(
+      sprintPick.length === 1 &&
+        sprintPick[0].problemId !== "1900A" &&
+        sprintPick[0].problemId !== "1904C" &&
+        sprintPick[0].points === 100,
+      "Duels",
+      "Sprint picks 1 unsolved non-special problem worth 100 pts"
+    );
+
+    const lockoutPick = pickDuelProblems(pool, solved, {
+      mode: "LOCKOUT",
+      ratingMin: 800,
+      ratingMax: 1000,
+      rng: () => 0.25,
+    });
+    assert(
+      lockoutPick.length === 3 &&
+        lockoutPick.map((p) => p.points).join(",") === "100,200,300" &&
+        (lockoutPick[0].rating ?? 0) <= (lockoutPick[1].rating ?? 0) &&
+        (lockoutPick[1].rating ?? 0) <= (lockoutPick[2].rating ?? 0),
+      "Duels",
+      "Lockout picks 3 unsolved problems sorted ascending with 100/200/300 pts"
+    );
+
+    const startedAt = new Date("2026-12-19T12:00:00Z");
+    const endsAt = new Date("2026-12-19T12:45:00Z");
+    const startSec = Math.floor(startedAt.getTime() / 1000);
+
+    // Clinch test: challenger solves 200 + 300 = 500 pts (> 300 half) -> duel completes early
+    const clinchEval = evaluateDuelVerdicts({
+      mode: "LOCKOUT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [
+        { id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null },
+        { id: "p2", problemId: "1901A", points: 200, solvedById: null, solvedAt: null },
+        { id: "p3", problemId: "1902B", points: 300, solvedById: null, solvedAt: null },
+      ],
+      challengerSubs: [
+        // Before start -> must be ignored!
+        { id: 1, creationTimeSeconds: startSec - 60, verdict: "OK", problem: { contestId: 1903, index: "A" } },
+        // Non-OK -> must be ignored!
+        { id: 2, creationTimeSeconds: startSec + 30, verdict: "WRONG_ANSWER", problem: { contestId: 1903, index: "A" } },
+        // Valid solves on p2 (200) and p3 (300)
+        { id: 3, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+        { id: 4, creationTimeSeconds: startSec + 300, verdict: "OK", problem: { contestId: 1902, index: "B" } },
+      ],
+      opponentSubs: [
+        // Solved p2 AFTER challenger -> challenger keeps lock
+        { id: 5, creationTimeSeconds: startSec + 180, verdict: "OK", problem: { contestId: 1901, index: "A" } },
+      ],
+      now: new Date("2026-12-19T12:10:00Z"),
+    });
+    assert(
+      clinchEval.challengerScore === 500 &&
+        clinchEval.opponentScore === 0 &&
+        clinchEval.completed &&
+        clinchEval.winnerId === "u1" &&
+        clinchEval.newlySolved.length === 2,
+      "Duels",
+      "First AC locks problems, ignores pre-start/WA submissions, and clinches Lockout early"
+    );
+
+    // Expired draw test
+    const drawEval = evaluateDuelVerdicts({
+      mode: "SPRINT",
+      challengerId: "u1",
+      opponentId: "u2",
+      startedAt,
+      endsAt,
+      problems: [{ id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null }],
+      challengerSubs: [],
+      opponentSubs: [],
+      now: new Date("2026-12-19T12:46:00Z"),
+    });
+    assert(
+      drawEval.completed && drawEval.winnerId === null,
+      "Duels",
+      "Expired duel with tied score completes cleanly as a draw"
     );
   }
 }

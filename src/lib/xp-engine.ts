@@ -3,6 +3,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
 
 export const XP_CONFIG = {
   ATTENDANCE_SESSION: 30,
@@ -20,6 +21,9 @@ export const XP_CONFIG = {
   DAILY_PUZZLE_MIN: 10,
   DAILY_PUZZLE_MAX: 20,
   LEARNING_HUB_CHECKIN: 15,
+  DUEL_WIN: 15,
+  DUEL_PARTICIPATION: 5,
+  DUEL_MAX_REWARDED_PER_DAY: 2,
 } as const;
 
 export type XpEventType =
@@ -38,6 +42,8 @@ export type XpEventType =
   | "DAILY_PUZZLE"
   | "LEARNING_MATERIAL"
   | "HANDLE_VERIFIED"
+  | "DUEL_WIN"
+  | "DUEL_PARTICIPATION"
   | "MANUAL_ADJUSTMENT";
 
 export interface CreateXpTransactionInput {
@@ -694,6 +700,80 @@ export async function awardHandleVerifiedOnce(userId: string, handle: string) {
         reason: `Codeforces Handle Verified: @${handle} (+20 XP)`,
       });
       return { alreadyAwarded: false as const, ...result };
+    },
+    { isolationLevel: "Serializable" }
+  );
+}
+
+/**
+ * 1v1 Codeforces Duel XP Award:
+ * - Winner receives +15 XP (`DUEL_WIN`), non-winner receives +5 XP (`DUEL_PARTICIPATION`).
+ * - Strictly capped at `XP_CONFIG.DUEL_MAX_REWARDED_PER_DAY` (2) rewarded duels per Cairo lab day.
+ * - Anti-farming cooldown: cannot earn duel XP twice against the same opponent on the same Cairo lab day.
+ * - Idempotent per `(userId, duelId)` inside a Serializable transaction.
+ */
+export async function awardDuelXp({
+  userId,
+  opponentId,
+  opponentLabel,
+  duelId,
+  won,
+  mode,
+}: {
+  userId: string;
+  opponentId: string;
+  opponentLabel: string;
+  duelId: string;
+  won: boolean;
+  mode: "SPRINT" | "LOCKOUT";
+}) {
+  const type: XpEventType = won ? "DUEL_WIN" : "DUEL_PARTICIPATION";
+  const amount = won ? XP_CONFIG.DUEL_WIN : XP_CONFIG.DUEL_PARTICIPATION;
+  const { start, end } = labDayRangeUtc(cairoDateString());
+  const duelTag = `[duel:${duelId}]`;
+  const oppTag = `[opp:${opponentId}]`;
+
+  return prisma.$transaction(
+    async (tx) => {
+      const existing = await tx.xpTransaction.findFirst({
+        where: {
+          userId,
+          type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
+          reason: { contains: duelTag },
+        },
+        select: { id: true },
+      });
+      if (existing) {
+        return { awarded: false as const, reason: "already_awarded" as const };
+      }
+
+      const todaysDuelRewards = await tx.xpTransaction.findMany({
+        where: {
+          userId,
+          type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
+          createdAt: { gte: start, lt: end },
+        },
+        select: { id: true, reason: true },
+      });
+
+      if (todaysDuelRewards.length >= XP_CONFIG.DUEL_MAX_REWARDED_PER_DAY) {
+        return { awarded: false as const, reason: "daily_cap" as const };
+      }
+
+      if (todaysDuelRewards.some((r) => r.reason.includes(oppTag))) {
+        return { awarded: false as const, reason: "opponent_cooldown" as const };
+      }
+
+      const modeLabel = mode === "LOCKOUT" ? "Lockout" : "Sprint";
+      const result = await executeXpTransactionTx(tx, {
+        userId,
+        amount,
+        type,
+        reason: won
+          ? `1v1 ${modeLabel} Duel Victory vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`
+          : `1v1 ${modeLabel} Duel Completed vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`,
+      });
+      return { awarded: true as const, amount, ...result };
     },
     { isolationLevel: "Serializable" }
   );
