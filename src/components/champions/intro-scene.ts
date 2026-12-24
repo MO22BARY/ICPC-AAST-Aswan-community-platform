@@ -3,7 +3,9 @@
 // fly in and lock into a turning globe, and the globe bursts on the choir's first chord.
 
 /** Seconds into the anthem when the choir enters. */
-export const CHOIR_AT = 4.8;
+export const CHOIR_AT = 5.38;
+/** The last great entry, which runs on to the end of the anthem. */
+export const FINALE_AT = 30.05;
 
 type Vec = [number, number, number];
 interface Star {

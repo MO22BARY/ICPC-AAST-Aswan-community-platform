@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { primaryButton } from "./ChampionsRegistration";
-import { CHOIR_AT } from "./intro-scene";
+import { FINALE_AT } from "./intro-scene";
 
-/** The cup starts to rise this long before the choir enters. */
+/** The cup starts to rise this long before the anthem's finale. */
 const RISE_S = 1.9;
 const COLOURS = ["#f8fafc", "#dbe7ff", "#7dd3fc", "#fcd34d", "#fbbf24", "#a5b4fc"];
 
@@ -117,7 +117,7 @@ export function ChampionsCelebration({
       return;
     }
     // Without a click first the browser may refuse the sound; the show goes on.
-    playAnthem(CHOIR_AT - RISE_S - 0.5).catch(() => undefined);
+    playAnthem(FINALE_AT - RISE_S - 0.5).catch(() => undefined);
     const timers = [
       window.setTimeout(() => setAct("rising"), 500),
       window.setTimeout(() => setAct("lifted"), 500 + RISE_S * 1000),

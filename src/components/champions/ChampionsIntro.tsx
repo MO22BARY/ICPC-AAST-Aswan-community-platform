@@ -11,7 +11,7 @@ import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { CHOIR_AT, drawIntro } from "./intro-scene";
 
-const END_AT = 7.8;
+const END_AT = 8.7;
 const FADE_MS = 700;
 
 interface ChampionsIntroProps {
