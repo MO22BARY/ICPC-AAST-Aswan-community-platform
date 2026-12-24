@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { playAnthem } from "@/lib/champions-intro";
+import { playAnthem, stopAnthem } from "@/lib/champions-intro";
 import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { CHOIR_AT, drawIntro } from "./intro-scene";
@@ -98,6 +98,8 @@ export function ChampionsIntro({
 
   useEffect(() => {
     if (!leaving) return;
+    // The choir's first phrase closes here, and a visitor who skips wants quiet.
+    stopAnthem(FADE_MS);
     const timer = window.setTimeout(() => callbacks.current.onDone(), FADE_MS);
     return () => window.clearTimeout(timer);
   }, [leaving]);

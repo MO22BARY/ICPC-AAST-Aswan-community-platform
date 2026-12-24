@@ -36,7 +36,6 @@ import { ChampionsRules } from "./ChampionsRules";
 import { ChampionsMatches } from "./ChampionsSeason";
 import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
 import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
-import { ChampionsMusic } from "./ChampionsMusic";
 import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
@@ -354,8 +353,8 @@ export function ChampionsLeagueClient() {
                     aria-current={v === view ? "page" : undefined}
                     onClick={() => openView(v)}
                     className={cn(
-                      "h-12 whitespace-nowrap border-b-4 px-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:px-4",
-                      v === view ? "border-sky-300 text-white" : "border-transparent text-slate-300 hover:text-white"
+                      "relative h-12 whitespace-nowrap px-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:px-4",
+                      v === view ? "text-white" : "text-slate-300 hover:text-white"
                     )}
                   >
                     {v === "settings" && !edition ? "New league" : VIEW_LABEL[v]}
@@ -364,6 +363,8 @@ export function ChampionsLeagueClient() {
                         <span className="sr-only">Playing now</span>
                       </span>
                     )}
+                    {/* Not a border: the winter themes repaint every bordered button. */}
+                    {v === view && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-sky-300" />}
                   </button>
                 </li>
               ))}
@@ -450,7 +451,6 @@ export function ChampionsLeagueClient() {
                     onPick={([ratingMin, ratingMax]) => run({ action: "setLevel", ratingMin, ratingMax })}
                   />
                 )}
-                <ChampionsMusic />
                 {edition && !champion && (
                   <ConfirmButton
                     label="Cancel this league"
