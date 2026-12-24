@@ -15,7 +15,6 @@ const time = (at: Date | string) => new Date(at).getTime();
 /** How a result was reached, when it was not simply played out. */
 const DECISION: Partial<Record<NonNullable<ChampionsMatchView["decidedBy"]>, string>> = {
   EXTRA: "After extra time",
-  PENALTIES: "On penalties",
   RANK: "No penalty was solved. The better league place goes through.",
   WALKOVER: "Walkover",
   VOID: "Nobody played. A loss for both.",
@@ -136,7 +135,13 @@ export function ChampionsMatchPanel({
       )}
       {match.status === "FINISHED" && (
         <p className="mt-3 text-center text-sm text-slate-200">
-          {(match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"}
+          {match.decidedBy === "PENALTIES" ? (
+            <>
+              <bdi>{(match.winnerId === home.id ? home : away).name}</bdi> wins on penalties
+            </>
+          ) : (
+            (match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"
+          )}
         </p>
       )}
 
@@ -168,7 +173,8 @@ export function ChampionsMatchPanel({
                     {p.name}
                   </a>
                   <span className="block text-xs text-slate-300">
-                    {p.period !== "NORMAL" && `${PERIOD_RULES[p.period].label} ${p.period === "PENALTIES" ? no : ""} `}
+                    {p.period === "EXTRA" && "Extra time, "}
+                    {p.period === "PENALTIES" && `Penalty ${no}, `}
                     <span className="font-mono">{p.rating}</span>
                   </span>
                 </span>

@@ -66,7 +66,7 @@ export async function readChampions(userId: string) {
         entries: { include: ENTRY_INCLUDE },
         matches: {
           include: { problems: { orderBy: { order: "asc" } } },
-          orderBy: [{ slot: "asc" }, { homeId: "asc" }],
+          orderBy: [{ round: "asc" }, { slot: "asc" }, { homeId: "asc" }],
         },
       },
     }),

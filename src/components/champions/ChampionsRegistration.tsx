@@ -89,7 +89,8 @@ export function OpenEditionForm({ busy, run }: { busy: boolean; run: RunAction }
         maxLength={60}
         required
         onChange={(e) => setTitle(e.target.value)}
-        className="mt-1 border-white/25 bg-white/10 text-white"
+        // The winter themes repaint every field light, so this one is light everywhere.
+        className="mt-1 !bg-white font-semibold !text-[#0b1450]"
       />
       <fieldset className="mt-4">
         <legend className="text-sm text-slate-300">Players</legend>

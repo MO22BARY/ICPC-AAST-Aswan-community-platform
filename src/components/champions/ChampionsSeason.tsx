@@ -123,6 +123,12 @@ export function ChampionsSeason({
     all.find((m) => m.status !== "FINISHED") ??
     all[all.length - 1];
 
+  // A match watched live stays on show after the whistle, so its result is seen.
+  const liveId = shown?.status === "LIVE" ? shown.id : null;
+  React.useEffect(() => {
+    if (liveId) setPicked(liveId);
+  }, [liveId]);
+
   const panel = React.useRef<HTMLDivElement>(null);
   const select = (id: string) => {
     setPicked(id);
