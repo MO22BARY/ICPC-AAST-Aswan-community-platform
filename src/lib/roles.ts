@@ -54,11 +54,14 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   attention: { label: "Pay attention", href: "/admin?tab=attention", roles: ["ADMIN", "SCIENTIFIC"] },
 };
 
-/** Staff roles authorized to create, start, and end Community Contests (/contests). */
-export const CONTEST_MANAGER_ROLES = ["ADMIN", "SCIENTIFIC", "TRAINING"] as const;
+/**
+ * Who opens a Champions League edition, seeds the pots and holds the draw. It is
+ * run from its own page, so it is not a section of the /admin tabs above.
+ */
+const CHAMPIONS_HOST_ROLES = ["ADMIN", "SCIENTIFIC", "TRAINING"];
 
-export function canManageContests(role?: string | null): boolean {
-  return Boolean(role && (CONTEST_MANAGER_ROLES as readonly string[]).includes(role));
+export function canHostChampions(role?: string | null): boolean {
+  return !!role && CHAMPIONS_HOST_ROLES.includes(role);
 }
 
 const TOOL_ORDER: StaffTool[] = Object.keys(STAFF_TOOLS) as StaffTool[];

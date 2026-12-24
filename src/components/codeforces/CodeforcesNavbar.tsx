@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
 import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
+import { requestIntro } from "@/lib/champions-intro";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { NotificationsBell } from "./NotificationsBell";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
@@ -47,8 +48,8 @@ export function CodeforcesNavbar({
         return "/?tab=daily_puzzle";
       case "DUELS":
         return "/duels";
-      case "CONTESTS":
-        return "/contests";
+      case "CHAMPIONS_LEAGUE":
+        return "/champions-league";
       case "SETTINGS":
         return "/settings";
       default:
@@ -71,7 +72,7 @@ export function CodeforcesNavbar({
           // Staff has a dashboard too — it just shows his profile and his tools.
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CONTESTS", label: "CONTESTS", href: "/contests" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
           // Community settings opens on the viewer's own section: an Operation,
           // Training or Scientific account never sees a tab it cannot run.
           {
@@ -89,7 +90,7 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CONTESTS", label: "CONTESTS", href: "/contests" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
@@ -161,7 +162,12 @@ export function CodeforcesNavbar({
       <Link
         key={tab.id}
         href={tab.href || getTabHref(tab.id)}
-        onClick={closePanels}
+        onClick={(e) => {
+          closePanels();
+          // The opening belongs to this window; a new-tab click must not start it here.
+          const newTab = e.metaKey || e.ctrlKey || e.shiftKey;
+          if (tab.id === "CHAMPIONS_LEAGUE" && !newTab) requestIntro();
+        }}
         className={`cf-nav-tab relative whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
           stacked ? "block border-l-2 py-2.5" : "border-b-2"
         } ${isActive ? activeClasses : idleClasses}`}

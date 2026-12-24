@@ -78,6 +78,13 @@ import {
 } from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
+import {
+  CHAMPIONS_FORMATS,
+  CHAMPIONS_SIZES,
+  cutPots,
+  drawFixtures,
+  seedEntries,
+} from "../src/lib/champions-league";
 import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -673,6 +680,67 @@ async function runLogicSuites() {
       !!traineeGuard && traineeGuard.includes("ALL_ROLES"),
       "Trainee Population",
       "The route guard lets every role open the my-dashboard"
+    );
+
+    const guardSource = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
+    assert(
+      guardSource.includes('"/champions-league": ALL_ROLES') &&
+        guardSource.includes('"/champions-league/:path*"'),
+      "Champions League",
+      "The tab is guarded for signed-in accounts and open to every role"
+    );
+    // The draw is random, so its guarantees are checked over many draws of every size.
+    for (const size of CHAMPIONS_SIZES) {
+      const f = CHAMPIONS_FORMATS[size];
+      const ids = Array.from({ length: size }, (_, i) => `p${i}`);
+      const pots = cutPots(ids, f.potSize);
+      const potOf = (id: string) => Math.floor(ids.indexOf(id) / f.potSize);
+      let broken = "";
+      for (let round = 0; round < 60 && !broken; round++) {
+        const fixtures = drawFixtures(pots, Math.random);
+        if (fixtures.length !== f.totalMatches) broken = "match count";
+        const pairs = new Set(fixtures.map((m) => [m.home, m.away].sort().join()));
+        if (pairs.size !== fixtures.length) broken = "two players meet twice";
+        for (const id of ids) {
+          const mine = fixtures
+            .filter((m) => m.home === id || m.away === id)
+            .sort((a, b) => a.matchday - b.matchday);
+          if (mine.some((m, i) => m.matchday !== i + 1)) broken = "not once per matchday";
+          const sides = mine.map((m) => (m.home === id ? "H" : "A")).join("");
+          if (/HHH|AAA/.test(sides)) broken = "three home or away in a row";
+          if (["HH", "AA"].some((x) => sides.startsWith(x) || sides.endsWith(x))) broken = "uneven start or finish";
+          for (let pot = 0; pot < f.pots; pot++) {
+            const home = mine.filter((m) => m.home === id && potOf(m.away) === pot).length;
+            const away = mine.filter((m) => m.away === id && potOf(m.home) === pot).length;
+            if (home !== 1 || away !== 1) broken = "pot opponents";
+          }
+        }
+      }
+      assert(!broken, "Champions League", `Draw of ${size}: one home and one away per pot, every matchday, no rematch ${broken}`);
+      assert(
+        f.playoffTo - f.directTo === f.directTo * 2 && f.playoffTo < f.players,
+        "Champions League",
+        `Size ${size}: play-off winners exactly meet the direct qualifiers`
+      );
+    }
+    // Six groups of three, one member per pot: keeping every groupmate apart is possible.
+    const squadPots = cutPots(Array.from({ length: 18 }, (_, i) => `p${i}`), 6);
+    const squadOf = (id: string) => String(Number(id.slice(1)) % 6);
+    assert(
+      Array.from({ length: 40 }).every(() =>
+        drawFixtures(squadPots, Math.random, squadOf).every((m) => squadOf(m.home) !== squadOf(m.away))
+      ),
+      "Champions League",
+      "Groupmates are not drawn against each other when the pots allow it"
+    );
+    assert(
+      seedEntries([
+        { name: "low", xp: 5, seed: null },
+        { name: "high", xp: 90, seed: null },
+        { name: "manual", xp: 0, seed: 0 },
+      ]).map((e) => e.name).join() === "manual,high,low",
+      "Champions League",
+      "Pots follow the host's order first, then XP"
     );
 
     // 5 staff roles, one capability map: what each may run, and nothing more.
@@ -1501,92 +1569,6 @@ async function runLogicSuites() {
         getDuelRankTier(2150).name === "Legend",
       "Duel Rank",
       "Maps every Arena rating boundary to its custom rank tier name"
-    );
-  }
-
-  // =========================================================================
-  // Suite 11: Community Contests (Gyms & Codeforces Round Decaying Scores)
-  // =========================================================================
-  console.log("Suite 11: Community Contests (Decaying Scores)");
-  {
-    const {
-      parseContestProblemInput,
-      computeDecayingProblemScore,
-      evaluateContestParticipant,
-    } = await import("../src/lib/contests");
-
-    const fromCode = parseContestProblemInput("1900A");
-    const fromUrl = parseContestProblemInput("https://codeforces.com/contest/1901/problem/B");
-    assert(
-      fromCode?.problemId === "1900A" &&
-        fromUrl?.problemId === "1901B" &&
-        parseContestProblemInput("not-a-problem") === null,
-      "Contests",
-      "Parses both short Codeforces codes and problem URLs while rejecting invalid inputs"
-    );
-
-    const atStart = computeDecayingProblemScore({
-      basePoints: 1000,
-      durationMinutes: 120,
-      elapsedMinutes: 0,
-      wrongAttempts: 0,
-    });
-    const atHalf = computeDecayingProblemScore({
-      basePoints: 1000,
-      durationMinutes: 120,
-      elapsedMinutes: 60,
-      wrongAttempts: 0,
-    });
-    const atHalfWithWa = computeDecayingProblemScore({
-      basePoints: 1000,
-      durationMinutes: 120,
-      elapsedMinutes: 60,
-      wrongAttempts: 2,
-    });
-    const atEndFloor = computeDecayingProblemScore({
-      basePoints: 1000,
-      durationMinutes: 120,
-      elapsedMinutes: 120,
-      wrongAttempts: 10,
-    });
-    assert(
-      atStart === 1000 &&
-        atHalf === 650 &&
-        atHalfWithWa === 550 &&
-        atEndFloor === 300,
-      "Contests",
-      "Decays linearly from 100% to 30% floor and deducts 50 pts per wrong submission"
-    );
-
-    const cStart = new Date("2026-12-19T14:00:00Z");
-    const cEnd = new Date("2026-12-19T16:00:00Z");
-    const cStartSec = Math.floor(cStart.getTime() / 1000);
-    const ev = evaluateContestParticipant({
-      participantId: "part1",
-      userId: "u1",
-      startedAt: cStart,
-      endsAt: cEnd,
-      durationMinutes: 120,
-      problems: [
-        { id: "cp1", problemId: "1900A", basePoints: 1000 },
-        { id: "cp2", problemId: "1901B", basePoints: 1500 },
-      ],
-      submissions: [
-        { id: 1, creationTimeSeconds: cStartSec + 60, verdict: "COMPILATION_ERROR", problem: { contestId: 1900, index: "A" } },
-        { id: 2, creationTimeSeconds: cStartSec + 300, verdict: "WRONG_ANSWER", problem: { contestId: 1900, index: "A" } },
-        { id: 3, creationTimeSeconds: cStartSec + 3600, verdict: "OK", problem: { contestId: 1900, index: "A" } },
-        { id: 4, creationTimeSeconds: cStartSec + 4000, verdict: "WRONG_ANSWER", problem: { contestId: 1901, index: "B" } },
-      ],
-    });
-    assert(
-      ev.solvedCount === 1 &&
-        ev.totalScore === 600 &&
-        ev.problemResults[0].wrongAttempts === 1 &&
-        ev.problemResults[0].solveMinute === 60 &&
-        ev.problemResults[1].solved === false &&
-        ev.problemResults[1].wrongAttempts === 1,
-      "Contests",
-      "Evaluates real Codeforces verdicts with decaying points, WA penalty, and CE exclusion"
     );
   }
 }

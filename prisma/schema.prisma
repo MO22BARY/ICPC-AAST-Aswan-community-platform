@@ -73,13 +73,6 @@ enum DuelStatus {
   CANCELLED
 }
 
-enum ContestStatus {
-  UPCOMING
-  LIVE
-  ENDED
-  CANCELLED
-}
-
 enum PuzzleCategory {
   BUG_HUNT
   TIME_COMPLEXITY
@@ -192,10 +185,9 @@ model User {
   duelsWon           Duel[]        @relation("DuelWinner")
   duelProblemsSolved DuelProblem[] @relation("DuelProblemSolver")
 
-  // Community Contests (Gyms)
-  createdContests      Contest[]            @relation("ContestCreator")
-  contestEntries       ContestParticipant[]
-  contestSubmissions   ContestSubmission[]
+  // Champions League
+  championsEditions ChampionsEdition[]
+  championsEntries  ChampionsEntry[]
 
   accounts Account[]
   sessions Session[]
@@ -593,28 +585,33 @@ model DuelProblem {
 }
 
 // ==========================================
-// COMMUNITY CONTESTS (GYMS WITH DECAYING SCORES)
+// CHAMPIONS LEAGUE (UEFA LEAGUE-PHASE FORMAT)
 // ==========================================
 
-model Contest {
-  id              String        @id @default(cuid())
-  title           String
-  description     String?
-  durationMinutes Int           @default(120)
-  status          ContestStatus @default(UPCOMING)
+enum ChampionsStatus {
+  REGISTRATION
+  DRAWING
+  DRAWN
+  CANCELLED
+}
 
-  createdById String
-  createdBy   User   @relation("ContestCreator", fields: [createdById], references: [id], onDelete: Cascade)
+model ChampionsEdition {
+  id      String          @id @default(cuid())
+  title   String
+  /// 12, 18, 24 or 36 — src/lib/champions-league.ts holds the format of each size.
+  players Int             @default(18)
+  status  ChampionsStatus @default(REGISTRATION)
 
-  startedAt    DateTime?
-  endsAt       DateTime?
-  endedAt      DateTime?
-  lastSyncedAt DateTime?
-  xpAwarded    Boolean   @default(false)
+  createdById String?
+  createdBy   User?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
-  problems     ContestProblem[]
-  participants ContestParticipant[]
-  submissions  ContestSubmission[]
+  /// Two steps per player: odd = his ball is open, even = his opponents are out.
+  drawStep   Int       @default(0)
+  /// As at UEFA, the draw names opponents only; the matchdays are published after it.
+  calendarAt DateTime?
+
+  entries ChampionsEntry[]
+  matches ChampionsMatch[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -622,60 +619,41 @@ model Contest {
   @@index([status, createdAt])
 }
 
-model ContestProblem {
-  id          String  @id @default(cuid())
-  contestId   String
-  contest     Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  order       Int
-  label       String  // "A", "B", "C", ...
-  contestIdCf Int
-  index       String
-  problemId   String  // e.g. "1900A"
-  name        String
-  rating      Int?
-  problemUrl  String
-  basePoints  Int     @default(1000)
+model ChampionsEntry {
+  id        String           @id @default(cuid())
+  editionId String
+  edition   ChampionsEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  submissions ContestSubmission[]
+  /// Host's manual seeding; null means "seed by XP". Frozen for everyone at the draw.
+  seed      Int?
+  /// 1 is the strongest pot. Set at the draw.
+  pot       Int?
+  /// Order this player's ball leaves the bowl, from 0. Set at the draw.
+  drawOrder Int?
 
-  @@unique([contestId, order])
-  @@index([contestId])
+  homeMatches ChampionsMatch[] @relation("ChampionsHome")
+  awayMatches ChampionsMatch[] @relation("ChampionsAway")
+
+  createdAt DateTime @default(now())
+
+  @@unique([editionId, userId])
+  @@index([userId])
 }
 
-model ContestParticipant {
-  id          String    @id @default(cuid())
-  contestId   String
-  contest     Contest   @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  totalScore  Int       @default(0)
-  solvedCount Int       @default(0)
-  lastSolveAt DateTime?
-  joinedAt    DateTime  @default(now())
+model ChampionsMatch {
+  id        String           @id @default(cuid())
+  editionId String
+  edition   ChampionsEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  matchday  Int
 
-  submissions ContestSubmission[]
+  homeId String
+  home   ChampionsEntry @relation("ChampionsHome", fields: [homeId], references: [id], onDelete: Cascade)
+  awayId String
+  away   ChampionsEntry @relation("ChampionsAway", fields: [awayId], references: [id], onDelete: Cascade)
 
-  @@unique([contestId, userId])
-  @@index([contestId, totalScore])
-}
-
-model ContestSubmission {
-  id            String             @id @default(cuid())
-  contestId     String
-  contest       Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
-  participantId String
-  participant   ContestParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
-  problemId     String
-  problem       ContestProblem     @relation(fields: [problemId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  solved        Boolean   @default(false)
-  pointsEarned  Int       @default(0)
-  wrongAttempts Int       @default(0)
-  solvedAt      DateTime?
-  solveMinute   Int?
-
-  @@unique([participantId, problemId])
-  @@index([contestId, userId])
+  @@unique([editionId, homeId, awayId])
+  @@index([editionId, matchday])
+  @@index([awayId])
 }
