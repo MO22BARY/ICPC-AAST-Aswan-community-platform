@@ -357,6 +357,8 @@ export function evaluateDuelVerdicts(input: {
 // Codeforces Live API Fetchers (with 30-min problemset cache)
 // =========================================================================
 
+const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
+
 let cachedProblemset: { fetchedAt: number; problems: CfProblemCandidate[] } | null = null;
 const PROBLEMSET_TTL_MS = 30 * 60 * 1000;
 
@@ -364,7 +366,7 @@ export async function fetchCfProblemset(): Promise<CfProblemCandidate[]> {
   if (cachedProblemset && Date.now() - cachedProblemset.fetchedAt < PROBLEMSET_TTL_MS) {
     return cachedProblemset.problems;
   }
-  const res = await fetch("https://codeforces.com/api/problemset.problems", {
+  const res = await fetch(`${CF_BASE}/problemset.problems`, {
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
   });
@@ -387,7 +389,7 @@ export async function fetchRecentUserSubmissions(
   handle: string,
   count = 50
 ): Promise<CfDuelSubmission[]> {
-  const url = `https://codeforces.com/api/user.status?handle=${encodeURIComponent(
+  const url = `${CF_BASE}/user.status?handle=${encodeURIComponent(
     handle
   )}&from=1&count=${count}`;
   const res = await fetch(url, {

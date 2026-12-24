@@ -12,6 +12,8 @@ import {
   shuffle,
   stageAt,
 } from "@/lib/champions-league";
+import { READY_MS } from "@/lib/champions-match";
+import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
 
 /** A refusal the visitor should read, with its HTTP status. */
 export class ChampionsError extends Error {
@@ -23,13 +25,13 @@ export class ChampionsError extends Error {
   }
 }
 
-const secureRandom = () => randomInt(2 ** 47) / 2 ** 47;
+export const secureRandom = () => randomInt(2 ** 47) / 2 ** 47;
 
 const ENTRY_INCLUDE = {
   user: { select: { id: true, username: true, name: true, cfHandle: true, totalXp: true, squad: { select: { name: true } } } },
 } as const;
 
-async function currentEdition(db: Prisma.TransactionClient = prisma) {
+export async function currentEdition(db: Prisma.TransactionClient = prisma) {
   return db.championsEdition.findFirst({
     where: { status: { not: "CANCELLED" } },
     orderBy: { createdAt: "desc" },
@@ -62,7 +64,10 @@ export async function readChampions(userId: string) {
       orderBy: { createdAt: "desc" },
       include: {
         entries: { include: ENTRY_INCLUDE },
-        matches: { select: { id: true, matchday: true, homeId: true, awayId: true }, orderBy: { homeId: "asc" } },
+        matches: {
+          include: { problems: { orderBy: { order: "asc" } } },
+          orderBy: [{ slot: "asc" }, { homeId: "asc" }],
+        },
       },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { isVerified: true, cfHandle: true } }),
@@ -87,11 +92,51 @@ export async function readChampions(userId: string) {
       xp: e.user.totalXp,
       seed: e.seed,
       pot: e.pot,
+      slot: e.slot,
       drawOrder: live && e.drawOrder !== null && e.drawOrder >= live.ballsOpen ? null : e.drawOrder,
     }))
   );
 
+  const now = new Date();
+  const fresh = (at: Date | null) => at !== null && now.getTime() - at.getTime() < READY_MS;
+  const matches = (edition?.matches ?? []).map((m) => ({
+    id: m.id,
+    round: m.round,
+    matchday: edition?.calendarAt ? m.matchday : null,
+    slot: m.slot,
+    homeId: m.homeId,
+    awayId: m.awayId,
+    status: m.status,
+    period: m.period,
+    playBy: m.playBy,
+    topic: m.topic,
+    homeReady: m.status === "SCHEDULED" && fresh(m.homeReadyAt),
+    awayReady: m.status === "SCHEDULED" && fresh(m.awayReadyAt),
+    startedAt: m.startedAt,
+    endsAt: m.endsAt,
+    checkedAt: m.checkedAt,
+    homeGoals: m.homeGoals,
+    awayGoals: m.awayGoals,
+    homePens: m.homePens,
+    awayPens: m.awayPens,
+    homeCards: m.homeCards,
+    awayCards: m.awayCards,
+    winnerId: m.winnerId,
+    decidedBy: m.decidedBy,
+    problems: m.problems.map(({ id, period, name, rating, url, scorerId, scoredAt }) => ({
+      id,
+      period,
+      name,
+      rating,
+      url,
+      scorerId,
+      scoredAt,
+    })),
+  }));
+
   return {
+    /** The server's clock: match clocks never trust the viewer's. */
+    now,
     verified: Boolean(me?.isVerified && me.cfHandle),
     myEntryId: entries.find((e) => e.userId === userId)?.id ?? null,
     edition: edition && {
@@ -102,9 +147,10 @@ export async function readChampions(userId: string) {
       drawStep: edition.drawStep,
       calendarPublished: edition.calendarAt !== null,
       entries,
-      matches: edition.matches
-        .filter((m) => shown.has(m.homeId) || shown.has(m.awayId))
-        .map((m) => ({ ...m, matchday: edition.calendarAt ? m.matchday : null })),
+      ratingMin: edition.ratingMin,
+      ratingMax: edition.ratingMax,
+      matches: matches.filter((m) => m.round === "LEAGUE" && (shown.has(m.homeId) || shown.has(m.awayId))),
+      knockouts: matches.filter((m) => m.round !== "LEAGUE"),
     },
   };
 }
@@ -112,14 +158,18 @@ export async function readChampions(userId: string) {
 export type ChampionsState = Awaited<ReturnType<typeof readChampions>>;
 export type ChampionsEditionView = NonNullable<ChampionsState["edition"]>;
 export type ChampionsEntryView = ChampionsEditionView["entries"][number];
+/** JSON turns the dates into strings on the way to the browser. */
+export type ChampionsMatchView = ChampionsEditionView["matches"][number];
 
 export async function openEdition(hostId: string, title: string, players: number) {
   await prisma.$transaction(async (tx) => {
     // One edition at a time, even when two hosts press the button together.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('champions-edition'))`;
-    if (await currentEdition(tx)) {
-      throw new ChampionsError("An edition is already open. Cancel it before opening another.");
-    }
+    const current = await currentEdition(tx);
+    const over =
+      !current ||
+      (await tx.championsMatch.count({ where: { editionId: current.id, round: "FINAL", status: "FINISHED" } })) > 0;
+    if (!over) throw new ChampionsError("An edition is already open. Cancel it before opening another.");
     await tx.championsEdition.create({ data: { title, players, createdById: hostId } });
   });
 }
@@ -249,9 +299,38 @@ export async function finishDraw() {
   });
 }
 
-export async function publishCalendar() {
+/** The end of the Cairo day `days` from now. */
+export function deadlineIn(days: number): Date {
+  return labDayRangeUtc(cairoDateString(new Date(Date.now() + days * 86_400_000))).end;
+}
+
+export interface MatchSettings {
+  roundDays: number;
+  ratingMin: number;
+  ratingMax: number;
+}
+
+export async function publishCalendar(settings: MatchSettings) {
   const edition = await currentEdition();
   if (edition?.status !== "DRAWN") throw new ChampionsError("The draw has not finished yet.");
-  if (edition.calendarAt) return;
-  await prisma.championsEdition.update({ where: { id: edition.id }, data: { calendarAt: new Date() } });
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.championsEdition.updateMany({
+      where: { id: edition.id, calendarAt: null },
+      data: { ...settings, calendarAt: new Date() },
+    });
+    if (!count) return;
+    for (let day = 1; day <= championsFormat(edition.players).matchesPerPlayer; day++) {
+      await tx.championsMatch.updateMany({
+        where: { editionId: edition.id, round: "LEAGUE", matchday: day },
+        data: { playBy: deadlineIn(day * settings.roundDays) },
+      });
+    }
+  });
+}
+
+/** Changes the problems of matches that have not started yet. */
+export async function setMatchLevel(ratingMin: number, ratingMax: number) {
+  const edition = await currentEdition();
+  if (!edition) throw new ChampionsError("No Champions League is open right now.", 404);
+  await prisma.championsEdition.update({ where: { id: edition.id }, data: { ratingMin, ratingMax } });
 }

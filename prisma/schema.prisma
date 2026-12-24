@@ -610,6 +610,14 @@ model ChampionsEdition {
   /// As at UEFA, the draw names opponents only; the matchdays are published after it.
   calendarAt DateTime?
 
+  /// How many days each matchday and each knockout round stays open.
+  roundDays Int       @default(7)
+  /// Codeforces rating range of the match problems.
+  ratingMin Int       @default(800)
+  ratingMax Int       @default(1200)
+  /// When any live match last asked Codeforces: spaces the requests of all viewers.
+  syncedAt  DateTime?
+
   entries ChampionsEntry[]
   matches ChampionsMatch[]
 
@@ -632,6 +640,10 @@ model ChampionsEntry {
   pot       Int?
   /// Order this player's ball leaves the bowl, from 0. Set at the draw.
   drawOrder Int?
+  /// Final place in the league table. Frozen when the knockouts are drawn.
+  rank      Int?
+  /// The tie a direct qualifier waits in while the play-offs are on.
+  slot      Int?
 
   homeMatches ChampionsMatch[] @relation("ChampionsHome")
   awayMatches ChampionsMatch[] @relation("ChampionsAway")
@@ -642,18 +654,105 @@ model ChampionsEntry {
   @@index([userId])
 }
 
+enum ChampionsRound {
+  LEAGUE
+  PLAYOFF
+  R16
+  QF
+  SF
+  FINAL
+}
+
+enum ChampionsMatchStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+}
+
+enum ChampionsPeriod {
+  NORMAL
+  EXTRA
+  PENALTIES
+}
+
+/// How a finished match was settled. RANK: nobody scored a penalty, the better league place goes through.
+enum ChampionsDecision {
+  PLAY
+  EXTRA
+  PENALTIES
+  RANK
+  WALKOVER
+  VOID
+}
+
 model ChampionsMatch {
   id        String           @id @default(cuid())
   editionId String
   edition   ChampionsEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  round     ChampionsRound   @default(LEAGUE)
+  /// League phase only; 0 in the knockouts.
   matchday  Int
+  /// Place in the knockout bracket: the winners of slots 2n and 2n+1 meet in slot n.
+  slot      Int?
 
   homeId String
   home   ChampionsEntry @relation("ChampionsHome", fields: [homeId], references: [id], onDelete: Cascade)
   awayId String
   away   ChampionsEntry @relation("ChampionsAway", fields: [awayId], references: [id], onDelete: Cascade)
 
-  @@unique([editionId, homeId, awayId])
+  status ChampionsMatchStatus @default(SCHEDULED)
+  /// The period being played, or the next one to start while SCHEDULED.
+  period ChampionsPeriod      @default(NORMAL)
+  playBy DateTime?
+  /// Picked by the home side.
+  topic  String?
+
+  /// The clock starts once both are here; a press goes stale after a few minutes.
+  homeReadyAt DateTime?
+  awayReadyAt DateTime?
+  startedAt   DateTime?
+  endsAt      DateTime?
+  finishedAt  DateTime?
+  /// Last time Codeforces was asked, and last time it answered.
+  syncedAt    DateTime?
+  checkedAt   DateTime?
+
+  homeGoals Int @default(0)
+  awayGoals Int @default(0)
+  homePens  Int @default(0)
+  awayPens  Int @default(0)
+  /// Wrong attempts, the disciplinary tiebreaker.
+  homeCards Int @default(0)
+  awayCards Int @default(0)
+
+  /// ChampionsEntry id; null for a draw.
+  winnerId  String?
+  decidedBy ChampionsDecision?
+
+  problems ChampionsProblem[]
+
+  @@unique([editionId, round, homeId, awayId])
+  @@unique([editionId, round, slot])
   @@index([editionId, matchday])
   @@index([awayId])
+}
+
+model ChampionsProblem {
+  id      String          @id @default(cuid())
+  matchId String
+  match   ChampionsMatch  @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  period  ChampionsPeriod
+  order   Int
+
+  /// Codeforces id, e.g. "4A".
+  problemId String
+  name      String
+  rating    Int?
+  url       String
+
+  /// ChampionsEntry id of the first to solve it.
+  scorerId String?
+  scoredAt DateTime?
+
+  @@unique([matchId, order])
 }

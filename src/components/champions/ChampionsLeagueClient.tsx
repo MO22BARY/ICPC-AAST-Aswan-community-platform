@@ -1,7 +1,7 @@
 // src/components/champions/ChampionsLeagueClient.tsx
 "use client";
 
-import React, { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Play, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,15 +19,15 @@ import { apiErrorMessage } from "@/lib/api-error";
 import {
   championsFormat,
   DEFAULT_CHAMPIONS_SIZE,
-  MATCH_RULES,
   type ChampionsFormat,
 } from "@/lib/champions-league";
+import { MAX_PENALTIES, PERIOD_RULES, WALKOVER_GOALS } from "@/lib/champions-match";
 import type { ChampionsState } from "@/lib/champions-store";
 import { canHostChampions } from "@/lib/roles";
 import { cn } from "@/lib/utils";
-import { ChampionsFixtures } from "./ChampionsFixtures";
 import { ChampionsIntro } from "./ChampionsIntro";
 import { ChampionsOpponents } from "./ChampionsOpponents";
+import { ChampionsSeason, PublishCalendarForm } from "./ChampionsSeason";
 import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
 import {
   ChampionsRegistration,
@@ -60,16 +60,19 @@ const routesOf = (f: ChampionsFormat) => [
 ];
 
 const RULES = [
-  ["Match", `${MATCH_RULES.problems} Codeforces problems, ${MATCH_RULES.minutes} minutes`],
+  ["Match", `${PERIOD_RULES.NORMAL.problems} Codeforces problems, ${PERIOD_RULES.NORMAL.minutes} minutes`],
   ["Goal", "Solve a problem before your opponent"],
   ["Points", "Win 3, draw 1, loss 0"],
   ["Home side", "Picks the topic"],
   ["Knockouts", "One match, winner goes through"],
-  ["Knockout ends level", `${MATCH_RULES.extraTimeMinutes} minutes extra time, then penalties`],
+  ["No-show", `${WALKOVER_GOALS}–0 to the other player`],
+  ["Knockout ends level", `Extra time: one problem, ${PERIOD_RULES.EXTRA.minutes} minutes`],
+  ["Penalties", `One easy problem at a time, first to solve wins, up to ${MAX_PENALTIES}`],
 ];
 
 const POLL_MS = 5_000;
 const STAGE_POLL_MS = 1_200;
+const QUIET_POLL_MS = 20_000;
 
 export function ChampionsLeagueClient() {
   const [phase, setPhase] = useState<Phase>("done");
@@ -98,23 +101,45 @@ export function ChampionsLeagueClient() {
   const { data: session } = useSession();
   const canHost = canHostChampions(session?.user?.role);
   const [state, setState] = useState<ChampionsState | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const error = actionError ?? (loadFailed ? "The Champions League could not be loaded. Trying again." : null);
   const [busy, setBusy] = useState(false);
   const [replaying, setReplaying] = useState(false);
   /** The edition whose stage this visitor walked away from. */
   const [leftStage, setLeftStage] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const [clockOffset, setClockOffset] = useState(0);
+
+  /** Answers can overtake each other; an older one never replaces a newer one. */
+  const show = useCallback((next: ChampionsState) => {
+    setClockOffset(new Date(next.now).getTime() - Date.now());
+    setState((shown) => (shown && shown.now > next.now ? shown : next));
+  }, []);
+
+  const loading = useRef(false);
+  const load = useCallback(async (sync = false) => {
+    if (loading.current) return;
+    loading.current = true;
     try {
-      const res = await fetch("/api/champions", { cache: "no-store" });
+      const res = await fetch(
+        "/api/champions",
+        sync
+          ? { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"action":"sync"}' }
+          : { cache: "no-store" }
+      );
       const body = await res.json();
       if (!res.ok) throw new Error(apiErrorMessage(body));
-      setState(body);
-      setError(null);
+      show(body);
+      // A refusal the visitor caused stays until they act again.
+      setLoadFailed(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "The Champions League could not be loaded.");
+      console.warn("[champions]", err);
+      setLoadFailed(true);
+    } finally {
+      loading.current = false;
     }
-  }, []);
+  }, [show]);
 
   const run: RunAction = async (body) => {
     setBusy(true);
@@ -127,7 +152,7 @@ export function ChampionsLeagueClient() {
       });
       const reply = await res.json();
       if (!res.ok) throw new Error(apiErrorMessage(reply));
-      setState(reply);
+      show(reply);
     } catch (err) {
       setError(err instanceof Error ? err.message : "The request could not be saved.");
     } finally {
@@ -139,17 +164,28 @@ export function ChampionsLeagueClient() {
   const drawing = edition?.status === "DRAWING";
   const drawn = edition?.status === "DRAWN";
   // People join until the draw, and the stage has to follow the host's hand closely.
-  const pollMs = drawing ? STAGE_POLL_MS : drawn ? null : POLL_MS;
+  const matches = edition ? [...edition.matches, ...edition.knockouts] : [];
+  const live = matches.some((m) => m.status === "LIVE");
+  const someoneReady = matches.some((m) => m.homeReady || m.awayReady);
+  const pollMs = drawing ? STAGE_POLL_MS : drawn && !live && !someoneReady ? QUIET_POLL_MS : POLL_MS;
   useEffect(() => {
     void load();
   }, [load]);
   useEffect(() => {
-    if (!pollMs || busy) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void load();
-    }, pollMs);
-    return () => window.clearInterval(timer);
-  }, [pollMs, busy, load]);
+    if (busy) return;
+    const refresh = () => {
+      if (!document.hidden) void load(live);
+    };
+    // Opening the page on a match that ended unseen has to settle it straight away.
+    if (live) refresh();
+    const timer = window.setInterval(refresh, pollMs);
+    // Players come back from Codeforces and want the score now.
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [pollMs, live, busy, load]);
 
   const format = championsFormat(edition?.players ?? DEFAULT_CHAMPIONS_SIZE);
   const routes = routesOf(format);
@@ -168,9 +204,15 @@ export function ChampionsLeagueClient() {
         ? "The draw is live."
         : !drawn
           ? "Registration is open."
-          : edition.calendarPublished
-            ? "The draw is complete and the calendar is out."
-            : "The draw is complete. The calendar follows.";
+          : !edition.calendarPublished
+            ? "The draw is complete. The calendar follows."
+            : live
+              ? "A match is being played now."
+              : !edition.knockouts.length
+                ? "The league phase is on."
+                : edition.knockouts.some((m) => m.round === "FINAL" && m.winnerId)
+                  ? "We have a champion."
+                  : "The knockouts are on.";
 
   const changeSound = (on: boolean) => {
     setSoundOn(on);
@@ -283,22 +325,25 @@ export function ChampionsLeagueClient() {
         {edition && drawn && (
           <div className="border-t border-white/10 px-6 py-8 sm:px-10">
             {edition.calendarPublished && (
-              <div className="mb-10">
-                <ChampionsFixtures edition={edition} myEntryId={state?.myEntryId ?? null} />
-              </div>
+              <ChampionsSeason
+                edition={edition}
+                myEntryId={state?.myEntryId ?? null}
+                canHost={canHost}
+                clockOffset={clockOffset}
+                busy={busy}
+                error={actionError}
+                run={run}
+              />
             )}
-            <h2 className="mb-2 text-lg font-bold text-white">Draw results</h2>
-            <ChampionsOpponents edition={edition} myEntryId={state?.myEntryId ?? null} />
+            {!edition.calendarPublished && canHost && <PublishCalendarForm busy={busy} run={run} />}
+            {/* Once the season runs, the draw is history: one press away. */}
+            <details key={String(edition.calendarPublished)} open={!edition.calendarPublished}>
+              <summary className="mb-2 cursor-pointer text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-white">
+                Draw results
+              </summary>
+              <ChampionsOpponents edition={edition} myEntryId={state?.myEntryId ?? null} />
+            </details>
             <div className="mt-7 flex flex-wrap gap-2">
-              {canHost && !edition.calendarPublished && (
-                <Button
-                  className={primaryButton}
-                  disabled={busy}
-                  onClick={() => run({ action: "publishCalendar" })}
-                >
-                  Publish the calendar
-                </Button>
-              )}
               <Button variant="ghost" className={quietButton} onClick={() => setReplaying(true)}>
                 Replay the draw
               </Button>

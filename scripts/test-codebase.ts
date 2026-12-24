@@ -85,6 +85,14 @@ import {
   drawFixtures,
   seedEntries,
 } from "../src/lib/champions-league";
+import {
+  afterPeriod,
+  drawBracket,
+  judgePeriod,
+  knockoutRounds,
+  leagueTable,
+  type TableMatch,
+} from "../src/lib/champions-match";
 import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -742,6 +750,97 @@ async function runLogicSuites() {
       "Champions League",
       "Pots follow the host's order first, then XP"
     );
+
+    // A match is judged from the raw submissions, so every odd case is a small list of them.
+    const kickOff = new Date("2027-01-10T18:00:00Z");
+    const cfSub = (id: number, minute: number, index: string, verdict?: string) => ({
+      id,
+      creationTimeSeconds: kickOff.getTime() / 1000 + minute * 60,
+      verdict,
+      problem: { contestId: 1, index },
+    });
+    const judge = (homeSubs: ReturnType<typeof cfSub>[], awaySubs: ReturnType<typeof cfSub>[], minute: number) => {
+      const r = judgePeriod({
+        problems: ["A", "B", "C"].map((x) => ({ id: x, problemId: `1${x}` })),
+        startedAt: kickOff,
+        endsAt: new Date(kickOff.getTime() + 45 * 60_000),
+        homeSubs,
+        awaySubs,
+        now: new Date(kickOff.getTime() + minute * 60_000),
+      });
+      return `${r.goals.map((g) => g.scorer?.[0] ?? "-").join("")} ${r.homeCards}:${r.awayCards} ${r.over ? "over" : "on"}`;
+    };
+    const MATCH_CASES: [string, string, string][] = [
+      ["A goal goes to whoever solved first, and 2-0 does not end the match",
+        judge([cfSub(1, 5, "A", "OK"), cfSub(3, 9, "B", "OK")], [cfSub(2, 6, "A", "OK")], 20), "hh- 0:0 on"],
+      ["Solves before kick-off and after the whistle do not count",
+        judge([cfSub(1, -1, "A", "OK")], [cfSub(2, 46, "B", "OK")], 47), "--- 0:0 over"],
+      ["All three solved ends the match early",
+        judge([cfSub(1, 5, "A", "OK"), cfSub(2, 6, "B", "OK")], [cfSub(3, 7, "C", "OK")], 10), "hha 0:0 over"],
+      ["The last seconds are left time to reach Codeforces' list", judge([], [], 45.1), "--- 0:0 on"],
+      ["A submission still being judged holds the result back",
+        judge([cfSub(1, 44, "A", "TESTING")], [cfSub(2, 44.5, "A", "OK")], 46), "a-- 0:0 on"],
+      ["Its late Accepted takes the goal back",
+        judge([cfSub(1, 44, "A", "OK")], [cfSub(2, 44.5, "A", "OK")], 46), "h-- 0:0 over"],
+      ["A verdict that never comes cannot freeze the match", judge([cfSub(1, 44, "A")], [], 56), "--- 0:0 over"],
+      ["The same second is settled by the submission id",
+        judge([cfSub(9, 5, "A", "OK")], [cfSub(8, 5, "A", "OK")], 20), "a-- 0:0 on"],
+      ["Wrong attempts are the cards; compile errors are not",
+        judge([cfSub(1, 5, "A", "WRONG_ANSWER"), cfSub(2, 6, "A", "COMPILATION_ERROR")], [], 20), "--- 1:0 on"],
+    ];
+    for (const [name, got, want] of MATCH_CASES) assert(got === want, "Champions League", `${name} ${got === want ? "" : got}`);
+
+    const level = { homeGoals: 1, awayGoals: 1, homePens: 0, awayPens: 0, penaltiesTaken: 0 };
+    const route = (o: Partial<Parameters<typeof afterPeriod>[0]>) =>
+      JSON.stringify(Object.values(afterPeriod({ round: "QF", period: "NORMAL", ...level, ...o })));
+    assert(
+      route({ round: "LEAGUE" }) === '[true,null,"PLAY"]' &&
+        route({}) === '[false,"EXTRA"]' &&
+        route({ period: "EXTRA" }) === '[false,"PENALTIES"]' &&
+        route({ period: "EXTRA", awayGoals: 2 }) === '[true,"away","EXTRA"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 2 }) === '[false,"PENALTIES"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 1, awayPens: 1 }) === '[true,"away","PENALTIES"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 3 }) === '[true,"home","RANK"]',
+      "Champions League",
+      "A league draw stands; a knockout goes to extra time, penalties, then league place"
+    );
+
+    const result = (homeId: string, awayId: string, homeGoals: number, awayGoals: number, more = {}): TableMatch => ({
+      homeId, awayId, homeGoals, awayGoals, homeCards: 0, awayCards: 0, status: "FINISHED", decidedBy: "PLAY", ...more,
+    });
+    const order = (matches: TableMatch[], ids = "abcd") =>
+      leagueTable([...ids].map((id, seed) => ({ id, seed })), matches)
+        .map((r) => `${r.id}${r.points}`)
+        .join(" ");
+    assert(
+      order([result("a", "b", 0, 1), result("c", "d", 0, 3)]) === "d3 b3 a0 c0" &&
+        order([result("a", "b", 1, 0), result("c", "d", 0, 1)]) === "d3 a3 b0 c0" &&
+        order([result("a", "b", 1, 1, { homeCards: 2 })], "ab") === "b1 a1" &&
+        order([result("a", "b", 0, 0, { decidedBy: "VOID" })], "ab") === "a0 b0" &&
+        order([result("a", "b", 0, 1, { status: "LIVE" })], "ab") === "a0 b0",
+      "Champions League",
+      "The table follows points, goal difference, away goals, discipline and seeding, finished matches only"
+    );
+
+    for (const size of CHAMPIONS_SIZES) {
+      const { directTo, playoffTo } = CHAMPIONS_FORMATS[size];
+      let broken = "";
+      for (let i = 0; i < 200 && !broken; i++) {
+        const ties = drawBracket(directTo, Math.random);
+        const ranks = ties.flatMap((t) => [t.direct, t.home, t.away]).sort((a, b) => a - b);
+        if (ranks.join() !== Array.from({ length: playoffTo }, (_, r) => r + 1).join()) broken = "ranks missing";
+        if (ties.some((t, slot) => t.slot !== slot)) broken = "slots";
+        const half = (rank: number) => Math.floor(ties.findIndex((t) => t.direct === rank) / (directTo / 2));
+        for (let r = 1; r < directTo; r += 2) if (half(r) === half(r + 1)) broken = `${r} and ${r + 1} in one half`;
+        const top = ties.find((t) => t.direct === 1);
+        if (!top || top.home < directTo * 2 - 1 || top.away > directTo * 2 + 2) broken = "first place path";
+      }
+      assert(
+        !broken && 2 ** (knockoutRounds(directTo).length - 2) === directTo,
+        "Champions League",
+        `Bracket of ${size}: every qualifier once, neighbours in the table in opposite halves ${broken}`
+      );
+    }
 
     // 5 staff roles, one capability map: what each may run, and nothing more.
     assert(

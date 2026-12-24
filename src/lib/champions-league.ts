@@ -52,8 +52,6 @@ export function championsFormat(players: number): ChampionsFormat {
   return CHAMPIONS_FORMATS[players as ChampionsSize] ?? CHAMPIONS_FORMATS[DEFAULT_CHAMPIONS_SIZE];
 }
 
-export const MATCH_RULES = { problems: 3, minutes: 45, extraTimeMinutes: 15 } as const;
-
 /** Seeding: the host's manual order first, then everybody else by XP. */
 export function seedEntries<T extends { seed: number | null; xp: number; name: string }>(
   entries: T[]
