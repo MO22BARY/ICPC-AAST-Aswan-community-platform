@@ -14,6 +14,7 @@ import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { requestIntro } from "@/lib/champions-intro";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
+import { ChampionsTrophy } from "@/components/champions/ChampionsTrophy";
 import { NotificationsBell } from "./NotificationsBell";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
@@ -158,6 +159,14 @@ export function CodeforcesNavbar({
       );
     }
 
+    // The Champions League tab wears its own night sky in every theme.
+    const isChampions = tab.id === "CHAMPIONS_LEAGUE";
+    const championsClasses = cn(
+      "group/ucl overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#4f5fe0_0%,#1b2580_45%,#080d38_100%)] text-white hover:text-white",
+      stacked ? "border-l-4" : "mx-1 rounded-md",
+      isActive ? "border-sky-300 shadow-[0_0_14px_rgba(79,95,224,0.75)]" : "border-transparent"
+    );
+
     return (
       <Link
         key={tab.id}
@@ -170,10 +179,24 @@ export function CodeforcesNavbar({
         }}
         className={`cf-nav-tab relative whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
           stacked ? "block border-l-2 py-2.5" : "border-b-2"
-        } ${isActive ? activeClasses : idleClasses}`}
+        } ${isChampions ? championsClasses : isActive ? activeClasses : idleClasses}`}
       >
-        {tab.label}
-        {winterTabFrost}
+        {isChampions ? (
+          <>
+            {/* A floodlight crosses the tab under the pointer. */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-transform duration-700 motion-safe:group-hover/ucl:translate-x-[420%]"
+            />
+            <span className="relative inline-flex items-center gap-1.5 align-top">
+              <ChampionsTrophy className="-my-1 h-5 w-auto shrink-0" />
+              {tab.label}
+            </span>
+          </>
+        ) : (
+          tab.label
+        )}
+        {!isChampions && winterTabFrost}
       </Link>
     );
   };

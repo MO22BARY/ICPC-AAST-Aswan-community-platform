@@ -51,6 +51,7 @@ import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
 import {
   ALL_ROLES,
   accountDeleteBlockReason,
+  canHostChampions,
   canManage,
   canTakeAttendance,
   isStaff,
@@ -79,11 +80,16 @@ import {
 import { getRankTier } from "../src/lib/codeforces-data";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import {
-  CHAMPIONS_FORMATS,
-  CHAMPIONS_SIZES,
+  bracketOptions,
+  championsFormat,
   cutPots,
-  drawFixtures,
+  defaultSettings,
+  drawLeague,
+  matchOptions,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
   seedEntries,
+  validSettings,
 } from "../src/lib/champions-league";
 import {
   afterPeriod,
@@ -697,47 +703,68 @@ async function runLogicSuites() {
       "Champions League",
       "The tab is guarded for signed-in accounts and open to every role"
     );
-    // The draw is random, so its guarantees are checked over many draws of every size.
-    for (const size of CHAMPIONS_SIZES) {
-      const f = CHAMPIONS_FORMATS[size];
+    // The host picks any size, so every league the form offers is drawn and checked.
+    const sizes = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
+    const badDraws = new Set<string>();
+    for (const size of sizes) {
       const ids = Array.from({ length: size }, (_, i) => `p${i}`);
-      const pots = cutPots(ids, f.potSize);
-      const potOf = (id: string) => Math.floor(ids.indexOf(id) / f.potSize);
-      let broken = "";
-      for (let round = 0; round < 60 && !broken; round++) {
-        const fixtures = drawFixtures(pots, Math.random);
-        if (fixtures.length !== f.totalMatches) broken = "match count";
-        const pairs = new Set(fixtures.map((m) => [m.home, m.away].sort().join()));
-        if (pairs.size !== fixtures.length) broken = "two players meet twice";
-        for (const id of ids) {
-          const mine = fixtures
-            .filter((m) => m.home === id || m.away === id)
-            .sort((a, b) => a.matchday - b.matchday);
-          if (mine.some((m, i) => m.matchday !== i + 1)) broken = "not once per matchday";
-          const sides = mine.map((m) => (m.home === id ? "H" : "A")).join("");
-          if (/HHH|AAA/.test(sides)) broken = "three home or away in a row";
-          if (["HH", "AA"].some((x) => sides.startsWith(x) || sides.endsWith(x))) broken = "uneven start or finish";
-          for (let pot = 0; pot < f.pots; pot++) {
-            const home = mine.filter((m) => m.home === id && potOf(m.away) === pot).length;
-            const away = mine.filter((m) => m.away === id && potOf(m.home) === pot).length;
-            if (home !== 1 || away !== 1) broken = "pot opponents";
+      for (const matchesEach of matchOptions(size)) {
+        const f = championsFormat({ ...defaultSettings(size), matchesEach });
+        const potOf = (id: string) => Math.floor(ids.indexOf(id) / f.potSize);
+        const bad = (why: string) => badDraws.add(`${size}/${matchesEach}: ${why}`);
+        for (let round = 0; round < 8; round++) {
+          const fixtures = drawLeague(f, ids, Math.random);
+          if (fixtures.length !== (size * matchesEach) / 2 || fixtures.length !== f.totalMatches) bad("match count");
+          const key = (m: { home: string; away: string }) =>
+            f.kind === "all-twice" ? `${m.home}-${m.away}` : [m.home, m.away].sort().join();
+          if (new Set(fixtures.map(key)).size !== fixtures.length) bad("rematch");
+          for (const id of ids) {
+            const mine = fixtures.filter((m) => m.home === id || m.away === id);
+            const home = mine.filter((m) => m.home === id).length;
+            if (mine.length !== matchesEach) bad("matches each");
+            if (new Set(mine.map((m) => m.matchday)).size !== matchesEach) bad("two matches in a matchday");
+            if (Math.abs(home * 2 - matchesEach) > 1) bad("home and away");
+            if (f.kind !== "pots") continue;
+            for (let pot = 0; pot < f.pots; pot++) {
+              const at = mine.filter((m) => m.home === id && potOf(m.away) === pot).length;
+              const to = mine.filter((m) => m.away === id && potOf(m.home) === pot).length;
+              if (at !== 1 || to !== 1) bad("pot opponents");
+            }
           }
         }
       }
-      assert(!broken, "Champions League", `Draw of ${size}: one home and one away per pot, every matchday, no rematch ${broken}`);
-      assert(
-        f.playoffTo - f.directTo === f.directTo * 2 && f.playoffTo < f.players,
-        "Champions League",
-        `Size ${size}: play-off winners exactly meet the direct qualifiers`
-      );
     }
-    // Six groups of three, one member per pot: keeping every groupmate apart is possible.
-    const squadPots = cutPots(Array.from({ length: 18 }, (_, i) => `p${i}`), 6);
-    const squadOf = (id: string) => String(Number(id.slice(1)) % 6);
     assert(
-      Array.from({ length: 40 }).every(() =>
-        drawFixtures(squadPots, Math.random, squadOf).every((m) => squadOf(m.home) !== squadOf(m.away))
-      ),
+      badDraws.size === 0,
+      "Champions League",
+      `Every league of 4 to 36 players is drawn fairly: full, balanced, no rematch ${[...badDraws].slice(0, 5).join("; ")}`
+    );
+    const four = championsFormat(defaultSettings(4));
+    assert(
+      sizes.every((n) => validSettings(defaultSettings(n))) &&
+        [3, 37, 4.5].every((n) => !validSettings({ ...defaultSettings(4), players: n })) &&
+        !validSettings({ ...defaultSettings(4), bracket: 8 }) &&
+        four.totalMatches === 6 &&
+        four.directRound === "Final",
+      "Champions League",
+      "Every size has a sound default; four players all meet and the top two play the final"
+    );
+    assert(
+      canHostChampions("ADMIN") &&
+        canHostChampions("SCIENTIFIC") &&
+        ALL_ROLES.filter((role) => canHostChampions(role)).length === 2,
+      "Champions League",
+      "Only ADMIN and SCIENTIFIC run the league"
+    );
+    // Six groups of three, one member per pot: keeping every groupmate apart is possible.
+    const squadIds = Array.from({ length: 18 }, (_, i) => `p${i}`);
+    const squadOf = (id: string) => String(Number(id.slice(1)) % 6);
+    const inThreePots = { ...defaultSettings(18), matchesEach: 6 };
+    assert(
+      cutPots(squadIds, championsFormat(inThreePots).potSize).length === 3 &&
+        Array.from({ length: 40 }).every(() =>
+          drawLeague(inThreePots, squadIds, Math.random, squadOf).every((m) => squadOf(m.home) !== squadOf(m.away))
+        ),
       "Champions League",
       "Groupmates are not drawn against each other when the pots allow it"
     );
@@ -822,23 +849,27 @@ async function runLogicSuites() {
       "The table follows points, goal difference, away goals, discipline and seeding, finished matches only"
     );
 
-    for (const size of CHAMPIONS_SIZES) {
-      const { directTo, playoffTo } = CHAMPIONS_FORMATS[size];
+    for (const { bracket, playoffs } of bracketOptions(MAX_PLAYERS)) {
+      const qualifiers = playoffs ? bracket * 1.5 : bracket;
       let broken = "";
       for (let i = 0; i < 200 && !broken; i++) {
-        const ties = drawBracket(directTo, Math.random);
-        const ranks = ties.flatMap((t) => [t.direct, t.home, t.away]).sort((a, b) => a - b);
-        if (ranks.join() !== Array.from({ length: playoffTo }, (_, r) => r + 1).join()) broken = "ranks missing";
-        if (ties.some((t, slot) => t.slot !== slot)) broken = "slots";
-        const half = (rank: number) => Math.floor(ties.findIndex((t) => t.direct === rank) / (directTo / 2));
-        for (let r = 1; r < directTo; r += 2) if (half(r) === half(r + 1)) broken = `${r} and ${r + 1} in one half`;
-        const top = ties.find((t) => t.direct === 1);
-        if (!top || top.home < directTo * 2 - 1 || top.away > directTo * 2 + 2) broken = "first place path";
+        const ties = drawBracket({ bracket, playoffs }, Math.random);
+        const ranks = ties
+          .flatMap((t) => [t.direct, t.home, t.away])
+          .filter((r): r is number => r !== null)
+          .sort((a, b) => a - b);
+        if (ranks.join() !== Array.from({ length: qualifiers }, (_, r) => r + 1).join()) broken = "ranks";
+        if (ties.some((t, slot) => t.slot !== slot || t.home > t.away)) broken = "slots or home side";
+        if (ties.length < 2) continue;
+        const half = (rank: number) =>
+          Math.floor(ties.findIndex((t) => t.direct === rank || t.home === rank) / (ties.length / 2));
+        for (let r = 1; r < ties.length; r += 2) if (half(r) === half(r + 1)) broken = `${r} and ${r + 1} in one half`;
       }
+      const rounds = knockoutRounds({ bracket, playoffs });
       assert(
-        !broken && 2 ** (knockoutRounds(directTo).length - 2) === directTo,
+        !broken && 2 ** (rounds.length - (playoffs ? 1 : 0)) === bracket && rounds[rounds.length - 1] === "FINAL",
         "Champions League",
-        `Bracket of ${size}: every qualifier once, neighbours in the table in opposite halves ${broken}`
+        `Bracket of ${bracket}${playoffs ? " with play-offs" : ""}: every qualifier once, neighbours in opposite halves ${broken}`
       );
     }
 

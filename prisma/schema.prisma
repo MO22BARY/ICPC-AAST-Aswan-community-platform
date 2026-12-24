@@ -598,8 +598,12 @@ enum ChampionsStatus {
 model ChampionsEdition {
   id      String          @id @default(cuid())
   title   String
-  /// 12, 18, 24 or 36 — src/lib/champions-league.ts holds the format of each size.
-  players Int             @default(18)
+  /// The host's choices; src/lib/champions-league.ts turns them into a format.
+  players     Int             @default(18)
+  matchesEach Int             @default(4)
+  /// Players left when the knockouts proper begin: 2, 4, 8 or 16.
+  bracket     Int             @default(8)
+  playoffs    Boolean         @default(true)
   status  ChampionsStatus @default(REGISTRATION)
 
   createdById String?
@@ -615,6 +619,8 @@ model ChampionsEdition {
   /// Codeforces rating range of the match problems.
   ratingMin Int       @default(800)
   ratingMax Int       @default(1200)
+  matchProblems Int   @default(3)
+  matchMinutes  Int   @default(45)
   /// When any live match last asked Codeforces: spaces the requests of all viewers.
   syncedAt  DateTime?
 

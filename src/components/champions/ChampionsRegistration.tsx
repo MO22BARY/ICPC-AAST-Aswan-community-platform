@@ -5,15 +5,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  CHAMPIONS_FORMATS,
-  CHAMPIONS_SIZES,
-  championsFormat,
-  cutPots,
-  DEFAULT_CHAMPIONS_SIZE,
-  type ChampionsSize,
-} from "@/lib/champions-league";
+import { championsFormat, cutPots } from "@/lib/champions-league";
 import type { ChampionsEditionView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
 
@@ -66,60 +58,6 @@ export function ConfirmButton({
   );
 }
 
-export function OpenEditionForm({ busy, run }: { busy: boolean; run: RunAction }) {
-  const [title, setTitle] = useState("Champions League 2027");
-  const [size, setSize] = useState<ChampionsSize>(DEFAULT_CHAMPIONS_SIZE);
-  const format = CHAMPIONS_FORMATS[size];
-  return (
-    <form
-      className="max-w-xl"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void run({ action: "open", title, players: size });
-      }}
-    >
-      <h2 className="text-lg font-bold text-white">Open registration</h2>
-      <label htmlFor="champions-title" className="mt-4 block text-sm text-slate-300">
-        Name
-      </label>
-      <Input
-        id="champions-title"
-        value={title}
-        minLength={3}
-        maxLength={60}
-        required
-        onChange={(e) => setTitle(e.target.value)}
-        // The winter themes repaint every field light, so this one is light everywhere.
-        className="mt-1 !bg-white font-semibold !text-[#0b1450]"
-      />
-      <fieldset className="mt-4">
-        <legend className="text-sm text-slate-300">Players</legend>
-        <div className="mt-1 flex gap-2">
-          {CHAMPIONS_SIZES.map((option) => (
-            <Button
-              key={option}
-              type="button"
-              variant="ghost"
-              aria-pressed={size === option}
-              onClick={() => setSize(option)}
-              className={cn("min-w-14 font-mono", size === option ? primaryButton : quietButton)}
-            >
-              {option}
-            </Button>
-          ))}
-        </div>
-      </fieldset>
-      <p className="mt-3 text-sm text-slate-300">
-        {format.pots} pots of {format.potSize}, {format.matchesPerPlayer} matches each, {format.totalMatches} in the
-        league phase.
-      </p>
-      <Button type="submit" disabled={busy} className={cn("mt-5", primaryButton)}>
-        Open registration
-      </Button>
-    </form>
-  );
-}
-
 interface RegistrationProps {
   edition: ChampionsEditionView;
   myEntryId: string | null;
@@ -130,7 +68,7 @@ interface RegistrationProps {
 }
 
 export function ChampionsRegistration({ edition, myEntryId, verified, canHost, busy, run }: RegistrationProps) {
-  const format = championsFormat(edition.players);
+  const format = championsFormat(edition);
   const { entries } = edition;
   const missing = edition.players - entries.length;
   const pots = cutPots(entries, format.potSize);
@@ -177,8 +115,10 @@ export function ChampionsRegistration({ edition, myEntryId, verified, canHost, b
       {entries.length > 0 && (
         <div className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           {pots.map((pot, p) => (
-            <section key={p} aria-label={`Pot ${p + 1}`}>
-              <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-sky-200">Pot {p + 1}</h3>
+            <section key={p} aria-label={pots.length > 1 ? `Pot ${p + 1}` : "Players"}>
+              {pots.length > 1 && (
+                <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-sky-200">Pot {p + 1}</h3>
+              )}
               <ol>
                 {pot.map((entry, i) => {
                   const at = p * format.potSize + i;
@@ -252,12 +192,6 @@ export function ChampionsRegistration({ edition, myEntryId, verified, canHost, b
               Seed by XP again
             </Button>
           )}
-          <ConfirmButton
-            label="Cancel edition"
-            confirmLabel="Cancel this edition"
-            disabled={busy}
-            onConfirm={() => run({ action: "cancel", editionId: edition.id })}
-          />
         </div>
       )}
     </>

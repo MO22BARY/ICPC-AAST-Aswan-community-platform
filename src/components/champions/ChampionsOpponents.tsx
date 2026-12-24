@@ -14,16 +14,22 @@ export function ChampionsOpponents({
   edition: ChampionsEditionView;
   myEntryId: string | null;
 }) {
-  const { pots } = championsFormat(edition.players);
+  const { pots } = championsFormat(edition);
   const opponent = useMemo(() => {
     const byId = new Map(edition.entries.map((e) => [e.id, e]));
     const cells = new Map<string, string>();
+    // With one pot there can be several names in a cell.
+    // Isolated, so an Arabic name does not pull the comma to its other side.
+    const add = (key: string, plain: string) => {
+      const name = `\u2068${plain}\u2069`;
+      cells.set(key, cells.has(key) ? `${cells.get(key)}, ${name}` : name);
+    };
     for (const m of edition.matches) {
       const home = byId.get(m.homeId);
       const away = byId.get(m.awayId);
       if (!home || !away) continue;
-      cells.set(`${home.id}:${away.pot}:Home`, away.name);
-      cells.set(`${away.id}:${home.pot}:Away`, home.name);
+      add(`${home.id}:${away.pot}:Home`, away.name);
+      add(`${away.id}:${home.pot}:Away`, home.name);
     }
     return cells;
   }, [edition]);
@@ -36,7 +42,7 @@ export function ChampionsOpponents({
 
   return (
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Opponents of every player">
-      <table className="w-full min-w-[860px] border-collapse text-left text-sm">
+      <table className={cn("w-full border-collapse text-left text-sm", pots > 1 && "min-w-[860px]")}>
         {/* Not a <thead>: the winter themes repaint it. The scopes carry the meaning. */}
         <tbody>
           <tr>
@@ -45,7 +51,7 @@ export function ChampionsOpponents({
             </th>
             {Array.from({ length: pots }, (_, p) => (
               <th key={p} colSpan={2} scope="colgroup" className="px-2 pt-2 font-bold text-sky-200">
-                Pot {p + 1}
+                {pots > 1 ? `Pot ${p + 1}` : "Opponents"}
               </th>
             ))}
           </tr>
@@ -74,7 +80,7 @@ export function ChampionsOpponents({
                 <bdi>{entry.name}</bdi>
               </th>
               {columns.map(({ pot, side }) => (
-                <td key={`${pot}${side}`} className="max-w-36 truncate px-2 py-2.5 text-slate-200">
+                <td key={`${pot}${side}`} className={cn("px-2 py-2.5 text-slate-200", pots > 1 && "max-w-36 truncate")}>
                   <bdi>{opponent.get(`${entry.id}:${pot}:${side}`)}</bdi>
                 </td>
               ))}

@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PERIOD_RULES, ROUND_LABEL, WALKOVER_GOALS } from "@/lib/champions-match";
+import { PERIOD_LABEL, periodRules, ROUND_LABEL, walkoverGoals } from "@/lib/champions-match";
 import type { ChampionsEditionView, ChampionsEntryView, ChampionsMatchView } from "@/lib/champions-store";
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 import { cn } from "@/lib/utils";
@@ -64,7 +64,7 @@ export function ChampionsMatchPanel({
   const away = edition.entries.find((e) => e.id === match.awayId);
   if (!home || !away) return null;
 
-  const rules = PERIOD_RULES[match.period];
+  const rules = periodRules(match.period, edition);
   const mySide = myEntryId === home.id ? "home" : myEntryId === away.id ? "away" : null;
   const rival = mySide === "home" ? away : home;
   const iAmReady = mySide === "home" ? match.homeReady : match.awayReady;
@@ -118,7 +118,7 @@ export function ChampionsMatchPanel({
         <p className="mt-4 text-center text-sm text-amber-200">
           {left > 0 ? (
             <>
-              {rules.label}{" "}
+              {PERIOD_LABEL[match.period]}{" "}
               <span className="ml-1 font-mono text-xl font-bold tabular-nums">
                 {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
               </span>
@@ -280,7 +280,7 @@ export function ChampionsMatchPanel({
                 {[home, away].map((winner) => (
                   <ConfirmButton
                     key={winner.id}
-                    label={`${WALKOVER_GOALS}–0 to ${winner.name}`}
+                    label={`${walkoverGoals(edition.matchProblems)}–0 to ${winner.name}`}
                     confirmLabel="Record the walkover"
                     disabled={busy}
                     onConfirm={() => run({ action: "award", matchId: match.id, winnerId: winner.id })}

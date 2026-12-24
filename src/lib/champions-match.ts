@@ -7,17 +7,39 @@ import type {
   ChampionsPeriod,
   ChampionsRound,
 } from "@prisma/client";
+import type { LeagueSettings } from "@/lib/champions-league";
 import { cfProblemKey, type CfDuelSubmission } from "@/lib/duels";
 
-export const PERIOD_RULES: Record<ChampionsPeriod, { problems: number; minutes: number; label: string }> = {
-  NORMAL: { problems: 3, minutes: 45, label: "Match" },
-  EXTRA: { problems: 1, minutes: 15, label: "Extra time" },
-  PENALTIES: { problems: 1, minutes: 10, label: "Penalties" },
+interface PeriodRules {
+  problems: number;
+  minutes: number;
+}
+
+const TIEBREAK_RULES: Record<Exclude<ChampionsPeriod, "NORMAL">, PeriodRules> = {
+  EXTRA: { problems: 1, minutes: 15 },
+  PENALTIES: { problems: 1, minutes: 10 },
 };
+
+export const PERIOD_LABEL: Record<ChampionsPeriod, string> = {
+  NORMAL: "Match",
+  EXTRA: "Extra time",
+  PENALTIES: "Penalties",
+};
+
+/** The match itself is the host's choice; what follows a level knockout is fixed. */
+export function periodRules(
+  period: ChampionsPeriod,
+  edition: { matchProblems: number; matchMinutes: number }
+): PeriodRules {
+  return period === "NORMAL"
+    ? { problems: edition.matchProblems, minutes: edition.matchMinutes }
+    : TIEBREAK_RULES[period];
+}
 
 /** After this many penalties without a solve, the better league place goes through. */
 export const MAX_PENALTIES = 3;
-export const WALKOVER_GOALS = 3;
+/** UEFA gives 3-0, but never more than the match itself could have. */
+export const walkoverGoals = (matchProblems: number) => Math.min(3, matchProblems);
 export const READY_MS = 5 * 60_000;
 
 /** Codeforces needs a moment to list a submission sent in the last second. */
@@ -230,7 +252,7 @@ export function leagueTable(players: { id: string; seed: number | null }[], matc
 // ---- The knockouts ----
 
 const ROUND_ORDER: ChampionsRound[] = ["PLAYOFF", "R16", "QF", "SF", "FINAL"];
-const FIRST_ROUND: Record<number, ChampionsRound> = { 8: "R16", 4: "QF", 2: "SF" };
+const FIRST_ROUND: Record<number, ChampionsRound> = { 16: "R16", 8: "QF", 4: "SF", 2: "FINAL" };
 
 export const ROUND_LABEL: Record<ChampionsRound, string> = {
   LEAGUE: "League phase",
@@ -241,33 +263,50 @@ export const ROUND_LABEL: Record<ChampionsRound, string> = {
   FINAL: "Final",
 };
 
-/** The rounds of an edition, play-offs first. */
-export function knockoutRounds(directTo: number): ChampionsRound[] {
-  return ["PLAYOFF", ...ROUND_ORDER.slice(ROUND_ORDER.indexOf(FIRST_ROUND[directTo]))];
+type Knockout = Pick<LeagueSettings, "bracket" | "playoffs">;
+
+/** The rounds of an edition, in order. */
+export function knockoutRounds({ bracket, playoffs }: Knockout): ChampionsRound[] {
+  const main = ROUND_ORDER.slice(ROUND_ORDER.indexOf(FIRST_ROUND[bracket]));
+  return playoffs ? ["PLAYOFF", ...main] : main;
 }
 
-export function roundAfter(round: ChampionsRound, directTo: number): ChampionsRound | null {
-  const rounds = knockoutRounds(directTo);
+export function roundAfter(round: ChampionsRound, knockout: Knockout): ChampionsRound | null {
+  const rounds = knockoutRounds(knockout);
   return rounds[rounds.indexOf(round) + 1] ?? null;
 }
 
+/** Matches in each round: every play-off feeds one tie of the round after it. */
+export function tiesIn(round: ChampionsRound, { bracket }: Knockout): number {
+  if (round === "PLAYOFF") return bracket / 2;
+  return bracket >> (ROUND_ORDER.indexOf(round) - ROUND_ORDER.indexOf(FIRST_ROUND[bracket]) + 1);
+}
+
 /**
- * UEFA's bracket. Ranks are paired (1/2, 3/4, ...) and a coin decides which of a pair goes
- * to which half, so 1 and 2 can only meet in the final. Next to ranks 1/2 wait the winners
- * of 15/16 against 17/18 in a field of 36, and so on: a better place earns an easier path.
+ * UEFA's bracket, in league places. Ranks are paired (1/2, 3/4, ...) and a coin decides
+ * which of a pair goes to which half, so 1 and 2 can only meet in the final. In a bracket
+ * of 16 with play-offs, ranks 1/2 wait for the winners of 15/16 against 17/18, and so on;
+ * without play-offs they meet 15/16 directly. A better place earns an easier path.
  */
-export function drawBracket(directTo: number, rng: () => number) {
-  const pairs = directTo / 2;
+export function drawBracket({ bracket, playoffs }: Knockout, rng: () => number) {
+  /** `direct` waits for the winner of this play-off; null when there are no play-offs. */
+  const ties: { slot: number; direct: number | null; home: number; away: number }[] = [];
+  if (bracket === 2) return [{ slot: 0, direct: null, home: 1, away: 2 }];
+  const pairs = bracket / 4;
   // Inside a half the best pair meets the weakest one next.
   const order = pairs === 4 ? [0, 3, 1, 2] : Array.from({ length: pairs }, (_, i) => i);
   const flip = (first: number) => (rng() < 0.5 ? [first, first + 1] : [first + 1, first]);
-  const ties: { slot: number; direct: number; home: number; away: number }[] = [];
   order.forEach((pair, i) => {
-    const direct = flip(2 * pair + 1);
-    const home = flip(2 * directTo - 2 * pair - 1);
-    const away = flip(2 * directTo + 2 * pair + 1);
+    const top = flip(2 * pair + 1);
+    const middle = flip(bracket - 2 * pair - 1);
+    const low = flip(bracket + 2 * pair + 1);
     for (const half of [0, 1]) {
-      ties.push({ slot: half * pairs + i, direct: direct[half], home: home[half], away: away[half] });
+      ties.push({
+        slot: half * pairs + i,
+        direct: playoffs ? top[half] : null,
+        home: playoffs ? middle[half] : top[half],
+        away: playoffs ? low[half] : middle[half],
+      });
     }
   });
   return ties.sort((a, b) => a.slot - b.slot);

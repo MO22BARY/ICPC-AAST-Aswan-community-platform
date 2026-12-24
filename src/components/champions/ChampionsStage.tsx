@@ -17,6 +17,8 @@ import { FLY_AND_OPEN_MS, FlyingBall } from "./FlyingBall";
 const FIRST_POT_MS = 1_200;
 const NEXT_POT_MS = 900;
 const STIR_MS = 1_300;
+/** More than this and the balls stand above the rim. */
+const BOWL_HOLDS = 18;
 
 /**
  * Follows a new ball from the bowl to the name. Someone who arrives after it was
@@ -61,7 +63,7 @@ function OpponentRow({
   offset,
   spinning,
 }: {
-  pot: number;
+  pot?: number;
   player?: ChampionsEntryView;
   pool: ChampionsEntryView[];
   offset: number;
@@ -81,7 +83,7 @@ function OpponentRow({
         spinning ? "bg-white/5 text-sky-200/70" : player ? "bg-white/15 text-white" : "bg-white/5"
       )}
     >
-      <span className="shrink-0 text-xs font-bold text-sky-200">Pot {pot}</span>
+      {pot && <span className="shrink-0 text-xs font-bold text-sky-200">Pot {pot}</span>}
       <bdi aria-hidden={spinning} className="min-w-0 flex-1 truncate text-left font-semibold">
         {name}
       </bdi>
@@ -93,7 +95,9 @@ function OpponentRow({
 }
 
 function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: number }) {
-  const { pots, matchesPerPlayer } = championsFormat(edition.players);
+  const { pots, matchesEach, opponents } = championsFormat(edition);
+  /** Lines on each side; with an odd number of matches one side has one fewer. */
+  const lines = Math.ceil(matchesEach / 2);
   const { ballsOpen, awaitingOpponents } = stageAt(step);
   const current = edition.entries.find((e) => ballsOpen > 0 && e.drawOrder === ballsOpen - 1);
   const [settled, setSettled] = useState(0);
@@ -103,30 +107,29 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
     if (awaitingOpponents) return;
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (calm) {
-      setSettled(pots);
+      setSettled(lines);
       return;
     }
-    const timers = Array.from({ length: pots }, (_, p) =>
+    const timers = Array.from({ length: lines }, (_, p) =>
       window.setTimeout(() => setSettled(p + 1), FIRST_POT_MS + p * NEXT_POT_MS)
     );
     return () => timers.forEach((timer) => window.clearTimeout(timer));
-  }, [awaitingOpponents, pots]);
+  }, [awaitingOpponents, lines]);
 
   if (!current) return null;
   const byId = new Map(edition.entries.map((e) => [e.id, e]));
-  const column = (side: "home" | "away") =>
-    Array.from({ length: pots }, (_, p) => {
-      const opponent = edition.matches
-        .filter((m) => (side === "home" ? m.homeId : m.awayId) === current.id)
-        .map((m) => byId.get(side === "home" ? m.awayId : m.homeId))
-        .find((e) => e?.pot === p + 1);
-      return awaitingOpponents ? undefined : opponent;
-    });
+  const column = (side: "home" | "away"): (ChampionsEntryView | undefined)[] =>
+    awaitingOpponents
+      ? Array.from({ length: lines }, () => undefined)
+      : edition.matches
+          .filter((m) => (side === "home" ? m.homeId : m.awayId) === current.id)
+          .map((m) => byId.get(side === "home" ? m.awayId : m.homeId))
+          .sort((a, b) => (a?.pot ?? 0) - (b?.pot ?? 0));
 
   return (
     <div className="w-full max-w-4xl">
       <div className={cn("text-center", awaitingOpponents && "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-700")}>
-        <p className="text-sm font-semibold text-sky-200">Pot {current.pot}</p>
+        {pots > 1 && <p className="text-sm font-semibold text-sky-200">Pot {current.pot}</p>}
         <p aria-live="polite" className="mt-1 text-3xl font-extrabold leading-tight text-white sm:text-5xl">
           <bdi>{current.name}</bdi>
         </p>
@@ -136,8 +139,8 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
         </p>
         <p className="mt-2 text-sm font-semibold text-sky-100 sm:text-base">
           {awaitingOpponents
-            ? `Who are the ${matchesPerPlayer} opponents?`
-            : `${matchesPerPlayer} opponents, ${matchesPerPlayer} separate matches`}
+            ? `Who are the ${opponents} opponents?`
+            : `${opponents} opponents, ${matchesEach} separate matches`}
         </p>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-6">
@@ -158,9 +161,9 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
               {column(side).map((player, p) => (
                 <OpponentRow
                   key={p}
-                  pot={p + 1}
+                  pot={pots > 1 ? p + 1 : undefined}
                   player={player}
-                  pool={edition.entries.filter((e) => e.pot === p + 1 && e.id !== current.id)}
+                  pool={edition.entries.filter((e) => (pots === 1 || e.pot === p + 1) && e.id !== current.id)}
                   offset={p + (side === "home" ? 0 : 2)}
                   spinning={!awaitingOpponents && p >= settled}
                 />
@@ -174,7 +177,7 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
 }
 
 export function ChampionsStage({ edition, step, host, error, onLeave }: ChampionsStageProps) {
-  const { pots, potSize } = championsFormat(edition.players);
+  const { pots, potSize } = championsFormat(edition);
   const { ballsOpen, awaitingOpponents } = stageAt(step);
   const done = step >= drawSteps(edition.players);
   const ball = useBall(step);
@@ -199,14 +202,15 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
   }, []);
 
   // Four bowls share the width a phone has; two can be the centrepiece.
-  const bowlWidth = pots === 2 ? "max-w-36 sm:max-w-44" : "max-w-36";
+  const bowlWidth = pots <= 2 ? "max-w-36 sm:max-w-44" : "max-w-36";
 
   const prompt = useMemo(() => {
+    const from = pots > 1 ? `pot ${activePot + 1}` : "the bowl";
     if (done) return "That completes the draw.";
-    if (ball !== "open") return `A ball from pot ${activePot + 1}.`;
+    if (ball !== "open") return `A ball from ${from}.`;
     if (awaitingOpponents) return host ? "Press the button for the opponents." : "The computer is next.";
-    return host ? `Take a ball from pot ${activePot + 1}.` : `Next ball: pot ${activePot + 1}.`;
-  }, [done, awaitingOpponents, host, activePot, ball]);
+    return host ? `Take a ball from ${from}.` : `The next ball comes from ${from}.`;
+  }, [done, awaitingOpponents, host, activePot, ball, pots]);
 
   return createPortal(
     <section
@@ -232,7 +236,9 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
         {ball === "flying" ? (
           <FlyingBall bowl={() => root.current?.querySelector(`[data-bowl="${activePot}"]`) ?? null} />
         ) : ball === "stirring" ? (
-          <p className="text-4xl font-extrabold text-sky-100 motion-safe:animate-pulse sm:text-6xl">Pot {activePot + 1}</p>
+          <p className="text-4xl font-extrabold text-sky-100 motion-safe:animate-pulse sm:text-6xl">
+            {pots > 1 ? `Pot ${activePot + 1}` : "Who is next?"}
+          </p>
         ) : ballsOpen > 0 ? (
           <BigScreen key={step} edition={edition} step={step} />
         ) : (
@@ -275,9 +281,11 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
                   )}
                 >
                   {/* The ball leaves the pile only when it is lifted out. */}
-                  <DrawBowl count={potSize - out + (stirring ? 1 : 0)} stirring={stirring} active={lit} />
+                  <DrawBowl count={Math.min(BOWL_HOLDS, potSize - out + (stirring ? 1 : 0))} stirring={stirring} active={lit} />
                 </span>
-                <span className="block text-center text-xs font-bold text-sky-200 sm:text-sm">Pot {p + 1}</span>
+                {pots > 1 && (
+                  <span className="block text-center text-xs font-bold text-sky-200 sm:text-sm">Pot {p + 1}</span>
+                )}
               </>
             );
             return host && active ? (
@@ -286,7 +294,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
                 type="button"
                 disabled={host.busy}
                 onClick={host.onNext}
-                aria-label={`Take a ball from pot ${p + 1}`}
+                aria-label={pots > 1 ? `Take a ball from pot ${p + 1}` : "Take a ball from the bowl"}
                 className={cn("block w-full rounded-lg outline-none transition-transform hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-white", bowlWidth)}
               >
                 {bowl}

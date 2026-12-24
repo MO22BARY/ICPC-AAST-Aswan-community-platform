@@ -6,6 +6,7 @@ import { championsFormat } from "@/lib/champions-league";
 import { leagueTable } from "@/lib/champions-match";
 import type { ChampionsEditionView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
+import { LeagueShape } from "./ChampionsSettings";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
 
@@ -16,7 +17,7 @@ export function ChampionsTable({
   edition: ChampionsEditionView;
   myEntryId: string | null;
 }) {
-  const { directTo, playoffTo, directRound } = championsFormat(edition.players);
+  const { directTo, playoffTo, directRound } = championsFormat(edition);
   const names = useMemo(() => new Map(edition.entries.map((e) => [e.id, e.name])), [edition.entries]);
   const table = useMemo(() => leagueTable(edition.entries, edition.matches), [edition]);
   const routeOf = (rank: number) =>
@@ -30,8 +31,7 @@ export function ChampionsTable({
   const cell = "py-2.5 text-right font-mono text-slate-200";
   return (
     <div>
-      <h2 className="text-lg font-bold text-white">Table</h2>
-      <table className="mt-3 w-full table-fixed border-collapse text-left text-sm">
+      <table className="w-full table-fixed border-collapse text-left text-sm">
         {/* Not a <thead>: the winter themes repaint it. */}
         <tbody>
           <tr className="border-b border-white/25">
@@ -89,6 +89,9 @@ export function ChampionsTable({
           })}
         </tbody>
       </table>
+      <div className="mt-8">
+        <LeagueShape settings={edition} />
+      </div>
     </div>
   );
 }

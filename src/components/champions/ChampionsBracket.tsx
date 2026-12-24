@@ -2,8 +2,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { championsFormat } from "@/lib/champions-league";
-import { knockoutRounds, ROUND_LABEL } from "@/lib/champions-match";
+import { knockoutRounds, ROUND_LABEL, tiesIn } from "@/lib/champions-match";
 import type { ChampionsEditionView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
 
@@ -19,15 +18,14 @@ export function ChampionsBracket({
   selectedId: string | null;
   onSelect: (matchId: string) => void;
 }) {
-  const { directTo } = championsFormat(edition.players);
-  const rounds = knockoutRounds(directTo);
+  const rounds = knockoutRounds(edition);
   const names = useMemo(() => new Map(edition.entries.map((e) => [e.id, e.name])), [edition.entries]);
   const at = (round: string, slot: number) =>
     edition.knockouts.find((m) => m.round === round && m.slot === slot);
 
   const waiting = (r: number, slot: number): (string | null)[] => {
     if (r === 0) return [null, null];
-    if (r === 1) {
+    if (rounds[r - 1] === "PLAYOFF") {
       return [edition.entries.find((e) => e.slot === slot)?.id ?? null, at("PLAYOFF", slot)?.winnerId ?? null];
     }
     return [slot * 2, slot * 2 + 1].map((s) => at(rounds[r - 1], s)?.winnerId ?? null);
@@ -35,14 +33,13 @@ export function ChampionsBracket({
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-white">Knockouts</h2>
-      <div className="mt-3 overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Knockout bracket">
+      <div className="overflow-x-auto pb-2" tabIndex={0} role="region" aria-label="Knockout bracket">
         <div className="flex min-w-max gap-5">
           {rounds.map((round, r) => (
             <section key={round} className="flex w-52 shrink-0 flex-col lg:w-auto lg:min-w-44 lg:flex-1">
               <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-sky-200">{ROUND_LABEL[round]}</h3>
               <ol className="flex flex-1 flex-col justify-around gap-3 pt-3">
-                {Array.from({ length: r < 2 ? directTo : directTo >> (r - 1) }, (_, slot) => {
+                {Array.from({ length: tiesIn(round, edition) }, (_, slot) => {
                   const match = at(round, slot);
                   const sides = match ? [match.homeId, match.awayId] : waiting(r, slot);
                   const started = match && (match.status !== "SCHEDULED" || match.period !== "NORMAL");

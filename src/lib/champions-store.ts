@@ -1,16 +1,18 @@
 // src/lib/champions-store.ts
 // Server-side reads and writes behind /api/champions.
 import { randomInt } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { Prisma, type ChampionsEdition } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   championsFormat,
   cutPots,
-  drawFixtures,
+  drawLeague,
   drawSteps,
   seedEntries,
   shuffle,
   stageAt,
+  validSettings,
+  type LeagueSettings,
 } from "@/lib/champions-league";
 import { READY_MS } from "@/lib/champions-match";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
@@ -43,7 +45,7 @@ export async function currentEdition(db: Prisma.TransactionClient = prisma) {
  * or two hosts starting the draw, are handled one after the other.
  */
 async function withOpenEdition<T>(
-  work: (tx: Prisma.TransactionClient, edition: { id: string; players: number }) => Promise<T>
+  work: (tx: Prisma.TransactionClient, edition: ChampionsEdition) => Promise<T>
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     const found = await currentEdition(tx);
@@ -143,6 +145,12 @@ export async function readChampions(userId: string) {
       id: edition.id,
       title: edition.title,
       players: edition.players,
+      matchesEach: edition.matchesEach,
+      bracket: edition.bracket,
+      playoffs: edition.playoffs,
+      matchProblems: edition.matchProblems,
+      matchMinutes: edition.matchMinutes,
+      roundDays: edition.roundDays,
       status: edition.status,
       drawStep: edition.drawStep,
       calendarPublished: edition.calendarAt !== null,
@@ -161,7 +169,27 @@ export type ChampionsEntryView = ChampionsEditionView["entries"][number];
 /** JSON turns the dates into strings on the way to the browser. */
 export type ChampionsMatchView = ChampionsEditionView["matches"][number];
 
-export async function openEdition(hostId: string, title: string, players: number) {
+/** Everything the host decides before the draw. */
+export interface EditionSettings extends LeagueSettings {
+  title: string;
+  matchProblems: number;
+  matchMinutes: number;
+  roundDays: number;
+  ratingMin: number;
+  ratingMax: number;
+}
+
+function checkSettings(settings: EditionSettings) {
+  if (!validSettings(settings)) {
+    throw new ChampionsError(`${settings.players} players cannot play that league. Pick one of the options shown.`, 400);
+  }
+  if (settings.ratingMin > settings.ratingMax) {
+    throw new ChampionsError("The rating range is upside down.", 400);
+  }
+}
+
+export async function openEdition(hostId: string, settings: EditionSettings) {
+  checkSettings(settings);
   await prisma.$transaction(async (tx) => {
     // One edition at a time, even when two hosts press the button together.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('champions-edition'))`;
@@ -170,7 +198,19 @@ export async function openEdition(hostId: string, title: string, players: number
       !current ||
       (await tx.championsMatch.count({ where: { editionId: current.id, round: "FINAL", status: "FINISHED" } })) > 0;
     if (!over) throw new ChampionsError("An edition is already open. Cancel it before opening another.");
-    await tx.championsEdition.create({ data: { title, players, createdById: hostId } });
+    await tx.championsEdition.create({ data: { ...settings, createdById: hostId } });
+  });
+}
+
+/** Reshapes the league while people are still joining. */
+export async function configureEdition(settings: EditionSettings) {
+  checkSettings(settings);
+  await withOpenEdition(async (tx, edition) => {
+    const joined = await tx.championsEntry.count({ where: { editionId: edition.id } });
+    if (settings.players < joined) {
+      throw new ChampionsError(`${joined} players have joined already. Remove some first.`);
+    }
+    await tx.championsEdition.update({ where: { id: edition.id }, data: settings });
   });
 }
 
@@ -246,8 +286,10 @@ export async function startDraw() {
       rows.map((r) => ({ id: r.id, group: r.user.squad?.name ?? null, seed: r.seed, xp: r.user.totalXp, name: r.user.name }))
     );
     const groups = new Map(seeded.map((e) => [e.id, e.group]));
-    const pots = cutPots(seeded.map((e) => e.id), championsFormat(edition.players).potSize);
-    const fixtures = drawFixtures(pots, secureRandom, (id) => groups.get(id) ?? null);
+    const order = seeded.map((e) => e.id);
+    const { potSize } = championsFormat(edition);
+    const fixtures = drawLeague(edition, order, secureRandom, (id) => groups.get(id) ?? null);
+    const pots = cutPots(order, potSize);
     // Pot 1 empties first, in a random order inside each pot.
     const balls = pots.flatMap((pot) => shuffle(pot, secureRandom));
 
@@ -304,25 +346,23 @@ export function deadlineIn(days: number): Date {
   return labDayRangeUtc(cairoDateString(new Date(Date.now() + days * 86_400_000))).end;
 }
 
-export interface MatchSettings {
-  roundDays: number;
-  ratingMin: number;
-  ratingMax: number;
-}
-
-export async function publishCalendar(settings: MatchSettings) {
+export async function publishCalendar() {
   const edition = await currentEdition();
   if (edition?.status !== "DRAWN") throw new ChampionsError("The draw has not finished yet.");
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.championsEdition.updateMany({
       where: { id: edition.id, calendarAt: null },
-      data: { ...settings, calendarAt: new Date() },
+      data: { calendarAt: new Date() },
     });
     if (!count) return;
-    for (let day = 1; day <= championsFormat(edition.players).matchesPerPlayer; day++) {
+    const { _max } = await tx.championsMatch.aggregate({
+      where: { editionId: edition.id, round: "LEAGUE" },
+      _max: { matchday: true },
+    });
+    for (let day = 1; day <= (_max.matchday ?? 0); day++) {
       await tx.championsMatch.updateMany({
         where: { editionId: edition.id, round: "LEAGUE", matchday: day },
-        data: { playBy: deadlineIn(day * settings.roundDays) },
+        data: { playBy: deadlineIn(day * edition.roundDays) },
       });
     }
   });

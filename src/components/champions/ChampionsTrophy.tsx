@@ -1,49 +1,90 @@
 // src/components/champions/ChampionsTrophy.tsx
-// Our own cup: a silver bowl whose two handles are the curly braces of a code block.
+// The cup with the big ears: a tall silver urn whose two handles leave the neck, rise over
+// the lip and come back low on the body. Our own engraving, no competition's marks on it.
 import React, { useId } from "react";
+
+const BODY =
+  "M62 30C64 42 70 50 71 60C72 71 59 79 57 98C54 128 70 164 84 190C89 200 91 208 91 217H109C109 208 111 200 116 190C130 164 146 128 143 98C141 79 128 71 129 60C130 50 136 42 138 30Z";
+const EAR = "M69 53C62 33 44 15 26 20C4 27 4 66 13 94C23 125 47 150 79 166";
 
 export function ChampionsTrophy({ className }: { className?: string }) {
   const id = useId().replace(/:/g, "");
+  const url = (name: string) => `url(#${id}${name})`;
+  const ear = (
+    <g strokeLinecap="round" fill="none">
+      <path d={EAR} stroke="#39445e" strokeWidth="11.500" />
+      <path d={EAR} stroke={url("e")} strokeWidth="9.500" />
+      <path d={EAR} stroke="#fff" strokeWidth="1.800" opacity="0.75" transform="translate(-1.800 -1)" />
+    </g>
+  );
   return (
-    <svg viewBox="0 0 240 280" className={className} fill="none" aria-hidden="true">
+    <svg viewBox="0 0 200 270" className={className} fill="none" aria-hidden="true">
       <defs>
-        <linearGradient id={`${id}s`} x1="70" y1="0" x2="170" y2="0" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#6b7fa8" />
-          <stop offset="0.2" stopColor="#f4f8ff" />
-          <stop offset="0.42" stopColor="#a9badb" />
-          <stop offset="0.6" stopColor="#ffffff" />
-          <stop offset="0.82" stopColor="#7f93bd" />
-          <stop offset="1" stopColor="#3d4d78" />
+        <linearGradient id={`${id}s`} x1="56" y1="0" x2="144" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#4a5670" />
+          <stop offset="0.09" stopColor="#aab6cc" />
+          <stop offset="0.22" stopColor="#ffffff" />
+          <stop offset="0.38" stopColor="#ccd5e4" />
+          <stop offset="0.54" stopColor="#8f9bb5" />
+          <stop offset="0.66" stopColor="#dbe3f0" />
+          <stop offset="0.77" stopColor="#ffffff" />
+          <stop offset="0.89" stopColor="#8794b0" />
+          <stop offset="1" stopColor="#39445e" />
         </linearGradient>
-        <linearGradient id={`${id}p`} x1="20" y1="30" x2="220" y2="190" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#7dd3fc" />
-          <stop offset="0.3" stopColor="#f8fafc" />
-          <stop offset="0.55" stopColor="#c4b5fd" />
-          <stop offset="0.78" stopColor="#f9a8d4" />
-          <stop offset="1" stopColor="#fcd34d" />
+        <linearGradient id={`${id}e`} x1="10" y1="14" x2="76" y2="168" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.3" stopColor="#c6d0e2" />
+          <stop offset="0.52" stopColor="#8491ad" />
+          <stop offset="0.7" stopColor="#eef3fa" />
+          <stop offset="1" stopColor="#66738e" />
+        </linearGradient>
+        <linearGradient id={`${id}v`} x1="0" y1="30" x2="0" y2="217" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#1b2540" stopOpacity="0.15" />
+          <stop offset="0.17" stopColor="#1b2540" stopOpacity="0.4" />
+          <stop offset="0.31" stopColor="#ffffff" stopOpacity="0.28" />
+          <stop offset="0.6" stopColor="#1b2540" stopOpacity="0" />
+          <stop offset="1" stopColor="#1b2540" stopOpacity="0.55" />
         </linearGradient>
       </defs>
-      {/* Handles */}
-      <g stroke={`url(#${id}p)`} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M66 36C42 36 40 46 40 62V76C40 90 34 96 20 98C34 100 40 106 40 120V130C40 150 54 160 84 164" />
-        <path d="M174 36C198 36 200 46 200 62V76C200 90 206 96 220 98C206 100 200 106 200 120V130C200 150 186 160 156 164" />
+
+      {/* The ears, behind the body so their ends tuck in. */}
+      {ear}
+      <g transform="matrix(-1 0 0 1 200 0)">{ear}</g>
+
+      <path d={BODY} fill={url("s")} />
+      <path d={BODY} fill={url("v")} />
+      {/* A long highlight down the belly. */}
+      <path d="M67 96C64 124 76 156 90 182C81 152 75 124 77 96Z" fill="#fff" opacity="0.7" />
+
+      {/* Lip */}
+      <ellipse cx="100" cy="29" rx="40" ry="7.500" fill={url("s")} />
+      <ellipse cx="100" cy="28" rx="36" ry="5.200" fill="#26304b" />
+      <path d="M64.500 29.500a35.500 5 0 0 0 71 0" stroke="#fff" strokeWidth="1" opacity="0.7" />
+      {/* Collar where the neck meets the belly */}
+      <path d="M70.500 63C82 68 118 68 129.500 63" stroke="#fff" strokeWidth="2" opacity="0.85" />
+      <path d="M69.500 66.500C82 72 118 72 130.500 66.500" stroke="#33405c" strokeWidth="1.200" opacity="0.7" />
+
+      {/* Engraving, set on the curve of the belly */}
+      <path id={`${id}t`} d="M60 102C78 112 122 112 140 102" />
+      <path id={`${id}u`} d="M62 116C80 126 120 126 138 116" />
+      <g fill="#24304d" fontWeight="800" textAnchor="middle" style={{ fontFamily: "inherit" }}>
+        <text fontSize="10.500" letterSpacing="0.700">
+          <textPath href={`#${id}t`} startOffset="50%">
+            CHAMPIONS
+          </textPath>
+        </text>
+        <text fontSize="6.800" letterSpacing="0.700">
+          <textPath href={`#${id}u`} startOffset="50%">
+            ICPC AAST ASWAN
+          </textPath>
+        </text>
       </g>
-      {/* Bowl, stem, foot */}
-      <path
-        d="M64 24H176C176 92 172 150 136 184C130 190 129 200 131 212H109C111 200 110 190 104 184C68 150 64 92 64 24Z"
-        fill={`url(#${id}s)`}
-      />
-      <ellipse cx="120" cy="24" rx="56" ry="9" fill="#dfe8fb" />
-      <ellipse cx="120" cy="25" rx="48" ry="5.5" fill="#42527c" />
-      <path d="M100 212H140L148 228H92Z" fill={`url(#${id}s)`} />
-      <path d="M84 228H156L164 256H76Z" fill="#101a45" stroke={`url(#${id}p)`} strokeWidth="2.5" />
-      <path
-        d="M120 70L128.8 92.900L153.300 94.200L134.300 109.600L140.600 133.300L120 120L99.400 133.300L105.700 109.600L86.700 94.200L111.200 92.900Z"
-        fill="#16225a"
-        stroke={`url(#${id}p)`}
-        strokeWidth="3"
-        strokeLinejoin="round"
-      />
+
+      {/* Knop, foot and base */}
+      <ellipse cx="100" cy="217" rx="13.500" ry="4.500" fill={url("s")} stroke="#39445e" strokeWidth="0.600" />
+      <path d="M91 220C90 231 81 237 70 242H130C119 237 110 231 109 220Z" fill={url("s")} />
+      <path d="M66 242H134V252C134 257 66 257 66 252Z" fill={url("s")} />
+      <path d="M66 242.500H134" stroke="#fff" strokeWidth="1.200" opacity="0.8" />
     </svg>
   );
 }

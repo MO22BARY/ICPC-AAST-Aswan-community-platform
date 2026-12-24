@@ -1,17 +1,17 @@
 // src/lib/champions-match-store.ts
 // Plays the matches: starting them, reading the result from Codeforces, and moving
 // winners through the bracket.
-import type { ChampionsMatch, Prisma } from "@prisma/client";
-import { championsFormat } from "@/lib/champions-league";
+import type { ChampionsEdition, ChampionsMatch, Prisma } from "@prisma/client";
 import {
   afterPeriod,
   drawBracket,
   judgePeriod,
+  knockoutRounds,
   leagueTable,
-  PERIOD_RULES,
+  periodRules,
   READY_MS,
   roundAfter,
-  WALKOVER_GOALS,
+  walkoverGoals,
 } from "@/lib/champions-match";
 import { ChampionsError, currentEdition, deadlineIn, secureRandom } from "@/lib/champions-store";
 import { fetchRecentUserStatus, fetchUserStatus, type CFSubmission } from "@/lib/codeforces";
@@ -91,7 +91,7 @@ async function kickOff(matchId: string) {
     include: { ...SIDES, edition: true },
   });
   const { period, edition } = match;
-  const rules = PERIOD_RULES[period];
+  const rules = periodRules(period, edition);
 
   const seen = new Set<string>();
   const pool = await fetchCfProblemset();
@@ -278,7 +278,7 @@ function isEarlierPeriod(
 
 async function finish(
   tx: Tx,
-  match: ChampionsMatch & { edition: { players: number; roundDays: number } },
+  match: ChampionsMatch & { edition: ChampionsEdition },
   result: Prisma.ChampionsMatchUpdateInput & { winnerId: string | null }
 ) {
   await tx.championsMatch.update({
@@ -287,7 +287,7 @@ async function finish(
   });
   const { editionId, round, slot } = match;
   if (round === "LEAGUE" || slot === null || !result.winnerId) return;
-  const next = roundAfter(round, championsFormat(match.edition.players).directTo);
+  const next = roundAfter(round, match.edition);
   if (!next) return;
 
   // A play-off winner meets the direct qualifier waiting in the same slot; later on,
@@ -332,8 +332,8 @@ export async function awardMatch(matchId: string, winnerId: string | null) {
     await finish(tx, match, {
       winnerId,
       decidedBy: winnerId ? "WALKOVER" : "VOID",
-      homeGoals: winnerId === match.homeId ? WALKOVER_GOALS : 0,
-      awayGoals: winnerId === match.awayId ? WALKOVER_GOALS : 0,
+      homeGoals: winnerId === match.homeId ? walkoverGoals(match.edition.matchProblems) : 0,
+      awayGoals: winnerId === match.awayId ? walkoverGoals(match.edition.matchProblems) : 0,
       homePens: 0,
       awayPens: 0,
     });
@@ -345,7 +345,7 @@ export async function replayMatch(matchId: string) {
   await withMatch(matchId, async (tx, match) => {
     const { editionId, round, slot } = match;
     if (match.status === "SCHEDULED" && match.period === "NORMAL") return;
-    const next = roundAfter(round, championsFormat(match.edition.players).directTo);
+    const next = roundAfter(round, match.edition);
     const builtOn =
       round === "LEAGUE"
         ? await tx.championsMatch.count({ where: { editionId, round: { not: "LEAGUE" } } })
@@ -397,14 +397,14 @@ export async function startKnockouts() {
       const table = leagueTable(entries, matches);
       for (const { id, rank } of table) await tx.championsEntry.update({ where: { id }, data: { rank } });
       const at = (rank: number) => table[rank - 1].id;
-      const ties = drawBracket(championsFormat(edition.players).directTo, secureRandom);
+      const ties = drawBracket(edition, secureRandom);
       for (const { slot, direct } of ties) {
-        await tx.championsEntry.update({ where: { id: at(direct) }, data: { slot } });
+        if (direct) await tx.championsEntry.update({ where: { id: at(direct) }, data: { slot } });
       }
       await tx.championsMatch.createMany({
         data: ties.map(({ slot, home, away }) => ({
           editionId: edition.id,
-          round: "PLAYOFF" as const,
+          round: knockoutRounds(edition)[0],
           matchday: 0,
           slot,
           homeId: at(home),

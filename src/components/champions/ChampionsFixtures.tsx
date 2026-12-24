@@ -3,7 +3,6 @@
 
 import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { championsFormat } from "@/lib/champions-league";
 import { ROUND_LABEL } from "@/lib/champions-match";
 import type { ChampionsEditionView, ChampionsMatchView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
@@ -33,7 +32,7 @@ const rowButton =
   "min-h-11 w-full border-b border-white/10 px-2 py-2 text-sm outline-none transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white";
 
 export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: FixturesProps) {
-  const days = championsFormat(edition.players).matchesPerPlayer;
+  const days = Math.max(...edition.matches.map((m) => m.matchday ?? 0));
   // Opens on the first matchday that still has something to play.
   const [day, setDay] = useState(
     () =>
@@ -47,8 +46,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-white">Fixtures</h2>
-      <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Matchday">
+      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Matchday">
         <span className="mr-2 w-full text-sm text-slate-300 sm:w-auto">Matchday</span>
         {Array.from({ length: days }, (_, i) => i + 1).map((n) => (
           <Button
@@ -121,8 +119,7 @@ export function MyMatches({ edition, myEntryId, selectedId, onSelect }: Fixtures
   if (!mine.length) return null;
   return (
     <div className="min-w-0">
-      <h2 className="text-lg font-bold text-white">Your matches</h2>
-      <ol className="mt-3">
+      <ol>
         {mine.map((m) => {
           const atHome = m.homeId === myEntryId;
           const rival = edition.entries.find((e) => e.id === (atHome ? m.awayId : m.homeId));

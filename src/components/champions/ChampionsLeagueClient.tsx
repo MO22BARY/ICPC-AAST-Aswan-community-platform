@@ -3,72 +3,68 @@
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Play, Volume2, VolumeX } from "lucide-react";
+import { Play, Trophy, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  hasCelebrated,
   hasSeenIntro,
   INTRO_EVENT,
   isIntroRequested,
   isSoundOn,
+  markCelebrated,
   markIntroSeen,
   requestIntro,
   setSoundOn,
   stopAnthem,
 } from "@/lib/champions-intro";
 import { apiErrorMessage } from "@/lib/api-error";
-import {
-  championsFormat,
-  DEFAULT_CHAMPIONS_SIZE,
-  type ChampionsFormat,
-} from "@/lib/champions-league";
-import { MAX_PENALTIES, PERIOD_RULES, WALKOVER_GOALS } from "@/lib/champions-match";
+import { defaultSettings } from "@/lib/champions-league";
 import type { ChampionsState } from "@/lib/champions-store";
 import { canHostChampions } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import { ChampionsCelebration } from "./ChampionsCelebration";
 import { ChampionsIntro } from "./ChampionsIntro";
 import { ChampionsOpponents } from "./ChampionsOpponents";
-import { ChampionsSeason, PublishCalendarForm } from "./ChampionsSeason";
-import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
 import {
   ChampionsRegistration,
   ConfirmButton,
-  OpenEditionForm,
   primaryButton,
   quietButton,
   type RunAction,
 } from "./ChampionsRegistration";
+import { ChampionsRules } from "./ChampionsRules";
+import { ChampionsMatches } from "./ChampionsSeason";
+import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
+import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
+import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 
 type Phase = "gate" | "playing" | "done";
 
 const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-const routesOf = (f: ChampionsFormat) => [
-  { ranks: `1–${f.directTo}`, to: f.directRound, size: f.directTo, bar: "bg-sky-300" },
-  {
-    ranks: `${f.directTo + 1}–${f.playoffTo}`,
-    to: "Knockout play-offs",
-    size: f.playoffTo - f.directTo,
-    bar: "bg-violet-400",
-  },
-  {
-    ranks: `${f.playoffTo + 1}–${f.players}`,
-    to: "Eliminated",
-    size: f.players - f.playoffTo,
-    bar: "bg-slate-600",
-  },
-];
+const VIEW_LABEL = {
+  players: "Players",
+  mine: "My matches",
+  fixtures: "Fixtures",
+  table: "Table",
+  knockouts: "Knockouts",
+  draw: "Draw",
+  rules: "Rules",
+  settings: "Settings",
+} as const;
+type View = keyof typeof VIEW_LABEL;
 
-const RULES = [
-  ["Match", `${PERIOD_RULES.NORMAL.problems} Codeforces problems, ${PERIOD_RULES.NORMAL.minutes} minutes`],
-  ["Goal", "Solve a problem before your opponent"],
-  ["Points", "Win 3, draw 1, loss 0"],
-  ["Home side", "Picks the topic"],
-  ["Knockouts", "One match, winner goes through"],
-  ["No-show", `${WALKOVER_GOALS}–0 to the other player`],
-  ["Knockout ends level", `Extra time: one problem, ${PERIOD_RULES.EXTRA.minutes} minutes`],
-  ["Penalties", `One easy problem at a time, first to solve wins, up to ${MAX_PENALTIES}`],
-];
+/** What the rules tab describes before anybody has opened an edition. */
+const EXAMPLE = {
+  ...defaultSettings(18),
+  title: "",
+  matchProblems: 3,
+  matchMinutes: 45,
+  roundDays: 7,
+  ratingMin: 800,
+  ratingMax: 1200,
+};
 
 const POLL_MS = 5_000;
 const STAGE_POLL_MS = 1_200;
@@ -187,8 +183,49 @@ export function ChampionsLeagueClient() {
     };
   }, [pollMs, live, busy, load]);
 
-  const format = championsFormat(edition?.players ?? DEFAULT_CHAMPIONS_SIZE);
-  const routes = routesOf(format);
+  const myEntryId = state?.myEntryId ?? null;
+  const final = edition?.knockouts.find((m) => m.round === "FINAL" && m.status === "FINISHED");
+  const champion = edition?.entries.find((e) => e.id === final?.winnerId);
+  const myLive = matches.some((m) => m.status === "LIVE" && (m.homeId === myEntryId || m.awayId === myEntryId));
+
+  // ---- Which part of the league is on show; the address remembers it ----
+  const views: View[] = !edition
+    ? canHost
+      ? ["settings", "rules"]
+      : ["rules"]
+    : edition.status === "REGISTRATION"
+      ? ["players", "rules"]
+      : !edition.calendarPublished
+        ? ["draw", "rules"]
+        : [...(myEntryId ? (["mine"] as const) : []), "fixtures", "table", "knockouts", "draw", "rules"];
+  if (edition && canHost) views.push("settings");
+  const [asked, setAsked] = useState<string>("");
+  useEffect(() => {
+    const read = () => setAsked(window.location.hash.slice(1));
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  const view = views.find((v) => v === asked) ?? (champion ? "knockouts" : views[0]);
+  // On a phone the row of tabs is wider than the screen.
+  const tabRow = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const row = tabRow.current?.parentElement;
+    const tab = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && tab) row.scrollLeft = tab.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+  }, [view, views.length]);
+  const openView = (next: View) => {
+    setAsked(next);
+    window.history.replaceState(window.history.state, "", `#${next}`);
+  };
+
+  // ---- The lift, once by itself and then whenever somebody asks for it ----
+  const [lifting, setLifting] = useState(false);
+  useEffect(() => {
+    if (!edition || !champion || phase !== "done" || hasCelebrated(edition.id)) return;
+    markCelebrated(edition.id);
+    setLifting(true);
+  }, [edition, champion, phase]);
   // The last reveal ends the draw, but the audience still has to see it on stage.
   const [watched, setWatched] = useState<string | null>(null);
   useEffect(() => {
@@ -210,8 +247,8 @@ export function ChampionsLeagueClient() {
               ? "A match is being played now."
               : !edition.knockouts.length
                 ? "The league phase is on."
-                : edition.knockouts.some((m) => m.round === "FINAL" && m.winnerId)
-                  ? "We have a champion."
+                : champion
+                  ? `${champion.name} is the champion.`
                   : "The knockouts are on.";
 
   const changeSound = (on: boolean) => {
@@ -258,22 +295,34 @@ export function ChampionsLeagueClient() {
       {edition && drawn && replaying && (
         <ChampionsReplay edition={edition} onLeave={() => setReplaying(false)} />
       )}
+      {edition && champion && lifting && (
+        <ChampionsCelebration
+          name={champion.name}
+          title={edition.title}
+          isMe={champion.id === myEntryId}
+          onDone={() => setLifting(false)}
+        />
+      )}
 
-      <div className="overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_75%_20%,#2a2f8f_0%,#101a55_38%,#050a26_78%)] text-white shadow-xl">
-        <div className="flex flex-col-reverse items-center gap-6 px-6 py-8 sm:flex-row sm:justify-between sm:px-10 sm:py-12">
-          <div className="max-w-xl text-center sm:text-left">
-            <h1 className="text-3xl font-extrabold uppercase leading-tight tracking-wide text-white sm:text-5xl">
+      <div className="overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_75%_0%,#2a2f8f_0%,#101a55_42%,#050a26_85%)] text-white shadow-xl">
+        <div className="flex items-center justify-between gap-6 px-6 pb-6 pt-7 sm:px-10 sm:pt-9">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-wide text-white sm:text-4xl">
               {edition?.title ?? "Champions League"}
             </h1>
-            <p className="mt-3 text-base text-sky-100">
-              {format.players} players, one table, one cup. Codeforces is the referee.
+            <p className="mt-2 min-h-6 text-base text-sky-100">
+              <bdi>{headline}</bdi>
             </p>
-            <p className="mt-1 min-h-5 text-sm text-slate-300">{headline}</p>
-            <div className="mt-6 flex justify-center gap-2 sm:justify-start">
-              <Button
-                onClick={requestIntro}
-                className="rounded-full bg-sky-300 px-5 font-bold text-[#0b1450] hover:bg-sky-200"
-              >
+            <div className="mt-4 flex flex-wrap gap-2">
+              {champion && (
+                <Button
+                  onClick={() => setLifting(true)}
+                  className="rounded-full bg-amber-300 px-5 font-bold text-[#0b1450] hover:bg-amber-200"
+                >
+                  <Trophy className="h-4 w-4" /> Lift the cup
+                </Button>
+              )}
+              <Button onClick={requestIntro} variant="ghost" className={quietButton}>
                 <Play className="h-4 w-4" /> Play opening
               </Button>
               <Button
@@ -288,46 +337,68 @@ export function ChampionsLeagueClient() {
               </Button>
             </div>
           </div>
-          <ChampionsTrophy className="h-44 shrink-0 drop-shadow-[0_0_35px_rgba(125,170,255,0.6)] sm:mr-8 sm:h-64" />
+          <ChampionsTrophy className="h-28 shrink-0 drop-shadow-[0_0_28px_rgba(125,170,255,0.55)] sm:mr-4 sm:h-44" />
         </div>
 
+        {state && (
+          <nav aria-label="Champions League" className="relative overflow-x-auto [scrollbar-width:none] border-b border-white/15 px-4 sm:px-8">
+            <ul ref={tabRow} className="flex min-w-max gap-1">
+              {views.map((v) => (
+                <li key={v}>
+                  <button
+                    type="button"
+                    aria-current={v === view ? "page" : undefined}
+                    onClick={() => openView(v)}
+                    className={cn(
+                      "h-12 whitespace-nowrap border-b-4 px-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:px-4",
+                      v === view ? "border-sky-300 text-white" : "border-transparent text-slate-300 hover:text-white"
+                    )}
+                  >
+                    {v === "settings" && !edition ? "New league" : VIEW_LABEL[v]}
+                    {v === "mine" && myLive && (
+                      <span className="ml-2 inline-block h-2 w-2 rounded-full bg-amber-300">
+                        <span className="sr-only">Playing now</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+
         {error && (
-          <p role="alert" className="border-t border-white/10 bg-red-500/25 px-6 py-3 text-sm text-white sm:px-10">
+          <p role="alert" className="bg-red-500/25 px-6 py-3 text-sm text-white sm:px-10">
             {error}
           </p>
         )}
 
-        {edition?.status === "REGISTRATION" && (
-          <div className="border-t border-white/10 px-6 py-8 sm:px-10">
-            <ChampionsRegistration
-              edition={edition}
-              myEntryId={state?.myEntryId ?? null}
-              verified={state?.verified ?? false}
-              canHost={canHost}
-              busy={busy}
-              run={run}
-            />
-          </div>
-        )}
-        {state && !edition && canHost && (
-          <div className="border-t border-white/10 px-6 py-8 sm:px-10">
-            <OpenEditionForm busy={busy} run={run} />
-          </div>
-        )}
-        {edition && drawing && (
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/10 px-6 py-8 sm:px-10">
-            <h2 className="text-lg font-bold text-white">The draw is on now</h2>
-            <Button className={primaryButton} onClick={() => setLeftStage(null)}>
-              {canHost ? "Back to the stage" : "Watch it live"}
-            </Button>
-          </div>
-        )}
-        {edition && drawn && (
-          <div className="border-t border-white/10 px-6 py-8 sm:px-10">
-            {edition.calendarPublished && (
-              <ChampionsSeason
+        {state && (
+          <div className="min-h-80 px-4 py-7 sm:px-10 sm:py-9">
+            {edition && drawing && view === "draw" && (
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h2 className="text-lg font-bold text-white">The draw is on now</h2>
+                <Button className={primaryButton} onClick={() => setLeftStage(null)}>
+                  {canHost ? "Back to the stage" : "Watch it live"}
+                </Button>
+              </div>
+            )}
+            {edition && view === "players" && (
+              <ChampionsRegistration
                 edition={edition}
-                myEntryId={state?.myEntryId ?? null}
+                myEntryId={myEntryId}
+                verified={state.verified}
+                canHost={canHost}
+                busy={busy}
+                run={run}
+              />
+            )}
+            {edition && (view === "mine" || view === "fixtures" || view === "knockouts") && (
+              <ChampionsMatches
+                key={view}
+                scope={view}
+                edition={edition}
+                myEntryId={myEntryId}
                 canHost={canHost}
                 clockOffset={clockOffset}
                 busy={busy}
@@ -335,69 +406,58 @@ export function ChampionsLeagueClient() {
                 run={run}
               />
             )}
-            {!edition.calendarPublished && canHost && <PublishCalendarForm busy={busy} run={run} />}
-            {/* Once the season runs, the draw is history: one press away. */}
-            <details key={String(edition.calendarPublished)} open={!edition.calendarPublished}>
-              <summary className="mb-2 cursor-pointer text-lg font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-white">
-                Draw results
-              </summary>
-              <ChampionsOpponents edition={edition} myEntryId={state?.myEntryId ?? null} />
-            </details>
-            <div className="mt-7 flex flex-wrap gap-2">
-              <Button variant="ghost" className={quietButton} onClick={() => setReplaying(true)}>
-                Replay the draw
-              </Button>
-              {canHost && (
-                <ConfirmButton
-                  label="Cancel edition"
-                  confirmLabel="Cancel this edition"
-                  disabled={busy}
-                  onConfirm={() => run({ action: "cancel", editionId: edition.id })}
-                />
-              )}
-            </div>
+            {edition && view === "table" && <ChampionsTable edition={edition} myEntryId={myEntryId} />}
+            {edition && drawn && view === "draw" && (
+              <>
+                <div className="mb-6 flex flex-wrap gap-2">
+                  {canHost && !edition.calendarPublished && (
+                    <Button className={primaryButton} disabled={busy} onClick={() => run({ action: "publishCalendar" })}>
+                      Publish the calendar
+                    </Button>
+                  )}
+                  <Button variant="ghost" className={quietButton} onClick={() => setReplaying(true)}>
+                    Replay the draw
+                  </Button>
+                </div>
+                <ChampionsOpponents edition={edition} myEntryId={myEntryId} />
+              </>
+            )}
+            {view === "rules" && <ChampionsRules settings={edition ?? EXAMPLE} />}
+            {view === "settings" && canHost && (
+              <div className="space-y-10">
+                {!edition || champion ? (
+                  <ChampionsSettingsForm key="new" busy={busy} run={run} />
+                ) : edition.status === "REGISTRATION" ? (
+                  <ChampionsSettingsForm
+                    key={edition.id}
+                    current={edition}
+                    joined={edition.entries.length}
+                    busy={busy}
+                    run={run}
+                  />
+                ) : (
+                  <Choice
+                    legend="Problem rating"
+                    hint="For the matches still to start. The rest was fixed by the draw."
+                    options={LEVELS}
+                    chosen={([min, max]) => min === edition.ratingMin && max === edition.ratingMax}
+                    label={([min, max]) => `${min}–${max}`}
+                    disabled={busy}
+                    onPick={([ratingMin, ratingMax]) => run({ action: "setLevel", ratingMin, ratingMax })}
+                  />
+                )}
+                {edition && !champion && (
+                  <ConfirmButton
+                    label="Cancel this league"
+                    confirmLabel="Cancel it for everyone"
+                    disabled={busy}
+                    onConfirm={() => run({ action: "cancel", editionId: edition.id })}
+                  />
+                )}
+              </div>
+            )}
           </div>
         )}
-
-        <div className="border-t border-white/10 px-6 py-8 sm:px-10">
-          <h2 className="text-lg font-bold text-white">League phase</h2>
-          <p className="mt-1 text-sm text-slate-300">
-            {format.matchesPerPlayer} matches each, two opponents from every pot, {format.totalMatches} in total.
-          </p>
-          {/* One block per finishing place, so the cut-offs read at a glance. */}
-          <div className="mt-5 flex gap-3" aria-hidden="true">
-            {routes.map((route) => (
-              <div key={route.to} className="flex gap-1" style={{ flexGrow: route.size }}>
-                {Array.from({ length: route.size }, (_, i) => (
-                  <span key={i} className={cn("h-3 flex-1 rounded-sm", route.bar)} />
-                ))}
-              </div>
-            ))}
-          </div>
-          <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-            {routes.map((route) => (
-              <div key={route.to} className="flex items-center gap-3">
-                <span className={cn("h-8 w-1 rounded-full", route.bar)} aria-hidden="true" />
-                <div>
-                  <dt className="font-mono text-sm font-bold text-white">{route.ranks}</dt>
-                  <dd className="text-sm text-slate-300">{route.to}</dd>
-                </div>
-              </div>
-            ))}
-          </dl>
-        </div>
-
-        <div className="border-t border-white/10 px-6 py-8 sm:px-10">
-          <h2 className="text-lg font-bold text-white">Match rules</h2>
-          <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
-            {RULES.map(([name, rule]) => (
-              <div key={name} className="flex justify-between gap-4 border-b border-white/10 py-2.5 text-sm">
-                <dt className="text-slate-300">{name}</dt>
-                <dd className="text-right font-medium text-white">{rule}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
       </div>
     </>
   );

@@ -1,7 +1,6 @@
 // src/components/champions/intro-scene.ts
 // Canvas scene behind the opening: floodlights come on, 18 glass stars
 // fly in and lock into a turning globe, and the globe bursts on the choir's first chord.
-import { DEFAULT_CHAMPIONS_SIZE } from "@/lib/champions-league";
 
 /** Seconds into the anthem when the choir enters. */
 export const CHOIR_AT = 4.8;
@@ -26,8 +25,10 @@ const noise = (n: number) => {
   return x - Math.floor(x);
 };
 
-const STARS: Star[] = Array.from({ length: DEFAULT_CHAMPIONS_SIZE }, (_, i) => {
-  const count = DEFAULT_CHAMPIONS_SIZE;
+const STAR_COUNT = 18;
+
+const STARS: Star[] = Array.from({ length: STAR_COUNT }, (_, i) => {
+  const count = STAR_COUNT;
   const y = 1 - ((i + 0.5) / count) * 2;
   const ring = Math.sqrt(1 - y * y);
   const angle = i * Math.PI * (3 - Math.sqrt(5));

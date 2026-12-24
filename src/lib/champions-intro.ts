@@ -69,13 +69,24 @@ export function markIntroSeen() {
   write("sessionStorage", SEEN_KEY, "1");
 }
 
-/** Plays from the top. Rejects with NotAllowedError when the browser wants a click first. */
-export function playAnthem(): Promise<void> {
+const CELEBRATED_KEY = "champions-celebrated";
+
+/** The lift plays by itself once per edition on each browser. */
+export function hasCelebrated(editionId: string): boolean {
+  return read("localStorage", CELEBRATED_KEY) === editionId;
+}
+
+export function markCelebrated(editionId: string) {
+  write("localStorage", CELEBRATED_KEY, editionId);
+}
+
+/** Plays from `at` seconds in. Rejects with NotAllowedError when the browser wants a click first. */
+export function playAnthem(at = 0): Promise<void> {
   window.clearInterval(fadeTimer);
   const audio = getAnthem();
   audio.muted = !isSoundOn();
   audio.volume = 1;
-  audio.currentTime = 0;
+  audio.currentTime = at;
   return audio.play();
 }
 

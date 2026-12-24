@@ -58,7 +58,7 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
  * Who opens a Champions League edition, seeds the pots and holds the draw. It is
  * run from its own page, so it is not a section of the /admin tabs above.
  */
-const CHAMPIONS_HOST_ROLES = ["ADMIN", "SCIENTIFIC", "TRAINING"];
+const CHAMPIONS_HOST_ROLES = ["ADMIN", "SCIENTIFIC"];
 
 export function canHostChampions(role?: string | null): boolean {
   return !!role && CHAMPIONS_HOST_ROLES.includes(role);

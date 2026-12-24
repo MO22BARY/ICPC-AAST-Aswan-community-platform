@@ -9,6 +9,7 @@ import {
   advanceDraw,
   cancelEdition,
   ChampionsError,
+  configureEdition,
   finishDraw,
   joinEdition,
   openEdition,
@@ -26,6 +27,7 @@ import {
   startKnockouts,
   syncLiveMatch,
 } from "@/lib/champions-match-store";
+import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/champions-league";
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
@@ -34,26 +36,31 @@ export const maxDuration = 60;
 
 const id = z.string().min(1);
 const rating = z.number().int().min(800).max(3000).multipleOf(100);
+/** Which combinations make a league is decided by validSettings, not here. */
+const settings = z.object({
+  title: z.string().trim().min(3).max(60),
+  players: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS),
+  matchesEach: z.number().int(),
+  bracket: z.number().int(),
+  playoffs: z.boolean(),
+  matchProblems: z.number().int().min(1).max(5),
+  matchMinutes: z.number().int().min(15).max(180),
+  roundDays: z.number().int().min(1).max(30),
+  ratingMin: rating,
+  ratingMax: rating,
+});
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("join") }),
   z.object({ action: z.literal("leave") }),
-  z.object({
-    action: z.literal("open"),
-    title: z.string().trim().min(3).max(60),
-    players: z.union([z.literal(12), z.literal(18), z.literal(24), z.literal(36)]),
-  }),
+  z.object({ action: z.literal("open"), settings }),
+  z.object({ action: z.literal("configure"), settings }),
   z.object({ action: z.literal("remove"), entryId: z.string().min(1) }),
-  z.object({ action: z.literal("seed"), order: z.array(z.string().min(1)).max(36).nullable() }),
+  z.object({ action: z.literal("seed"), order: z.array(z.string().min(1)).max(MAX_PLAYERS).nullable() }),
   z.object({ action: z.literal("startDraw") }),
-  z.object({ action: z.literal("advanceDraw"), from: z.number().int().min(0).max(72) }),
+  z.object({ action: z.literal("advanceDraw"), from: z.number().int().min(0).max(MAX_PLAYERS * 2) }),
   z.object({ action: z.literal("finishDraw") }),
-  z.object({
-    action: z.literal("publishCalendar"),
-    roundDays: z.number().int().min(1).max(30),
-    ratingMin: rating,
-    ratingMax: rating,
-  }),
+  z.object({ action: z.literal("publishCalendar") }),
   z.object({ action: z.literal("setLevel"), ratingMin: rating, ratingMax: rating }),
   z.object({
     action: z.literal("ready"),
@@ -106,17 +113,15 @@ export async function POST(req: Request) {
   try {
     if (body.action === "join") await joinEdition(userId);
     else if (body.action === "leave") await removeEntry({ userId });
-    else if (body.action === "open") await openEdition(userId, body.title, body.players);
+    else if (body.action === "open") await openEdition(userId, body.settings);
+    else if (body.action === "configure") await configureEdition(body.settings);
     else if (body.action === "remove") await removeEntry({ id: body.entryId });
     else if (body.action === "seed") await saveSeeding(body.order);
     else if (body.action === "startDraw") await startDraw();
     else if (body.action === "advanceDraw") await advanceDraw(body.from);
     else if (body.action === "finishDraw") await finishDraw();
-    else if (body.action === "publishCalendar") {
-      const { roundDays, ratingMin, ratingMax } = body;
-      if (ratingMin > ratingMax) throw new ChampionsError("The rating range is upside down.", 400);
-      await publishCalendar({ roundDays, ratingMin, ratingMax });
-    } else if (body.action === "setLevel") {
+    else if (body.action === "publishCalendar") await publishCalendar();
+    else if (body.action === "setLevel") {
       if (body.ratingMin > body.ratingMax) throw new ChampionsError("The rating range is upside down.", 400);
       await setMatchLevel(body.ratingMin, body.ratingMax);
     } else if (body.action === "ready") await setReady(userId, body.matchId, body.ready, body.topic);
