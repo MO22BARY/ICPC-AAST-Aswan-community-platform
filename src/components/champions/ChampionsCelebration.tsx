@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { playAnthem, stopAnthem } from "@/lib/champions-intro";
 import { cn } from "@/lib/utils";
+import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { primaryButton } from "./ChampionsRegistration";
 import { CHOIR_AT } from "./intro-scene";
@@ -154,6 +155,11 @@ export function ChampionsCelebration({
       aria-label="Champion"
       className="fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#2b37ad_0%,#101a5c_40%,#030617_82%)] px-6 text-center font-sans text-white"
     >
+      <ChampionsStadium
+        className={cn("transition-opacity [transition-duration:1500ms]", lifted ? "opacity-100" : "opacity-40")}
+      />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030617] via-[#030617]/75 to-transparent" />
+
       {/* Rays turning behind the cup */}
       <div
         aria-hidden="true"

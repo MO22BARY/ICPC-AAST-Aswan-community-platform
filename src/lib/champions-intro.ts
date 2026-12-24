@@ -10,9 +10,67 @@ let anthem: HTMLAudioElement | null = null;
 let requested = false;
 let fadeTimer: number | undefined;
 
+// ---- The host's own track, kept in this browser only (IndexedDB) ----
+const OUR_ANTHEM = "/audio/champions-anthem.mp3";
+let source = OUR_ANTHEM;
+let ownName: string | null = null;
+
+function withTracks<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("champions", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("tracks");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction("tracks", mode);
+      const request = work(tx.objectStore("tracks"));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(request.result);
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(tx.error);
+      };
+    };
+  });
+}
+
+function switchTrack(file: File | null) {
+  if (source !== OUR_ANTHEM) URL.revokeObjectURL(source);
+  source = file ? URL.createObjectURL(file) : OUR_ANTHEM;
+  ownName = file?.name ?? null;
+  if (anthem) anthem.src = source;
+}
+
+let restored: Promise<void> | undefined;
+/** Reads the kept track once; without storage our own anthem plays. */
+function restoreTrack(): Promise<void> {
+  restored ??= (async () => {
+    try {
+      const file = await withTracks<unknown>("readonly", (store) => store.get("anthem"));
+      if (file instanceof File) switchTrack(file);
+    } catch {
+      // Our own anthem it is.
+    }
+  })();
+  return restored;
+}
+
+export async function ownAnthemName(): Promise<string | null> {
+  await restoreTrack();
+  return ownName;
+}
+
+export async function setOwnAnthem(file: File | null): Promise<void> {
+  await restoreTrack();
+  await withTracks<unknown>("readwrite", (store) => (file ? store.put(file, "anthem") : store.delete("anthem")) as IDBRequest<unknown>);
+  switchTrack(file);
+}
+
 function getAnthem(): HTMLAudioElement {
   if (!anthem) {
-    anthem = new Audio("/audio/champions-anthem.mp3");
+    anthem = new Audio(source);
     anthem.preload = "auto";
     anthem.muted = !isSoundOn();
   }
@@ -80,17 +138,26 @@ export function markCelebrated(editionId: string) {
   write("localStorage", CELEBRATED_KEY, editionId);
 }
 
-/** Plays from `at` seconds in. Rejects with NotAllowedError when the browser wants a click first. */
-export function playAnthem(at = 0): Promise<void> {
+let latestPlay = 0;
+
+/**
+ * Plays from `at` seconds into our own anthem; the host's track always starts at its top.
+ * Rejects with NotAllowedError when the browser wants a click first.
+ */
+export async function playAnthem(at = 0): Promise<void> {
+  const play = ++latestPlay;
+  await restoreTrack();
+  if (play !== latestPlay) return; // Stopped while the track was being read.
   window.clearInterval(fadeTimer);
   const audio = getAnthem();
   audio.muted = !isSoundOn();
   audio.volume = 1;
-  audio.currentTime = at;
+  audio.currentTime = ownName ? 0 : at;
   return audio.play();
 }
 
 export function stopAnthem(fadeMs = 600) {
+  latestPlay++;
   const audio = anthem;
   if (!audio || audio.paused) return;
   window.clearInterval(fadeTimer);

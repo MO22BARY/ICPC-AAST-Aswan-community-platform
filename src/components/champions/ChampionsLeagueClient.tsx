@@ -36,6 +36,8 @@ import { ChampionsRules } from "./ChampionsRules";
 import { ChampionsMatches } from "./ChampionsSeason";
 import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
 import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
+import { ChampionsMusic } from "./ChampionsMusic";
+import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 
@@ -305,7 +307,9 @@ export function ChampionsLeagueClient() {
       )}
 
       <div className="overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_75%_0%,#2a2f8f_0%,#101a55_42%,#050a26_85%)] text-white shadow-xl">
-        <div className="flex items-center justify-between gap-6 px-6 pb-6 pt-7 sm:px-10 sm:pt-9">
+        <div className="relative isolate flex items-center justify-between gap-6 px-6 pb-7 pt-7 sm:px-10 sm:pb-9 sm:pt-9">
+          <ChampionsStadium centre={0.84} className="-z-10" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050a26] via-[#050a26]/75 to-transparent" />
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-wide text-white sm:text-4xl">
               {edition?.title ?? "Champions League"}
@@ -337,7 +341,7 @@ export function ChampionsLeagueClient() {
               </Button>
             </div>
           </div>
-          <ChampionsTrophy className="h-28 shrink-0 drop-shadow-[0_0_28px_rgba(125,170,255,0.55)] sm:mr-4 sm:h-44" />
+          <ChampionsTrophy className="h-32 shrink-0 drop-shadow-[0_0_28px_rgba(125,170,255,0.55)] sm:mr-8 sm:h-52" />
         </div>
 
         {state && (
@@ -446,6 +450,7 @@ export function ChampionsLeagueClient() {
                     onPick={([ratingMin, ratingMax]) => run({ action: "setLevel", ratingMin, ratingMax })}
                   />
                 )}
+                <ChampionsMusic />
                 {edition && !champion && (
                   <ConfirmButton
                     label="Cancel this league"
