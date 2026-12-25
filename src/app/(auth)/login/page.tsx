@@ -1,10 +1,10 @@
 // src/app/(auth)/login/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn, useSession } from "next-auth/react";
+import { signIn, signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 import { ArrowRight } from "lucide-react";
@@ -19,32 +19,39 @@ import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
 
+/** Where ?callbackUrl= asks to go, when that is a page of this site; otherwise home. */
+function requestedPage(): string {
+  const requested = new URLSearchParams(window.location.search).get("callbackUrl");
+  return requested &&
+    requested.startsWith("/") &&
+    !requested.startsWith("//") &&
+    !requested.startsWith("/\\") &&
+    !requested.startsWith("/login") &&
+    !requested.startsWith("/enter")
+    ? requested
+    : "/";
+}
+
 export default function LoginPage() {
-  const { data: session, status } = useSession();
+  const { status, update } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
   const serverTime = useServerClock();
 
-  // If already logged in, redirect user directly to their respective hub
+  // If already logged in, go straight in. The page can still remember a session whose
+  // account is gone, and trusting that would bounce the visitor away from the form he was
+  // sent here to fill in, so the server is asked first (`update` skips its cached answer).
+  const asked = useRef(false);
   useEffect(() => {
-    if (status === "authenticated" && session?.user) {
-      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
-      const safeRequested =
-        requested &&
-        requested.startsWith("/") &&
-        !requested.startsWith("//") &&
-        !requested.startsWith("/\\") &&
-        !requested.startsWith("/login") &&
-        !requested.startsWith("/enter")
-          ? requested
-          : null;
-
-      const destination = "/";
-      window.location.href = safeRequested ?? destination;
-    }
-  }, [status, session]);
+    if (status !== "authenticated" || asked.current) return;
+    asked.current = true;
+    update({}).then((live) => {
+      if (live?.user) window.location.href = requestedPage();
+      else void signOut({ redirect: false });
+    });
+  }, [status, update]);
 
   // Read URL query parameters for next-auth redirect errors
   useEffect(() => {
@@ -99,23 +106,8 @@ export default function LoginPage() {
         return;
       }
 
-      // Preserve callback URL if valid relative path
-      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
-      const safeRequested =
-        requested &&
-        requested.startsWith("/") &&
-        !requested.startsWith("//") &&
-        !requested.startsWith("/\\") &&
-        !requested.startsWith("/login") &&
-        !requested.startsWith("/enter")
-          ? requested
-          : null;
-
-      // Default destination is the main community platform (/)
-      const destination = safeRequested ?? "/";
-
       // Use full navigation to sync cookies with Next.js App Router server components
-      window.location.href = destination;
+      window.location.href = requestedPage();
     } catch {
       setLoading(false);
       setActiveAccountKey(null);
