@@ -91,6 +91,9 @@ export function duelEnding(d: {
   return inTime && d.winnerId ? "forfeit" : "time";
 }
 
+/** The most problems one contest of ours ever asks for. */
+const MAX_PICKED = 10;
+
 export interface CfProblemCandidate {
   contestId: number;
   index: string;
@@ -147,7 +150,7 @@ export function pickDuelProblems(
 ): PickedDuelProblem[] {
   const rng = opts.rng ?? Math.random;
   const cfg = DUEL_MODE_CONFIG[opts.mode];
-  const count = Math.max(1, Math.min(6, opts.problemCount ?? cfg.problemCount));
+  const count = Math.max(1, Math.min(MAX_PICKED, opts.problemCount ?? cfg.problemCount));
   const wantedTags = (opts.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
 
   const eligible = pool.filter((p) => {

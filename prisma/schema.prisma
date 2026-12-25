@@ -188,6 +188,11 @@ model User {
   // Champions League
   championsEditions ChampionsEdition[]
   championsEntries  ChampionsEntry[]
+  championsTeams    ChampionsMember[]
+
+  // Team duels
+  teamDuelsHosted TeamDuel[]
+  teamDuelSeats   TeamDuelPlayer[]
 
   accounts Account[]
   sessions Session[]
@@ -620,11 +625,14 @@ model ChampionsEdition {
   ratingMin Int       @default(800)
   ratingMax Int       @default(1200)
   matchProblems Int   @default(3)
+  /// Members of every side: 1 is a league of single players, more is a league of teams.
+  teamSize      Int       @default(1)
   matchMinutes  Int   @default(45)
   /// When any live match last asked Codeforces: spaces the requests of all viewers.
   syncedAt  DateTime?
 
   entries ChampionsEntry[]
+  members ChampionsMember[]
   matches ChampionsMatch[]
 
   createdAt DateTime @default(now())
@@ -637,8 +645,12 @@ model ChampionsEntry {
   id        String           @id @default(cuid())
   editionId String
   edition   ChampionsEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  /// The player, or the captain of a team.
   userId    String
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The team's name; null for a single player, who goes by their own.
+  name      String?
+  members   ChampionsMember[]
 
   /// Host's manual seeding; null means "seed by XP". Frozen for everyone at the draw.
   seed      Int?
@@ -657,6 +669,23 @@ model ChampionsEntry {
   createdAt DateTime @default(now())
 
   @@unique([editionId, userId])
+  @@index([userId])
+}
+
+/// Everybody who plays for an entry, the captain included. One side per person and edition.
+model ChampionsMember {
+  id        String           @id @default(cuid())
+  editionId String
+  edition   ChampionsEdition @relation(fields: [editionId], references: [id], onDelete: Cascade)
+  entryId   String
+  entry     ChampionsEntry   @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([editionId, userId])
+  @@index([entryId])
   @@index([userId])
 }
 
@@ -761,4 +790,110 @@ model ChampionsProblem {
   scoredAt DateTime?
 
   @@unique([matchId, order])
+}
+
+// ==========================================
+// TEAM DUELS
+// ==========================================
+
+enum TeamDuelRules {
+  ICPC // most solved wins, ties by penalty time
+  LOCKOUT // the first team to solve a problem takes its points
+}
+
+enum TeamDuelStatus {
+  LOBBY
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+model TeamDuel {
+  id     String         @id @default(cuid())
+  hostId String?
+  host   User?          @relation(fields: [hostId], references: [id], onDelete: SetNull)
+  status TeamDuelStatus @default(LOBBY)
+
+  rules           TeamDuelRules @default(ICPC)
+  /// How many sides, and how many places each of them has.
+  teams           Int
+  teamSize        Int
+  problemCount    Int
+  durationMinutes Int
+  ratingMin       Int
+  ratingMax       Int
+  tags            String[]      @default([])
+
+  startedAt    DateTime?
+  endsAt       DateTime?
+  completedAt  DateTime?
+  /// Spaces the Codeforces requests of everybody watching.
+  lastSyncedAt DateTime?
+  /// The winning side, from 0; null for a draw.
+  winnerTeam   Int?
+
+  players  TeamDuelPlayer[]
+  problems TeamDuelProblem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
+model TeamDuelPlayer {
+  id     String   @id @default(cuid())
+  duelId String
+  duel   TeamDuel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  team      Int
+  ready     Boolean   @default(false)
+  /// Walked away while the duel was running; the team plays on.
+  leftAt    DateTime?
+  /// Everything this player sent to Codeforces before this moment has been read.
+  checkedAt DateTime?
+
+  submissions TeamDuelSubmission[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([duelId, userId])
+  @@index([userId])
+}
+
+model TeamDuelProblem {
+  id     String   @id @default(cuid())
+  duelId String
+  duel   TeamDuel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  order  Int
+  points Int
+
+  /// Codeforces id, e.g. "4A".
+  problemId String
+  name      String
+  rating    Int?
+  url       String
+
+  submissions TeamDuelSubmission[]
+
+  @@unique([duelId, order])
+}
+
+/// A judged Codeforces submission to one of the duel's problems. The scoreboard is worked
+/// out from these rows alone, so a verdict that arrives late still lands in its place.
+model TeamDuelSubmission {
+  id        String          @id @default(cuid())
+  problemId String
+  problem   TeamDuelProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  playerId  String
+  player    TeamDuelPlayer  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  cfId   Int
+  ok     Boolean
+  sentAt DateTime
+
+  @@unique([playerId, cfId])
+  @@index([problemId])
 }

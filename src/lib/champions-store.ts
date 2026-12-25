@@ -13,6 +13,7 @@ import {
   stageAt,
   validSettings,
   type LeagueSettings,
+  sideNoun,
 } from "@/lib/champions-league";
 import { READY_MS } from "@/lib/champions-match";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
@@ -29,9 +30,32 @@ export class ChampionsError extends Error {
 
 export const secureRandom = () => randomInt(2 ** 47) / 2 ** 47;
 
-const ENTRY_INCLUDE = {
-  user: { select: { id: true, username: true, name: true, cfHandle: true, totalXp: true, squad: { select: { name: true } } } },
+const PERSON = {
+  select: { id: true, username: true, name: true, cfHandle: true, totalXp: true, squad: { select: { name: true } } },
 } as const;
+
+const ENTRY_INCLUDE = {
+  user: PERSON,
+  members: { include: { user: PERSON }, orderBy: { createdAt: "asc" } },
+} as const;
+
+type FullEntry = Prisma.ChampionsEntryGetPayload<{ include: typeof ENTRY_INCLUDE }>;
+
+/** What the league calls an entry, and what it is seeded and kept apart by. */
+function describe(entry: FullEntry) {
+  const people = entry.members.length ? entry.members.map((m) => m.user) : [entry.user];
+  const isTeam = entry.name !== null;
+  return {
+    name: entry.name ?? entry.user.name,
+    xp: people.reduce((sum, p) => sum + p.totalXp, 0),
+    // Team mates come from anywhere, so only single players are kept apart by group.
+    group: isTeam ? null : (entry.user.squad?.name ?? null),
+    cfHandle: isTeam ? null : entry.user.cfHandle,
+    members: isTeam
+      ? people.map((p) => ({ userId: p.id, name: p.name, cfHandle: p.cfHandle, captain: p.id === entry.userId }))
+      : [],
+  };
+}
 
 export async function currentEdition(db: Prisma.TransactionClient = prisma) {
   return db.championsEdition.findFirst({
@@ -87,11 +111,7 @@ export async function readChampions(userId: string) {
     (edition?.entries ?? []).map((e) => ({
       id: e.id,
       userId: e.userId,
-      username: e.user.username,
-      name: e.user.name,
-      cfHandle: e.user.cfHandle,
-      group: e.user.squad?.name ?? null,
-      xp: e.user.totalXp,
+      ...describe(e),
       seed: e.seed,
       pot: e.pot,
       slot: e.slot,
@@ -140,11 +160,14 @@ export async function readChampions(userId: string) {
     /** The server's clock: match clocks never trust the viewer's. */
     now,
     verified: Boolean(me?.isVerified && me.cfHandle),
-    myEntryId: entries.find((e) => e.userId === userId)?.id ?? null,
+    /** The entry the viewer plays for, as its captain or as a member. */
+    myEntryId:
+      edition?.entries.find((e) => e.userId === userId || e.members.some((m) => m.userId === userId))?.id ?? null,
     edition: edition && {
       id: edition.id,
       title: edition.title,
       players: edition.players,
+      teamSize: edition.teamSize,
       matchesEach: edition.matchesEach,
       bracket: edition.bracket,
       playoffs: edition.playoffs,
@@ -172,6 +195,8 @@ export type ChampionsMatchView = ChampionsEditionView["matches"][number];
 /** Everything the host decides before the draw. */
 export interface EditionSettings extends LeagueSettings {
   title: string;
+  /** Members of every side: 1 for single players. */
+  teamSize: number;
   matchProblems: number;
   matchMinutes: number;
   roundDays: number;
@@ -181,7 +206,7 @@ export interface EditionSettings extends LeagueSettings {
 
 function checkSettings(settings: EditionSettings) {
   if (!validSettings(settings)) {
-    throw new ChampionsError(`${settings.players} players cannot play that league. Pick one of the options shown.`, 400);
+    throw new ChampionsError(`${settings.players} ${sideNoun(settings.teamSize)}s cannot play that league. Pick one of the options shown.`, 400);
   }
   if (settings.ratingMin > settings.ratingMax) {
     throw new ChampionsError("The rating range is upside down.", 400);
@@ -206,9 +231,22 @@ export async function openEdition(hostId: string, settings: EditionSettings) {
 export async function configureEdition(settings: EditionSettings) {
   checkSettings(settings);
   await withOpenEdition(async (tx, edition) => {
-    const joined = await tx.championsEntry.count({ where: { editionId: edition.id } });
-    if (settings.players < joined) {
-      throw new ChampionsError(`${joined} players have joined already. Remove some first.`);
+    const entries = await tx.championsEntry.findMany({
+      where: { editionId: edition.id },
+      select: { _count: { select: { members: true } } },
+    });
+    if (settings.players < entries.length) {
+      throw new ChampionsError(
+        `${entries.length} ${sideNoun(edition.teamSize)}s have joined already. Remove some first.`
+      );
+    }
+    if (settings.teamSize !== edition.teamSize && entries.length) {
+      if (settings.teamSize === 1 || edition.teamSize === 1) {
+        throw new ChampionsError("People have joined already, so players cannot become teams now. Cancel and open a new league.");
+      }
+      if (entries.some((e) => e._count.members > settings.teamSize)) {
+        throw new ChampionsError(`A team already has more than ${settings.teamSize} members.`);
+      }
     }
     await tx.championsEdition.update({ where: { id: edition.id }, data: settings });
   });
@@ -223,7 +261,7 @@ export async function cancelEdition(editionId: string) {
   if (!count) throw new ChampionsError("That edition is not open.", 404);
 }
 
-export async function joinEdition(userId: string) {
+async function requireHandle(userId: string) {
   const me = await prisma.user.findUnique({
     where: { id: userId },
     select: { isVerified: true, cfHandle: true },
@@ -231,24 +269,106 @@ export async function joinEdition(userId: string) {
   if (!me?.isVerified || !me.cfHandle) {
     throw new ChampionsError("Verify your Codeforces handle in Settings first.", 403);
   }
+}
+
+/** Joins as a single player, or founds a team and becomes its captain. */
+export async function joinEdition(userId: string, teamName?: string) {
+  await requireHandle(userId);
   await withOpenEdition(async (tx, edition) => {
-    const entries = await tx.championsEntry.findMany({
-      where: { editionId: edition.id },
-      select: { userId: true },
-    });
+    const editionId = edition.id;
+    if (await tx.championsMember.count({ where: { editionId, userId } })) return;
+    const entries = await tx.championsEntry.findMany({ where: { editionId }, select: { name: true, userId: true } });
     if (entries.some((e) => e.userId === userId)) return;
     if (entries.length >= edition.players) {
       throw new ChampionsError(`All ${edition.players} places are taken.`);
     }
-    await tx.championsEntry.create({ data: { editionId: edition.id, userId } });
+    const name = edition.teamSize > 1 ? teamName : undefined;
+    if (edition.teamSize > 1 && !name) throw new ChampionsError("Give your team a name.", 400);
+    if (name && entries.some((e) => e.name?.toLowerCase() === name.toLowerCase())) {
+      throw new ChampionsError("Another team has that name.");
+    }
+    await tx.championsEntry.create({
+      data: { editionId, userId, name, members: { create: { editionId, userId } } },
+    });
   });
 }
 
-/** Leaves (by userId) or is removed by the host (by entryId). */
-export async function removeEntry(where: { userId: string } | { id: string }) {
+/** Takes a free place in somebody's team. */
+export async function joinTeam(userId: string, entryId: string) {
+  await requireHandle(userId);
   await withOpenEdition(async (tx, edition) => {
-    await tx.championsEntry.deleteMany({ where: { ...where, editionId: edition.id } });
+    const editionId = edition.id;
+    const mine = await tx.championsMember.findUnique({ where: { editionId_userId: { editionId, userId } } });
+    if (mine?.entryId === entryId) return;
+    if (mine) throw new ChampionsError("You are in another team. Leave it first.");
+    const team = await tx.championsEntry.findFirst({
+      where: { id: entryId, editionId, name: { not: null } },
+      select: { _count: { select: { members: true } } },
+    });
+    if (!team) throw new ChampionsError("That team is not in this league any more.", 404);
+    if (team._count.members >= edition.teamSize) throw new ChampionsError("That team is full.");
+    await tx.championsMember.create({ data: { editionId, entryId, userId } });
   });
+}
+
+/** Takes one person out of an entry. A captain hands the team on; the last one closes it. */
+async function dropMember(tx: Prisma.TransactionClient, editionId: string, userId: string) {
+  const member = await tx.championsMember.findUnique({
+    where: { editionId_userId: { editionId, userId } },
+    include: { entry: { include: { members: { orderBy: { createdAt: "asc" } } } } },
+  });
+  if (!member) {
+    // An entry made by the version before teams has no member row.
+    await tx.championsEntry.deleteMany({ where: { editionId, userId, members: { none: {} } } });
+    return;
+  }
+  const next = member.entry.members.find((m) => m.userId !== userId);
+  if (!next) {
+    await tx.championsEntry.delete({ where: { id: member.entryId } });
+    return;
+  }
+  await tx.championsMember.delete({ where: { id: member.id } });
+  if (member.entry.userId === userId) {
+    await tx.championsEntry.update({ where: { id: member.entryId }, data: { userId: next.userId } });
+  }
+}
+
+export async function leaveEdition(userId: string) {
+  await withOpenEdition((tx, edition) => dropMember(tx, edition.id, userId));
+}
+
+/** The captain, or the host, takes a member out of a team. */
+export async function removeMember(byUserId: string, isHost: boolean, memberId: string) {
+  await withOpenEdition(async (tx, edition) => {
+    const member = await tx.championsMember.findUnique({
+      where: { editionId_userId: { editionId: edition.id, userId: memberId } },
+      include: { entry: true },
+    });
+    if (!member) return;
+    if (!isHost && member.entry.userId !== byUserId) throw new ChampionsError("Only the captain can do that.", 403);
+    await dropMember(tx, edition.id, memberId);
+  });
+}
+
+/** The host takes a whole entry out. */
+export async function removeEntry(id: string) {
+  await withOpenEdition(async (tx, edition) => {
+    await tx.championsEntry.deleteMany({ where: { id, editionId: edition.id } });
+  });
+}
+
+/**
+ * An account that is about to be deleted leaves its teams behind: somebody else becomes
+ * captain, so the team keeps its place, its matches and its results.
+ */
+export async function handOverTeams(tx: Prisma.TransactionClient, userId: string) {
+  const captained = await tx.championsEntry.findMany({
+    where: { userId, name: { not: null } },
+    include: { members: { where: { userId: { not: userId } }, orderBy: { createdAt: "asc" }, take: 1 } },
+  });
+  for (const { id, members } of captained) {
+    if (members.length) await tx.championsEntry.update({ where: { id }, data: { userId: members[0].userId } });
+  }
 }
 
 /** Saves the host's order; null goes back to seeding by XP. */
@@ -280,11 +400,13 @@ export async function startDraw() {
       include: ENTRY_INCLUDE,
     });
     if (rows.length !== edition.players) {
-      throw new ChampionsError(`The draw needs ${edition.players} players; ${rows.length} registered.`);
+      throw new ChampionsError(`The draw needs ${edition.players} ${sideNoun(edition.teamSize)}s; ${rows.length} registered.`);
     }
-    const seeded = seedEntries(
-      rows.map((r) => ({ id: r.id, group: r.user.squad?.name ?? null, seed: r.seed, xp: r.user.totalXp, name: r.user.name }))
-    );
+    const short = edition.teamSize > 1 ? rows.filter((r) => r.members.length < edition.teamSize) : [];
+    if (short.length) {
+      throw new ChampionsError(`Every team needs ${edition.teamSize} members. Still short: ${short.map((r) => r.name).join(", ")}.`);
+    }
+    const seeded = seedEntries(rows.map((r) => ({ id: r.id, seed: r.seed, ...describe(r) })));
     const groups = new Map(seeded.map((e) => [e.id, e.group]));
     const order = seeded.map((e) => e.id);
     const { potSize } = championsFormat(edition);

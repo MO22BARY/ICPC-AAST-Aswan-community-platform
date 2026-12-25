@@ -29,6 +29,7 @@ import { DuelDelta, DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
 import { DuelQuickLaunch, type DuelLaunchPayload } from "./DuelQuickLaunch";
 import { DuelRankBadge, DuelRankCard } from "./DuelRankBadge";
 import { DuelRankCrest } from "@/components/duels/DuelRankCrest";
+import { TeamDuelList } from "./team/TeamDuelList";
 
 type DuelRow = DuelCardData;
 type ArenaTab = "arena" | "rankings" | "players" | "history";
@@ -433,7 +434,7 @@ export function DuelsArenaClient() {
                 <Swords className="h-4 w-4" aria-hidden="true" />
               </div>
               <h1 className="text-lg font-bold tracking-tight text-gray-900 dark:text-gray-50 sm:text-xl">
-                1v1 Codeforces Duels
+                Codeforces Duels
               </h1>
             </div>
             <p className="text-xs text-gray-500 dark:text-zinc-400">
@@ -714,6 +715,8 @@ export function DuelsArenaClient() {
           {/* TAB 1: Lobby & Live Arena */}
           {activeTab === "arena" && (
             <div className="space-y-4">
+              <TeamDuelList live={liveEnabled} verified={verified} />
+
               {/* Open Lobby */}
               <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
                 <div className="flex items-center justify-between border-b border-gray-200/80 bg-gray-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50 sm:px-5">

@@ -12,10 +12,13 @@ import {
   configureEdition,
   finishDraw,
   joinEdition,
+  joinTeam,
+  leaveEdition,
   openEdition,
   publishCalendar,
   readChampions,
   removeEntry,
+  removeMember,
   saveSeeding,
   setMatchLevel,
   startDraw,
@@ -31,7 +34,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/champions-league";
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
-// Starting a match reads both players' Codeforces history first.
+// Starting a match reads the Codeforces history of everybody on both sides first.
 export const maxDuration = 60;
 
 const id = z.string().min(1);
@@ -40,6 +43,7 @@ const rating = z.number().int().min(800).max(3000).multipleOf(100);
 const settings = z.object({
   title: z.string().trim().min(3).max(60),
   players: z.number().int().min(MIN_PLAYERS).max(MAX_PLAYERS),
+  teamSize: z.number().int().min(1).max(6),
   matchesEach: z.number().int(),
   bracket: z.number().int(),
   playoffs: z.boolean(),
@@ -51,7 +55,9 @@ const settings = z.object({
 });
 
 const actionSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("join") }),
+  z.object({ action: z.literal("join"), team: z.string().trim().min(2).max(30).optional() }),
+  z.object({ action: z.literal("joinTeam"), entryId: id }),
+  z.object({ action: z.literal("removeMember"), userId: id }),
   z.object({ action: z.literal("leave") }),
   z.object({ action: z.literal("open"), settings }),
   z.object({ action: z.literal("configure"), settings }),
@@ -76,7 +82,7 @@ const actionSchema = z.discriminatedUnion("action", [
 ]);
 
 /** Everything else belongs to the host. */
-const OPEN_TO_ALL = new Set<string>(["join", "leave", "ready", "sync"]);
+const OPEN_TO_ALL = new Set<string>(["join", "joinTeam", "removeMember", "leave", "ready", "sync"]);
 
 function failure(err: unknown) {
   if (err instanceof ChampionsError) {
@@ -111,11 +117,14 @@ export async function POST(req: Request) {
   }
 
   try {
-    if (body.action === "join") await joinEdition(userId);
-    else if (body.action === "leave") await removeEntry({ userId });
+    if (body.action === "join") await joinEdition(userId, body.team);
+    else if (body.action === "joinTeam") await joinTeam(userId, body.entryId);
+    else if (body.action === "removeMember") {
+      await removeMember(userId, canHostChampions(session.user.role), body.userId);
+    } else if (body.action === "leave") await leaveEdition(userId);
     else if (body.action === "open") await openEdition(userId, body.settings);
     else if (body.action === "configure") await configureEdition(body.settings);
-    else if (body.action === "remove") await removeEntry({ id: body.entryId });
+    else if (body.action === "remove") await removeEntry(body.entryId);
     else if (body.action === "seed") await saveSeeding(body.order);
     else if (body.action === "startDraw") await startDraw();
     else if (body.action === "advanceDraw") await advanceDraw(body.from);

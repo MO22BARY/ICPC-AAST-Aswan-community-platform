@@ -13,6 +13,8 @@ import {
   matchOptions,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  sideNoun,
+  TEAM_SIZE_OPTIONS,
   type ChampionsFormat,
   type LeagueSettings,
 } from "@/lib/champions-league";
@@ -83,7 +85,7 @@ export function howOpponentsAreFound(f: ChampionsFormat): string {
     : `Two opponents from each of ${f.pots} pots, one at home and one away.`;
 }
 
-/** Where every place in the table leads, one block per player. */
+/** Where every place in the table leads, one block per side. */
 export function LeagueShape({ settings }: { settings: LeagueSettings }) {
   const f = championsFormat(settings);
   const routes = [
@@ -119,6 +121,7 @@ export function LeagueShape({ settings }: { settings: LeagueSettings }) {
 
 const FRESH: Omit<EditionSettings, keyof LeagueSettings> = {
   title: "Champions League 2027",
+  teamSize: 1,
   matchProblems: 3,
   matchMinutes: 45,
   roundDays: 7,
@@ -148,6 +151,9 @@ export function ChampionsSettingsForm({
     if (players >= least && players <= MAX_PLAYERS) set(defaultSettings(players));
   };
   const format = championsFormat(form);
+  const side = sideNoun(form.teamSize);
+  // Once somebody joined, single players stay single players and teams stay teams.
+  const sizes = TEAM_SIZE_OPTIONS.filter((n) => !current || !joined || (current.teamSize > 1) === (n > 1));
   const counted = Number(typed) === form.players;
   const changed = !current || (Object.keys(FRESH).concat("players", "matchesEach", "bracket", "playoffs") as (keyof EditionSettings)[])
     .some((key) => form[key] !== current[key]);
@@ -157,10 +163,10 @@ export function ChampionsSettingsForm({
       className="grid gap-8 lg:grid-cols-[1fr_320px]"
       onSubmit={(e) => {
         e.preventDefault();
-        const { title, players, matchesEach, bracket, playoffs, matchProblems, matchMinutes, roundDays, ratingMin, ratingMax } = form;
+        const { title, teamSize, players, matchesEach, bracket, playoffs, matchProblems, matchMinutes, roundDays, ratingMin, ratingMax } = form;
         void run({
           action: current ? "configure" : "open",
-          settings: { title, players, matchesEach, bracket, playoffs, matchProblems, matchMinutes, roundDays, ratingMin, ratingMax },
+          settings: { title, teamSize, players, matchesEach, bracket, playoffs, matchProblems, matchMinutes, roundDays, ratingMin, ratingMax },
         });
       }}
     >
@@ -180,16 +186,25 @@ export function ChampionsSettingsForm({
           />
         </div>
 
+        <Choice
+          legend="Who plays"
+          hint={form.teamSize > 1 ? `Captains create the teams and invite ${form.teamSize - 1 === 1 ? "one player" : `${form.teamSize - 1} players`} with a link.` : undefined}
+          options={sizes}
+          chosen={(n) => n === form.teamSize}
+          label={(n) => (n === 1 ? "Single players" : `Teams of ${n}`)}
+          onPick={(teamSize) => set({ teamSize })}
+        />
+
         <div>
           <label htmlFor="champions-players" className="text-sm font-semibold text-white">
-            Players
+            {side === "team" ? "Teams" : "Players"}
           </label>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="One player fewer"
+              aria-label={`One ${side} fewer`}
               disabled={form.players <= least}
               onClick={() => setPlayers(form.players - 1)}
               className="rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
@@ -216,7 +231,7 @@ export function ChampionsSettingsForm({
               type="button"
               variant="ghost"
               size="icon"
-              aria-label="One player more"
+              aria-label={`One ${side} more`}
               disabled={form.players >= MAX_PLAYERS}
               onClick={() => setPlayers(form.players + 1)}
               className="rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
@@ -235,7 +250,7 @@ export function ChampionsSettingsForm({
         </div>
 
         <Choice
-          legend="League matches for each player"
+          legend={`League matches for each ${side}`}
           hint={howOpponentsAreFound(format)}
           options={matchOptions(form.players)}
           chosen={(n) => n === form.matchesEach}
@@ -286,7 +301,7 @@ export function ChampionsSettingsForm({
       <div className="self-start rounded-2xl bg-white/[0.07] p-6 lg:sticky lg:top-6">
         <h3 className="font-bold text-white">Your league</h3>
         <p className="mb-5 mt-1 text-sm text-slate-300" aria-live="polite">
-          {form.players} players, {format.totalMatches} league matches.
+          {form.players} {side}s, {format.totalMatches} league matches.
         </p>
         <LeagueShape settings={form} />
         <Button type="submit" disabled={busy || !counted || !changed} className={cn("mt-6 w-full", primaryButton)}>
@@ -294,7 +309,7 @@ export function ChampionsSettingsForm({
         </Button>
         {!counted && (
           <p className="mt-2 text-sm text-amber-200">
-            The number of players has to be from {least} to {MAX_PLAYERS}.
+            The number of {side}s has to be from {least} to {MAX_PLAYERS}.
           </p>
         )}
       </div>

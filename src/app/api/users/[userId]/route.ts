@@ -9,6 +9,7 @@ import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
+import { handOverTeams } from "@/lib/champions-store";
 import { prisma } from "@/lib/prisma";
 import { accountDeleteBlockReason, canManage } from "@/lib/roles";
 
@@ -169,6 +170,7 @@ export async function DELETE(
         data: { createdById: viewer.id },
       });
     }
+    await handOverTeams(tx, target.id);
     await tx.user.delete({ where: { id: target.id } });
   });
 

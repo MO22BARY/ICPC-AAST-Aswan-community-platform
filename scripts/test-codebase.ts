@@ -99,6 +99,7 @@ import {
   leagueTable,
   type TableMatch,
 } from "../src/lib/champions-match";
+import { judgeTeamDuel, type TeamDuelRulesKey } from "../src/lib/team-duels";
 import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
@@ -781,6 +782,63 @@ async function runLogicSuites() {
       "Champions League",
       "Pots follow the host's order first, then XP"
     );
+
+    // ---- Team duels: two players a team, a0 a1 against b0 b1 (and c0 c1), three problems ----
+    type Sent = [player: string, minute: number, problem: string, ok?: boolean];
+    const teamDuel = (
+      rules: TeamDuelRulesKey,
+      sent: Sent[],
+      minute: number,
+      o: { teams?: number; left?: Record<string, number>; read?: Record<string, number> } = {}
+    ) => {
+      const at = (m: number) => m * 60_000;
+      const v = judgeTeamDuel({
+        rules,
+        teams: o.teams ?? 2,
+        problems: ["A", "B", "C"].map((id, i) => ({ id, points: 100 * (i + 1) })),
+        submissions: sent.map(([playerId, m, problemId, ok = true], i) => ({ playerId, problemId, ok, cfId: i, sentAt: at(m) })),
+        players: ["a0", "a1", "b0", "b1", "c0", "c1"].slice(0, 2 * (o.teams ?? 2)).map((id) => ({
+          id,
+          team: "abc".indexOf(id[0]),
+          leftAt: o.left?.[id] === undefined ? null : at(o.left[id]),
+          checkedAt: at(o.read?.[id] ?? minute),
+        })),
+        startedAt: 0,
+        endsAt: at(60),
+      });
+      const table = v.standings.map((r) => `${r.place}${"abc"[r.team]}${rules === "ICPC" ? `${r.solved}/${r.penalty}` : r.points}`);
+      return `${table.join(" ")} ${v.ending ?? "on"}${v.over ? ` ${v.winner === null ? "draw" : "abc"[v.winner]}` : ""}`;
+    };
+    const TEAM_CASES: [string, string, string][] = [
+      ["ICPC: any member's solve counts once, wrong tries of the whole team cost 20 minutes",
+        teamDuel("ICPC", [["a0", 4, "A", false], ["a1", 10, "A"], ["a0", 12, "A"], ["b0", 25, "A"]], 30), "1b1/25 2a1/30 on"],
+      ["ICPC: a wrong try on a problem never solved costs nothing",
+        teamDuel("ICPC", [["a0", 4, "B", false], ["a1", 10, "A"], ["b0", 12, "A"]], 61), "1a1/10 2b1/12 time a"],
+      ["ICPC: more solved beats less time",
+        teamDuel("ICPC", [["a0", 1, "A"], ["b0", 50, "A"], ["b1", 50, "B"]], 61), "1b2/100 2a1/1 time b"],
+      ["ICPC: the same time goes to the earlier last solve",
+        teamDuel("ICPC", [["a0", 10, "A"], ["a1", 30, "B"], ["b0", 20, "A"], ["b1", 20, "B"]], 61), "1b2/40 2a2/40 time b"],
+      ["ICPC: nobody solved anything is a draw", teamDuel("ICPC", [], 61), "1a0/0 1b0/0 time draw"],
+      ["ICPC: it ends early only when every team has solved everything",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a1", 2, "B"], ["a1", 3, "C"], ["b0", 4, "A"]], 30), "1a3/6 2b1/4 on"],
+      ["Lockout: the first solve takes the points and locks the problem",
+        teamDuel("LOCKOUT", [["a0", 5, "A"], ["b0", 6, "A"], ["b1", 7, "B"]], 20), "1b200 2a100 on"],
+      ["Lockout: a lead nobody can catch ends it",
+        teamDuel("LOCKOUT", [["a0", 5, "C"], ["b0", 6, "A"], ["a1", 7, "B"]], 20), "1a500 2b100 played a"],
+      ["Lockout: level points are a draw",
+        teamDuel("LOCKOUT", [["a0", 5, "C"], ["b0", 6, "A"], ["b1", 7, "B"]], 20), "1a300 1b300 played draw"],
+      ["Lockout: with three teams only the best one wins",
+        teamDuel("LOCKOUT", [["c0", 5, "B"], ["a0", 6, "A"]], 61, { teams: 3 }), "1c200 2a100 3b0 time c"],
+      ["A member not read yet holds the result back",
+        teamDuel("LOCKOUT", [["a0", 5, "A"]], 61, { read: { b1: 59 } }), "1a100 2b0 on"],
+      ["Solves before the start, after the end and after leaving do not count",
+        teamDuel("ICPC", [["a0", -1, "A"], ["b0", 61, "A"], ["a1", 9, "B"]], 62, { left: { a1: 8 } }), "1a0/0 1b0/0 time draw"],
+      ["A team plays on without a member who left",
+        teamDuel("ICPC", [["a1", 5, "A"], ["a0", 9, "B"]], 20, { left: { a1: 8 } }), "1a2/14 2b0/0 on"],
+      ["The last team left wins, whatever the score",
+        teamDuel("ICPC", [["a1", 5, "A"]], 20, { left: { a0: 8, a1: 9 } }), "1b0/0 2a1/5 walkover b"],
+    ];
+    for (const [name, got, want] of TEAM_CASES) assert(got === want, "Team duels", `${name} ${got === want ? "" : got}`);
 
     // A match is judged from the raw submissions, so every odd case is a small list of them.
     const kickOff = new Date("2027-01-10T18:00:00Z");

@@ -39,7 +39,7 @@ export function ChampionsTable({
               <span className="sr-only">Place</span>
             </th>
             <th scope="col" className={cn(head, "text-left")}>
-              Player
+              {edition.teamSize > 1 ? "Team" : "Player"}
             </th>
             {[
               ["P", "Played", ""],

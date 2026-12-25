@@ -2,7 +2,7 @@
 "use client";
 
 import React from "react";
-import { championsFormat } from "@/lib/champions-league";
+import { championsFormat, sideNoun } from "@/lib/champions-league";
 import { MAX_PENALTIES, periodRules, walkoverGoals } from "@/lib/champions-match";
 import type { EditionSettings } from "@/lib/champions-store";
 import { howOpponentsAreFound, LeagueShape } from "./ChampionsSettings";
@@ -10,13 +10,17 @@ import { howOpponentsAreFound, LeagueShape } from "./ChampionsSettings";
 export function ChampionsRules({ settings }: { settings: EditionSettings }) {
   const f = championsFormat(settings);
   const problems = settings.matchProblems === 1 ? "1 Codeforces problem" : `${settings.matchProblems} Codeforces problems`;
+  const side = sideNoun(settings.teamSize);
   const rules = [
+    ...(settings.teamSize > 1
+      ? [["Teams", `${settings.teamSize} players. A solve by any member counts for the team`]]
+      : []),
     ["Match", `${problems}, ${settings.matchMinutes} minutes`],
     ["Goal", "Solve a problem before your opponent"],
     ["Points", "Win 3, draw 1, loss 0"],
     ["Home side", "Picks the topic"],
     ["Knockouts", "One match, winner goes through"],
-    ["No-show", `${walkoverGoals(settings.matchProblems)}–0 to the other player`],
+    ["No-show", `${walkoverGoals(settings.matchProblems)}–0 to the other ${side}`],
     ["Knockout ends level", `Extra time: one problem, ${periodRules("EXTRA", settings).minutes} minutes`],
     ["Penalties", `One easy problem at a time, first to solve wins, up to ${MAX_PENALTIES}`],
   ];
@@ -25,7 +29,7 @@ export function ChampionsRules({ settings }: { settings: EditionSettings }) {
       <div>
         <h2 className="text-lg font-bold text-white">The league</h2>
         <p className="mb-5 mt-1 text-sm text-slate-300">
-          {f.players} players, {f.matchesEach} matches each, {f.totalMatches} in total. {howOpponentsAreFound(f)}
+          {f.players} {side}s, {f.matchesEach} matches each, {f.totalMatches} in total. {howOpponentsAreFound(f)}
         </p>
         <LeagueShape settings={settings} />
       </div>

@@ -98,11 +98,13 @@ export function ChampionsCelebration({
   name,
   title,
   isMe,
+  isTeam,
   onDone,
 }: {
   name: string;
   title: string;
   isMe: boolean;
+  isTeam: boolean;
   onDone: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -191,7 +193,7 @@ export function ChampionsCelebration({
           <bdi>{name}</bdi>
         </p>
         <p className="mt-4 text-xl font-bold text-amber-200 sm:text-3xl">
-          {isMe ? "You are the champion" : "Champion"}
+          {isMe ? `You are the champion${isTeam ? "s" : ""}` : isTeam ? "Champions" : "Champion"}
         </p>
         <p className="mt-1 text-sm text-sky-100 sm:text-lg">{title}</p>
       </div>
