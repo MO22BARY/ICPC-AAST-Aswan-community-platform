@@ -476,7 +476,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
         {typeof duelRating === "number" ? (
           <ProfileRow icon={Swords} label="Duel rank">
-            <DuelRankBadge rating={duelRating} size="xs" />
+            <DuelRankBadge rating={duelRating} />
             {typeof duelMaxRating === "number" && duelMaxRating > duelRating ? (
               <span className="ml-1.5 font-mono text-[11px] font-normal text-gray-500 dark:text-gray-400">
                 (peak {duelMaxRating})

@@ -1743,7 +1743,7 @@ async function runLogicSuites() {
       "Duels",
       "Leaving a running duel is a loss, and only when the player knew it was running"
     );
-    const { computeDuelElo, getDuelRankTier } = await import("../src/lib/duel-rank");
+    const { computeDuelElo, getDuelRankTier, nextDuelRankTier } = await import("../src/lib/duel-rank");
     const evenMatch = computeDuelElo({ challengerRating: null, opponentRating: null, outcome: 1 });
     assert(
       evenMatch.challengerAfter === 1216 &&
@@ -1779,6 +1779,15 @@ async function runLogicSuites() {
         getDuelRankTier(2150).name === "Legend",
       "Duel Rank",
       "Maps every Arena rating boundary to its custom rank tier name"
+    );
+    assert(
+      nextDuelRankTier(1200)?.name === "Tactician" &&
+        nextDuelRankTier(1299)?.name === "Tactician" &&
+        nextDuelRankTier(1300)?.name === "Vanguard" &&
+        nextDuelRankTier(2100) === null &&
+        nextDuelRankTier(null) === null,
+      "Duel Rank",
+      "Names the next tier, and none at the top or before the first duel"
     );
   }
 }

@@ -1,45 +1,55 @@
 // src/components/duels/DuelRankBadge.tsx
 "use client";
 
-import { Crown, Shield, Swords } from "lucide-react";
-import { getDuelRankTier } from "@/lib/duel-rank";
+import { DuelRankCrest } from "@/components/duels/DuelRankCrest";
+import { getDuelRankTier, nextDuelRankTier } from "@/lib/duel-rank";
 import { cn } from "@/lib/utils";
 
 interface DuelRankBadgeProps {
   rating: number | null | undefined;
-  showRating?: boolean;
-  size?: "xs" | "sm";
+  /** Crest and number only, for places that list many players. */
+  compact?: boolean;
   className?: string;
 }
 
-export function DuelRankBadge({
-  rating,
-  showRating = true,
-  size = "xs",
-  className,
-}: DuelRankBadgeProps) {
+/** A player's duel rank on one line: the tier's crest, its name and the rating. */
+export function DuelRankBadge({ rating, compact, className }: DuelRankBadgeProps) {
   const tier = getDuelRankTier(rating);
-  const Icon =
-    tier.id === "legend" || tier.id === "champion"
-      ? Crown
-      : tier.id === "gladiator" || tier.id === "vanguard"
-        ? Swords
-        : Shield;
-
   return (
     <span
+      title={compact ? tier.name : undefined}
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border font-mono font-bold tabular-nums",
-        size === "sm" ? "px-2.5 py-0.5 text-[11px]" : "px-2 py-0.5 text-[10px]",
-        tier.pillClass,
+        "inline-flex items-center gap-1.5 whitespace-nowrap align-middle font-sans text-xs font-bold tabular-nums",
+        tier.textClass,
         className
       )}
     >
-      <Icon className={cn(size === "sm" ? "h-3 w-3" : "h-2.5 w-2.5", "shrink-0")} aria-hidden="true" />
-      <span>{tier.name}</span>
-      {showRating && typeof rating === "number" && (
-        <span className="opacity-85">· {rating}</span>
-      )}
+      <DuelRankCrest tier={tier.id} size={18} />
+      <span className={cn(compact && "sr-only")}>{tier.name}</span>
+      {typeof rating === "number" && <span>{rating}</span>}
     </span>
+  );
+}
+
+/** The viewer's own rank, with what is left to the next one. */
+export function DuelRankCard({ rating }: { rating: number | null | undefined }) {
+  const tier = getDuelRankTier(rating);
+  const next = nextDuelRankTier(rating);
+  return (
+    <div className="flex items-center gap-3">
+      <DuelRankCrest tier={tier.id} size={46} />
+      <div className="min-w-0 leading-tight">
+        <p className={cn("text-base font-extrabold", tier.textClass)}>{tier.name}</p>
+        {typeof rating === "number" ? (
+          <p className="mt-0.5 text-xs text-gray-600 dark:text-zinc-300">
+            <span className="font-bold tabular-nums text-gray-900 dark:text-gray-100">{rating}</span>
+            {" · "}
+            {next ? `${next.minRating - rating} to ${next.name}` : "Top rank"}
+          </p>
+        ) : (
+          <p className="mt-0.5 text-xs text-gray-600 dark:text-zinc-300">Play your first duel</p>
+        )}
+      </div>
+    </div>
   );
 }

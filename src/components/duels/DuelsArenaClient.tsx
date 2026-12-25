@@ -22,12 +22,13 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { SearchInput } from "@/components/forms/search-input";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { DUEL_MODE_CONFIG } from "@/lib/duels";
-import { DUEL_RANK_TIERS } from "@/lib/duel-rank";
+import { DUEL_RANK_TIERS, getDuelRankTier } from "@/lib/duel-rank";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
 import { DuelQuickLaunch, type DuelLaunchPayload } from "./DuelQuickLaunch";
-import { DuelRankBadge } from "./DuelRankBadge";
+import { DuelRankBadge, DuelRankCard } from "./DuelRankBadge";
+import { DuelRankCrest } from "@/components/duels/DuelRankCrest";
 
 type DuelRow = DuelCardData;
 type ArenaTab = "arena" | "rankings" | "players" | "history";
@@ -387,6 +388,7 @@ export function DuelsArenaClient() {
   const verified = Boolean(data?.currentUser?.isVerified);
   const myDuel = data?.myDuel ?? null;
   const record = data?.record ?? { wins: 0, losses: 0, draws: 0 };
+  const myTier = getDuelRankTier(data?.currentUser?.duelRating);
   const openLobby = data?.openLobby ?? [];
   const liveSpectateDuels = (data?.liveArena ?? []).filter((d) => d.id !== myDuel?.id);
   const verifiedPlayers = data?.verifiedPlayers ?? [];
@@ -459,13 +461,13 @@ export function DuelsArenaClient() {
         </div>
 
         {/* Compact Metric Strip */}
-        <div className="grid grid-cols-2 divide-x divide-y divide-gray-200/80 border-t border-gray-200/80 bg-gray-50/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/40 sm:grid-cols-4 sm:divide-y-0">
+        <div className="grid grid-cols-2 divide-x divide-y divide-gray-200/80 border-t border-gray-200/80 bg-gray-50/70 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/40 sm:grid-cols-[1.5fr_1fr_1fr_1fr] sm:divide-y-0">
           <div className="px-4 py-2.5 sm:px-5">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
               Duel Rank
             </p>
             <div className="mt-1">
-              <DuelRankBadge rating={data?.currentUser?.duelRating} size="xs" />
+              <DuelRankCard rating={data?.currentUser?.duelRating} />
             </div>
           </div>
           <div className="px-4 py-2.5 sm:px-5">
@@ -751,31 +753,30 @@ export function DuelsArenaClient() {
           {/* TAB 2: Duel Elo Rankings Leaderboard */}
           {activeTab === "rankings" && (
             <div className="space-y-4">
-              {/* Arena Rank Tiers Legend */}
-              <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-gray-200/90 bg-white/95 px-4 py-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
-                <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-zinc-400">
-                  Arena Tiers:
-                </span>
-                {DUEL_RANK_TIERS.map((tier) => (
-                  <span
-                    key={tier.id}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold",
-                      tier.pillClass
-                    )}
-                  >
-                    <span className={cn("h-1.5 w-1.5 rounded-full", tier.dotClass)} />
-                    <span>{tier.name}</span>
-                    <span className="opacity-70">
-                      {tier.maxRating === null
-                        ? `${tier.minRating}+`
-                        : tier.minRating === 0
-                          ? `<${tier.maxRating + 1}`
-                          : `${tier.minRating}`}
-                    </span>
-                  </span>
-                ))}
-              </div>
+              <ol
+                aria-label="Arena tiers"
+                className="grid grid-cols-4 gap-1 rounded-2xl border border-gray-200/90 bg-white/95 p-3 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90 sm:grid-cols-7"
+              >
+                {DUEL_RANK_TIERS.map((tier) => {
+                  const mine = tier.id === myTier.id;
+                  return (
+                    <li
+                      key={tier.id}
+                      aria-current={mine ? "true" : undefined}
+                      className={cn(
+                        "flex flex-col items-center gap-1 rounded-xl px-1 py-2 text-center",
+                        mine && "bg-gray-500/10 dark:bg-white/[0.07]"
+                      )}
+                    >
+                      <DuelRankCrest tier={tier.id} size={38} aligned />
+                      <span className={cn("text-[11px] font-bold leading-tight", tier.textClass)}>{tier.name}</span>
+                      <span className="text-[11px] tabular-nums leading-tight text-gray-500 dark:text-zinc-400">
+                        {tier.minRating === 0 ? `<${(tier.maxRating ?? 0) + 1}` : `${tier.minRating}+`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
 
               <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
                 <div className="flex items-center justify-between border-b border-gray-200/80 bg-gray-50/80 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/50 sm:px-5">
@@ -798,27 +799,18 @@ export function DuelsArenaClient() {
                   ) : (
                     <div className="divide-y divide-gray-100 dark:divide-zinc-800">
                       {rankings.map((player, idx) => {
+                        const tier = getDuelRankTier(player.duelRating);
                         const isMe = player.id === data?.currentUser?.id;
                         return (
                           <div
                             key={player.id}
-                            className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                           >
                             <div className="flex min-w-0 items-center gap-3">
-                              <span
-                                className={cn(
-                                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold tabular-nums",
-                                  idx === 0
-                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
-                                    : idx === 1
-                                      ? "bg-slate-200/90 text-slate-700 dark:bg-slate-700/60 dark:text-slate-200"
-                                      : idx === 2
-                                        ? "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-300"
-                                        : "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400"
-                                )}
-                              >
+                              <span className="w-5 shrink-0 text-right text-xs font-bold tabular-nums text-gray-500 dark:text-zinc-400">
                                 {idx + 1}
                               </span>
+                              <DuelRankCrest tier={tier.id} size={34} aligned />
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <Link
@@ -830,7 +822,6 @@ export function DuelsArenaClient() {
                                   >
                                     {player.name}
                                   </Link>
-                                  <DuelRankBadge rating={player.duelRating} />
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-gray-500 dark:text-zinc-400">
                                   <CfHandleLink
@@ -842,24 +833,35 @@ export function DuelsArenaClient() {
                                     {player.draws > 0 ? `-${player.draws}D` : ""}
                                   </span>
                                   {typeof player.duelMaxRating === "number" && (
-                                    <span>· Peak {player.duelMaxRating}</span>
+                                    <span className="hidden sm:inline">· Peak {player.duelMaxRating}</span>
                                   )}
                                 </div>
                               </div>
                             </div>
 
-                            {!isMe && verified && !myDuel && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleQuickChallenge(player.id)}
-                                className="h-7 shrink-0 gap-1 px-2.5 text-[11px] font-bold"
-                              >
-                                <Swords className="h-3 w-3" />
-                                Duel
-                              </Button>
-                            )}
+                            <div className="flex shrink-0 items-center gap-3">
+                              <p className="text-right leading-tight">
+                                <span className={cn("block text-base font-extrabold tabular-nums", tier.textClass)}>
+                                  {player.duelRating}
+                                </span>
+                                <span className={cn("block text-[11px] font-semibold", tier.textClass)}>
+                                  {tier.name}
+                                </span>
+                              </p>
+                              {!isMe && verified && !myDuel && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleQuickChallenge(player.id)}
+                                  aria-label={`Duel ${player.name}`}
+                                  className="h-7 shrink-0 gap-1 px-2.5 text-[11px] font-bold"
+                                >
+                                  <Swords className="h-3 w-3" />
+                                  <span className="hidden sm:inline">Duel</span>
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
@@ -953,7 +955,7 @@ export function DuelsArenaClient() {
                                 </span>
                               )}
                               {typeof player.duelRating === "number" && (
-                                <DuelRankBadge rating={player.duelRating} />
+                                <DuelRankBadge rating={player.duelRating} compact />
                               )}
                               {(player.wins > 0 || player.losses > 0) && (
                                 <span className="text-emerald-600 dark:text-emerald-400">
