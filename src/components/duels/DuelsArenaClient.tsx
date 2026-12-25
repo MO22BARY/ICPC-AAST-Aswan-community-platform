@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SearchInput } from "@/components/forms/search-input";
@@ -78,7 +78,7 @@ export function DuelsArenaClient() {
   const [data, setData] = useState<DuelsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean; quiet?: boolean } | null>(null);
 
   // Navigation & launch state
   const [activeTab, setActiveTab] = useState<ArenaTab>("arena");
@@ -331,7 +331,9 @@ export function DuelsArenaClient() {
       }
       setFeedback({
         text: json.forfeited ? "You gave up. This duel counts as a loss." : "Duel cancelled.",
-        ok: !json.forfeited,
+        ok: true,
+        // Neither a success nor a failure: he asked for it.
+        quiet: json.forfeited,
       });
       await loadDuels();
     } finally {
@@ -519,12 +521,11 @@ export function DuelsArenaClient() {
       )}
 
       {feedback && (
-        <AlertBanner
-          variant={feedback.ok ? "success" : "error"}
-          onDismiss={() => setFeedback(null)}
-        >
+        <Toast
+          variant={feedback.quiet ? "info" : feedback.ok ? "success" : "error"}
+          onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {/* Pinned Priority Zone: Incoming Direct Challenges */}

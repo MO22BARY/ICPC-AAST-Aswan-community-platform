@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Check, X } from "lucide-react";
 import { SearchInput } from "@/components/forms/search-input";
 import {
   Select,
@@ -33,15 +34,14 @@ interface TraineePickerProps {
 
 const ALL_GROUPS = "__all__";
 
-// The list is inline, not a dropdown, so an unfiltered 200-trainee roster would
-// paint 200 buttons on mount. Typing narrows it far below this before most
-// people need the rest.
+// An unfiltered 200-trainee roster would paint 200 buttons each time it opens. Typing
+// narrows it far below this before most people need the rest.
 const MAX_SHOWN = 60;
 
 /**
- * Trainee chooser for rosters too long to scan: typing filters the list shown
- * right below the search box, and a click picks. The group filter hides itself
- * when the roster only has one group.
+ * Trainee chooser for rosters too long to scan. The list opens under the search box
+ * when it is entered, typing narrows it, and a click picks and closes it again. The
+ * group filter hides itself when the roster only has one group.
  */
 export function TraineePicker({
   trainees,
@@ -54,6 +54,7 @@ export function TraineePicker({
 }: TraineePickerProps) {
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState(ALL_GROUPS);
+  const [open, setOpen] = useState(false);
 
   const groups = useMemo(() => {
     const names = new Set(
@@ -78,18 +79,37 @@ export function TraineePicker({
   const triggerHeight = size === "sm" ? "h-8 text-xs" : "h-9 text-xs";
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div
+      className={cn("space-y-2", className)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") setOpen(false);
+      }}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           value={query}
-          onChange={setQuery}
+          onChange={(next) => {
+            setQuery(next);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
           placeholder={placeholder}
           className="min-w-[170px] flex-1"
           inputClassName={triggerHeight}
         />
 
         {groups.length > 1 && (
-          <Select value={group} onValueChange={setGroup} disabled={disabled}>
+          <Select
+            value={group}
+            onValueChange={(next) => {
+              setGroup(next);
+              setOpen(true);
+            }}
+            disabled={disabled}
+          >
             <SelectTrigger className={cn("w-[132px] shrink-0", triggerHeight)}>
               <SelectValue />
             </SelectTrigger>
@@ -105,16 +125,34 @@ export function TraineePicker({
         )}
       </div>
 
-      {selected && !matches.includes(selected) && (
-        <p className="text-[11px] text-gray-500 dark:text-zinc-400">
-          Selected: {selected.name}
-          {selected.detail ? ` — ${selected.detail}` : ""}
-        </p>
+      {selected && !open && (
+        <div className="flex items-center gap-2 rounded-md bg-sky-500/10 px-2.5 py-2 text-xs text-sky-900 dark:text-sky-100">
+          <Check className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-300" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate font-bold">
+            {selected.name}
+            {selected.cfHandle ? ` (@${selected.cfHandle})` : ""}
+          </span>
+          <span className="shrink-0 font-mono text-[11px]">
+            {[selected.group, selected.detail].filter(Boolean).join(" • ")}
+          </span>
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            disabled={disabled}
+            aria-label={`Clear ${selected.name}`}
+            className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       )}
 
+      {open && (
       <div
         role="listbox"
         aria-label="Trainees"
+        // Keeps the search box focused, so pressing a name never closes the list under it.
+        onMouseDown={(event) => event.preventDefault()}
         className="max-h-56 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
       >
         {matches.length === 0 ? (
@@ -130,7 +168,11 @@ export function TraineePicker({
                 role="option"
                 aria-selected={t.id === value}
                 disabled={disabled}
-                onClick={() => onChange(t.id)}
+                onClick={() => {
+                  onChange(t.id);
+                  setQuery("");
+                  setOpen(false);
+                }}
                 className={cn(
                   "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs hover:bg-gray-50 dark:hover:bg-zinc-800",
                   t.id === value
@@ -155,6 +197,7 @@ export function TraineePicker({
           </>
         )}
       </div>
+      )}
     </div>
   );
 }

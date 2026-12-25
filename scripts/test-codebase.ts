@@ -10,7 +10,7 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -1198,6 +1198,50 @@ async function runLogicSuites() {
       traineePage.includes("searchParams?.section") && traineePage.includes('section === "learning"'),
       "Notifications",
       "The dashboard reads ?section= so a material notification lands on Materials"
+    );
+  }
+
+  {
+    // A signed-in cookie outlives its account. The session has to end with the row, or
+    // the site looks signed in while every private page sends the visitor to /login.
+    const { authOptions } = await import("../src/lib/auth");
+    const realFindUnique = prisma.user.findUnique;
+    const readSession = (id: string) =>
+      Promise.resolve(
+        authOptions.callbacks!.jwt!({ token: { id, role: "ADMIN" } } as never)
+      ).then(
+        (token) => ({ ended: false, role: token.role }),
+        () => ({ ended: true, role: undefined })
+      );
+    try {
+      prisma.user.findUnique = (async () => null) as never;
+      const gone = await readSession("test-deleted-account");
+      prisma.user.findUnique = (async () => {
+        throw new Error("the database is asleep");
+      }) as never;
+      const asleep = await readSession("test-unreachable-account");
+      assert(
+        gone.ended && !asleep.ended && asleep.role === "ADMIN",
+        "Session",
+        "A deleted account is signed out, a sleeping database signs nobody out"
+      );
+    } finally {
+      prisma.user.findUnique = realFindUnique;
+    }
+
+    const nativePrompts = readdirSync(join(process.cwd(), "src"), { recursive: true })
+      .map(String)
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) =>
+        /(^|[^\w.]|window\.)(?<!function )(confirm|alert)\(/m.test(
+          readFileSync(join(process.cwd(), "src", file), "utf8").replace(/^\s*(\/\/|\*).*$/gm, "")
+        )
+      );
+    assert(
+      nativePrompts.length === 0,
+      "Feedback",
+      "Questions use the site's own dialog, never the browser's",
+      nativePrompts.join(", ")
     );
   }
 

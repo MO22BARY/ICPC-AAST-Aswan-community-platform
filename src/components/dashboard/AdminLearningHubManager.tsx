@@ -20,16 +20,16 @@ import {
   Plus,
   Edit2,
   Trash2,
-  ExternalLink,
   Video,
   FileText,
   Lightbulb,
   Code2,
-  CheckCircle2,
   Eye,
   HelpCircle,
   Save,
   Check,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -49,12 +49,13 @@ import {
 } from "@/components/ui/dialog";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
-import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 
 interface TopicFormData {
@@ -143,7 +144,6 @@ export function AdminLearningHubManager() {
 
   const showFeedback = (msg: string, tone: "success" | "error" = "success") => {
     setFeedback({ msg, tone });
-    setTimeout(() => setFeedback(null), 4500);
   };
 
   const handleOpenAdd = () => {
@@ -263,11 +263,8 @@ export function AdminLearningHubManager() {
   };
 
   const handleDelete = async (m: MasterMaterialWeek) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete Week ${m.week} (${m.topic})? This cannot be undone.`
-      ) || deletingTopicId
-    ) {
+    if (deletingTopicId) return;
+    if (!(await confirmAction({ title: `Delete Week ${m.week}: ${m.topic}?`, action: "Delete topic" }))) {
       return;
     }
     setDeletingTopicId(m.id);
@@ -284,345 +281,198 @@ export function AdminLearningHubManager() {
   };
 
   return (
-    <div className="space-y-4 font-sans">
-      {/* Toast Feedback */}
+    <>
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.tone}
-          onDismiss={() => setFeedback(null)}
-          className="animate-in fade-in duration-200"
-        >
-          <span className="font-semibold">{feedback.msg}</span>
-        </AlertBanner>
+          onDismiss={() => setFeedback(null)}>
+          {feedback.msg}
+        </Toast>
       )}
 
-      {/* Control Card Header */}
-      <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+      <SettingsPanel>
         <SectionHeader
           icon={BookOpen}
-          title={
-            <>
-              Curriculum topics
-              <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
-                {materials.length} {materials.length === 1 ? "topic" : "topics"}
-              </span>
-            </>
-          }
+          title="Materials"
+          subtitle="Weekly topics with their slides and recordings."
           actions={
             <>
-              <Button
-                onClick={() => setIsPreviewMode(!isPreviewMode)}
-                variant={isPreviewMode ? "default" : "outline"}
-                size="sm"
-                className="h-8 cursor-pointer gap-1.5 text-xs"
-              >
+              <Button onClick={() => setIsPreviewMode(!isPreviewMode)} variant="outline" size="sm">
                 <Eye className="h-3.5 w-3.5" />
-                <span>{isPreviewMode ? "Exit Preview" : "Preview Trainee View"}</span>
+                <span>{isPreviewMode ? "Exit preview" : "Preview"}</span>
               </Button>
-
-              <Button
-                onClick={handleOpenAdd}
-                variant="primaryBlue"
-                size="sm"
-                className="h-8 cursor-pointer gap-1.5 text-xs font-bold"
-              >
+              <Button onClick={handleOpenAdd} variant="primaryBlue" size="sm">
                 <Plus className="h-3.5 w-3.5" />
-                <span>Add Topic</span>
+                <span>Add topic</span>
               </Button>
             </>
           }
         />
 
-        {/* Level Filters & Search Toolbar */}
-        {!isPreviewMode && (
-          <div className="mt-4 flex flex-col justify-between gap-3 border-t border-gray-100 pt-3 dark:border-zinc-800 md:flex-row md:items-center">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs">
-              <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                Level
-              </span>
-              <SegmentedToggle<"all" | AuthorableLevel>
-                ariaLabel="Filter topics by level"
-                value={selectedLevel}
-                onChange={(v) => setSelectedLevel(v)}
-                options={[
-                  { value: "all", label: `All (${materials.length})` },
-                  ...AUTHORABLE_LEVELS.map((level) => ({
-                    value: level,
-                    label: `${levelBadgeLabel(level)} (${materials.filter((m) => m.level === level).length})`,
-                  })),
-                ]}
-              />
-            </div>
-
+        {!isPreviewMode && materials.length > 0 && (
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <SegmentedToggle<"all" | AuthorableLevel>
+              ariaLabel="Filter topics by level"
+              value={selectedLevel}
+              onChange={(v) => setSelectedLevel(v)}
+              options={[
+                { value: "all", label: "All" },
+                ...AUTHORABLE_LEVELS.map((level) => ({ value: level, label: levelBadgeLabel(level) })),
+              ]}
+            />
             <SearchInput
               value={searchQuery}
               onChange={setSearchQuery}
-              placeholder="Search topic or concept..."
-              className="min-w-[200px] sm:min-w-[240px]"
+              placeholder="Search topics"
+              className="w-full sm:w-60"
             />
           </div>
         )}
-      </div>
 
-      {/* Trainee View Live Preview */}
-      {isPreviewMode ? (
-        <div className="space-y-2">
-          <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900/60 p-3 rounded-xl flex items-center justify-between text-xs text-sky-900 dark:text-sky-200">
-            <div className="flex items-center gap-2">
-              <Eye className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-              <span>
-                <strong>Live Trainee View:</strong> This is the exact interactive Learning Hub trainees see on their dashboard.
-              </span>
-            </div>
-            <Button
-              onClick={() => setIsPreviewMode(false)}
-              variant="link"
-              className="h-auto cursor-pointer px-0 py-0 text-xs font-bold text-sky-700 underline-offset-0 hover:underline dark:text-sky-400"
-            >
-              Back to Edit Mode
-            </Button>
-          </div>
-          <LearningHubCard
-            currentLevel={selectedLevel === "all" ? null : selectedLevel}
-            showLevelSelector={true}
-          />
-        </div>
-      ) : (
-        /* Management Cards List */
-        <div className="space-y-3">
-          {filteredMaterials.length === 0 ? (
-            <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-              {!isLoaded ? (
-                <EmptyState
-                  icon={BookOpen}
-                  title="Loading topics"
-                  hint="Reading the saved weeks…"
-                  className="p-4"
-                />
-              ) : materials.length === 0 ? (
-                <>
-                  <EmptyState
-                    icon={BookOpen}
-                    title="No topics yet"
-                    hint="Add the first week: slides, recording, and optionally a code tip and check-in."
-                    className="p-4"
-                  />
-                  <div className="flex justify-center pb-2">
-                    <Button
-                      onClick={handleOpenAdd}
-                      variant="primaryBlue"
-                      size="sm"
-                      className="h-8 cursor-pointer gap-1.5 text-xs font-bold"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add first topic</span>
-                    </Button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <EmptyState
-                    icon={BookOpen}
-                    title="No topic matches this filter"
-                    hint="Pick another level or clear the search."
-                    className="p-4"
-                  />
-                  <div className="flex justify-center pb-2">
-                    <Button
-                      onClick={() => {
-                        setSelectedLevel("all");
-                        setSearchQuery("");
-                      }}
-                      variant="outline"
-                      size="sm"
-                      className="h-8 cursor-pointer text-xs"
-                    >
-                      <span>Clear filters</span>
-                    </Button>
-                  </div>
-                </>
-              )}
-            </div>
+        {!isPreviewMode &&
+          (filteredMaterials.length === 0 ? (
+            !isLoaded ? (
+              <EmptyState icon={BookOpen} title="Loading topics" />
+            ) : materials.length === 0 ? (
+              <EmptyState icon={BookOpen} title="No topics yet" hint="Add the first week with Add topic." />
+            ) : (
+              <EmptyState
+                icon={BookOpen}
+                title="No topic matches this filter"
+                hint="Pick another level or clear the search."
+              />
+            )
           ) : (
-            orderedMaterials.map((m) => {
-              const hasDetail = (m.tips?.length ?? 0) > 0 || !!m.mcqQuestion;
-              const isDetailExpanded = expandedTipId === m.id;
-              const missing = [!m.slidesUrl && "slides", !m.recordUrl && "recording"].filter(Boolean);
+            <SettingsList>
+              {orderedMaterials.map((m) => {
+                const hasDetail = (m.tips?.length ?? 0) > 0 || !!m.mcqQuestion;
+                const isDetailExpanded = expandedTipId === m.id;
+                const missing = [!m.slidesUrl && "slides", !m.recordUrl && "recording"].filter(Boolean);
 
-              return (
-                <div
-                  key={m.id}
-                  className="rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="space-y-1.5 flex-1 min-w-0">
-                      {/* Top Badges */}
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <StatusPill
-                          color="sky"
-                          className="text-[11px] dark:bg-sky-900/40 dark:text-sky-300"
-                        >
-                          {m.group}
-                        </StatusPill>
-                        <StatusPill
-                          color="neutral"
-                          className="text-[11px] dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300"
-                        >
-                          Week {m.week}
-                        </StatusPill>
-                      </div>
-
-                      {/* Topic Title */}
-                      <h3 className="text-base font-bold text-gray-900 dark:text-gray-100 leading-snug">
-                        {m.topic}
-                      </h3>
-
-                      {/* Description */}
-                      <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                return (
+                  <SettingsRow
+                    key={m.id}
+                    title={m.topic}
+                    badges={
+                      <>
+                        <StatusPill color="sky">{m.group}</StatusPill>
+                        <StatusPill color="neutral">Week {m.week}</StatusPill>
+                      </>
+                    }
+                    actions={
+                      <>
+                        {hasDetail && (
+                          <RowAction
+                            icon={isDetailExpanded ? ChevronUp : ChevronDown}
+                            label={isDetailExpanded ? "Hide details" : "Code tip & check-in"}
+                            expanded={isDetailExpanded}
+                            onClick={() => setExpandedTipId(isDetailExpanded ? null : m.id)}
+                          />
+                        )}
+                        <RowAction icon={Edit2} label={`Edit ${m.topic}`} onClick={() => handleOpenEdit(m)} />
+                        <RowAction
+                          icon={Trash2}
+                          label={`Delete ${m.topic}`}
+                          tone="danger"
+                          disabled={deletingTopicId !== null}
+                          onClick={() => handleDelete(m)}
+                        />
+                      </>
+                    }
+                  >
+                    {m.description && (
+                      <p dir="auto" className="mt-1 text-left text-xs leading-relaxed text-gray-600 dark:text-gray-400">
                         {m.description}
                       </p>
+                    )}
 
-                      {/* Resource links — what exists; what is still missing is one short note */}
-                      <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                        {m.slidesUrl && (
-                          <a
-                            href={m.slidesUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 hover:border-amber-400 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
-                          >
-                            <FileText className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                            <span>Slides</span>
-                            <ExternalLink className="h-3 w-3 text-amber-500" />
-                          </a>
-                        )}
-
-                        {m.recordUrl && (
-                          <a
-                            href={m.recordUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-800 hover:border-red-400 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-                          >
-                            <Video className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
-                            <span>Recording</span>
-                            <ExternalLink className="h-3 w-3 text-red-500" />
-                          </a>
-                        )}
-
-                        {missing.length > 0 && (
-                          <span className="text-[11px] text-gray-500 dark:text-gray-500">
-                            No {missing.join(" or ")} yet
-                          </span>
-                        )}
-
-                        {hasDetail && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() =>
-                              setExpandedTipId(isDetailExpanded ? null : m.id)
-                            }
-                            className="h-auto cursor-pointer gap-1 rounded bg-gray-100 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-200 hover:text-gray-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-zinc-700 dark:hover:text-gray-300"
-                          >
-                            <Lightbulb className="w-3.5 h-3.5 text-amber-500" />
-                            <span>{isDetailExpanded ? "Hide details" : "Code tip & check-in"}</span>
-                          </Button>
-                        )}
-                      </div>
-
-                      {/* Expandable Pro Tips & MCQ Preview */}
-                      {isDetailExpanded && (
-                        <div className="mt-3 p-3.5 bg-gray-50 dark:bg-zinc-950 rounded-lg border border-gray-200 dark:border-zinc-800 space-y-3 animate-in fade-in duration-150">
-                          {/* Tips */}
-                          {m.tips?.map((t, idx) => (
-                            <div key={idx} className="space-y-1.5">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-gray-100">
-                                <Code2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                                <span>{t.title}</span>
-                              </div>
-                              {t.codeSnippet && (
-                                <pre className="p-2.5 bg-white dark:bg-zinc-900 rounded border border-gray-200 dark:border-zinc-800 font-mono text-[11px] text-gray-800 dark:text-gray-200 overflow-x-auto">
-                                  {t.codeSnippet}
-                                </pre>
-                              )}
-                              {t.notes && (
-                                <p className="text-[11px] text-gray-600 dark:text-gray-400 pl-3 border-l-2 border-sky-400 dark:border-sky-500">
-                                  {t.notes}
-                                </p>
-                              )}
-                            </div>
-                          ))}
-
-                          {/* MCQ Check-in Preview */}
-                          {m.mcqQuestion && (
-                            <div className="pt-2 border-t border-gray-200 dark:border-zinc-800 space-y-1.5">
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                                <HelpCircle className="w-3.5 h-3.5" />
-                                <span>MCQ Check-in Question:</span>
-                              </div>
-                              <p className="text-xs text-gray-800 dark:text-gray-200 font-medium">
-                                {m.mcqQuestion}
-                              </p>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] font-mono">
-                                {m.mcqOptions?.map((opt, oIdx) => {
-                                  const isCorrect = opt.trim() === m.mcqAnswer?.trim();
-                                  return (
-                                    <div
-                                      key={oIdx}
-                                      className={`p-2 rounded border flex items-center gap-1.5 ${
-                                        isCorrect
-                                          ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-bold"
-                                          : "bg-white dark:bg-zinc-900 border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-400"
-                                      }`}
-                                    >
-                                      {isCorrect ? (
-                                        <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                                      ) : (
-                                        <span className="w-3.5 h-3.5 inline-block text-gray-500 dark:text-gray-400 text-center">
-                                          •
-                                        </span>
-                                      )}
-                                      <span>{opt}</span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      {m.slidesUrl && (
+                        <a
+                          href={m.slidesUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="cf-nav-tab inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Slides
+                        </a>
+                      )}
+                      {m.recordUrl && (
+                        <a
+                          href={m.recordUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="cf-nav-tab inline-flex items-center gap-1.5 font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                        >
+                          <Video className="h-3.5 w-3.5" />
+                          Recording
+                        </a>
+                      )}
+                      {missing.length > 0 && (
+                        <span className="text-gray-500 dark:text-gray-400">No {missing.join(" or ")} yet</span>
                       )}
                     </div>
 
-                    {/* Action Buttons */}
-                    <div className="flex sm:flex-col items-center gap-2 shrink-0">
-                      <Button
-                        onClick={() => handleOpenEdit(m)}
-                        size="sm"
-                        variant="outline"
-                        className="text-xs h-8 gap-1.5 cursor-pointer hover:border-sky-500 hover:text-sky-600 dark:hover:text-sky-400"
-                      >
-                        <Edit2 className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-                        <span>Edit</span>
-                      </Button>
+                    {isDetailExpanded && (
+                      <div className="mt-3 space-y-4 rounded-2xl bg-gray-500/[0.06] p-4 animate-in fade-in duration-150 dark:bg-white/[0.04]">
+                        {m.tips?.map((t, idx) => (
+                          <div key={idx} className="space-y-1.5">
+                            <p className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-gray-100">
+                              <Code2 className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                              {t.title}
+                            </p>
+                            {t.codeSnippet && (
+                              <pre className="overflow-x-auto rounded-lg bg-gray-500/10 p-2.5 font-mono text-[11px] text-gray-800 dark:bg-black/30 dark:text-gray-200">
+                                {t.codeSnippet}
+                              </pre>
+                            )}
+                            {t.notes && (
+                              <p className="text-xs text-gray-600 dark:text-gray-400">{t.notes}</p>
+                            )}
+                          </div>
+                        ))}
 
-                      <Button
-                        onClick={() => handleDelete(m)}
-                        disabled={deletingTopicId !== null}
-                        size="sm"
-                        variant="ghost"
-                        className="text-xs h-8 gap-1.5 cursor-pointer text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Delete</span>
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+                        {m.mcqQuestion && (
+                          <div className="space-y-1.5">
+                            <p className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-gray-100">
+                              <HelpCircle className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
+                              {m.mcqQuestion}
+                            </p>
+                            <ul className="grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+                              {m.mcqOptions?.map((opt, oIdx) => {
+                                const isCorrect = opt.trim() === m.mcqAnswer?.trim();
+                                return (
+                                  <li
+                                    key={oIdx}
+                                    className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${
+                                      isCorrect
+                                        ? "bg-emerald-500/15 font-bold text-emerald-900 dark:text-emerald-200"
+                                        : "text-gray-600 dark:text-gray-400"
+                                    }`}
+                                  >
+                                    <span className="min-w-0 flex-1 break-words">{opt}</span>
+                                    {isCorrect && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </SettingsRow>
+                );
+              })}
+            </SettingsList>
+          ))}
+      </SettingsPanel>
+
+      {isPreviewMode && (
+        <LearningHubCard
+          currentLevel={selectedLevel === "all" ? null : selectedLevel}
+          showLevelSelector={true}
+        />
       )}
 
       {/* Edit & Create Modal (Radix Dialog primitive) */}
@@ -634,7 +484,7 @@ export function AdminLearningHubManager() {
           <DialogHeader className="pr-6">
             <DialogTitle className="flex items-center gap-2 text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100">
               <BookOpen className="w-4 h-4 shrink-0 text-sky-600 dark:text-sky-400" />
-              <span>{editingId ? `Edit Week ${formData.week} Topic` : "Add New Learning Hub Week Topic"}</span>
+              <span>{editingId ? "Edit topic" : "New topic"}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -646,7 +496,7 @@ export function AdminLearningHubManager() {
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 pb-4">
               {/* Level, Week & Group */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <FormField label="Training Level *" labelClassName="text-xs font-bold">
+              <FormField label="Level" labelClassName="text-xs font-bold">
                 <Select
                   value={String(formData.level)}
                   onValueChange={(v) => {
@@ -672,7 +522,7 @@ export function AdminLearningHubManager() {
                 </Select>
               </FormField>
 
-              <FormField label="Week Number *" labelClassName="text-xs font-bold">
+              <FormField label="Week" labelClassName="text-xs font-bold">
                 <Input
                   type="number"
                   min={1}
@@ -686,7 +536,7 @@ export function AdminLearningHubManager() {
                 />
               </FormField>
 
-              <FormField label="Display Group Label" labelClassName="text-xs font-bold">
+              <FormField label="Group label" labelClassName="text-xs font-bold">
                 <Input
                   type="text"
                   value={formData.group}
@@ -700,7 +550,7 @@ export function AdminLearningHubManager() {
             </div>
 
             {/* Topic Title */}
-            <FormField label="Topic Title *" labelClassName="text-xs font-bold">
+            <FormField label="Title" labelClassName="text-xs font-bold">
               <Input
                 type="text"
                 value={formData.topic}
@@ -714,7 +564,7 @@ export function AdminLearningHubManager() {
             </FormField>
 
             {/* Description */}
-            <FormField label="Topic Description & Scope" labelClassName="text-xs font-bold">
+            <FormField label="Description" labelClassName="text-xs font-bold">
               <Textarea
                 rows={2}
                 value={formData.description}
@@ -729,7 +579,7 @@ export function AdminLearningHubManager() {
             {/* Resource Links */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <FormField
-                label="Lecture Slides URL (Google Slides / PDF)"
+                label="Slides link"
                 labelClassName="text-xs font-bold"
               >
                 <Input
@@ -744,7 +594,7 @@ export function AdminLearningHubManager() {
               </FormField>
 
               <FormField
-                label="Session Recording URL (YouTube / Drive)"
+                label="Recording link"
                 labelClassName="text-xs font-bold"
               >
                 <Input
@@ -763,7 +613,7 @@ export function AdminLearningHubManager() {
             <div className="p-3.5 rounded-lg border border-gray-200 dark:border-zinc-800 bg-gray-50/70 dark:bg-zinc-950/60 space-y-3">
               <div className="flex items-center gap-1.5 font-bold text-gray-800 dark:text-gray-200">
                 <Lightbulb className="w-4 h-4 text-amber-500" />
-                <span>Pro Tip &amp; Implementation Code (Optional)</span>
+                <span>Code tip (optional)</span>
               </div>
 
               <FormField label="Tip Title" labelClassName="text-[11px] text-gray-600 dark:text-gray-400">
@@ -826,12 +676,12 @@ export function AdminLearningHubManager() {
                 className="text-xs cursor-pointer font-bold gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>{editingId ? "Save Changes" : "Create Topic"}</span>
+                <span>{editingId ? "Save changes" : "Create topic"}</span>
               </Button>
             </div>
           </Form>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

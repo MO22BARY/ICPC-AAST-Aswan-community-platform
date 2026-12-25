@@ -557,7 +557,7 @@ export function MasterScoreboard({
                   className={cn(
                     pagerItemClass,
                     entry === currentPage
-                      ? "border-sky-600 bg-sky-600 text-white hover:bg-sky-600 hover:text-white dark:border-sky-500 dark:bg-sky-500"
+                      ? "border-sky-600 bg-sky-600 text-white hover:bg-sky-600 hover:text-white dark:border-sky-600 dark:bg-sky-600 dark:text-white"
                       : ""
                   )}
                 >

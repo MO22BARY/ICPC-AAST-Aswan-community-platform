@@ -119,21 +119,28 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
     load();
     const timer = setInterval(load, REFRESH_MS);
     const onSync = () => setRead(readKeys(userId));
+    // Coming back to the tab reads the feed at once, so news is not up to five minutes late.
+    const onReturn = () => {
+      if (document.visibilityState === "visible") load();
+    };
     window.addEventListener(READ_SYNC_EVENT, onSync);
+    document.addEventListener("visibilitychange", onReturn);
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onReturn);
       window.removeEventListener(READ_SYNC_EVENT, onSync);
     };
   }, [userId, load]);
 
   useEffect(() => {
     if (!open) return;
+    load();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, load]);
 
   if (!userId) return null;
 

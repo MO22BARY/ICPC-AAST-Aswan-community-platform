@@ -1,41 +1,40 @@
 // src/components/layout/editor-panel.tsx
-import { type ReactNode } from "react";
+"use client";
+
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
-export type EditorAccent = "amber" | "teal" | "sky";
-
 export interface EditorPanelProps {
   title: string;
-  accent?: EditorAccent;
   onClose: () => void;
   children: ReactNode;
   className?: string;
 }
 
-const accentBorder: Record<EditorAccent, string> = {
-  amber: "border-amber-300 dark:border-amber-800",
-  teal: "border-teal-300 dark:border-teal-800",
-  sky: "border-sky-300 dark:border-sky-800",
-};
-
 export function EditorPanel({
   title,
-  accent = "sky",
   onClose,
   children,
   className,
 }: EditorPanelProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  // It opens above the list, so an edit started from a low row has to bring it into view.
+  useEffect(() => {
+    panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, []);
+
   return (
     <div
+      ref={panelRef}
       className={cn(
-        "space-y-4 rounded-xl border bg-white p-5 shadow-sm dark:bg-zinc-900",
-        accentBorder[accent],
+        "scroll-mt-4 space-y-4 rounded-2xl border border-gray-200 bg-gray-500/[0.06] p-4 dark:border-zinc-700 dark:bg-white/[0.04] sm:p-5",
         className
       )}
     >
-      <div className="flex items-center justify-between border-b border-gray-200 pb-2.5 dark:border-zinc-800">
+      <div className="flex items-center justify-between">
         <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">{title}</h3>
         <Button
           type="button"

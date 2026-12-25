@@ -27,7 +27,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee } from "@/types";
 
@@ -416,13 +416,11 @@ export function InstructorAttendance({
         </div>
 
         {notification && (
-          <AlertBanner
+          <Toast
             variant={notification.ok ? "success" : "error"}
-            onDismiss={() => setNotification(null)}
-            className="mt-3.5 font-sans"
-          >
+            onDismiss={() => setNotification(null)}>
             {notification.text}
-          </AlertBanner>
+          </Toast>
         )}
       </div>
 

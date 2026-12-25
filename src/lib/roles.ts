@@ -44,8 +44,8 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   rooms: { label: "Rooms", href: "/admin?tab=rooms", roles: ["ADMIN", "OPERATION"] },
   groups: { label: "Groups", href: "/admin?tab=groups", roles: ["ADMIN", "OPERATION"] },
   sheets: { label: "Sheets", href: "/admin?tab=sheets", roles: ["ADMIN", "SCIENTIFIC"] },
-  xp: { label: "XP adjust", href: "/admin?tab=xp", roles: ["ADMIN", "OPERATION"] },
-  puzzle: { label: "Challenge", href: "/admin?tab=puzzle", roles: ["ADMIN", "TRAINING"] },
+  xp: { label: "XP", href: "/admin?tab=xp", roles: ["ADMIN", "OPERATION"] },
+  puzzle: { label: "Daily puzzle", href: "/admin?tab=puzzle", roles: ["ADMIN", "TRAINING"] },
   attendance: { label: "Attendance", href: "/admin/attendance", roles: ["ADMIN", "OPERATION"] },
   staff: { label: "Staff roles", href: "/admin?tab=staff", roles: ["ADMIN"] },
   // Listed last so adding it cannot move any other role's first section.

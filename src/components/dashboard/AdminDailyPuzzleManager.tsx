@@ -22,11 +22,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Spinner } from "@/components/feedback/spinner";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { SettingsPanel } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export function AdminDailyPuzzleManager() {
@@ -38,7 +39,6 @@ export function AdminDailyPuzzleManager() {
 
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
-    if (ok) setTimeout(() => setFeedback(null), 4000);
   };
 
   const [title, setTitle] = useState("");
@@ -128,68 +128,43 @@ export function AdminDailyPuzzleManager() {
   };
 
   return (
-    <div className="space-y-4 font-sans text-xs">
+    <SettingsPanel>
       <SectionHeader
-        className="flex-col items-start gap-2 border-b border-gray-200 pb-3 sm:flex-row sm:items-center dark:border-zinc-800"
-        title={
-          <span className="flex flex-col gap-1">
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-amber-500" />
-              Daily Puzzle (لغز اليوم)
-            </span>
-            <span className="text-[11px] font-normal text-gray-500">
-              Set the challenge trainees answer today to earn XP.
-            </span>
-          </span>
-        }
+        icon={Sparkles}
+        title="Daily puzzle"
+        subtitle="The question trainees answer today for XP."
         actions={
-          !isEditing ? (
+          !isEditing && (
             <Button variant="primaryBlue" size="sm" onClick={handleOpenEdit}>
               <Edit2 className="h-3.5 w-3.5" />
-              {puzzle ? "Edit Today's Puzzle" : "Publish Today's Puzzle"}
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
-              Cancel
+              {puzzle ? "Edit puzzle" : "Publish puzzle"}
             </Button>
           )
         }
       />
 
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.ok ? "success" : "error"}
-          onDismiss={() => setFeedback(null)}
-        >
+          onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {!puzzle &&
+        !isEditing &&
         (isRealtimeSyncing ? (
-          <div className="rounded-md border border-gray-200 p-4 text-muted-foreground dark:border-zinc-800">
-            <Spinner label="Loading today's puzzle..." />
-          </div>
+          <Spinner label="Loading today's puzzle..." />
         ) : (
-          <EmptyState
-            icon={HelpCircle}
-            title="No daily puzzle has been published yet."
-            className="rounded-md border border-gray-200 dark:border-zinc-800"
-          />
+          <EmptyState icon={HelpCircle} title="No puzzle published for today" />
         ))}
 
       {isEditing ? (
         <EditorPanel
-          title="Edit Today's Challenge Parameters"
-          accent="amber"
+          title={puzzle ? "Edit puzzle" : "New puzzle"}
           onClose={() => setIsEditing(false)}
         >
           <Form onSubmit={handleSavePuzzle} className="space-y-3 text-xs">
-            <div className="flex items-center justify-end border-b border-gray-100 pb-1 dark:border-zinc-800">
-              <span className="text-[10px] font-mono text-gray-500 dark:text-gray-400">
-                {puzzle ? `Date: ${puzzle.date}` : "Date: Server today"}
-              </span>
-            </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Puzzle Title">
@@ -220,7 +195,7 @@ export function AdminDailyPuzzleManager() {
               </FormField>
             </div>
 
-            <FormField label="Question Statement">
+            <FormField label="Question">
               <Textarea
                 required
                 rows={2}
@@ -230,7 +205,7 @@ export function AdminDailyPuzzleManager() {
               />
             </FormField>
 
-            <FormField label="C++ Code Snippet (Optional)">
+            <FormField label="Code (optional)">
               <Textarea
                 rows={4}
                 value={codeSnippet}
@@ -241,9 +216,9 @@ export function AdminDailyPuzzleManager() {
             </FormField>
 
             <FormField
-              label="Options (A, B, C, D):"
+              label="Options"
               labelClassName="font-bold"
-              className="space-y-2 border-t border-gray-100 pt-1 dark:border-zinc-800"
+              className="space-y-2"
             >
               {options.map((opt, idx) => {
                 const letter = String.fromCharCode(65 + idx);
@@ -285,7 +260,7 @@ export function AdminDailyPuzzleManager() {
                         <span>Correct</span>
                       </>
                     ) : (
-                      <span>Set Correct</span>
+                      <span>Set correct</span>
                     )}
                   </Button>
                 </div>
@@ -294,7 +269,7 @@ export function AdminDailyPuzzleManager() {
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-              <FormField label="XP Reward Amount">
+              <FormField label="XP">
                 <Input
                   type="number"
                   min={10}
@@ -305,7 +280,7 @@ export function AdminDailyPuzzleManager() {
                 />
               </FormField>
 
-              <FormField label="Explanation (Shown after solving)">
+              <FormField label="Explanation (shown after answering)">
                 <Input
                   type="text"
                   required
@@ -318,79 +293,63 @@ export function AdminDailyPuzzleManager() {
 
             <EditorActions
               onCancel={() => setIsEditing(false)}
-              submitLabel="Save Today's Puzzle"
+              submitLabel="Save puzzle"
               busy={isSaving}
-              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
         </EditorPanel>
       ) : (
         puzzle && (
-          <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3 dark:border-zinc-800">
-              <div className="flex items-center gap-2">
-                <StatusPill color="sky">{PUZZLE_CATEGORY_LABELS[puzzle.category]}</StatusPill>
-                <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                  {puzzle.title}
-                </h3>
-              </div>
-
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 dir="auto" className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                {puzzle.title}
+              </h3>
+              <StatusPill color="sky">{PUZZLE_CATEGORY_LABELS[puzzle.category]}</StatusPill>
               <StatusPill color="emerald">+{puzzle.xpReward} XP</StatusPill>
             </div>
 
-            <p className="text-xs leading-relaxed text-gray-800 dark:text-gray-200">
+            <p dir="auto" className="text-sm leading-relaxed text-gray-800 dark:text-gray-200">
               {puzzle.question}
             </p>
 
             {puzzle.codeSnippet && (
-              <pre className="overflow-x-auto rounded border border-gray-200 bg-gray-50 p-3 font-mono text-xs text-gray-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-gray-100">
+              <pre className="overflow-x-auto rounded-xl bg-gray-500/10 p-3 font-mono text-xs text-gray-900 dark:bg-black/30 dark:text-gray-100">
                 {puzzle.codeSnippet}
               </pre>
             )}
 
-            <div className="space-y-1.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Options &amp; answer key
-              </span>
+            <ul className="space-y-1">
               {puzzle.options.map((opt, idx) => {
                 const isCorrect = opt === puzzle.correctAnswer;
                 return (
-                  <div
+                  <li
                     key={idx}
-                    className={`flex items-center justify-between gap-2 rounded border p-2.5 text-xs ${
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs ${
                       isCorrect
-                        ? "border-emerald-300 bg-emerald-50/70 font-semibold text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-                        : "border-gray-200 bg-gray-50/40 text-gray-700 dark:border-zinc-800 dark:bg-zinc-800/30 dark:text-gray-300"
+                        ? "bg-emerald-500/15 font-bold text-emerald-900 dark:text-emerald-200"
+                        : "text-gray-700 dark:text-gray-300"
                     }`}
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-gray-500 dark:text-gray-400">
-                        {String.fromCharCode(65 + idx)}.
-                      </span>
-                      <span>{opt}</span>
-                    </div>
-
+                    <span className="font-mono font-bold opacity-70">{String.fromCharCode(65 + idx)}</span>
+                    <span className="min-w-0 flex-1 break-words">{opt}</span>
                     {isCorrect && (
-                      <StatusPill
-                        tone="solid"
-                        color="emerald"
-                        icon={<Check className="h-3 w-3" />}
-                        className="shrink-0"
-                      >
-                        <span>Correct</span>
-                      </StatusPill>
+                      <>
+                        <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span className="sr-only">Correct answer</span>
+                      </>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
 
-            <AlertBanner variant="info">
-              <strong>Explanation:</strong> {puzzle.explanation}
-            </AlertBanner>
+            <p dir="auto" className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+              <strong className="text-gray-800 dark:text-gray-200">Explanation:</strong> {puzzle.explanation}
+            </p>
           </div>
         )
       )}
-    </div>
+    </SettingsPanel>
   );
 }

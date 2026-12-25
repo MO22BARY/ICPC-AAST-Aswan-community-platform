@@ -336,7 +336,7 @@ export function CodeforcesMainStream({
               Daily Puzzle is for Trainees Only
             </h3>
             <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-md mx-auto">
-              Daily Puzzle challenges are for trainees to play and earn XP. Manage or publish puzzles from Community Settings &rarr; Challenge.
+              The daily puzzle is for trainees. Publish it from Community settings &rarr; Daily puzzle.
             </p>
             <div className="pt-1">
               <Button asChild variant="primaryBlue" size="sm" className="text-xs font-bold">

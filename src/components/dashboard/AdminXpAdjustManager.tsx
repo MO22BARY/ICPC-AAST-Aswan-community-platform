@@ -5,7 +5,8 @@ import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Coins, Loader2 } from "lucide-react";
 import { SectionHeader } from "@/components/layout/section-header";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { SettingsPanel } from "@/components/layout/settings-list";
+import { Toast } from "@/components/feedback/toast";
 import { FormField } from "@/components/forms/form-field";
 import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Button } from "@/components/ui/button";
@@ -96,16 +97,15 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-      <SectionHeader icon={Coins} title="Adjust a trainee's XP" />
+    <SettingsPanel>
+      <SectionHeader
+        icon={Coins}
+        title="Adjust XP"
+        subtitle="For what the sync cannot see. Every change is kept in the ledger with your name."
+      />
 
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Use this for what the sync cannot see — a paper solution, a reverted mis-tick. Every change
-        is recorded in the XP ledger with your name and the reason.
-      </p>
-
-      <form onSubmit={handleSubmit} className="space-y-3">
-        <FormField label="Trainee" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+      <form onSubmit={handleSubmit} className="space-y-3 text-xs">
+        <FormField label="Trainee">
           <TraineePicker
             trainees={pickerOptions}
             value={userId}
@@ -115,7 +115,7 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
         </FormField>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormField label="XP change" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+          <FormField label="XP change">
             <Input
               type="number"
               inputMode="numeric"
@@ -130,7 +130,7 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
             />
           </FormField>
 
-          <FormField label="Reason" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
+          <FormField label="Reason">
             <Input
               value={reason}
               onChange={(event) => setReason(event.target.value)}
@@ -146,34 +146,28 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
           <span className="text-[11px] text-gray-500 dark:text-gray-400">
             {selected
               ? `${selected.name} • ${selected.group} • ${selected.totalXp.toLocaleString()} XP now`
-              : `Limit: ${MAX_ADJUSTMENT} XP per adjustment`}
+              : `Up to ${MAX_ADJUSTMENT} XP at a time`}
           </span>
           <Button
             type="submit"
             variant="primaryBlue"
             size="sm"
             disabled={isSaving || !selected}
-            className="h-8 gap-1.5 px-4 text-xs font-bold"
           >
-            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Coins className="h-3.5 w-3.5" />}
+            {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             <span>Apply change</span>
           </Button>
         </div>
       </form>
 
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.tone}
           onDismiss={() => setFeedback(null)}
-          className={
-            feedback.tone === "success"
-              ? "rounded-lg border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-              : "rounded-lg"
-          }
         >
           {feedback.msg}
-        </AlertBanner>
+        </Toast>
       )}
-    </section>
+    </SettingsPanel>
   );
 }

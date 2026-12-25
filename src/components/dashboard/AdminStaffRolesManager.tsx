@@ -5,8 +5,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserCog } from "lucide-react";
 import { roleLabel, STAFF_ROLES, STAFF_TOOLS, toolsFor } from "@/lib/roles";
+import { StatusPill } from "@/components/data-display/status-pill";
+import { FOUNDER_USERNAME } from "@/lib/founder";
 import { SectionHeader } from "@/components/layout/section-header";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
+import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { TraineePicker } from "@/components/forms/trainee-picker";
 import {
@@ -29,14 +32,23 @@ interface AdminStaffRolesManagerProps {
   staff: StaffRoleRecord[];
   trainees: StaffRoleRecord[];
   currentUserId: string;
+  /** Only the founder hands out staff roles; the API refuses everyone else. */
+  canAssign: boolean;
 }
 
 const ROLE_OPTIONS = [...STAFF_ROLES, "TRAINEE"];
+
+function toolNames(role: string): string {
+  const tools = toolsFor(role);
+  if (tools.length === Object.keys(STAFF_TOOLS).length) return "Every section";
+  return tools.map((tool) => STAFF_TOOLS[tool].label).join(" · ");
+}
 
 export function AdminStaffRolesManager({
   staff,
   trainees,
   currentUserId,
+  canAssign,
 }: AdminStaffRolesManagerProps) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -69,68 +81,65 @@ export function AdminStaffRolesManager({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-      <SectionHeader icon={UserCog} title="Staff roles" />
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Admin runs every section but the community titles. Operation takes
-        attendance, rooms, groups and XP; Training runs Materials and the
-        Challenge; Scientific owns the Sheets.
-      </p>
+    <SettingsPanel>
+      <SectionHeader
+        icon={UserCog}
+        title="Staff roles"
+        subtitle={canAssign ? "Each role opens its own tools." : `Only ${FOUNDER_USERNAME} changes these.`}
+      />
 
       {error && (
-        <AlertBanner variant="error" onDismiss={() => setError(null)}>
+        <Toast variant="error" onDismiss={() => setError(null)}>
           {error}
-        </AlertBanner>
+        </Toast>
       )}
 
-      <div className="divide-y divide-gray-100 dark:divide-zinc-800">
+      <SettingsList>
         {staff.map((member) => (
-          <div key={member.id} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
-              {member.name}
-              {member.id === currentUserId && (
-                <span className="ml-1 text-[10px] font-normal text-gray-500 dark:text-gray-400">(you)</span>
-              )}
-              <span className="ml-1 block truncate text-[10px] font-normal text-gray-500 dark:text-zinc-500">
-                {toolsFor(member.role)
-                  .map((tool) => STAFF_TOOLS[tool].label)
-                  .join(" · ")}
-              </span>
-            </span>
-            <div className="flex shrink-0 items-center gap-2">
-              {pendingId === member.id && (
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600 dark:text-sky-400" />
-              )}
-              <Select
-                value={member.role}
-                disabled={pendingId !== null}
-                onValueChange={(role) => saveRole(member.id, member.name, role)}
-              >
-                <SelectTrigger className="h-8 w-[130px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ROLE_OPTIONS.map((role) => (
-                    <SelectItem
-                      key={role}
-                      value={role}
-                      disabled={member.id === currentUserId && role !== "ADMIN"}
-                    >
-                      {roleLabel(role)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <SettingsRow
+            key={member.id}
+            title={member.name}
+            badges={
+              member.id === currentUserId && (
+                <span className="text-xs text-gray-500 dark:text-gray-400">(you)</span>
+              )
+            }
+            meta={toolNames(member.role)}
+            actions={
+              // The founder's own role is never changed here either.
+              !canAssign || member.id === currentUserId ? (
+                <StatusPill color="sky">{roleLabel(member.role)}</StatusPill>
+              ) : (
+                <>
+                  {pendingId === member.id && (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600 dark:text-sky-400" />
+                  )}
+                  <Select
+                    value={member.role}
+                    disabled={pendingId !== null}
+                    onValueChange={(role) => saveRole(member.id, member.name, role)}
+                  >
+                    <SelectTrigger aria-label={`Role of ${member.name}`} className="h-8 w-[120px] text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ROLE_OPTIONS.map((role) => (
+                        <SelectItem key={role} value={role}>
+                          {roleLabel(role)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )
+            }
+          />
         ))}
-      </div>
+      </SettingsList>
 
-      {trainees.length > 0 && (
-        <div className="space-y-2 border-t border-gray-100 pt-3 dark:border-zinc-800">
-          <span className="text-[11px] text-gray-500 dark:text-zinc-400">
-            Give a trainee a staff role
-          </span>
+      {canAssign && trainees.length > 0 && (
+        <div className="space-y-2 border-t border-gray-200 pt-5 dark:border-zinc-800">
+          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Give a trainee a staff role</h3>
           {/* A picker over the whole roster beats a dropdown nobody can scan, and the
               separate button keeps a role change one deliberate click from a misclick. */}
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
@@ -173,6 +182,6 @@ export function AdminStaffRolesManager({
           </div>
         </div>
       )}
-    </section>
+    </SettingsPanel>
   );
 }

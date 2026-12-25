@@ -8,11 +8,13 @@ import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { formatServerTime } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -179,7 +181,8 @@ export function AdminAttentionManager() {
   };
 
   const handleDelete = async (item: AttentionRecord) => {
-    if (!confirm(`Remove "${item.title}" from the sidebar?`) || busyId) return;
+    if (busyId) return;
+    if (!(await confirmAction({ title: `Delete "${item.title}"?`, action: "Delete item" }))) return;
     setBusyId(item.id);
     try {
       const response = await fetch(`/api/attention/${item.id}`, { method: "DELETE" });
@@ -207,34 +210,36 @@ export function AdminAttentionManager() {
   const now = Date.now();
 
   return (
-    <div className="space-y-3 font-sans">
+    <SettingsPanel>
       <SectionHeader
         icon={BellRing}
-        title={`Pay attention (${items.length})`}
+        title="Pay attention"
+        subtitle="The countdown in everyone's sidebar."
         actions={
           !isCreating && (
             <Button variant="primaryBlue" size="sm" onClick={handleStartCreate}>
               <Plus className="h-3.5 w-3.5" />
-              New Item
+              New item
             </Button>
           )
         }
       />
 
       {feedback && (
-        <AlertBanner variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
+        <Toast variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {isCreating && (
         <EditorPanel
-          title={editingId ? "Edit Item" : "New Sidebar Item"}
+          key={editingId ?? "new"}
+          title={editingId ? "Edit item" : "New item"}
           onClose={() => setIsCreating(false)}
         >
           <Form onSubmit={handleSave} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Label" hint={`Sits above the title — "${DEFAULT_LABEL}", "Registration closes"…`}>
+              <FormField label="Label" hint="Sits above the title.">
                 <Input
                   type="text"
                   maxLength={40}
@@ -244,7 +249,7 @@ export function AdminAttentionManager() {
                 />
               </FormField>
 
-              <FormField label="Start time" hint="Your own clock; the community runs on the Cairo lab clock.">
+              <FormField label="Start time">
                 <Input
                   type="datetime-local"
                   required
@@ -254,19 +259,19 @@ export function AdminAttentionManager() {
               </FormField>
             </div>
 
-            <FormField label="Title" hint="e.g. Codeforces Round 1129 (Div. 2)">
+            <FormField label="Title">
               <Input
                 type="text"
                 required
                 maxLength={120}
-                placeholder="Contest or deadline"
+                placeholder="Codeforces Round 1129 (Div. 2)"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Link" hint="Optional — where the Register now link leads.">
+              <FormField label="Link" hint="Optional.">
                 <Input
                   type="url"
                   maxLength={500}
@@ -276,7 +281,7 @@ export function AdminAttentionManager() {
                 />
               </FormField>
 
-              <FormField label="Note" hint="Optional — a small line under the link.">
+              <FormField label="Note" hint="Optional.">
                 <Input
                   type="text"
                   maxLength={120}
@@ -300,7 +305,7 @@ export function AdminAttentionManager() {
 
               <EditorActions
                 onCancel={() => setIsCreating(false)}
-                submitLabel={editingId ? "Save Changes" : "Add Item"}
+                submitLabel={editingId ? "Save changes" : "Add item"}
                 busy={isSaving}
               />
             </div>
@@ -308,99 +313,68 @@ export function AdminAttentionManager() {
         </EditorPanel>
       )}
 
-      <div className="space-y-2">
-        {loading ? (
-          <EmptyState
-            icon={BellRing}
-            title="Loading the sidebar items"
-            hint="Reading the community calendar…"
-            className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
-          />
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={BellRing}
-            title="Nothing in the sidebar yet"
-            hint="Add the next contest and everyone sees it counting down."
-            className="rounded border border-dashed border-gray-300 dark:border-zinc-700"
-          />
-        ) : (
-          items.map((item) => {
+      {loading ? (
+        <EmptyState icon={BellRing} title="Loading the sidebar items" />
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={BellRing}
+          title="Nothing in the sidebar yet"
+          hint="Add the next contest and everyone sees it counting down."
+        />
+      ) : (
+        <SettingsList>
+          {items.map((item) => {
             const started = new Date(item.startsAt).getTime() <= now;
             return (
-              <div
+              <SettingsRow
                 key={item.id}
-                className="rounded-lg border border-gray-200 bg-white p-3.5 transition-colors dark:border-zinc-800 dark:bg-zinc-900"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                title={item.title}
+                badges={
+                  <>
                     <StatusPill color="sky">{item.label}</StatusPill>
-                    <h3 className="truncate text-xs font-bold text-gray-900 dark:text-gray-100 sm:text-sm">
-                      {item.title}
-                    </h3>
                     {started && <StatusPill color="neutral">Started</StatusPill>}
                     {!item.isActive && <StatusPill color="amber">Hidden</StatusPill>}
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={busyId !== null}
-                      onClick={() => handleToggleActive(item)}
-                      title={item.isActive ? "Hide from the sidebar" : "Show in the sidebar"}
-                      aria-label={item.isActive ? "Hide item" : "Show item"}
-                      className="h-7 w-7 text-gray-500 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800 dark:hover:text-sky-400"
-                    >
-                      {item.isActive ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleStartEdit(item)}
-                      title="Edit"
-                      aria-label="Edit item"
-                      className="h-7 w-7 text-gray-500 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800 dark:hover:text-sky-400"
-                    >
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={busyId !== null}
-                      onClick={() => handleDelete(item)}
-                      title="Delete"
-                      aria-label="Delete item"
-                      className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-
-                <p className="mt-1.5 font-mono text-[11px] text-gray-600 dark:text-gray-400">
-                  {formatServerTime(new Date(item.startsAt), { includeDate: true })}
-                  {item.url ? (
-                    <>
-                      {" · "}
+                  </>
+                }
+                meta={
+                  <>
+                    <span>{formatServerTime(new Date(item.startsAt), { includeDate: true })}</span>
+                    {item.url && (
                       <a
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="cf-nav-tab font-sans font-semibold text-sky-700 hover:underline dark:text-sky-400"
+                        className="cf-nav-tab font-semibold text-sky-700 hover:underline dark:text-sky-400"
                       >
                         Register now »
                       </a>
-                    </>
-                  ) : null}
-                </p>
-                {item.note && (
-                  <p className="mt-0.5 text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
-                )}
-              </div>
+                    )}
+                    {item.note && <span>{item.note}</span>}
+                  </>
+                }
+                actions={
+                  <>
+                    <RowAction
+                      icon={item.isActive ? Eye : EyeOff}
+                      label={item.isActive ? "Hide item" : "Show item"}
+                      disabled={busyId !== null}
+                      onClick={() => handleToggleActive(item)}
+                    />
+                    <RowAction icon={Edit2} label="Edit item" onClick={() => handleStartEdit(item)} />
+                    <RowAction
+                      icon={Trash2}
+                      label="Delete item"
+                      tone="danger"
+                      disabled={busyId !== null}
+                      onClick={() => handleDelete(item)}
+                    />
+                  </>
+                }
+              />
             );
-          })
-        )}
-      </div>
-    </div>
+          })}
+        </SettingsList>
+      )}
+    </SettingsPanel>
   );
 }

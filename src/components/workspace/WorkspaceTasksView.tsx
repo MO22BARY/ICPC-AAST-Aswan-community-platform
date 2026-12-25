@@ -8,6 +8,7 @@ import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -70,12 +71,11 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       )}
 
       {syncFeedback && (
-        <AlertBanner
+        <Toast
           variant={syncFeedback.ok ? "success" : "error"}
-          onDismiss={() => setSyncFeedback(null)}
-        >
+          onDismiss={() => setSyncFeedback(null)}>
           {syncFeedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {state.task.isLoading ? (
