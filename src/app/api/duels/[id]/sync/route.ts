@@ -8,9 +8,8 @@ import {
   fetchRecentUserSubmissions,
   type DuelModeKey,
 } from "@/lib/duels";
-import { holdPlayers } from "@/lib/duel-store";
+import { holdPlayers, moveDuelRatings } from "@/lib/duel-store";
 import { awardDuelXp } from "@/lib/xp-engine";
-import { computeDuelElo } from "@/lib/duel-rank";
 
 export const dynamic = "force-dynamic";
 
@@ -93,17 +92,13 @@ export async function POST(
     const opponent = duel.opponent;
     const updated = await prisma.$transaction(async (tx) => {
       // Both players' pages ask at the bell. The duel is settled once, from the ratings
-      // as they stand now, and never after somebody cancelled it.
+      // as they stand now, and never after somebody gave it up.
       await holdPlayers(tx, [duel.challengerId, opponent.id]);
       const current = await tx.duel.findUnique({
         where: { id: duelId },
-        select: {
-          status: true,
-          challenger: { select: { duelRating: true, duelMaxRating: true } },
-          opponent: { select: { duelRating: true, duelMaxRating: true } },
-        },
+        select: { status: true, opponentId: true },
       });
-      if (current?.status !== "ACTIVE" || !current.opponent) return null;
+      if (current?.status !== "ACTIVE" || !current.opponentId) return null;
 
       for (const solved of evaluation.newlySolved) {
         await tx.duelProblem.updateMany({
@@ -125,42 +120,13 @@ export async function POST(
         });
       }
 
-      const eloOutcome =
-        evaluation.completed
-          ? computeDuelElo({
-              challengerRating: current.challenger.duelRating,
-              opponentRating: current.opponent.duelRating,
-              outcome:
-                evaluation.winnerId === duel.challengerId
-                  ? 1
-                  : evaluation.winnerId === opponent.id
-                    ? 0
-                    : 0.5,
-            })
-          : null;
-
-      if (eloOutcome) {
-        await tx.user.update({
-          where: { id: duel.challengerId },
-          data: {
-            duelRating: eloOutcome.challengerAfter,
-            duelMaxRating: Math.max(
-              current.challenger.duelMaxRating ?? 0,
-              eloOutcome.challengerAfter
-            ),
-          },
-        });
-        await tx.user.update({
-          where: { id: opponent.id },
-          data: {
-            duelRating: eloOutcome.opponentAfter,
-            duelMaxRating: Math.max(
-              current.opponent.duelMaxRating ?? 0,
-              eloOutcome.opponentAfter
-            ),
-          },
-        });
-      }
+      const deltas = evaluation.completed
+        ? await moveDuelRatings(tx, {
+            challengerId: duel.challengerId,
+            opponentId: opponent.id,
+            winnerId: evaluation.winnerId,
+          })
+        : {};
 
       return tx.duel.update({
         where: { id: duelId },
@@ -173,12 +139,7 @@ export async function POST(
                 status: "COMPLETED",
                 winnerId: evaluation.winnerId,
                 completedAt: now,
-                ...(eloOutcome
-                  ? {
-                      challengerDelta: eloOutcome.challengerDelta,
-                      opponentDelta: eloOutcome.opponentDelta,
-                    }
-                  : {}),
+                ...deltas,
               }
             : {}),
         },

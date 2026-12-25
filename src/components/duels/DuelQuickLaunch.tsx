@@ -174,7 +174,7 @@ export function DuelQuickLaunch({
               You already have an active match
             </p>
             <p className="text-[11px] leading-relaxed text-sky-800/80 dark:text-cyan-200/80">
-              Finish or cancel your current duel above before launching a new challenge.
+              Finish the duel above before launching a new one. Giving up after it starts counts as a loss.
             </p>
           </div>
         ) : (

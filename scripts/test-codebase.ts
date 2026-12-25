@@ -1691,6 +1691,14 @@ async function runLogicSuites() {
       "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
     );
 
+    const cancelRoute = readFileSync(join(process.cwd(), "src/app/api/duels/[id]/cancel/route.ts"), "utf8");
+    assert(
+      cancelRoute.includes('status: winnerId ? "COMPLETED" : "CANCELLED", winnerId') &&
+        cancelRoute.includes("moveDuelRatings(tx") &&
+        cancelRoute.includes("body?.forfeit !== true"),
+      "Duels",
+      "Leaving a running duel is a loss, and only when the player knew it was running"
+    );
     const { computeDuelElo, getDuelRankTier } = await import("../src/lib/duel-rank");
     const evenMatch = computeDuelElo({ challengerRating: null, opponentRating: null, outcome: 1 });
     assert(

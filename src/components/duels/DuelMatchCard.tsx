@@ -127,7 +127,7 @@ interface DuelMatchCardProps {
   isSyncing?: boolean;
   isCancelling?: boolean;
   onSync?: (duelId: string) => void;
-  onCancel?: (duelId: string) => void;
+  onCancel?: (duelId: string, forfeit: boolean) => void;
 }
 
 export function DuelMatchCard({
@@ -204,7 +204,7 @@ export function DuelMatchCard({
                 className="h-7 gap-1 px-2.5 text-[11px] text-rose-600 hover:text-rose-700 dark:text-rose-400"
               >
                 <X className="h-3 w-3" />
-                Cancel
+                Give up
               </Button>
             ) : (
               <div className="flex items-center gap-1">
@@ -215,7 +215,7 @@ export function DuelMatchCard({
                   disabled={isCancelling}
                   onClick={() => {
                     setConfirmCancel(false);
-                    onCancel(duel.id);
+                    onCancel(duel.id, isActive);
                   }}
                   className="h-7 gap-1 border-rose-300 bg-rose-50 px-2.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-300"
                 >
@@ -224,7 +224,7 @@ export function DuelMatchCard({
                   ) : (
                     <X className="h-3 w-3" />
                   )}
-                  {isActive ? "Confirm Cancel" : "Cancel"}
+                  {isActive ? "Give up and lose" : "Cancel"}
                 </Button>
                 {isActive && (
                   <Button
@@ -235,7 +235,7 @@ export function DuelMatchCard({
                     onClick={() => setConfirmCancel(false)}
                     className="h-7 px-2 text-[11px] text-gray-500"
                   >
-                    Keep
+                    Keep playing
                   </Button>
                 )}
               </div>

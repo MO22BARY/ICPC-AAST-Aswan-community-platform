@@ -67,6 +67,13 @@ interface DuelsPayload {
   rankings: VerifiedDuelPlayer[];
 }
 
+/** A duel played to the end is won on points; a winner without more points was left alone. */
+function wonByForfeit(d: DuelRow): boolean {
+  if (!d.winnerId) return false;
+  const lead = d.challengerScore - d.opponentScore;
+  return (d.winnerId === d.challengerId ? lead : -lead) <= 0;
+}
+
 export function DuelsArenaClient() {
   const [data, setData] = useState<DuelsPayload | null>(null);
   const [loading, setLoading] = useState(true);
@@ -132,6 +139,21 @@ export function DuelsArenaClient() {
       myDuelId === postedDuelId ? { text: "Your opponent accepted. The clock is running!", ok: true } : null
     );
   }, [postedDuelId, myDuelId, myDuelStatus]);
+
+  // The other player gave up: the duel leaves this page on its own, so say why.
+  const lastLiveDuelRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (myDuelStatus === "ACTIVE") {
+      lastLiveDuelRef.current = myDuelId;
+      return;
+    }
+    const ended = data?.recentDuels.find((d) => d.id === lastLiveDuelRef.current);
+    if (!ended) return;
+    lastLiveDuelRef.current = null;
+    if (wonByForfeit(ended) && ended.winnerId === data?.currentUser.id) {
+      setFeedback({ text: "Your opponent gave up. You win this duel!", ok: true });
+    }
+  }, [data, myDuelId, myDuelStatus]);
 
   // Tick 1s countdown when user has an active duel or any live arena duel is running
   useEffect(() => {
@@ -292,17 +314,25 @@ export function DuelsArenaClient() {
     }
   };
 
-  const handleCancel = async (duelId: string) => {
+  const handleCancel = async (duelId: string, forfeit = false) => {
     setBusyAction(`cancel:${duelId}`);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/duels/${duelId}/cancel`, { method: "POST" });
+      const res = await fetch(`/api/duels/${duelId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ forfeit }),
+      });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ text: json.error || "Could not cancel duel.", ok: false });
+        await loadDuels({ silent: true });
         return;
       }
-      setFeedback({ text: "Duel cancelled.", ok: true });
+      setFeedback({
+        text: json.forfeited ? "You gave up. This duel counts as a loss." : "Duel cancelled.",
+        ok: !json.forfeited,
+      });
       await loadDuels();
     } finally {
       setBusyAction(null);
@@ -1026,6 +1056,9 @@ export function DuelsArenaClient() {
                             </StatusPill>
                           ) : (
                             <StatusPill color="neutral">Draw</StatusPill>
+                          )}
+                          {wonByForfeit(d) && (
+                            <span className="text-gray-500 dark:text-gray-400">opponent gave up</span>
                           )}
                           <span className="text-gray-500 dark:text-gray-400">
                             ★ {d.ratingMin}–{d.ratingMax}
