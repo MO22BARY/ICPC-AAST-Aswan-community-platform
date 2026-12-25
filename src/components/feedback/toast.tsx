@@ -15,8 +15,8 @@ export interface ToastProps {
   children: string;
 }
 
-/** An error has something to read and act on, so it stays twice as long. */
-const VISIBLE_MS: Record<ToastVariant, number> = { success: 3500, info: 3500, error: 7000 };
+/** An error has something to read and act on, so it stays a little longer. */
+const VISIBLE_MS: Record<ToastVariant, number> = { success: 2000, info: 2000, error: 3000 };
 
 const LOOK = {
   success: { Icon: CheckCircle2, tone: "text-emerald-600 dark:text-emerald-400" },
