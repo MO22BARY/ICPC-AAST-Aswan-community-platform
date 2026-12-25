@@ -12,7 +12,7 @@ import { DUEL_RATINGS, DUEL_TOPIC_TAGS } from "@/lib/duels";
 import type { TeamDuelSettings } from "@/lib/team-duel-store";
 import { TEAM_COUNTS, TEAM_DURATIONS, TEAM_PROBLEM_COUNTS, TEAM_RULES, TEAM_SIZES } from "@/lib/team-duels";
 import { cn } from "@/lib/utils";
-import { Panel, Segmented, TeamDuelHeading } from "./team-ui";
+import { Panel, Segmented, TeamDuelHeading, WhoPlays } from "./team-ui";
 
 const MAX_TOPICS = 5;
 
@@ -87,7 +87,8 @@ export function TeamDuelForm() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title="Teams">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <WhoPlays value="Teams" />
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Segmented label="Teams" options={TEAM_COUNTS} value={form.teams} onChange={(teams) => set({ teams })} />
             <Segmented
               label="Players per team"

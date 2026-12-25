@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -78,5 +79,18 @@ export function Segmented<T extends string | number>({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** The same choice on both forms: a 1v1 duel lives in the arena, a team duel has its own page. */
+export function WhoPlays({ value }: { value: "Individual" | "Teams" }) {
+  const router = useRouter();
+  return (
+    <Segmented
+      label="Who plays"
+      options={["Individual", "Teams"] as const}
+      value={value}
+      onChange={(next) => next !== value && router.push(next === "Teams" ? "/duels/team/new" : "/duels")}
+    />
   );
 }

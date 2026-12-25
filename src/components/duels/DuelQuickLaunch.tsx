@@ -32,6 +32,7 @@ import {
   type DuelModeKey,
 } from "@/lib/duels";
 import { cn } from "@/lib/utils";
+import { WhoPlays } from "./team/team-ui";
 
 export interface QuickLaunchOpponent {
   id: string;
@@ -179,6 +180,7 @@ export function DuelQuickLaunch({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+            <WhoPlays value="Individual" />
             {/* Mode Segmented Toggle */}
             <div className="space-y-1.5">
               <span className="text-[11px] font-semibold text-gray-600 dark:text-zinc-400">

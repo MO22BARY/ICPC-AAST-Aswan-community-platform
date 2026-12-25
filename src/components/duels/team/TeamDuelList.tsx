@@ -34,11 +34,13 @@ export function TeamDuelList({ live, verified }: { live: boolean; verified: bool
       }
     };
     void load();
-    if (!live) return () => void (gone = true);
-    const timer = window.setInterval(load, POLL_MS);
+    // A tab opened in the background loads when somebody looks at it.
+    document.addEventListener("visibilitychange", load);
+    const timer = live ? window.setInterval(load, POLL_MS) : undefined;
     return () => {
       gone = true;
       window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", load);
     };
   }, [live]);
 

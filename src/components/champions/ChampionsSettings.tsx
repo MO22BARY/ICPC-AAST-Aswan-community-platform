@@ -191,7 +191,7 @@ export function ChampionsSettingsForm({
           hint={form.teamSize > 1 ? `Captains create the teams and invite ${form.teamSize - 1 === 1 ? "one player" : `${form.teamSize - 1} players`} with a link.` : undefined}
           options={sizes}
           chosen={(n) => n === form.teamSize}
-          label={(n) => (n === 1 ? "Single players" : `Teams of ${n}`)}
+          label={(n) => (n === 1 ? "Individual" : `Teams of ${n}`)}
           onPick={(teamSize) => set({ teamSize })}
         />
 
