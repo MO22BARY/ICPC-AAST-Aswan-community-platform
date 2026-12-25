@@ -307,12 +307,12 @@ export function CodeforcesSidebar({
                     {room.name}
                   </span>
                   <span className="shrink-0 font-mono text-sm font-extrabold text-sky-700 dark:text-sky-400">
-                    {room.roomNumber}
+                    {room.roomNumber === room.name ? null : room.roomNumber}
                   </span>
                 </div>
                 <p className="mt-0.5 truncate text-[11px] font-semibold text-gray-700 dark:text-zinc-200">
                   {room.assignedGroupName}
-                  {level !== null ? ` — Level ${level}` : ""}
+                  {level !== null && !room.assignedGroupName.includes(`Level ${level}`) ? ` — Level ${level}` : ""}
                 </p>
                 <p className="mt-1 text-[11px] text-gray-600 dark:text-zinc-300">
                   {room.days} · {room.hours}

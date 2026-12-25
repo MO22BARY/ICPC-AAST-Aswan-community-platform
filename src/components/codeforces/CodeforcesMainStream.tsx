@@ -32,7 +32,7 @@ function LinkedText({ text }: { text: string }) {
         const url = part.replace(/[.,;:!?)\]،؛؟]+$/, "");
         return (
           <Fragment key={i}>
-            <a href={url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">
+            <a dir="ltr" href={url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">
               {url}
             </a>
             {part.slice(url.length)}
@@ -69,6 +69,7 @@ function AnnouncementMessage({
             key={i}
             href={`/profile/${encodeURIComponent(account.username)}`}
             title={`${account.username}'s profile`}
+            dir="ltr"
             className={cn(
               "cf-nav-tab font-mono font-bold hover:underline",
               displayNameClass(account.username, account.cfRating, account.titleColor)

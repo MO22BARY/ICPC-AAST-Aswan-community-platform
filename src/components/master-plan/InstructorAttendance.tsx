@@ -524,7 +524,7 @@ export function InstructorAttendance({
             className="rounded-xl px-5 py-2 font-bold text-xs cursor-pointer"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Save Attendance Now</span>
+            <span>{selectedGroupKey === "all" ? "Choose a group to save" : "Save Attendance Now"}</span>
           </Button>
         </div>
       </div>

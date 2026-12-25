@@ -116,6 +116,7 @@ import {
   labDayRangeUtc,
   labOffsetHours,
   labOffsetLabel,
+  isCalendarDate,
 } from "../src/lib/server-time";
 
 interface TestResult {
@@ -1161,6 +1162,33 @@ async function runLogicSuites() {
       !notificationsRoute.includes("searchParams") && !notificationsRoute.includes("req.url"),
       "Notifications",
       "No caller picks the feed's window, so nobody can ask it for the archive"
+    );
+    assert(
+      isCalendarDate("2028-02-29") &&
+        !isCalendarDate("2026-02-31") &&
+        !isCalendarDate("2026-13-01") &&
+        !isCalendarDate("26-1-1"),
+      "Resilience",
+      "Only a day that exists in the calendar is accepted as a date"
+    );
+    const prismaSource = readFileSync(join(process.cwd(), "src/lib/prisma.ts"), "utf8");
+    const retried = prismaSource.slice(prismaSource.indexOf("const READS"), prismaSource.indexOf("]);"));
+    assert(
+      retried.includes('"findMany"') &&
+        !/create|update|delete|upsert|execute/i.test(retried) &&
+        prismaSource.includes("if (!READS.has(operation)) throw err"),
+      "Resilience",
+      "A lost connection is asked again for reads only, never for a write"
+    );
+    const puzzleCard = readFileSync(
+      join(process.cwd(), "src/components/master-plan/DailyPuzzleCard.tsx"),
+      "utf8"
+    );
+    assert(
+      /const canPick = [^;]*feedback !== "correct"/.test(puzzleCard) &&
+        puzzleCard.includes('setFeedback(res.ok ? "incorrect" : "failed")'),
+      "Daily puzzle",
+      "A wrong answer leaves the options open, and an ungraded one is not called wrong"
     );
     const traineePage = readFileSync(
       join(process.cwd(), "src/app/(dashboard)/trainee/page.tsx"),

@@ -123,6 +123,16 @@ export function DuelsArenaClient() {
   const myDuelEndsAt = data?.myDuel?.endsAt ?? null;
   const hasLiveArena = (data?.liveArena?.length ?? 0) > 0;
 
+  // "Waiting for an opponent" stops being true the moment somebody accepts.
+  const [postedDuelId, setPostedDuelId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!postedDuelId || (myDuelId === postedDuelId && myDuelStatus === "WAITING")) return;
+    setPostedDuelId(null);
+    setFeedback(
+      myDuelId === postedDuelId ? { text: "Your opponent accepted. The clock is running!", ok: true } : null
+    );
+  }, [postedDuelId, myDuelId, myDuelStatus]);
+
   // Tick 1s countdown when user has an active duel or any live arena duel is running
   useEffect(() => {
     if (myDuelStatus !== "ACTIVE" && !hasLiveArena) return;
@@ -256,6 +266,7 @@ export function DuelsArenaClient() {
         ok: true,
       });
       await loadDuels();
+      setPostedDuelId(json.duel?.id ?? null);
     } finally {
       setBusyAction(null);
     }
@@ -640,7 +651,7 @@ export function DuelsArenaClient() {
                     <EmptyState
                       icon={Swords}
                       title="No open challenges right now"
-                      hint="Post an open lobby from Quick Launch so teammates can jump in."
+                      hint="Post an open lobby so a teammate can jump in."
                     />
                   ) : (
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

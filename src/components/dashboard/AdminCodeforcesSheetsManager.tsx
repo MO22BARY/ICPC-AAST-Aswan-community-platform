@@ -1,6 +1,7 @@
 // src/components/dashboard/AdminCodeforcesSheetsManager.tsx
 "use client";
 
+import { cn } from "@/lib/utils";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -732,12 +733,12 @@ export function AdminCodeforcesSheetsManager({
                 className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
               >
                 {/* Header row */}
-                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className={cn("p-4 flex justify-between gap-3 sm:flex-row sm:items-center", cfSheetUrl ? "flex-col" : "items-center")}>
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+                        <span className="min-w-0 break-words font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 sm:truncate">
                           {sheet.title}
                         </span>
                         <StatusPill color="teal" className="shrink-0 whitespace-nowrap">

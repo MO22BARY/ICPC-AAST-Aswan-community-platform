@@ -37,13 +37,16 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ rooms: [] });
 
-  const squadId = session.user.squadId ?? "";
   const staff = isStaff(session.user.role);
+  // Asked fresh: the session learns of a new group up to a minute late.
+  const squadId = staff
+    ? null
+    : (await prisma.user.findUnique({ where: { id: session.user.id }, select: { squadId: true } }))?.squadId;
   // A trainee without a squad has no room to show.
   if (!staff && !squadId) return NextResponse.json({ rooms: [] });
 
   const rooms = await prisma.trainingRoom.findMany({
-    where: staff ? {} : { assignedGroupId: squadId },
+    where: squadId ? { assignedGroupId: squadId } : {},
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json({ rooms });

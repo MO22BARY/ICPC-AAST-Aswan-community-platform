@@ -246,7 +246,7 @@ export function DuelMatchCard({
 
       {/* Center VS Scoreboard Header */}
       <div className="px-4 py-5 sm:px-6 sm:py-6">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
+        <div className="grid grid-cols-2 items-center gap-3 sm:grid-cols-[1fr_auto_1fr] sm:gap-6">
           {/* Challenger */}
           <div className="min-w-0">
             <Link
@@ -274,8 +274,8 @@ export function DuelMatchCard({
             </div>
           </div>
 
-          {/* Center Countdown + Solved Counter */}
-          <div className="text-center">
+          {/* Center Countdown + Solved Counter; its own row on phones, where the rank badges need the width */}
+          <div className="order-first col-span-2 text-center sm:order-none sm:col-span-1">
             <div className="font-mono text-3xl font-bold tracking-tight text-gray-900 dark:text-gray-50 sm:text-4xl">
               {isActive ? formatCountdown(duel.endsAt, nowMs) : `${duel.durationMinutes}:00`}
             </div>
