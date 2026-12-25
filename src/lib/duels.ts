@@ -61,6 +61,36 @@ export const DUEL_MODE_CONFIG: Record<
   },
 };
 
+export type DuelEnding = "points" | "time" | "forfeit";
+
+/**
+ * How a finished duel came to its end. A player who leaves is not recorded as such, but
+ * nothing else stops a duel early with problems still open and the match undecided, and
+ * nothing else gives it to a player who is not ahead.
+ */
+export function duelEnding(d: {
+  mode: DuelModeKey;
+  challengerId: string;
+  winnerId: string | null;
+  challengerScore: number;
+  opponentScore: number;
+  endsAt: Date | string | null;
+  completedAt: Date | string | null;
+  problems: { points: number; solvedById: string | null }[];
+}): DuelEnding {
+  const lead = d.challengerScore - d.opponentScore;
+  if (d.winnerId && (d.winnerId === d.challengerId ? lead : -lead) <= 0) return "forfeit";
+
+  const total = d.problems.reduce((sum, p) => sum + p.points, 0);
+  const allSolved = d.problems.every((p) => p.solvedById);
+  const clinched =
+    d.mode === "LOCKOUT" && Math.max(d.challengerScore, d.opponentScore) > total / 2;
+  if (allSolved || clinched) return "points";
+
+  const inTime = d.endsAt && d.completedAt && new Date(d.completedAt) < new Date(d.endsAt);
+  return inTime && d.winnerId ? "forfeit" : "time";
+}
+
 export interface CfProblemCandidate {
   contestId: number;
   index: string;

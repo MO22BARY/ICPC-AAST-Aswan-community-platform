@@ -21,11 +21,11 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SearchInput } from "@/components/forms/search-input";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
-import { DUEL_MODE_CONFIG } from "@/lib/duels";
+import { DUEL_MODE_CONFIG, duelEnding } from "@/lib/duels";
 import { DUEL_RANK_TIERS, getDuelRankTier } from "@/lib/duel-rank";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
-import { DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
+import { DuelDelta, DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
 import { DuelQuickLaunch, type DuelLaunchPayload } from "./DuelQuickLaunch";
 import { DuelRankBadge, DuelRankCard } from "./DuelRankBadge";
 import { DuelRankCrest } from "@/components/duels/DuelRankCrest";
@@ -58,6 +58,7 @@ interface DuelsPayload {
     duelMaxRating: number | null;
   };
   myDuel: DuelRow | null;
+  myResult: { duel: DuelRow; xp: number | null } | null;
   incomingChallenges: DuelRow[];
   openLobby: DuelRow[];
   liveArena: DuelRow[];
@@ -68,11 +69,15 @@ interface DuelsPayload {
   rankings: VerifiedDuelPlayer[];
 }
 
-/** A duel played to the end is won on points; a winner without more points was left alone. */
-function wonByForfeit(d: DuelRow): boolean {
-  if (!d.winnerId) return false;
-  const lead = d.challengerScore - d.opponentScore;
-  return (d.winnerId === d.challengerId ? lead : -lead) <= 0;
+/** The last result this browser closed, so a refresh does not bring it back. */
+const CLOSED_RESULT_KEY = "duel-result-closed";
+
+function readClosedResult(): string | null {
+  try {
+    return window.localStorage.getItem(CLOSED_RESULT_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function DuelsArenaClient() {
@@ -141,20 +146,36 @@ export function DuelsArenaClient() {
     );
   }, [postedDuelId, myDuelId, myDuelStatus]);
 
-  // The other player gave up: the duel leaves this page on its own, so say why.
+  // The result takes the finished duel's place and stays until it is closed or the next
+  // duel begins.
+  const [closedResultId, setClosedResultId] = useState<string | null>(null);
+  useEffect(() => setClosedResultId(readClosedResult()), []);
+  const closeResult = useCallback((duelId: string) => {
+    setClosedResultId(duelId);
+    try {
+      window.localStorage.setItem(CLOSED_RESULT_KEY, duelId);
+    } catch {
+      // Private browsing: closed until the next visit.
+    }
+  }, []);
+
+  const resultDuelId = data?.myResult?.duel.id ?? null;
+  useEffect(() => {
+    if (myDuelId && resultDuelId) closeResult(resultDuelId);
+  }, [myDuelId, resultDuelId, closeResult]);
+
+  // A duel that ends while its player reads further down the page brings the result to them.
+  const resultRef = useRef<HTMLDivElement>(null);
   const lastLiveDuelRef = useRef<string | null>(null);
   useEffect(() => {
     if (myDuelStatus === "ACTIVE") {
       lastLiveDuelRef.current = myDuelId;
       return;
     }
-    const ended = data?.recentDuels.find((d) => d.id === lastLiveDuelRef.current);
-    if (!ended) return;
+    if (!resultDuelId || resultDuelId !== lastLiveDuelRef.current) return;
     lastLiveDuelRef.current = null;
-    if (wonByForfeit(ended) && ended.winnerId === data?.currentUser.id) {
-      setFeedback({ text: "Your opponent gave up. You win this duel!", ok: true });
-    }
-  }, [data, myDuelId, myDuelStatus]);
+    resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [resultDuelId, myDuelId, myDuelStatus]);
 
   // Tick 1s countdown when user has an active duel or any live arena duel is running
   useEffect(() => {
@@ -199,10 +220,6 @@ export function DuelsArenaClient() {
         if (!res.ok) return;
         const json = await res.json().catch(() => ({}));
         if (json.completed) {
-          setFeedback({
-            text: "Duel complete! Final verdicts synced from Codeforces and eligible XP awarded.",
-            ok: true,
-          });
           await loadDuels({ silent: true });
         } else if (json.newlySolvedCount > 0) {
           setFeedback({
@@ -295,6 +312,17 @@ export function DuelsArenaClient() {
     }
   };
 
+  const handleRematch = (d: DuelRow) =>
+    handleCreate({
+      mode: d.mode,
+      problemCount: d.problemCount,
+      durationMinutes: d.durationMinutes,
+      ratingMin: d.ratingMin,
+      ratingMax: d.ratingMax,
+      tags: d.tags,
+      opponentId: d.challengerId === data?.currentUser.id ? d.opponentId : d.challengerId,
+    });
+
   const handleAccept = async (duelId: string) => {
     setBusyAction(`accept:${duelId}`);
     setFeedback(null);
@@ -352,19 +380,15 @@ export function DuelsArenaClient() {
         setFeedback({ text: json.error || "Could not check Codeforces solves.", ok: false });
         return;
       }
-      if (json.completed) {
-        setFeedback({
-          text: "Duel complete! Final verdicts synced from Codeforces and eligible XP awarded.",
-          ok: true,
-        });
-      } else if (json.newlySolvedCount > 0) {
+      // A finished duel needs no message: its result takes the place of the match.
+      if (!json.completed && json.newlySolvedCount > 0) {
         setFeedback({
           text: `${json.newlySolvedCount} new Accepted ${
             json.newlySolvedCount === 1 ? "solve" : "solves"
           } locked!`,
           ok: true,
         });
-      } else {
+      } else if (!json.completed) {
         setFeedback({
           text: "Checked Codeforces — no new Accepted solves yet. Keep coding!",
           ok: true,
@@ -387,6 +411,8 @@ export function DuelsArenaClient() {
 
   const verified = Boolean(data?.currentUser?.isVerified);
   const myDuel = data?.myDuel ?? null;
+  const result =
+    !myDuel && data?.myResult && data.myResult.duel.id !== closedResultId ? data.myResult : null;
   const record = data?.record ?? { wins: 0, losses: 0, draws: 0 };
   const myTier = getDuelRankTier(data?.currentUser?.duelRating);
   const openLobby = data?.openLobby ?? [];
@@ -598,6 +624,24 @@ export function DuelsArenaClient() {
           onSync={handleSync}
           onCancel={handleCancel}
         />
+      )}
+
+      {/* Pinned Priority Zone: The Result of Your Last Duel */}
+      {result && (
+        <div ref={resultRef} className="scroll-mt-20">
+          <DuelMatchCard
+            duel={result.duel}
+            nowMs={nowMs}
+            isParticipant
+            result={{
+              viewerId: data!.currentUser.id,
+              xp: result.xp,
+              rematching: busyAction === "create",
+              onRematch: () => handleRematch(result.duel),
+              onClose: () => closeResult(result.duel.id),
+            }}
+          />
+        </div>
       )}
 
       {/* Mobile Collapsible Quick-Launch */}
@@ -1017,40 +1061,14 @@ export function DuelsArenaClient() {
                           <span className="font-bold text-gray-900 dark:text-gray-100">
                             {d.challenger.name}
                           </span>
-                          {typeof d.challengerDelta === "number" && (
-                            <span
-                              className={cn(
-                                "font-mono text-[10px] font-bold tabular-nums",
-                                d.challengerDelta > 0
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : d.challengerDelta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-gray-500 dark:text-gray-400"
-                              )}
-                            >
-                              {d.challengerDelta > 0 ? `+${d.challengerDelta}` : d.challengerDelta}
-                            </span>
-                          )}
+                          <DuelDelta value={d.challengerDelta} />
                           <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-extrabold tabular-nums text-sky-700 dark:bg-zinc-800 dark:text-cyan-300">
                             {d.challengerScore} – {d.opponentScore}
                           </span>
                           <span className="font-bold text-gray-900 dark:text-gray-100">
                             {d.opponent?.name ?? "Unknown"}
                           </span>
-                          {typeof d.opponentDelta === "number" && (
-                            <span
-                              className={cn(
-                                "font-mono text-[10px] font-bold tabular-nums",
-                                d.opponentDelta > 0
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : d.opponentDelta < 0
-                                    ? "text-rose-600 dark:text-rose-400"
-                                    : "text-gray-500 dark:text-gray-400"
-                              )}
-                            >
-                              {d.opponentDelta > 0 ? `+${d.opponentDelta}` : d.opponentDelta}
-                            </span>
-                          )}
+                          <DuelDelta value={d.opponentDelta} />
                         </div>
                         <div className="flex items-center gap-2 font-mono text-[11px]">
                           {d.winner ? (
@@ -1060,7 +1078,7 @@ export function DuelsArenaClient() {
                           ) : (
                             <StatusPill color="neutral">Draw</StatusPill>
                           )}
-                          {wonByForfeit(d) && (
+                          {duelEnding(d) === "forfeit" && (
                             <span className="text-gray-500 dark:text-gray-400">opponent gave up</span>
                           )}
                           <span className="text-gray-500 dark:text-gray-400">

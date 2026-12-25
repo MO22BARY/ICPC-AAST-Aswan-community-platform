@@ -99,7 +99,7 @@ import {
   leagueTable,
   type TableMatch,
 } from "../src/lib/champions-match";
-import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
+import { duelEnding, evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -1743,6 +1743,36 @@ async function runLogicSuites() {
       "Duels",
       "Leaving a running duel is a loss, and only when the player knew it was running"
     );
+    const finished = {
+      mode: "LOCKOUT" as const,
+      challengerId: "a",
+      winnerId: "a" as string | null,
+      challengerScore: 200,
+      opponentScore: 100,
+      endsAt: "2026-12-26T12:45:00Z",
+      completedAt: "2026-12-26T12:20:00Z",
+      problems: [
+        { points: 100, solvedById: "b" as string | null },
+        { points: 200, solvedById: "a" as string | null },
+        { points: 300, solvedById: null as string | null },
+      ],
+    };
+    const late = { ...finished, completedAt: "2026-12-26T12:45:02Z" };
+    assert(
+      duelEnding(finished) === "forfeit" &&
+        duelEnding({ ...finished, challengerScore: 0 }) === "forfeit" &&
+        duelEnding(late) === "time" &&
+        duelEnding({ ...late, winnerId: null, challengerScore: 100 }) === "time" &&
+        duelEnding({ ...finished, challengerScore: 500 }) === "points" &&
+        duelEnding({
+          ...finished,
+          mode: "SPRINT",
+          problems: finished.problems.map((p) => ({ ...p, solvedById: "a" })),
+        }) === "points",
+      "Duels",
+      "A result says whether it was won on points, by the clock or because the rival left"
+    );
+
     const { computeDuelElo, getDuelRankTier, nextDuelRankTier } = await import("../src/lib/duel-rank");
     const evenMatch = computeDuelElo({ challengerRating: null, opponentRating: null, outcome: 1 });
     assert(

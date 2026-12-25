@@ -10,6 +10,8 @@ import { holdPlayers } from "@/lib/duel-store";
 export const dynamic = "force-dynamic";
 
 const RECENT_DUELS = 20;
+/** How long a finished duel still greets its players with the result. */
+const RESULT_SHOWN_MS = 24 * 60 * 60 * 1000;
 
 const DUEL_USER_SELECT = {
   id: true,
@@ -41,7 +43,7 @@ export async function GET() {
   const userId = session.user.id;
 
   try {
-    const [me, openDuels, recentDuels, verifiedOpponents] = await Promise.all([
+    const [me, openDuels, recentDuels, lastDuel, verifiedOpponents] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
         select: {
@@ -70,6 +72,22 @@ export async function GET() {
         where: { status: "COMPLETED" },
         orderBy: { createdAt: "desc" },
         take: RECENT_DUELS,
+        include: {
+          challenger: { select: DUEL_USER_SELECT },
+          opponent: { select: DUEL_USER_SELECT },
+          winner: { select: DUEL_USER_SELECT },
+          problems: { orderBy: { order: "asc" } },
+        },
+      }),
+      prisma.duel.findFirst({
+        where: {
+          status: "COMPLETED",
+          completedAt: { gte: new Date(Date.now() - RESULT_SHOWN_MS) },
+          // A rival who deleted the account took the winner's name along.
+          opponentId: { not: null },
+          OR: [{ challengerId: userId }, { opponentId: userId }],
+        },
+        orderBy: { completedAt: "desc" },
         include: {
           challenger: { select: DUEL_USER_SELECT },
           opponent: { select: DUEL_USER_SELECT },
@@ -118,10 +136,19 @@ export async function GET() {
     const liveArena = openDuels.filter((d) => d.status === "ACTIVE");
 
     // W/L/D records across all completed duels (for both current user and Verified Players directory)
-    const allCompleted = await prisma.duel.findMany({
-      where: { status: "COMPLETED" },
-      select: { challengerId: true, opponentId: true, winnerId: true },
-    });
+    const [allCompleted, lastDuelXp] = await Promise.all([
+      prisma.duel.findMany({
+        where: { status: "COMPLETED" },
+        select: { challengerId: true, opponentId: true, winnerId: true },
+      }),
+      // What the ledger paid, which the daily limits can make nothing.
+      lastDuel
+        ? prisma.xpTransaction.findFirst({
+            where: { userId, reason: { contains: `[duel:${lastDuel.id}]` } },
+            select: { amount: true },
+          })
+        : null,
+    ]);
 
     const recordMap = new Map<string, { wins: number; losses: number; draws: number }>();
     const bump = (uid: string, field: "wins" | "losses" | "draws") => {
@@ -176,6 +203,7 @@ export async function GET() {
         duelMaxRating: me?.duelMaxRating ?? null,
       },
       myDuel,
+      myResult: lastDuel ? { duel: lastDuel, xp: lastDuelXp?.amount ?? null } : null,
       incomingChallenges,
       openLobby,
       liveArena,
