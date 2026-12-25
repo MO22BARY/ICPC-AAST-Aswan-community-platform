@@ -5,6 +5,7 @@ import { traineeWhere } from "@/lib/roles";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { loadProblemIdsByLevel, loadTickedCfProblemIdsByUser } from "@/lib/sheet-assignment";
 import { getXpBucketsByUser } from "@/lib/services/xpService";
+import { labDayRangeUtc, labWeekStart } from "@/lib/server-time";
 import {
   getWinterCampCutoffUtc,
   getWinterCampStartDate,
@@ -22,15 +23,19 @@ export async function GET(request: NextRequest) {
     Number.isInteger(requested) && requested > 0 && requested <= MAX_FEED ? requested : MAX_FEED;
 
   const rawSeason = request.nextUrl.searchParams.get("season")?.toLowerCase();
-  const season: ScoreboardSeason = rawSeason === "previous" ? "previous" : "winter";
+  const season: ScoreboardSeason =
+    rawSeason === "previous" || rawSeason === "week" ? rawSeason : "winter";
 
   const winterCampStartDate = await getWinterCampStartDate();
   const cutoff = getWinterCampCutoffUtc(winterCampStartDate);
-  const dateFilter: Prisma.DateTimeFilter | undefined = cutoff
-    ? season === "previous"
-      ? { lt: cutoff }
-      : { gte: cutoff }
-    : undefined;
+  const weekStartDate = season === "week" ? labWeekStart() : null;
+  const dateFilter: Prisma.DateTimeFilter | undefined = weekStartDate
+    ? { gte: labDayRangeUtc(weekStartDate).start }
+    : cutoff
+      ? season === "previous"
+        ? { lt: cutoff }
+        : { gte: cutoff }
+      : undefined;
 
   // When a season cutoff is active, totalXp comes from the ledger window rather
   // than User.totalXp, so we read the full trainee population and slice after
@@ -154,8 +159,10 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json({
-    trainees: mapped.slice(0, take),
+    // The week lists who scored in it; the seasons list everyone who trains here.
+    trainees: (weekStartDate ? mapped.filter((t) => t.totalXp > 0) : mapped).slice(0, take),
     season,
     winterCampStartDate,
+    weekStartDate,
   });
 }

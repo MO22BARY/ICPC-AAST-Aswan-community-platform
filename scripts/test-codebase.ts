@@ -99,6 +99,8 @@ import {
   leagueTable,
   type TableMatch,
 } from "../src/lib/champions-match";
+import { communityRank } from "../src/lib/profile-fields";
+import { placesByXp } from "../src/lib/standings";
 import { duelEnding, evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -109,6 +111,7 @@ import {
   traineeTitleLabel,
 } from "../src/lib/community-title";
 import {
+  labWeekStart,
   cairoDateString,
   formatServerTime,
   getServerTimeDate,
@@ -1580,6 +1583,34 @@ async function runLogicSuites() {
         duelBadges5.some((b) => b.id === "duel_gladiator" && b.earnedOn === "2026-12-20"),
       "Achievements",
       "Awards Duel Victor (1+ win) and Arena Gladiator (5+ wins) from real duel victories"
+    );
+  }
+
+  // Suite 9b: Standings
+  {
+    const board = [
+      { id: "d", totalXp: 175 },
+      { id: "a", totalXp: 215 },
+      { id: "c", totalXp: 175 },
+      { id: "e", totalXp: 170 },
+      { id: "b", totalXp: 190 },
+      { id: "new", totalXp: 0 },
+    ];
+    const places = placesByXp(board);
+    assert(
+      ["a", "b", "c", "d", "e"].map((id) => places.get(id)).join() === "1,2,3,3,5" &&
+        communityRank(board, "d") === 3 &&
+        communityRank(board, "new") === null,
+      "Standings",
+      "Equal XP shares one place, and nobody is placed before earning XP"
+    );
+    // 2026-12-26 is a Saturday; Cairo is two hours ahead of UTC in winter.
+    assert(
+      labWeekStart(new Date("2026-12-25T21:59:59Z")) === "2026-12-19" &&
+        labWeekStart(new Date("2026-12-25T22:00:00Z")) === "2026-12-26" &&
+        labWeekStart(new Date("2027-01-01T12:00:00Z")) === "2026-12-26",
+      "Standings",
+      "The lab week opens on Saturday at Cairo midnight"
     );
   }
 

@@ -14,7 +14,12 @@ import { Crown, Snowflake, Zap } from "lucide-react";
  * ------------------------------------------------------------------ */
 
 export interface XpPodiumCardProps {
+  /** The place, which two cards share when their XP is equal. */
   rank: 1 | 2 | 3;
+  /** Which of the three steps the card stands on, left to right 2, 1, 3. */
+  step: 1 | 2 | 3;
+  /** How many others hold this place without a card of their own. */
+  alsoTied?: number;
   name: string;
   username: string;
   cfHandle: string;
@@ -113,6 +118,8 @@ function CrystallineFrame({
 
 export function XpPodiumCard({
   rank,
+  step,
+  alsoTied = 0,
   name,
   username,
   cfHandle,
@@ -131,9 +138,9 @@ export function XpPodiumCard({
         `winter-podium-${rank}`,
         // Same grid row, so every card shares a bottom edge; the top margin only
         // lowers the top, which is what makes 1st read as the tallest step.
-        rank === 1 && "order-1 sm:order-2",
-        rank === 2 && "order-2 sm:order-1 sm:mt-6",
-        rank === 3 && "order-3 sm:mt-11",
+        step === 1 ? "order-1 sm:order-2" : step === 2 ? "order-2 sm:order-1" : "order-3",
+        rank === 2 && "sm:mt-6",
+        rank === 3 && "sm:mt-11",
         m.card
       )}
     >
@@ -223,6 +230,11 @@ export function XpPodiumCard({
               )}
             />
           ) : null}
+          {alsoTied > 0 && (
+            <p className="text-[10px] font-semibold text-gray-600 dark:text-gray-300">
+              Tied with {alsoTied} more
+            </p>
+          )}
         </div>
 
         <span className="hidden rounded-full border border-gray-200/80 bg-white/50 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:border-cyan-300/20 dark:bg-slate-900/50 dark:text-cyan-100/75 sm:inline-block">

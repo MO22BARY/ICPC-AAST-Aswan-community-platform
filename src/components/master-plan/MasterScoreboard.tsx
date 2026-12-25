@@ -1,14 +1,15 @@
 // src/components/master-plan/MasterScoreboard.tsx
 "use client";
 
-import React, { useState, useMemo, useDeferredValue, useRef } from "react";
+import React, { useState, useMemo, useDeferredValue, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { AUTHORABLE_LEVELS, deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
+import { byXpDesc, placesByXp } from "@/lib/standings";
 import { displayNameClass } from "@/lib/community-title";
 import { pageEntries } from "@/lib/pagination";
-import { ChevronLeft, ChevronRight, History, Snowflake, Trophy, Zap } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, History, LocateFixed, Snowflake, Trophy, Zap } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import {
@@ -34,11 +35,18 @@ import { podiumFrameClass } from "@/lib/podium-frame";
 import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { cn } from "@/lib/utils";
 
+/** "winter" is the running season, or all time while no season start is set. */
+export type StandingsPeriod = "week" | "winter" | "previous";
+
 interface MasterScoreboardProps {
   trainees: TraineeMasterRecord[];
-  season?: "winter" | "previous";
-  onSeasonChange?: (season: "winter" | "previous") => void;
+  season?: StandingsPeriod;
+  onSeasonChange?: (season: StandingsPeriod) => void;
   winterCampStartDate?: string | null;
+  weekStartDate?: string | null;
+  /** Marks the viewer's own row; null for a guest. */
+  viewerId?: string | null;
+  loadFailed?: boolean;
   isLoadingSeason?: boolean;
 }
 
@@ -51,6 +59,18 @@ const headCellClasses =
 // only the rendering is paged, 15 rows at a time.
 const ROWS_PER_PAGE = 15;
 
+const levelOf = (t: TraineeMasterRecord) => t.level ?? deriveSquadLevel(t.group);
+
+/** "2026-12-26" as "Saturday, 26 December". */
+function longDay(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+
 // One page-number (or arrow) in the standings pager.
 const pagerItemClass =
   "inline-flex h-7 min-w-7 items-center justify-center rounded border border-gray-300 bg-white px-1.5 font-mono text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
@@ -60,6 +80,9 @@ export function MasterScoreboard({
   season = "winter",
   onSeasonChange,
   winterCampStartDate = null,
+  weekStartDate = null,
+  viewerId = null,
+  loadFailed = false,
   isLoadingSeason = false,
 }: MasterScoreboardProps) {
   const [search, setSearch] = useState("");
@@ -71,49 +94,57 @@ export function MasterScoreboard({
   // input stays responsive while React re-renders the table behind it.
   const deferredSearch = useDeferredValue(search);
 
-  // Filter and sort strictly by XP. The list arriving here is already the trainee
-  // population — everyone the owner assigned to a group, whatever their role —
-  // so filtering by role again would drop a coach who trains in one of them.
-  const sortedTrainees = useMemo(() => {
-    let list = [...trainees];
-
-    // Filter by group if selected. `level` is derived server-side and null when a
-    // squad name carries no marker, so the group text is the fallback.
-    if (groupFilter !== "all") {
-      const wanted = Number(groupFilter);
-      list = list.filter((t) => (t.level ?? deriveSquadLevel(t.group)) === wanted);
-    }
-
-    // Filter by search query (name or handle)
-    if (deferredSearch.trim()) {
-      const q = deferredSearch.toLowerCase();
-      list = list.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.cfHandle.toLowerCase().includes(q)
-      );
-    }
-
-    // Sort strictly by total XP descending
-    list.sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0));
-
-    return list;
-  }, [trainees, groupFilter, deferredSearch]);
-
-  // The row number is the place inside the current filter, so a search result
-  // needs the community-wide rank next to it. Ranked over the same population
-  // the unfiltered table shows, strictly by XP.
-  const overallRank = useMemo(() => {
-    const ranks = new Map<string, number>();
-    [...trainees]
-      .sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0))
-      .forEach((t, i) => ranks.set(t.id, i + 1));
-    return ranks;
+  // Every group on the board, plus a level when it spans more than one of them.
+  const groupOptions = useMemo(() => {
+    const groups = [...new Set(trainees.map((t) => t.group))].sort((a, b) => a.localeCompare(b));
+    const levels = AUTHORABLE_LEVELS.filter(
+      (level) => new Set(trainees.filter((t) => levelOf(t) === level).map((t) => t.group)).size > 1
+    );
+    return [
+      ...levels.map((level) => ({ value: `level:${level}`, label: levelBadgeLabel(level) })),
+      ...groups.map((group) => ({ value: `group:${group}`, label: group })),
+    ];
   }, [trainees]);
+  // Another period may not have the chosen group in it.
+  const activeGroup = groupOptions.some((o) => o.value === groupFilter) ? groupFilter : "all";
 
-  const isFiltered = groupFilter !== "all" || deferredSearch.trim().length > 0;
+  // The list arriving here is already the trainee population — everyone the owner
+  // assigned to a group, whatever their role — so filtering by role again would drop
+  // a coach who trains in one of them. The group is what people are placed among.
+  const groupTrainees = useMemo(
+    () =>
+      trainees
+        .filter(
+          (t) =>
+            activeGroup === "all" ||
+            activeGroup === `group:${t.group}` ||
+            activeGroup === `level:${levelOf(t)}`
+        )
+        .sort(byXpDesc),
+    [trainees, activeGroup]
+  );
 
-  const topThree = sortedTrainees.slice(0, 3);
+  // A search finds people in the standings; it never moves them up.
+  const query = deferredSearch.trim().toLowerCase();
+  const sortedTrainees = useMemo(
+    () =>
+      query
+        ? groupTrainees.filter(
+            (t) => t.name.toLowerCase().includes(query) || t.cfHandle.toLowerCase().includes(query)
+          )
+        : groupTrainees,
+    [groupTrainees, query]
+  );
+
+  const places = useMemo(() => placesByXp(groupTrainees), [groupTrainees]);
+  // Beside the place in one group stands the place in the whole community.
+  const overallPlaces = useMemo(() => placesByXp(trainees), [trainees]);
+
+  // Three steps, so no podium while fewer than three have scored, nor over search results.
+  const podium = query ? [] : groupTrainees.slice(0, 3).filter((t) => places.has(t.id));
+  const tiedOffPodium = podium[2]
+    ? groupTrainees.slice(3).filter((t) => places.get(t.id) === places.get(podium[2].id)).length
+    : 0;
   const pageCount = Math.max(1, Math.ceil(sortedTrainees.length / ROWS_PER_PAGE));
   // A filter can shrink the list under the page you are on — clamp rather than
   // paint an empty table.
@@ -126,15 +157,44 @@ export function MasterScoreboard({
     tableTop.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
+  // "My place" may have to drop the filters and turn the page before the row exists.
+  const myRow = useRef<HTMLTableRowElement>(null);
+  const [seekingMyRow, setSeekingMyRow] = useState(false);
+  const viewer = viewerId ? trainees.find((t) => t.id === viewerId) : undefined;
+  const findMyRow = () => {
+    const listed = groupTrainees.some((t) => t.id === viewerId);
+    const list = listed ? groupTrainees : [...trainees].sort(byXpDesc);
+    if (!listed) setGroupFilter("all");
+    setSearch("");
+    setPage(Math.floor(list.findIndex((t) => t.id === viewerId) / ROWS_PER_PAGE) + 1);
+    setSeekingMyRow(true);
+  };
+  useEffect(() => {
+    if (!seekingMyRow || query || !myRow.current) return;
+    myRow.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    setSeekingMyRow(false);
+  }, [seekingMyRow, query, currentPage, activeGroup]);
+
+  const periods: { id: StandingsPeriod; label: string; icon: typeof History }[] = [
+    { id: "week", label: "This week", icon: CalendarDays },
+    ...(winterCampStartDate
+      ? [
+          { id: "winter" as const, label: "Winter Camp", icon: Snowflake },
+          { id: "previous" as const, label: "Season 2026", icon: History },
+        ]
+      : [{ id: "winter" as const, label: "All time", icon: Trophy }]),
+  ];
+
   const isWinterEmpty =
     season === "winter" &&
     Boolean(winterCampStartDate) &&
-    sortedTrainees.every((t) => (t.totalXp || 0) === 0);
+    trainees.length > 0 &&
+    trainees.every((t) => (t.totalXp || 0) === 0);
 
   return (
     <div className="space-y-4 font-sans">
       {/* ========================================================
-       * 1. HEADER (SEASON SWITCHER: WINTER CAMP 2027 | SEASON 2026)
+       * 1. HEADER (THIS WEEK | WINTER CAMP 2027 OR ALL TIME | SEASON 2026)
        * ======================================================== */}
       <div
         className={cn(
@@ -147,6 +207,8 @@ export function MasterScoreboard({
         <div className="flex items-center gap-3">
           {season === "previous" ? (
             <History className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          ) : season === "week" ? (
+            <CalendarDays className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
           ) : (
             <Snowflake className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
           )}
@@ -155,22 +217,29 @@ export function MasterScoreboard({
               <span>
                 {season === "previous"
                   ? "Season 2026 Scoreboard"
-                  : winterCampStartDate
-                    ? "Winter Camp 2027 Standings"
-                    : "Community Standings"}
+                  : season === "week"
+                    ? "This Week's Standings"
+                    : winterCampStartDate
+                      ? "Winter Camp 2027 Standings"
+                      : "Community Standings"}
               </span>
               {season === "winter" && winterCampStartDate && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-300/80 bg-cyan-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-sky-800 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200">
+                <span className="hidden items-center gap-1 rounded-full border border-cyan-300/80 bg-cyan-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider sm:inline-flex text-sky-800 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200">
                   Winter Camp
                 </span>
               )}
               {season === "previous" && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200">
+                <span className="hidden items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider sm:inline-flex text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200">
                   2026 Archive
                 </span>
               )}
             </h1>
-            {winterCampStartDate && (
+            {season === "week" && weekStartDate && (
+              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
+                XP earned since {longDay(weekStartDate)} · starts again every Saturday
+              </p>
+            )}
+            {season !== "week" && winterCampStartDate && (
               <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
                 {season === "previous"
                   ? `Season 2026 standings · XP earned before ${winterCampStartDate}`
@@ -181,50 +250,36 @@ export function MasterScoreboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto font-mono text-xs">
-          {onSeasonChange && winterCampStartDate && (
+          {onSeasonChange && (
             <div
               role="tablist"
-              aria-label="Scoreboard season"
+              aria-label="Scoreboard period"
               className="inline-flex rounded-lg border border-gray-200 bg-gray-100/90 p-0.5 dark:border-zinc-700 dark:bg-zinc-800/90"
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={season === "winter"}
-                disabled={isLoadingSeason}
-                onClick={() => {
-                  onSeasonChange("winter");
-                  setPage(1);
-                }}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
-                  season === "winter"
-                    ? "bg-white text-sky-700 shadow-sm dark:bg-cyan-950/90 dark:text-cyan-200"
-                    : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                )}
-              >
-                <Snowflake className="h-3.5 w-3.5" />
-                <span>Winter Camp</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={season === "previous"}
-                disabled={isLoadingSeason}
-                onClick={() => {
-                  onSeasonChange("previous");
-                  setPage(1);
-                }}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
-                  season === "previous"
-                    ? "bg-white text-amber-700 shadow-sm dark:bg-amber-950/70 dark:text-amber-200"
-                    : "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                )}
-              >
-                <History className="h-3.5 w-3.5" />
-                <span>Season 2026</span>
-              </button>
+              {periods.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={season === id}
+                  disabled={isLoadingSeason}
+                  onClick={() => {
+                    onSeasonChange(id);
+                    setPage(1);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
+                    season !== id
+                      ? "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      : id === "previous"
+                        ? "bg-white text-amber-700 shadow-sm dark:bg-amber-950/70 dark:text-amber-200"
+                        : "bg-white text-sky-700 shadow-sm dark:bg-cyan-950/90 dark:text-cyan-200"
+                  )}
+                >
+                  <Icon className="hidden h-3.5 w-3.5 sm:block" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              ))}
             </div>
           )}
 
@@ -267,44 +322,25 @@ export function MasterScoreboard({
       {/* ========================================================
        * 2. TOP 3 PODIUM (ONLY ESSENTIALS: NAME, HANDLE, GROUP, XP)
        * ======================================================== */}
-      {!isWinterEmpty && topThree.length >= 3 && (
+      {podium.length === 3 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <XpPodiumCard
-            rank={2}
-            name={topThree[1].name}
-            username={topThree[1].username}
-            cfHandle={topThree[1].cfHandle}
-            image={topThree[1].image}
-            cfAvatar={topThree[1].cfAvatar}
-            cfRating={topThree[1].cfRating}
-            titleColor={topThree[1].titleColor ?? null}
-            group={topThree[1].group}
-            xp={topThree[1].totalXp}
-          />
-          <XpPodiumCard
-            rank={1}
-            name={topThree[0].name}
-            username={topThree[0].username}
-            cfHandle={topThree[0].cfHandle}
-            image={topThree[0].image}
-            cfAvatar={topThree[0].cfAvatar}
-            cfRating={topThree[0].cfRating}
-            titleColor={topThree[0].titleColor ?? null}
-            group={topThree[0].group}
-            xp={topThree[0].totalXp}
-          />
-          <XpPodiumCard
-            rank={3}
-            name={topThree[2].name}
-            username={topThree[2].username}
-            cfHandle={topThree[2].cfHandle}
-            image={topThree[2].image}
-            cfAvatar={topThree[2].cfAvatar}
-            cfRating={topThree[2].cfRating}
-            titleColor={topThree[2].titleColor ?? null}
-            group={topThree[2].group}
-            xp={topThree[2].totalXp}
-          />
+          {podium.map((t, i) => (
+            <XpPodiumCard
+              key={t.id}
+              rank={places.get(t.id) as 1 | 2 | 3}
+              step={(i + 1) as 1 | 2 | 3}
+              alsoTied={i === 2 ? tiedOffPodium : 0}
+              name={t.name}
+              username={t.username}
+              cfHandle={t.cfHandle}
+              image={t.image}
+              cfAvatar={t.cfAvatar}
+              cfRating={t.cfRating}
+              titleColor={t.titleColor ?? null}
+              group={t.group}
+              xp={t.totalXp}
+            />
+          ))}
         </div>
       )}
 
@@ -327,24 +363,38 @@ export function MasterScoreboard({
             inputClassName="h-10 rounded-lg border-gray-200 bg-gray-50/50 py-0 pl-10 pr-8 text-sm font-medium text-gray-800 placeholder:text-gray-400 focus-visible:border-sky-500 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
           />
 
-          {/* Group filter */}
+          {/* The viewer's own row, then the group filter */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500 dark:text-cyan-100/70 font-medium">Group:</span>
+            {viewer && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={findMyRow}
+                className="h-10 shrink-0 gap-1.5 px-3 text-xs font-bold"
+              >
+                <LocateFixed className="h-4 w-4 text-sky-600 dark:text-cyan-300" aria-hidden="true" />
+                My place
+                {overallPlaces.has(viewer.id) && (
+                  <span className="font-mono">#{overallPlaces.get(viewer.id)}</span>
+                )}
+              </Button>
+            )}
+            <span className="hidden text-xs text-gray-500 dark:text-cyan-100/70 font-medium sm:inline">Group:</span>
             <Select
-              value={groupFilter}
+              value={activeGroup}
               onValueChange={(value) => {
                 setGroupFilter(value);
                 setPage(1);
               }}
             >
-              <SelectTrigger className="h-10 w-48 text-sm font-medium">
+              <SelectTrigger className="h-10 min-w-0 flex-1 text-sm font-medium sm:w-44 sm:flex-none" aria-label="Group">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Groups</SelectItem>
-                {AUTHORABLE_LEVELS.map((level) => (
-                  <SelectItem key={level} value={String(level)}>
-                    {levelBadgeLabel(level)}
+                {groupOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -358,7 +408,11 @@ export function MasterScoreboard({
        * ======================================================== */}
       <div
         ref={tableTop}
-        className="winter-scoreboard-table scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
+        aria-busy={isLoadingSeason}
+        className={cn(
+          "winter-scoreboard-table scroll-mt-20 rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden transition-opacity",
+          isLoadingSeason && "opacity-50"
+        )}
       >
         {/* Fixed layout: long names truncate instead of widening the table
          *  past the screen and forcing the XP cell to wrap. */}
@@ -381,7 +435,7 @@ export function MasterScoreboard({
               <TableHead
                 className={cn(
                   headCellClasses,
-                  "w-24 whitespace-nowrap px-2 text-right font-mono sm:w-32 sm:px-4"
+                  "w-28 whitespace-nowrap px-2 text-right font-mono sm:w-32 sm:px-4"
                 )}
               >
                 Total XP
@@ -389,25 +443,29 @@ export function MasterScoreboard({
             </TableRow>
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/80">
-            {visibleTrainees.map((trainee, idx) => {
-              const rank = firstRow + idx + 1;
+            {visibleTrainees.map((trainee) => {
+              const rank = places.get(trainee.id) ?? null;
+              const isViewer = trainee.id === viewerId;
 
               return (
                 <TableRow
                   key={trainee.id}
+                  ref={isViewer ? myRow : undefined}
                   className={cn(
                     "transition-colors hover:bg-gray-50/70 dark:hover:bg-cyan-400/10",
                     rank === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.08]",
                     rank === 2 && "bg-sky-50/35 dark:bg-cyan-400/[0.06]",
-                    rank === 3 && "bg-orange-50/35 dark:bg-orange-400/[0.06]"
+                    rank === 3 && "bg-orange-50/35 dark:bg-orange-400/[0.06]",
+                    // On the cells: the winter theme paints its own stripes on the rows.
+                    isViewer &&
+                      "[&>td:first-child]:shadow-[inset_4px_0_0_#0284c7] [&>td]:bg-sky-200/50 dark:[&>td:first-child]:shadow-[inset_4px_0_0_#22d3ee] dark:[&>td]:bg-cyan-400/15"
                   )}
                 >
-                  {/* Rank: place inside the current filter, plus the community-wide
-                   *  rank in parentheses so a narrowed list never loses the real
-                   *  standing. */}
+                  {/* Place inside the chosen group, plus the community-wide one in
+                   *  parentheses so a narrowed list never loses the real standing. */}
                   <TableCell className="px-2 py-3 text-center font-mono font-bold">
                     <span className="inline-flex items-center justify-center gap-1 whitespace-nowrap">
-                      {rank <= 3 ? (
+                      {rank && rank <= 3 ? (
                         <RankMedal
                           rank={rank}
                           className={cn(
@@ -416,11 +474,11 @@ export function MasterScoreboard({
                           )}
                         />
                       ) : (
-                        <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
+                        <span className="text-gray-500 dark:text-zinc-400">{rank ?? "–"}</span>
                       )}
-                      {isFiltered && (
+                      {activeGroup !== "all" && overallPlaces.has(trainee.id) && (
                         <span className="hidden text-[11px] font-medium text-gray-500 dark:text-zinc-500 sm:inline">
-                          (#{overallRank.get(trainee.id) ?? "?"})
+                          (#{overallPlaces.get(trainee.id)})
                         </span>
                       )}
                     </span>
@@ -455,16 +513,23 @@ export function MasterScoreboard({
                         </Avatar>
                       </Link>
                       <div className="min-w-0">
-                        <Link
-                          href={`/profile/${encodeURIComponent(trainee.username)}`}
-                          title="Open profile"
-                          className={cn(
-                            "cf-nav-tab block truncate text-xs font-bold hover:underline",
-                            displayNameClass(trainee.username, trainee.cfRating, trainee.titleColor)
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <Link
+                            href={`/profile/${encodeURIComponent(trainee.username)}`}
+                            title="Open profile"
+                            className={cn(
+                              "cf-nav-tab block truncate text-xs font-bold hover:underline",
+                              displayNameClass(trainee.username, trainee.cfRating, trainee.titleColor)
+                            )}
+                          >
+                            {trainee.name}
+                          </Link>
+                          {isViewer && (
+                            <span className="shrink-0 rounded bg-sky-600 px-1.5 py-px text-[10px] font-bold text-white dark:bg-cyan-400 dark:text-slate-950">
+                              You
+                            </span>
                           )}
-                        >
-                          {trainee.name}
-                        </Link>
+                        </div>
                         {trainee.cfHandle ? (
                           <CfHandleLink
                             handle={trainee.cfHandle}
@@ -519,7 +584,13 @@ export function MasterScoreboard({
 
             {sortedTrainees.length === 0 && (
               <TableEmptyRow colSpan={4} className="py-10 text-gray-500 dark:text-gray-400">
-                No trainees found matching your filter.
+                {isLoadingSeason
+                  ? "Loading standings…"
+                  : loadFailed
+                    ? "The standings could not be loaded. Refresh the page to try again."
+                    : season === "week" && trainees.length === 0
+                      ? "A new week has started. The first to earn XP takes first place."
+                      : "No trainees found matching your filter."}
               </TableEmptyRow>
             )}
           </TableBody>

@@ -2,6 +2,7 @@
 // Shared by the two profile surfaces: /trainee shows the signed-in trainee their
 // own card, /profile/[username] shows any visitor the same one.
 
+import { placesByXp, type RankedByXp } from "@/lib/standings";
 import { cairoDateString } from "@/lib/server-time";
 
 const DAY_MS = 86_400_000;
@@ -26,11 +27,9 @@ export function memberSince(createdAt: Date, now: Date = new Date()): string {
   return `${months} ${months === 1 ? "month" : "months"} ago`;
 }
 
-/** Standing among trainees by XP alone, matching the public scoreboard order. */
-export function communityRank(users: { id: string; totalXp: number }[], userId: string) {
-  const sorted = [...users].sort((a, b) => (b.totalXp || 0) - (a.totalXp || 0));
-  const index = sorted.findIndex((user) => user.id === userId);
-  return index === -1 ? null : index + 1;
+/** Standing among trainees by XP alone, the same place the public scoreboard shows. */
+export function communityRank(users: RankedByXp[], userId: string): number | null {
+  return placesByXp(users).get(userId) ?? null;
 }
 
 /** Solves bucketed per day, on the same Cairo lab calendar the chart reads. */

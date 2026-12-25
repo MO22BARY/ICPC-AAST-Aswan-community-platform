@@ -8,6 +8,7 @@ import { type NavTab } from "@/types";
 import { displayNameClass } from "@/lib/community-title";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { isStaff } from "@/lib/roles";
+import { placesByXp } from "@/lib/standings";
 import { cn } from "@/lib/utils";
 import { Trophy, BellRing, MapPin } from "lucide-react";
 import { Roundbox } from "@/components/layout/roundbox";
@@ -117,6 +118,8 @@ export function CodeforcesSidebar({
     return () => clearInterval(timer);
   }, [attention.length]);
 
+  const topPlaces = placesByXp(topTrainees);
+
   // A row drops out the second its contest starts; the next one takes its place.
   const upcoming = attention
     .map((item) => ({ ...item, msLeft: new Date(item.startsAt).getTime() - now }))
@@ -197,31 +200,33 @@ export function CodeforcesSidebar({
             </TableRow>
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800/60">
-            {topTrainees.map((trainee, idx) => (
+            {topTrainees.map((trainee) => {
+              const place = topPlaces.get(trainee.id);
+              return (
               <TableRow
                 key={trainee.id}
                 className={cn(
                   "border-b-0 hover:bg-gray-50 dark:hover:bg-zinc-800/50",
-                  idx === 0 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
+                  place === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
                 )}
               >
                 <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-500">
-                  {idx < 3 ? (
+                  {place && place <= 3 ? (
                     <span
                       className={cn(
                         "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold",
-                        idx === 0 &&
+                        place === 1 &&
                           "bg-amber-400/25 text-amber-600 ring-1 ring-amber-400/60 dark:text-amber-300",
-                        idx === 1 &&
+                        place === 2 &&
                           "bg-sky-300/20 text-slate-600 ring-1 ring-sky-300/55 dark:text-cyan-200",
-                        idx === 2 &&
+                        place === 3 &&
                           "bg-orange-400/20 text-orange-700 ring-1 ring-orange-400/50 dark:text-orange-300"
                       )}
                     >
-                      {idx + 1}
+                      {place}
                     </span>
                   ) : (
-                    idx + 1
+                    place ?? "–"
                   )}
                 </TableCell>
                 <TableCell className="px-2 py-2.5">
@@ -261,7 +266,8 @@ export function CodeforcesSidebar({
                   {trainee.totalXp.toLocaleString()}
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
         <div className="p-2.5 bg-gray-50 dark:bg-zinc-800/30 text-center border-t border-gray-200 dark:border-zinc-800">
