@@ -580,7 +580,7 @@ export function AdminGroupsManager({
                   );
                 })}
                 {candidateTrainees.length > visibleCandidates.length && (
-                  <p className="p-2.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                  <p className="p-2.5 text-[11px] text-gray-500 dark:text-zinc-500">
                     {candidateTrainees.length - visibleCandidates.length} more not shown — keep
                     typing to narrow the list, or use Select all matches to add them in one go.
                   </p>
@@ -717,7 +717,7 @@ export function AdminGroupsManager({
 
               <div className="space-y-1.5">
                 {squadMembers.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
+                  <p className="rounded-lg border border-dashed border-gray-200 py-2 text-center text-xs text-gray-500 dark:text-gray-400 dark:border-zinc-800">
                     No trainees in this group yet.
                   </p>
                 ) : (
@@ -732,7 +732,7 @@ export function AdminGroupsManager({
                           <span className="truncate font-bold text-gray-900 dark:text-gray-100">
                             {member.name}
                           </span>
-                          <span className="truncate font-mono text-[10px] text-gray-400">
+                          <span className="truncate font-mono text-[10px] text-gray-500 dark:text-gray-400">
                             {member.cfHandle
                               ? `@${member.cfHandle}`
                               : member.email && !member.email.endsWith(".invalid")
@@ -745,7 +745,7 @@ export function AdminGroupsManager({
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-gray-400 hover:text-red-600"
+                          className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:text-red-600"
                           disabled={isRemovingTrainee}
                           onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
                           title="Remove from group"

@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
@@ -15,6 +16,7 @@ import { apiErrorMessage } from "@/lib/api-error";
  * tagged with the trainee's own level, so this view just renders what arrives.
  */
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
+  const { data: session } = useSession();
   const { state, activeSheets, fetchSheets } = useWorkspace();
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -63,6 +65,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           title="Tasks"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
           actions={syncButton}
+          className="scenery-heading"
         />
       )}
 
@@ -87,7 +90,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           </Button>
         </div>
       ) : (
-        <TaskList sheets={activeSheets} />
+        <TaskList sheets={activeSheets} hasGroup={!!session?.user?.squadId} />
       )}
     </div>
   );

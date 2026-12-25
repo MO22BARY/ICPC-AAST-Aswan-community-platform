@@ -26,7 +26,8 @@ const puzzlePayloadSchema = z.object({
   options: z
     .array(z.string().trim().min(1, "Options cannot be empty").max(500))
     .min(2, "Add at least two answer options")
-    .max(6, "Use no more than six answer options"),
+    .max(6, "Use no more than six answer options")
+    .refine((options) => new Set(options).size === options.length, "Every answer option must be different"),
   correctAnswer: z.string().trim().min(1, "Select a correct answer"),
   explanation: z.string().trim().min(1, "Explanation is required").max(10000),
   xpReward: z.coerce.number().int().min(10).max(20),
@@ -191,10 +192,9 @@ export async function POST(req: NextRequest) {
     );
 
     // Record the solve row so GET /api/puzzle returns solvedByMe: true across reloads.
-    await prisma.puzzleSolve.upsert({
-      where: { puzzleId_userId: { puzzleId: puzzle.id, userId: session.user.id } },
-      update: {},
-      create: { puzzleId: puzzle.id, userId: session.user.id },
+    await prisma.puzzleSolve.createMany({
+      data: { puzzleId: puzzle.id, userId: session.user.id },
+      skipDuplicates: true,
     });
 
     const result = await processDailyPuzzleSolve({

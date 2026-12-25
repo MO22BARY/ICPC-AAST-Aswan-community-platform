@@ -56,7 +56,7 @@ export interface CreateXpTransactionInput {
 /**
  * Apply an XP delta atomically with `increment` (never read-modify-write),
  * so concurrent awards for the same user can never clobber each other.
- * Clamps the resulting total to >= 0 after the fact.
+ * Clamps the resulting total to >= 0 after the fact; `applied` is what really moved.
  */
 async function applyXpDelta(
   tx: Prisma.TransactionClient,
@@ -69,13 +69,14 @@ async function applyXpDelta(
     select: { id: true, totalXp: true, name: true, cfHandle: true },
   });
   if (updated.totalXp < 0) {
-    return tx.user.update({
+    const user = await tx.user.update({
       where: { id: userId },
       data: { totalXp: 0 },
       select: { id: true, totalXp: true, name: true, cfHandle: true },
     });
+    return { user, applied: amount - updated.totalXp };
   }
-  return updated;
+  return { user: updated, applied: amount };
 }
 
 /**
@@ -87,16 +88,17 @@ async function executeXpTransactionTx(
   tx: Prisma.TransactionClient,
   { userId, amount, type, reason }: CreateXpTransactionInput
 ) {
+  const { user, applied } = await applyXpDelta(tx, userId, amount);
+
+  // The ledger holds what moved, so its sum stays the balance.
   const transaction = await tx.xpTransaction.create({
     data: {
       userId,
-      amount,
+      amount: applied,
       type,
       reason,
     },
   });
-
-  const user = await applyXpDelta(tx, userId, amount);
 
   return { transaction, user };
 }
@@ -113,6 +115,23 @@ export async function executeXpTransaction(input: CreateXpTransactionInput) {
   // this function caught every failure and returned a fabricated success
   // payload, which made routes report “+XP awarded” when nothing was written.
   return await prisma.$transaction((tx) => executeXpTransactionTx(tx, input));
+}
+
+const SERIALIZABLE_ATTEMPTS = 5;
+
+/**
+ * Two clicks, or both players of a duel, can award at the same instant and Postgres
+ * then refuses one of them. That one runs again: by then it sees the other's row.
+ */
+async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(work, { isolationLevel: "Serializable" });
+    } catch (error) {
+      if (attempt === SERIALIZABLE_ATTEMPTS || !isRetryableChunkFailure(error)) throw error;
+      await sleep(30 * attempt + Math.random() * 30);
+    }
+  }
 }
 
 /**
@@ -621,23 +640,20 @@ export async function processDailyPuzzleSolve({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  return prisma.$transaction(
-    async (tx) => {
-      const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "DAILY_PUZZLE");
-      if (alreadyAwarded) {
-        return { alreadyAwarded: true, transaction: alreadyAwarded };
-      }
-      return executeXpTransactionTx(tx, {
-        userId,
-        amount: xpReward,
-        type: "DAILY_PUZZLE",
-        reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
-          idempotencyKey ? ` [${idempotencyKey}]` : ""
-        }`,
-      });
-    },
-    { isolationLevel: "Serializable" }
-  );
+  return serializable(async (tx) => {
+    const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "DAILY_PUZZLE");
+    if (alreadyAwarded) {
+      return { alreadyAwarded: true, transaction: alreadyAwarded };
+    }
+    return executeXpTransactionTx(tx, {
+      userId,
+      amount: xpReward,
+      type: "DAILY_PUZZLE",
+      reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
+        idempotencyKey ? ` [${idempotencyKey}]` : ""
+      }`,
+    });
+  });
 }
 
 /**
@@ -660,23 +676,20 @@ export async function processLearningHubCheckIn({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  return prisma.$transaction(
-    async (tx) => {
-      const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "LEARNING_MATERIAL");
-      if (alreadyAwarded) {
-        return { alreadyAwarded: true, transaction: alreadyAwarded };
-      }
-      return executeXpTransactionTx(tx, {
-        userId,
-        amount: xpReward,
-        type: "LEARNING_MATERIAL",
-        reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
-          idempotencyKey ? ` [${idempotencyKey}]` : ""
-        }`,
-      });
-    },
-    { isolationLevel: "Serializable" }
-  );
+  return serializable(async (tx) => {
+    const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "LEARNING_MATERIAL");
+    if (alreadyAwarded) {
+      return { alreadyAwarded: true, transaction: alreadyAwarded };
+    }
+    return executeXpTransactionTx(tx, {
+      userId,
+      amount: xpReward,
+      type: "LEARNING_MATERIAL",
+      reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
+        idempotencyKey ? ` [${idempotencyKey}]` : ""
+      }`,
+    });
+  });
 }
 
 /**
@@ -684,25 +697,22 @@ export async function processLearningHubCheckIn({
  * Runs inside a Serializable transaction so concurrent confirms cannot double-pay.
  */
 export async function awardHandleVerifiedOnce(userId: string, handle: string) {
-  return prisma.$transaction(
-    async (tx) => {
-      const existing = await tx.xpTransaction.findFirst({
-        where: { userId, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
-        select: { id: true },
-      });
-      if (existing) {
-        return { alreadyAwarded: true as const, transaction: existing };
-      }
-      const result = await executeXpTransactionTx(tx, {
-        userId,
-        amount: 20,
-        type: "HANDLE_VERIFIED",
-        reason: `Codeforces Handle Verified: @${handle} (+20 XP)`,
-      });
-      return { alreadyAwarded: false as const, ...result };
-    },
-    { isolationLevel: "Serializable" }
-  );
+  return serializable(async (tx) => {
+    const existing = await tx.xpTransaction.findFirst({
+      where: { userId, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
+      select: { id: true },
+    });
+    if (existing) {
+      return { alreadyAwarded: true as const, transaction: existing };
+    }
+    const result = await executeXpTransactionTx(tx, {
+      userId,
+      amount: 20,
+      type: "HANDLE_VERIFIED",
+      reason: `Codeforces Handle Verified: @${handle} (+20 XP)`,
+    });
+    return { alreadyAwarded: false as const, ...result };
+  });
 }
 
 /**
@@ -733,48 +743,45 @@ export async function awardDuelXp({
   const duelTag = `[duel:${duelId}]`;
   const oppTag = `[opp:${opponentId}]`;
 
-  return prisma.$transaction(
-    async (tx) => {
-      const existing = await tx.xpTransaction.findFirst({
-        where: {
-          userId,
-          type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
-          reason: { contains: duelTag },
-        },
-        select: { id: true },
-      });
-      if (existing) {
-        return { awarded: false as const, reason: "already_awarded" as const };
-      }
-
-      const todaysDuelRewards = await tx.xpTransaction.findMany({
-        where: {
-          userId,
-          type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
-          createdAt: { gte: start, lt: end },
-        },
-        select: { id: true, reason: true },
-      });
-
-      if (todaysDuelRewards.length >= XP_CONFIG.DUEL_MAX_REWARDED_PER_DAY) {
-        return { awarded: false as const, reason: "daily_cap" as const };
-      }
-
-      if (todaysDuelRewards.some((r) => r.reason.includes(oppTag))) {
-        return { awarded: false as const, reason: "opponent_cooldown" as const };
-      }
-
-      const modeLabel = mode === "LOCKOUT" ? "Lockout" : "Sprint";
-      const result = await executeXpTransactionTx(tx, {
+  return serializable(async (tx) => {
+    const existing = await tx.xpTransaction.findFirst({
+      where: {
         userId,
-        amount,
-        type,
-        reason: won
-          ? `1v1 ${modeLabel} Duel Victory vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`
-          : `1v1 ${modeLabel} Duel Completed vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`,
-      });
-      return { awarded: true as const, amount, ...result };
-    },
-    { isolationLevel: "Serializable" }
-  );
+        type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
+        reason: { contains: duelTag },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return { awarded: false as const, reason: "already_awarded" as const };
+    }
+
+    const todaysDuelRewards = await tx.xpTransaction.findMany({
+      where: {
+        userId,
+        type: { in: ["DUEL_WIN", "DUEL_PARTICIPATION"] },
+        createdAt: { gte: start, lt: end },
+      },
+      select: { id: true, reason: true },
+    });
+
+    if (todaysDuelRewards.length >= XP_CONFIG.DUEL_MAX_REWARDED_PER_DAY) {
+      return { awarded: false as const, reason: "daily_cap" as const };
+    }
+
+    if (todaysDuelRewards.some((r) => r.reason.includes(oppTag))) {
+      return { awarded: false as const, reason: "opponent_cooldown" as const };
+    }
+
+    const modeLabel = mode === "LOCKOUT" ? "Lockout" : "Sprint";
+    const result = await executeXpTransactionTx(tx, {
+      userId,
+      amount,
+      type,
+      reason: won
+        ? `1v1 ${modeLabel} Duel Victory vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`
+        : `1v1 ${modeLabel} Duel Completed vs @${opponentLabel} (+${amount} XP) ${duelTag} ${oppTag}`,
+    });
+    return { awarded: true as const, amount, ...result };
+  });
 }

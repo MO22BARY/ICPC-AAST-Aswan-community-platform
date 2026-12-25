@@ -159,11 +159,11 @@ export function AdminAccountsManager({
                   >
                     {account.name}
                   </span>
-                  <span className="ml-1.5 truncate font-mono text-[10px] text-gray-400 dark:text-zinc-500">
+                  <span className="ml-1.5 truncate font-mono text-[10px] text-gray-500 dark:text-zinc-500">
                     @{account.username}
                     {account.cfHandle ? ` • ${account.cfHandle}` : ""}
                   </span>
-                  <span className="block truncate text-[10px] text-gray-400 dark:text-zinc-500">
+                  <span className="block truncate text-[10px] text-gray-500 dark:text-zinc-500">
                     {account.email}
                     {account.squad?.name ? ` • ${account.squad.name}` : ""}
                   </span>
@@ -183,7 +183,7 @@ export function AdminAccountsManager({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-8 w-8 text-gray-400 hover:text-red-600 dark:text-gray-500"
+                    className="h-8 w-8 text-gray-500 hover:text-red-600 dark:text-gray-500"
                     disabled={blocked !== null || pendingId !== null}
                     title={blocked ?? `Delete ${account.username}`}
                     aria-label={`Delete ${account.username}`}
@@ -196,7 +196,7 @@ export function AdminAccountsManager({
             );
           })}
           {matches.length > visible.length && (
-            <p className="pt-2 text-[11px] text-gray-400 dark:text-zinc-500">
+            <p className="pt-2 text-[11px] text-gray-500 dark:text-zinc-500">
               {matches.length - visible.length} more not shown — keep typing to narrow
               the list.
             </p>

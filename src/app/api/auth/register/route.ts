@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
     const parsed = registerSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -29,6 +29,14 @@ export async function POST(request: NextRequest) {
     }
 
     const username = parsed.data.username.trim();
+    // Sign-in ignores case, so "Omar" and "omar" would share one door.
+    const taken = await prisma.user.findFirst({
+      where: { username: { equals: username, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (taken) {
+      return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
+    }
     const user = await prisma.user.create({
       data: {
         username,

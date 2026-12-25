@@ -328,7 +328,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                   className="mt-1 max-h-44 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   {mentionChoices.length === 0 ? (
-                    <p className="px-2 py-2 text-xs text-gray-400 dark:text-zinc-500">
+                    <p className="px-2 py-2 text-xs text-gray-500 dark:text-zinc-500">
                       No member called {mention.query}
                     </p>
                   ) : (
@@ -345,7 +345,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                         <span className="shrink-0 font-mono font-bold">
                           @{account.username}
                         </span>
-                        <span className="truncate text-gray-400 dark:text-zinc-500">
+                        <span className="truncate text-gray-500 dark:text-zinc-500">
                           {account.name}
                         </span>
                       </button>
@@ -451,7 +451,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                     title={ann.isPinned ? "Unpin" : "Pin"}
                     aria-label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
                     className={`h-7 w-7 hover:bg-gray-100 dark:hover:bg-zinc-800 ${
-                      ann.isPinned ? "text-amber-600 dark:text-amber-400" : "text-gray-400"
+                      ann.isPinned ? "text-amber-600 dark:text-amber-400" : "text-gray-500 dark:text-gray-400"
                     }`}
                   >
                     <Pin className="h-3.5 w-3.5" />
@@ -473,18 +473,18 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                     onClick={() => handleDelete(ann.id, ann.title)}
                     title="Delete"
                     aria-label="Delete announcement"
-                    className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                    className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
-              <p className="mt-1.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-400">
+              <p dir="auto" className="mt-1.5 line-clamp-2 break-words text-xs text-gray-600 dark:text-gray-400">
                 {ann.content}
               </p>
 
-              <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-gray-400">
+              <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-gray-500 dark:text-gray-400">
                 <span>By {ann.author}</span>
                 <span>{ann.date}</span>
               </div>

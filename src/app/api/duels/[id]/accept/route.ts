@@ -9,6 +9,7 @@ import {
   pickDuelProblems,
   type DuelModeKey,
 } from "@/lib/duels";
+import { holdPlayers } from "@/lib/duel-store";
 
 export const dynamic = "force-dynamic";
 
@@ -65,21 +66,6 @@ export async function POST(
       );
     }
 
-    const busy = await prisma.duel.findFirst({
-      where: {
-        id: { not: duelId },
-        status: "ACTIVE",
-        OR: [{ challengerId: userId }, { opponentId: userId }],
-      },
-      select: { id: true },
-    });
-    if (busy) {
-      return NextResponse.json(
-        { error: "Finish your active duel before accepting another." },
-        { status: 409 }
-      );
-    }
-
     // Fetch real Codeforces problemset & both players' solved history
     const [pool, challengerSolved, opponentSolved] = await Promise.all([
       fetchCfProblemset(),
@@ -109,7 +95,18 @@ export async function POST(
     const startedAt = new Date();
     const endsAt = new Date(startedAt.getTime() + duel.durationMinutes * 60_000);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const outcome = await prisma.$transaction(async (tx) => {
+      const players = [userId, duel.challengerId];
+      await holdPlayers(tx, players);
+      const busy = await tx.duel.findFirst({
+        where: {
+          status: "ACTIVE",
+          OR: [{ challengerId: { in: players } }, { opponentId: { in: players } }],
+        },
+        select: { challengerId: true, opponentId: true },
+      });
+      if (busy) return { busy };
+
       // Atomic guard: ensure still WAITING
       const claim = await tx.duel.updateMany({
         where: { id: duelId, status: "WAITING" },
@@ -121,8 +118,14 @@ export async function POST(
         },
       });
       if (claim.count === 0) {
-        return null;
+        return { duel: null };
       }
+
+      // Their own open challenges close: nobody can be pulled into a second duel.
+      await tx.duel.updateMany({
+        where: { status: "WAITING", challengerId: { in: players } },
+        data: { status: "CANCELLED", completedAt: startedAt },
+      });
 
       await tx.duelProblem.createMany({
         data: picked.map((p) => ({
@@ -138,7 +141,7 @@ export async function POST(
         })),
       });
 
-      return tx.duel.findUnique({
+      const started = await tx.duel.findUnique({
         where: { id: duelId },
         include: {
           challenger: {
@@ -150,13 +153,25 @@ export async function POST(
           problems: { orderBy: { order: "asc" } },
         },
       });
+      return { duel: started };
     });
 
-    if (!updated) {
+    if ("busy" in outcome) {
+      const mine = outcome.busy?.challengerId === userId || outcome.busy?.opponentId === userId;
+      return NextResponse.json(
+        {
+          error: mine
+            ? "Finish your active duel before accepting another."
+            : "The challenger is already playing another duel.",
+        },
+        { status: 409 }
+      );
+    }
+    if (!outcome.duel) {
       return NextResponse.json({ error: "Duel was already accepted or cancelled." }, { status: 409 });
     }
 
-    return NextResponse.json({ duel: updated });
+    return NextResponse.json({ duel: outcome.duel });
   } catch (err) {
     console.error("[POST /api/duels/[id]/accept] error:", err);
     return NextResponse.json(

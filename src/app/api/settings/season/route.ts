@@ -8,7 +8,7 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
-import { getWinterCampStartDate, WINTER_CAMP_START_KEY } from "@/lib/season";
+import { getWinterCampStartDate, isValidSeasonDate, WINTER_CAMP_START_KEY } from "@/lib/season";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ const seasonSchema = z.object({
   winterCampStartDate: z
     .string()
     .trim()
-    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD format.")
+    .refine(isValidSeasonDate, "Pick a real date (YYYY-MM-DD).")
     .nullable(),
 });
 

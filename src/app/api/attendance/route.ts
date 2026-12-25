@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { labDayRangeUtc } from "@/lib/server-time";
+import { isCalendarDate, labDayRangeUtc } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 
@@ -35,13 +35,13 @@ export async function POST(req: NextRequest) {
 
     let body: any;
     try {
-      body = await req.json();
+      body = (await req.json()) ?? {};
     } catch {
       return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
     }
     const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
     const date =
-      typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date)
+      typeof body.date === "string" && isCalendarDate(body.date)
         ? body.date
         : null;
     const records = Array.isArray(body.records)
@@ -84,22 +84,29 @@ export async function POST(req: NextRequest) {
       // Room "take session" flow: resolve (or auto-create) the Cairo-day
       // training session, exactly like the admin attendance page does.
       const { start: dayStart, end: dayEnd } = labDayRangeUtc(date);
-      communitySession = await prisma.communitySession.findFirst({
-        where: { date: { gte: dayStart, lt: dayEnd } },
-        orderBy: { date: "asc" },
-        select: { id: true, title: true, isBootcamp: true },
-      });
-      if (!communitySession) {
-        communitySession = await prisma.communitySession.create({
-          data: {
-            title: title || `Training Session — ${date}`,
-            date: dayStart,
-            description: "Daily attendance session",
-            instructorId: session.user.id,
-          },
-          select: { id: true, title: true, isBootcamp: true },
+      // Two staff members may save the first group of a day at the same moment; the
+      // second waits here and joins the session the first one opened.
+      communitySession = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${date}`}))`;
+        const select = { id: true, title: true, isBootcamp: true } as const;
+        const existing = await tx.communitySession.findFirst({
+          where: { date: { gte: dayStart, lt: dayEnd } },
+          orderBy: { date: "asc" },
+          select,
         });
-      }
+        return (
+          existing ??
+          tx.communitySession.create({
+            data: {
+              title: title || `Training Session — ${date}`,
+              date: dayStart,
+              description: "Daily attendance session",
+              instructorId: session.user.id,
+            },
+            select,
+          })
+        );
+      });
     }
 
     if (!communitySession) {
@@ -193,7 +200,7 @@ export async function PATCH(req: NextRequest) {
 
     let body: any;
     try {
-      body = await req.json();
+      body = (await req.json()) ?? {};
     } catch {
       return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
     }

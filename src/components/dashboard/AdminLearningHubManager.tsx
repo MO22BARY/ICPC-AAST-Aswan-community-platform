@@ -511,7 +511,7 @@ export function AdminLearningHubManager() {
                         )}
 
                         {missing.length > 0 && (
-                          <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                          <span className="text-[11px] text-gray-500 dark:text-gray-500">
                             No {missing.join(" or ")} yet
                           </span>
                         )}
@@ -579,7 +579,7 @@ export function AdminLearningHubManager() {
                                       {isCorrect ? (
                                         <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                       ) : (
-                                        <span className="w-3.5 h-3.5 inline-block text-gray-400 text-center">
+                                        <span className="w-3.5 h-3.5 inline-block text-gray-500 dark:text-gray-400 text-center">
                                           •
                                         </span>
                                       )}

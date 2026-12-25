@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
-import { ChoiceInput } from "@/components/forms/choice-input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { Spinner } from "@/components/feedback/spinner";
@@ -165,17 +164,6 @@ export default function LoginPage() {
                 />
               </FormField>
 
-              <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
-                <ChoiceInput
-                  id="rememberMe"
-                  defaultChecked
-                  label="Use your unique username and password"
-                  wrapperClassName="gap-2 sm:col-span-2 sm:col-start-2"
-                  controlClassName="h-4 w-4 shrink-0 rounded border-gray-300 text-sky-600 focus:ring-0 sm:h-3.5 sm:w-3.5"
-                  labelClassName="text-[11px] text-gray-600 dark:text-gray-400"
-                />
-              </div>
-
               <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-3">
                 <div className="flex flex-col items-stretch gap-2 sm:col-span-2 sm:col-start-2 sm:flex-row sm:items-center sm:gap-3">
                   <Button
@@ -201,7 +189,7 @@ export default function LoginPage() {
                     >
                       Forgot password?
                     </Link>
-                    <span className="text-gray-400">|</span>
+                    <span className="text-gray-500 dark:text-gray-400">|</span>
                     <Link
                       href="/register"
                       className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"

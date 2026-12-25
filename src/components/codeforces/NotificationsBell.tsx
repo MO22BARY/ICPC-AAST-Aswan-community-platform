@@ -200,7 +200,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-bold leading-none text-white"
+            className="pointer-events-none absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-400 px-1 text-[10px] font-bold leading-none text-amber-950"
           >
             {unread > 9 ? "9+" : unread}
           </span>
@@ -265,7 +265,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
                         size="icon"
                         aria-label={`Mark as read: ${item.title}`}
                         title="Mark as read"
-                        className="h-auto w-9 shrink-0 self-stretch rounded-none text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
+                        className="h-auto w-9 shrink-0 self-stretch rounded-none text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
                       >
                         <Check className="h-4 w-4" />
                       </Button>

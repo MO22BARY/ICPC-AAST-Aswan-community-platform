@@ -623,7 +623,7 @@ export function AdminTrainingRoomsManager({
                           {trainee.name}
                         </span>
                         {trainee.cfHandle && (
-                          <span className="text-[11px] font-mono text-gray-400 ml-1.5">
+                          <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 ml-1.5">
                             @{trainee.cfHandle}
                           </span>
                         )}
@@ -634,7 +634,7 @@ export function AdminTrainingRoomsManager({
                       className={`font-mono text-[11px] font-bold ${
                         isPresent
                           ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-gray-400"
+                          : "text-gray-500 dark:text-gray-400"
                       }`}
                     >
                       {isPresent ? "Present" : "Absent"}
@@ -715,7 +715,7 @@ export function AdminTrainingRoomsManager({
                       onClick={() => handleOpenEdit(room)}
                       title="Edit Room"
                       aria-label={`Edit ${room.name}`}
-                      className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800"
+                      className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </Button>
@@ -726,7 +726,7 @@ export function AdminTrainingRoomsManager({
                       disabled={deletingRoomId !== null}
                       title="Delete Room"
                       aria-label={`Delete ${room.name}`}
-                      className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                      className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
@@ -770,7 +770,7 @@ export function AdminTrainingRoomsManager({
                     {room.isOnline ? (
                       <Video className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                     ) : (
-                      <MapPin className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                      <MapPin className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400 shrink-0" />
                     )}
                     <span className="truncate">{stripLocationGlyph(room.building)}</span>
                   </div>

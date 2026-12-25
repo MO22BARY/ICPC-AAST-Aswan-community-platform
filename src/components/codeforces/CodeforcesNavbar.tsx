@@ -323,7 +323,7 @@ export function CodeforcesNavbar({
                 >
                   <span>{session.user.username ?? session.user.name ?? "My profile"}</span>
                 </Link>
-                <span className="text-gray-400">|</span>
+                <span className="text-gray-500 dark:text-gray-400">|</span>
                 <Button
                   onClick={() => signOut({ callbackUrl: "/" })}
                   variant="ghost"
@@ -341,7 +341,7 @@ export function CodeforcesNavbar({
                 >
                   Enter
                 </Link>
-                <span className="text-gray-400 font-normal">|</span>
+                <span className="text-gray-500 dark:text-gray-400 font-normal">|</span>
                 <Link
                   href="/register"
                   className="text-sky-700 dark:text-sky-400 hover:underline"

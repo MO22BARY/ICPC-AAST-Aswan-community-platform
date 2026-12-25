@@ -68,6 +68,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    if (!material.mcqAnswer.trim()) {
+      return NextResponse.json({ error: "This material has no check-in question." }, { status: 400 });
+    }
+
     const isCorrect =
       typeof selectedOption === "string" &&
       selectedOption.trim() === material.mcqAnswer.trim();
@@ -83,10 +87,9 @@ export async function POST(req: NextRequest) {
     const xpReward =
       Number(material.xpReward) > 0 ? Number(material.xpReward) : XP_CONFIG.LEARNING_HUB_CHECKIN;
 
-    await prisma.materialSolve.upsert({
-      where: { materialId_userId: { materialId: material.id, userId: session.user.id } },
-      update: {},
-      create: { materialId: material.id, userId: session.user.id },
+    await prisma.materialSolve.createMany({
+      data: { materialId: material.id, userId: session.user.id },
+      skipDuplicates: true,
     });
 
     const result = await processLearningHubCheckIn({

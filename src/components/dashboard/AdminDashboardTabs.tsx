@@ -288,7 +288,7 @@ export function AdminDashboardTabs({
           {visible.length > 3 && (
             <div className="relative w-full lg:w-56">
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-500 dark:text-gray-400"
                 aria-hidden="true"
               />
               <input
@@ -304,7 +304,7 @@ export function AdminDashboardTabs({
                   type="button"
                   onClick={() => setQuickFilter("")}
                   aria-label="Clear section filter"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -332,7 +332,7 @@ export function AdminDashboardTabs({
                   >
                     {tabIcon(item)}
                     <span>{tabLabel(item)}</span>
-                    <span className="text-[10px] font-normal text-gray-400">
+                    <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">
                       · {item.hint}
                     </span>
                   </button>
@@ -385,7 +385,7 @@ export function AdminDashboardTabs({
           )}
 
           {activeDescriptor && !quickFilter.trim() && (
-            <span className="hidden text-[11px] text-gray-400 dark:text-gray-400 md:inline">
+            <span className="hidden text-[11px] text-gray-500 dark:text-gray-400 md:inline">
               {activeDescriptor.hint}
             </span>
           )}

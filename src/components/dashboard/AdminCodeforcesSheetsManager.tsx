@@ -613,7 +613,7 @@ export function AdminCodeforcesSheetsManager({
                       key={idx}
                       className="p-2 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
                     >
-                      <div className="sm:col-span-1 text-center font-mono text-gray-400 font-bold">
+                      <div className="sm:col-span-1 text-center font-mono text-gray-500 dark:text-gray-400 font-bold">
                         #{idx + 1}
                       </div>
 
@@ -655,7 +655,7 @@ export function AdminCodeforcesSheetsManager({
                             type="button"
                             onClick={() => handleRemoveProblemRow(idx)}
                             aria-label="Remove this problem"
-                            className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                            className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -807,7 +807,7 @@ export function AdminCodeforcesSheetsManager({
                         onClick={() => toggleExpand(sheet.id)}
                         title={isExpanded ? "Collapse problems" : "Expand problems"}
                         aria-label={isExpanded ? "Collapse problems" : "Expand problems"}
-                        className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
+                        className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
                       >
                         {isExpanded ? (
                           <ChevronUp className="w-4 h-4" />
@@ -823,7 +823,7 @@ export function AdminCodeforcesSheetsManager({
                 <div className="px-3.5 py-1.5 bg-gray-50 dark:bg-zinc-800/60 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-mono text-gray-600 dark:text-gray-400">
                   {cfSheetUrl ? (
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-gray-400 shrink-0 font-bold">CF Sheet Link:</span>
+                      <span className="text-gray-500 dark:text-gray-400 shrink-0 font-bold">CF Sheet Link:</span>
                       <a
                         href={cfSheetUrl}
                         target="_blank"
@@ -866,7 +866,7 @@ export function AdminCodeforcesSheetsManager({
                     </div>
                   ) : (
                     <>
-                      <span className="text-gray-400">
+                      <span className="text-gray-500 dark:text-gray-400">
                         <span className="font-bold">CF Sheet Link:</span> none yet
                       </span>
                       <Button
@@ -885,7 +885,7 @@ export function AdminCodeforcesSheetsManager({
                     </>
                   )}
                   {taskCount > 0 && cfSheetUrl && (
-                    <span className="text-gray-400 shrink-0">
+                    <span className="text-gray-500 dark:text-gray-400 shrink-0">
                       {taskCount} problems tracked
                     </span>
                   )}
@@ -903,11 +903,11 @@ export function AdminCodeforcesSheetsManager({
                         value={traineeId}
                         onChange={setTraineeId}
                         size="sm"
-                        className="min-w-[300px] flex-1"
+                        className="w-full min-w-0 flex-1 basis-full sm:min-w-[300px] sm:basis-0"
                       />
                     </div>
                     {!traineeId && (
-                      <p className="text-[11px] text-gray-400">
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400">
                         Pick a trainee, then click a problem to tick it for them.
                       </p>
                     )}
@@ -921,7 +921,7 @@ export function AdminCodeforcesSheetsManager({
                         return (
                           <div
                             key={task.id || idx}
-                            className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
+                            className="flex min-w-0 items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
                           >
                             <button
                               type="button"
@@ -939,9 +939,9 @@ export function AdminCodeforcesSheetsManager({
                               {isSolved ? (
                                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                               ) : (
-                                <Circle className="h-4 w-4 shrink-0 text-gray-400" />
+                                <Circle className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-400" />
                               )}
-                              <span className="font-mono text-gray-400 text-[11px] w-4 shrink-0">
+                              <span className="font-mono text-gray-500 dark:text-gray-400 text-[11px] w-4 shrink-0">
                                 {idx + 1}.
                               </span>
                               <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">

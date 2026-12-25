@@ -70,6 +70,7 @@ const EXAMPLE = {
 const POLL_MS = 5_000;
 const STAGE_POLL_MS = 1_200;
 const QUIET_POLL_MS = 20_000;
+const RETRY_MS = 1_500;
 
 export function ChampionsLeagueClient() {
   const [phase, setPhase] = useState<Phase>("done");
@@ -115,6 +116,8 @@ export function ChampionsLeagueClient() {
   }, []);
 
   const loading = useRef(false);
+  const failures = useRef(0);
+  const retry = useRef<number>();
   const load = useCallback(async (sync = false) => {
     if (loading.current) return;
     loading.current = true;
@@ -129,10 +132,15 @@ export function ChampionsLeagueClient() {
       if (!res.ok) throw new Error(apiErrorMessage(body));
       show(body);
       // A refusal the visitor caused stays until they act again.
+      failures.current = 0;
       setLoadFailed(false);
     } catch (err) {
       console.warn("[champions]", err);
-      setLoadFailed(true);
+      // One missed answer is a hiccup: ask again at once, and speak up only if it stays.
+      failures.current++;
+      setLoadFailed(failures.current > 1);
+      window.clearTimeout(retry.current);
+      if (failures.current === 1) retry.current = window.setTimeout(() => void load(), RETRY_MS);
     } finally {
       loading.current = false;
     }
@@ -167,6 +175,7 @@ export function ChampionsLeagueClient() {
   const pollMs = drawing ? STAGE_POLL_MS : drawn && !live && !someoneReady ? QUIET_POLL_MS : POLL_MS;
   useEffect(() => {
     void load();
+    return () => window.clearTimeout(retry.current);
   }, [load]);
   useEffect(() => {
     if (busy) return;

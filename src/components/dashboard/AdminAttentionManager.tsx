@@ -370,7 +370,7 @@ export function AdminAttentionManager() {
                       onClick={() => handleDelete(item)}
                       title="Delete"
                       aria-label="Delete item"
-                      className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                      className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -394,7 +394,7 @@ export function AdminAttentionManager() {
                   ) : null}
                 </p>
                 {item.note && (
-                  <p className="mt-0.5 text-[10px] text-gray-400 dark:text-zinc-500">{item.note}</p>
+                  <p className="mt-0.5 text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
                 )}
               </div>
             );

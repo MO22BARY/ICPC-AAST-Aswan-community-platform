@@ -446,7 +446,7 @@ export function InstructorAttendance({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800">
             {filteredTrainees.length === 0 ? (
-              <TableEmptyRow colSpan={3} className="py-12 text-gray-400 dark:text-gray-500">
+              <TableEmptyRow colSpan={3} className="py-12 text-gray-500 dark:text-gray-500">
                 {isLoadingData
                   ? "Loading trainees list..."
                   : "No trainees found matching the search or selected group filter."}
@@ -463,7 +463,7 @@ export function InstructorAttendance({
                     )}
                   >
                     {/* # Index */}
-                    <TableCell className="py-3.5 px-3 text-center font-mono text-gray-400">
+                    <TableCell className="py-3.5 px-3 text-center font-mono text-gray-500 dark:text-gray-400">
                       {idx + 1}
                     </TableCell>
 
@@ -477,7 +477,7 @@ export function InstructorAttendance({
                           @{trainee.cfHandle}
                         </div>
                       ) : (
-                        <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500">
+                        <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-500">
                           Not linked
                         </div>
                       )}
@@ -514,7 +514,7 @@ export function InstructorAttendance({
           <div className="text-gray-600 dark:text-gray-300 font-medium">
             Showing {filteredTrainees.length} trainees •{" "}
             <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
-            <span className="text-gray-400">{absentCount} Absent</span>
+            <span className="text-gray-500 dark:text-gray-400">{absentCount} Absent</span>
           </div>
 
           <Button

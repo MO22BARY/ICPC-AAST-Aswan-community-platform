@@ -285,7 +285,7 @@ export function DuelMatchCard({
               <span className="text-gray-900 dark:text-gray-100">{opponentSolved}</span>
               {" solved"}
               {duel.mode === "LOCKOUT" && duel.problems.length > 1 && (
-                <span className="ml-1.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-500">
                   ({duel.challengerScore}–{duel.opponentScore} pts)
                 </span>
               )}
@@ -321,7 +321,7 @@ export function DuelMatchCard({
                 </div>
               </>
             ) : (
-              <p className="font-mono text-sm font-semibold italic text-gray-400 dark:text-zinc-500">
+              <p className="font-mono text-sm font-semibold italic text-gray-500 dark:text-zinc-500">
                 Open slot…
               </p>
             )}
@@ -362,12 +362,12 @@ export function DuelMatchCard({
                           <span className="truncate text-sm font-semibold text-gray-900 group-hover:text-sky-700 dark:text-gray-100 dark:group-hover:text-cyan-300">
                             {prob.name}
                           </span>
-                          <ExternalLink className="h-3 w-3 shrink-0 text-gray-400 opacity-0 transition-opacity group-hover:opacity-100 dark:text-zinc-500" />
+                          <ExternalLink className="h-3 w-3 shrink-0 text-gray-500 opacity-0 transition-opacity group-hover:opacity-100 dark:text-zinc-500" />
                         </div>
                         <p className="font-mono text-xs text-gray-500 dark:text-zinc-400">
                           {prob.rating ?? prob.problemId}
                           {duel.mode === "LOCKOUT" && duel.problems.length > 1 && (
-                            <span className="ml-1.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                            <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-500">
                               · {prob.points} pts
                             </span>
                           )}

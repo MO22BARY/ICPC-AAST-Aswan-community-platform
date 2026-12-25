@@ -419,7 +419,7 @@ export function MasterScoreboard({
                         <span className="text-gray-500 dark:text-zinc-400">{rank}</span>
                       )}
                       {isFiltered && (
-                        <span className="hidden text-[11px] font-medium text-gray-400 dark:text-zinc-500 sm:inline">
+                        <span className="hidden text-[11px] font-medium text-gray-500 dark:text-zinc-500 sm:inline">
                           (#{overallRank.get(trainee.id) ?? "?"})
                         </span>
                       )}
@@ -471,7 +471,7 @@ export function MasterScoreboard({
                             className="text-[11px] text-sky-600 dark:text-sky-400"
                           />
                         ) : (
-                          <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500 truncate">
+                          <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-500 truncate">
                             Not linked
                           </div>
                         )}
@@ -518,7 +518,7 @@ export function MasterScoreboard({
             })}
 
             {sortedTrainees.length === 0 && (
-              <TableEmptyRow colSpan={4} className="py-10 text-gray-400">
+              <TableEmptyRow colSpan={4} className="py-10 text-gray-500 dark:text-gray-400">
                 No trainees found matching your filter.
               </TableEmptyRow>
             )}
@@ -544,7 +544,7 @@ export function MasterScoreboard({
                 <span
                   key={`gap-${i}`}
                   aria-hidden
-                  className="px-1 font-mono text-[11px] text-gray-400 dark:text-zinc-500"
+                  className="px-1 font-mono text-[11px] text-gray-500 dark:text-zinc-500"
                 >
                   …
                 </span>

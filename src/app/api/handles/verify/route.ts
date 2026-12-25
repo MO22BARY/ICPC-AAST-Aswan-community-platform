@@ -62,6 +62,8 @@ async function isHandleClaimedByAnotherUser(
       platform: "CODEFORCES",
       handle: { equals: handle, mode: "insensitive" },
       userId: { not: currentUserId },
+      // A handle somebody typed in without proving it does not keep its owner out.
+      user: { isVerified: true },
     },
     select: { userId: true },
   });
@@ -323,6 +325,21 @@ export async function POST(req: NextRequest) {
           if (await isHandleClaimedByAnotherUser(canonicalHandle, session.user.id, tx)) {
             throw new HandleClaimedError();
           }
+          // Whoever had typed this handle in without proving it loses it to its owner.
+          await tx.platformHandle.deleteMany({
+            where: {
+              platform: "CODEFORCES",
+              handle: { equals: canonicalHandle, mode: "insensitive" },
+              userId: { not: session.user.id },
+            },
+          });
+          await tx.user.updateMany({
+            where: {
+              cfHandle: { equals: canonicalHandle, mode: "insensitive" },
+              id: { not: session.user.id },
+            },
+            data: { cfHandle: null, cfAvatar: null, cfRating: null, cfRank: null },
+          });
 
           await tx.user.update({
             where: { id: session.user.id },

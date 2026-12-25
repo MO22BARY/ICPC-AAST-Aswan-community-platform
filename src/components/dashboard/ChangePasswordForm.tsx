@@ -87,7 +87,7 @@ export function ChangePasswordForm() {
       {(error || success) && (
         <AlertBanner variant={error ? "error" : "success"}>{error ?? success}</AlertBanner>
       )}
-      <Button type="submit" variant="primaryBlue" disabled={loading}>
+      <Button type="submit" variant="primaryBlue" size="sm" disabled={loading}>
         <KeyRound className="mr-2 h-4 w-4" />
         {loading ? "Changing..." : "Change password"}
       </Button>

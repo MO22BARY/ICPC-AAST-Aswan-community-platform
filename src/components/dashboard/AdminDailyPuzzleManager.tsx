@@ -5,6 +5,7 @@ import { useState, useEffect, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   MasterDailyPuzzle,
+  PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
 import {
   useRealtimeDailyPuzzle,
@@ -185,7 +186,7 @@ export function AdminDailyPuzzleManager() {
         >
           <Form onSubmit={handleSavePuzzle} className="space-y-3 text-xs">
             <div className="flex items-center justify-end border-b border-gray-100 pb-1 dark:border-zinc-800">
-              <span className="text-[10px] font-mono text-gray-400">
+              <span className="text-[10px] font-mono text-gray-500 dark:text-gray-400">
                 {puzzle ? `Date: ${puzzle.date}` : "Date: Server today"}
               </span>
             </div>
@@ -211,10 +212,9 @@ export function AdminDailyPuzzleManager() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="BUG_HUNT">Bug Hunt (رصد أخطاء الكود)</SelectItem>
-                    <SelectItem value="TIME_COMPLEXITY">Time Complexity (حساب التعقيد)</SelectItem>
-                    <SelectItem value="CODE_TRACING">Code Tracing (تتبع المخرجات)</SelectItem>
-                    <SelectItem value="ALGORITHM_RIDDLE">Algorithm Riddle (فوازير خوارزمية)</SelectItem>
+                    {Object.entries(PUZZLE_CATEGORY_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </FormField>
@@ -250,7 +250,7 @@ export function AdminDailyPuzzleManager() {
                 const isChosen = correctAnswer === opt && opt.trim() !== "";
                 return (
                 <div key={idx} className="flex items-center gap-2">
-                  <span className="w-5 font-mono font-bold text-gray-400">
+                  <span className="w-5 font-mono font-bold text-gray-500 dark:text-gray-400">
                     {letter}.
                   </span>
                   <Input
@@ -329,7 +329,7 @@ export function AdminDailyPuzzleManager() {
           <div className="space-y-4 rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3 dark:border-zinc-800">
               <div className="flex items-center gap-2">
-                <StatusPill color="sky">{puzzle.category}</StatusPill>
+                <StatusPill color="sky">{PUZZLE_CATEGORY_LABELS[puzzle.category]}</StatusPill>
                 <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">
                   {puzzle.title}
                 </h3>
@@ -349,7 +349,7 @@ export function AdminDailyPuzzleManager() {
             )}
 
             <div className="space-y-1.5">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-400">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                 Options &amp; answer key
               </span>
               {puzzle.options.map((opt, idx) => {
@@ -364,7 +364,7 @@ export function AdminDailyPuzzleManager() {
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-gray-400">
+                      <span className="font-mono font-bold text-gray-500 dark:text-gray-400">
                         {String.fromCharCode(65 + idx)}.
                       </span>
                       <span>{opt}</span>

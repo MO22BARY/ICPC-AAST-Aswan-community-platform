@@ -134,7 +134,7 @@ export function LearningHubCard({
           <>
             {/* Week Selector Pills */}
             <div className="px-4 py-2.5 border-b border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex items-center gap-2 overflow-x-auto text-[11px] font-mono no-scrollbar">
-              <span className="text-[10px] font-sans font-semibold text-gray-400 shrink-0 uppercase tracking-wider">
+              <span className="text-[10px] font-sans font-semibold text-gray-500 dark:text-gray-400 shrink-0 uppercase tracking-wider">
                 Sessions:
               </span>
               {filteredMaterials.map((m) => {
@@ -223,14 +223,14 @@ export function LearningHubCard({
                                 </div>
                               </div>
                             </div>
-                            <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
+                            <ExternalLink className="w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0" />
                           </a>
                         ) : (
-                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
-                            <FileText className="w-5 h-5 text-gray-400 shrink-0" />
+                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-3">
+                            <FileText className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0" />
                             <div>
                               <div className="font-medium text-gray-500 dark:text-gray-400">Lecture Slides</div>
-                              <div className="text-[11px] text-gray-400">No slides uploaded for this week yet.</div>
+                              <div className="text-[11px] text-gray-500 dark:text-gray-400">No slides uploaded for this week yet.</div>
                             </div>
                           </div>
                         )}
@@ -254,14 +254,14 @@ export function LearningHubCard({
                                 </div>
                               </div>
                             </div>
-                            <ExternalLink className="w-4 h-4 text-gray-400 shrink-0" />
+                            <ExternalLink className="w-4 h-4 text-gray-500 dark:text-gray-400 shrink-0" />
                           </a>
                         ) : (
-                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-400 flex items-center gap-3">
-                            <Video className="w-5 h-5 text-gray-400 shrink-0" />
+                          <div className="p-3.5 rounded-lg border border-dashed border-gray-300 dark:border-zinc-800 text-xs text-gray-500 dark:text-gray-400 flex items-center gap-3">
+                            <Video className="w-5 h-5 text-gray-500 dark:text-gray-400 shrink-0" />
                             <div>
                               <div className="font-medium text-gray-500 dark:text-gray-400">Session Video Recording</div>
-                              <div className="text-[11px] text-gray-400">No recording uploaded for this week yet.</div>
+                              <div className="text-[11px] text-gray-500 dark:text-gray-400">No recording uploaded for this week yet.</div>
                             </div>
                           </div>
                         )}

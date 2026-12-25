@@ -981,7 +981,7 @@ export function DuelsArenaClient() {
                                   ? "text-emerald-600 dark:text-emerald-400"
                                   : d.challengerDelta < 0
                                     ? "text-rose-600 dark:text-rose-400"
-                                    : "text-gray-400"
+                                    : "text-gray-500 dark:text-gray-400"
                               )}
                             >
                               {d.challengerDelta > 0 ? `+${d.challengerDelta}` : d.challengerDelta}
@@ -1001,7 +1001,7 @@ export function DuelsArenaClient() {
                                   ? "text-emerald-600 dark:text-emerald-400"
                                   : d.opponentDelta < 0
                                     ? "text-rose-600 dark:text-rose-400"
-                                    : "text-gray-400"
+                                    : "text-gray-500 dark:text-gray-400"
                               )}
                             >
                               {d.opponentDelta > 0 ? `+${d.opponentDelta}` : d.opponentDelta}
@@ -1016,7 +1016,7 @@ export function DuelsArenaClient() {
                           ) : (
                             <StatusPill color="neutral">Draw</StatusPill>
                           )}
-                          <span className="text-gray-400">
+                          <span className="text-gray-500 dark:text-gray-400">
                             ★ {d.ratingMin}–{d.ratingMax}
                           </span>
                         </div>

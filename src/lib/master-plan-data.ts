@@ -66,11 +66,18 @@ export interface MasterPlanSession {
   }[];
 }
 
+export const PUZZLE_CATEGORY_LABELS = {
+  BUG_HUNT: "Bug Hunt (رصد أخطاء الكود)",
+  TIME_COMPLEXITY: "Time Complexity (حساب التعقيد)",
+  CODE_TRACING: "Code Tracing (تتبع المخرجات)",
+  ALGORITHM_RIDDLE: "Algorithm Riddle (فوازير خوارزمية)",
+} as const;
+
 export interface MasterDailyPuzzle {
   id: string;
   date: string;
   title: string;
-  category: "BUG_HUNT" | "TIME_COMPLEXITY" | "CODE_TRACING" | "ALGORITHM_RIDDLE";
+  category: keyof typeof PUZZLE_CATEGORY_LABELS;
   question: string;
   codeSnippet?: string;
   options: string[];

@@ -7,15 +7,13 @@
 //   - "previous" -> frozen standings from before the cutoff
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { labDayRangeUtc } from "@/lib/server-time";
+import { isCalendarDate, labDayRangeUtc } from "@/lib/server-time";
 
 export const WINTER_CAMP_START_KEY = "winter_camp_start_date";
 export type ScoreboardSeason = "winter" | "previous";
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 export function isValidSeasonDate(value: string | null | undefined): value is string {
-  return typeof value === "string" && DATE_RE.test(value.trim());
+  return typeof value === "string" && isCalendarDate(value.trim());
 }
 
 export async function getWinterCampStartDate(): Promise<string | null> {

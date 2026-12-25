@@ -114,13 +114,13 @@ export async function GET() {
 }
 
 const createSheetSchema = z.object({
-  title: z.string().min(2).max(120),
+  title: z.string().trim().min(2).max(120),
   description: z.string().max(500).optional(),
   level: z.number().refine(isAuthorableLevel, "Level must be 1 or 2"),
   tasks: z
     .array(
       z.object({
-        title: z.string().min(1),
+        title: z.string().trim().min(1),
         problemUrl: z.string().url().refine(isHttpUrl, "Problem URL must be an http(s) link."),
         platform: z.enum(["CODEFORCES", "VJUDGE", "INTERNAL"]),
         rating: z.number().int().optional(),

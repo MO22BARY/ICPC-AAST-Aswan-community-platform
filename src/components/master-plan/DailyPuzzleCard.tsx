@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   MasterDailyPuzzle,
+  PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
 import {
   useRealtimeDailyPuzzle,
@@ -30,6 +31,13 @@ interface DailyPuzzleCardProps {
   onSolvePuzzle?: (puzzleId: string, xpAmount: number, puzzleTitle: string) => void;
   solvedPuzzleIds?: string[];
 }
+
+const CATEGORY_COLORS: Record<MasterDailyPuzzle["category"], PillColor> = {
+  BUG_HUNT: "red",
+  TIME_COMPLEXITY: "sky",
+  CODE_TRACING: "amber",
+  ALGORITHM_RIDDLE: "teal",
+};
 
 export function DailyPuzzleCard({
   onSolvePuzzle,
@@ -123,13 +131,6 @@ export function DailyPuzzleCard({
     }
   };
 
-  const categoryPills: Record<string, { label: string; color: PillColor }> = {
-    BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "red" },
-    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "sky" },
-    CODE_TRACING: { label: "Code Tracing (تتبع المخرجات)", color: "amber" },
-    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "teal" },
-  };
-
   return (
     <div className="space-y-4 font-sans">
       {/* Challenge-staff Notice (Admin or Training visits this page) */}
@@ -211,10 +212,10 @@ export function DailyPuzzleCard({
           <div className="flex items-center gap-2">
             <StatusPill
               tone="translucent"
-              color={categoryPills[puzzle.category]?.color || "sky"}
+              color={CATEGORY_COLORS[puzzle.category]}
               className="rounded px-2 py-0.5"
             >
-              {categoryPills[puzzle.category]?.label || puzzle.category}
+              {PUZZLE_CATEGORY_LABELS[puzzle.category]}
             </StatusPill>
             <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
@@ -267,7 +268,7 @@ export function DailyPuzzleCard({
                     previewAnswerKey ? "cursor-default" : "cursor-pointer"
                   } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
-                  <span className="font-mono font-bold text-gray-400 mt-0.5">
+                  <span className="font-mono font-bold text-gray-500 dark:text-gray-400 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
                   <span className="flex-1 leading-normal">{opt}</span>

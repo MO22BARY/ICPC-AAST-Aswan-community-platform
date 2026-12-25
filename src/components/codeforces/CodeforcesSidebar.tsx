@@ -160,7 +160,7 @@ export function CodeforcesSidebar({
                 </a>
               )}
               {item.note && (
-                <p className="text-[10px] text-gray-400 dark:text-zinc-500">{item.note}</p>
+                <p className="text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
               )}
             </div>
           ))}
@@ -205,7 +205,7 @@ export function CodeforcesSidebar({
                   idx === 0 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
                 )}
               >
-                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-400 dark:text-zinc-500">
+                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-500">
                   {idx < 3 ? (
                     <span
                       className={cn(

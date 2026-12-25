@@ -89,9 +89,9 @@ export function AdminStaffRolesManager({
             <span className="min-w-0 truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
               {member.name}
               {member.id === currentUserId && (
-                <span className="ml-1 text-[10px] font-normal text-gray-400">(you)</span>
+                <span className="ml-1 text-[10px] font-normal text-gray-500 dark:text-gray-400">(you)</span>
               )}
-              <span className="ml-1 block truncate text-[10px] font-normal text-gray-400 dark:text-zinc-500">
+              <span className="ml-1 block truncate text-[10px] font-normal text-gray-500 dark:text-zinc-500">
                 {toolsFor(member.role)
                   .map((tool) => STAFF_TOOLS[tool].label)
                   .join(" · ")}

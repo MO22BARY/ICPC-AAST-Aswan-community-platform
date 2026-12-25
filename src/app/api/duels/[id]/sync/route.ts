@@ -8,6 +8,7 @@ import {
   fetchRecentUserSubmissions,
   type DuelModeKey,
 } from "@/lib/duels";
+import { holdPlayers } from "@/lib/duel-store";
 import { awardDuelXp } from "@/lib/xp-engine";
 import { computeDuelElo } from "@/lib/duel-rank";
 
@@ -89,7 +90,21 @@ export async function POST(
       now,
     });
 
+    const opponent = duel.opponent;
     const updated = await prisma.$transaction(async (tx) => {
+      // Both players' pages ask at the bell. The duel is settled once, from the ratings
+      // as they stand now, and never after somebody cancelled it.
+      await holdPlayers(tx, [duel.challengerId, opponent.id]);
+      const current = await tx.duel.findUnique({
+        where: { id: duelId },
+        select: {
+          status: true,
+          challenger: { select: { duelRating: true, duelMaxRating: true } },
+          opponent: { select: { duelRating: true, duelMaxRating: true } },
+        },
+      });
+      if (current?.status !== "ACTIVE" || !current.opponent) return null;
+
       for (const solved of evaluation.newlySolved) {
         await tx.duelProblem.updateMany({
           where: { id: solved.problemRowId, solvedById: null },
@@ -111,36 +126,36 @@ export async function POST(
       }
 
       const eloOutcome =
-        evaluation.completed && duel.opponent
+        evaluation.completed
           ? computeDuelElo({
-              challengerRating: duel.challenger.duelRating,
-              opponentRating: duel.opponent.duelRating,
+              challengerRating: current.challenger.duelRating,
+              opponentRating: current.opponent.duelRating,
               outcome:
                 evaluation.winnerId === duel.challengerId
                   ? 1
-                  : evaluation.winnerId === duel.opponent.id
+                  : evaluation.winnerId === opponent.id
                     ? 0
                     : 0.5,
             })
           : null;
 
-      if (eloOutcome && duel.opponent) {
+      if (eloOutcome) {
         await tx.user.update({
           where: { id: duel.challengerId },
           data: {
             duelRating: eloOutcome.challengerAfter,
             duelMaxRating: Math.max(
-              duel.challenger.duelMaxRating ?? 0,
+              current.challenger.duelMaxRating ?? 0,
               eloOutcome.challengerAfter
             ),
           },
         });
         await tx.user.update({
-          where: { id: duel.opponent.id },
+          where: { id: opponent.id },
           data: {
             duelRating: eloOutcome.opponentAfter,
             duelMaxRating: Math.max(
-              duel.opponent.duelMaxRating ?? 0,
+              current.opponent.duelMaxRating ?? 0,
               eloOutcome.opponentAfter
             ),
           },
@@ -197,6 +212,8 @@ export async function POST(
         },
       });
     });
+
+    if (!updated) return NextResponse.json({ duel, synced: false });
 
     // Award capped XP via src/lib/xp-engine.ts when the duel completes
     let xpSummary: { challenger?: unknown; opponent?: unknown } | undefined;

@@ -118,7 +118,7 @@ export function TraineePicker({
         className="max-h-56 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
       >
         {matches.length === 0 ? (
-          <p className="px-2 py-2 text-xs text-gray-400 dark:text-zinc-500">
+          <p className="px-2 py-2 text-xs text-gray-500 dark:text-zinc-500">
             No trainee matches
           </p>
         ) : (
@@ -142,13 +142,13 @@ export function TraineePicker({
                   {t.name}
                   {t.cfHandle ? ` (@${t.cfHandle})` : ""}
                 </span>
-                <span className="shrink-0 font-mono text-[11px] text-gray-400 dark:text-zinc-500">
+                <span className="shrink-0 font-mono text-[11px] text-gray-500 dark:text-zinc-500">
                   {[t.group, t.detail].filter(Boolean).join(" • ")}
                 </span>
               </button>
             ))}
             {matches.length > shown.length && (
-              <p className="px-2 py-1.5 text-[11px] text-gray-400 dark:text-zinc-500">
+              <p className="px-2 py-1.5 text-[11px] text-gray-500 dark:text-zinc-500">
                 {matches.length - shown.length} more — keep typing to narrow the list
               </p>
             )}

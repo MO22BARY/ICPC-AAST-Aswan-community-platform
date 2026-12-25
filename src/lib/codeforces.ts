@@ -76,7 +76,12 @@ async function cfFetchResult(url: string, handle?: string): Promise<unknown> {
         signal: AbortSignal.timeout(CF_TIMEOUT_MS),
       });
       if (!res.ok) {
-        const error = new CodeforcesApiError(`HTTP ${res.status} from Codeforces`, handle);
+        // A refusal such as "handles: User with handle x not found" is a 400 whose body says why.
+        const reason = await res.json().then((body) => body?.comment, () => null);
+        const error = new CodeforcesApiError(
+          typeof reason === "string" ? reason : `Codeforces is not answering right now (HTTP ${res.status}). Try again in a minute.`,
+          handle
+        );
         if (res.status === 429 || res.status >= 500) {
           lastError = error;
           if (attempt === 0) await sleep(CF_RETRY_DELAY_MS * (attempt + 1));

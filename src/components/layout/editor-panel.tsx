@@ -43,7 +43,7 @@ export function EditorPanel({
           size="icon"
           onClick={onClose}
           aria-label="Close editor"
-          className="h-6 w-6 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+          className="h-6 w-6 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
         >
           <X className="h-4 w-4" />
         </Button>
