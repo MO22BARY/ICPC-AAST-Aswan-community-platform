@@ -127,7 +127,7 @@ export function XpPodiumCard({
   return (
     <div
       className={cn(
-        "winter-podium-card relative flex flex-col justify-between gap-3.5 overflow-hidden rounded-2xl px-4 pb-4 pt-5 text-center transition-all duration-200 hover:-translate-y-1",
+        "winter-podium-card relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 py-3.5 transition-all duration-200 hover:-translate-y-1 sm:flex-col sm:items-stretch sm:justify-between sm:gap-3.5 sm:pb-4 sm:pt-5 sm:text-center",
         `winter-podium-${rank}`,
         // Same grid row, so every card shares a bottom edge; the top margin only
         // lowers the top, which is what makes 1st read as the tallest step.
@@ -144,7 +144,7 @@ export function XpPodiumCard({
       />
 
       {/* Top Championship Crest Pill */}
-      <div className="relative flex justify-center">
+      <div className="relative hidden justify-center sm:flex">
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-extrabold tracking-wider",
@@ -161,8 +161,8 @@ export function XpPodiumCard({
       </div>
 
       {/* Avatar + Identity */}
-      <div className="relative space-y-2">
-        <div className="relative inline-flex">
+      <div className="relative flex min-w-0 flex-1 items-center gap-4 sm:block sm:flex-none sm:space-y-2">
+        <div className="relative inline-flex shrink-0">
           <Link
             href={`/profile/${encodeURIComponent(username)}`}
             title={`${name}'s profile`}
@@ -170,7 +170,7 @@ export function XpPodiumCard({
           >
             <Avatar
               className={cn(
-                rank === 1 ? "h-20 w-20" : "h-16 w-16",
+                rank === 1 ? "h-14 w-14 sm:h-20 sm:w-20" : "h-12 w-12 sm:h-16 sm:w-16",
                 "border-2 border-white bg-gray-100 dark:border-zinc-900 dark:bg-zinc-800",
                 podiumFrameClass(rank),
                 m.glow
@@ -201,7 +201,7 @@ export function XpPodiumCard({
           </span>
         </div>
 
-        <div className="space-y-0.5">
+        <div className="min-w-0 space-y-0.5">
           <Link
             href={`/profile/${encodeURIComponent(username)}`}
             className={cn(
@@ -225,17 +225,17 @@ export function XpPodiumCard({
           ) : null}
         </div>
 
-        <span className="inline-block rounded-full border border-gray-200/80 bg-white/50 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:border-cyan-300/20 dark:bg-slate-900/50 dark:text-cyan-100/75">
+        <span className="hidden rounded-full border border-gray-200/80 bg-white/50 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:border-cyan-300/20 dark:bg-slate-900/50 dark:text-cyan-100/75 sm:inline-block">
           {group}
         </span>
       </div>
 
       {/* Bottom XP Energy Pill */}
-      <div className="relative pt-1">
+      <div className="relative shrink-0 sm:pt-1">
         <div
           className={cn(
             "inline-flex items-center gap-1.5 rounded-full border font-mono font-extrabold",
-            rank === 1 ? "px-4 py-1.5 text-base" : "px-3.5 py-1 text-sm",
+            rank === 1 ? "px-3 py-1 text-sm sm:px-4 sm:py-1.5 sm:text-base" : "px-3 py-1 text-xs sm:px-3.5 sm:text-sm",
             m.chip
           )}
         >

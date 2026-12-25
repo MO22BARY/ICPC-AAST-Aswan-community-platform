@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   MasterDailyPuzzle,
+  PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
 import {
   useRealtimeDailyPuzzle,
@@ -31,6 +32,13 @@ interface DailyPuzzleCardProps {
   solvedPuzzleIds?: string[];
 }
 
+const CATEGORY_COLORS: Record<MasterDailyPuzzle["category"], PillColor> = {
+  BUG_HUNT: "red",
+  TIME_COMPLEXITY: "sky",
+  CODE_TRACING: "amber",
+  ALGORITHM_RIDDLE: "teal",
+};
+
 export function DailyPuzzleCard({
   onSolvePuzzle,
   solvedPuzzleIds = [],
@@ -42,7 +50,7 @@ export function DailyPuzzleCard({
 
   const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect">("none");
+  const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect" | "failed">("none");
   const [resetCountdown, setResetCountdown] = useState<string>("");
   const [labOffset, setLabOffset] = useState("");
 
@@ -110,24 +118,16 @@ export function DailyPuzzleCard({
           onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
         }
       } else {
-        setFeedback("incorrect");
+        // An error means the answer was never graded, so it must not read as a wrong one.
+        setFeedback(res.ok ? "incorrect" : "failed");
         setApiFeedback(data.error || data.message || "Incorrect option. Try again!");
       }
     } catch {
-      // The POST failed: grade only as incorrect. The answer key is not shipped
-      // to trainees, so we can never locally confirm a correct answer here.
-      setFeedback("incorrect");
+      setFeedback("failed");
       setApiFeedback("Couldn't verify your answer. Check your connection and try again!");
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const categoryPills: Record<string, { label: string; color: PillColor }> = {
-    BUG_HUNT: { label: "Bug Hunt (رصد أخطاء الكود)", color: "red" },
-    TIME_COMPLEXITY: { label: "Time Complexity (حساب التعقيد)", color: "sky" },
-    CODE_TRACING: { label: "Code Tracing (تتبع المخرجات)", color: "amber" },
-    ALGORITHM_RIDDLE: { label: "Algorithm Riddle (فوازير خوارزمية)", color: "teal" },
   };
 
   return (
@@ -211,10 +211,10 @@ export function DailyPuzzleCard({
           <div className="flex items-center gap-2">
             <StatusPill
               tone="translucent"
-              color={categoryPills[puzzle.category]?.color || "sky"}
+              color={CATEGORY_COLORS[puzzle.category]}
               className="rounded px-2 py-0.5"
             >
-              {categoryPills[puzzle.category]?.label || puzzle.category}
+              {PUZZLE_CATEGORY_LABELS[puzzle.category]}
             </StatusPill>
             <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
@@ -241,7 +241,7 @@ export function DailyPuzzleCard({
             {puzzle.options.map((opt, idx) => {
               const isSelected = selectedOption === opt;
               const isCorrectOpt = opt === (reveal.correctAnswer ?? puzzle.correctAnswer);
-              const showResult = feedback !== "none" || (previewAnswerKey && isCorrectOpt);
+              const showResult = isAlreadySolved || feedback === "correct" || feedback === "incorrect" || (previewAnswerKey && isCorrectOpt);
 
               let optClass = "border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-sky-500";
               if (isSelected) {
@@ -254,7 +254,7 @@ export function DailyPuzzleCard({
                 optClass = "border-red-600 bg-red-50/60 dark:bg-red-950/40 text-red-900 dark:text-red-300";
               }
 
-              const canPick = !previewAnswerKey && feedback === "none" && !isAlreadySolved;
+              const canPick = !previewAnswerKey && feedback !== "correct" && !isAlreadySolved && !isSubmitting;
 
               return (
                 <button
@@ -262,12 +262,16 @@ export function DailyPuzzleCard({
                   type="button"
                   disabled={!canPick}
                   aria-pressed={isSelected}
-                  onClick={() => canPick && setSelectedOption(opt)}
+                  onClick={() => {
+                    if (!canPick) return;
+                    setSelectedOption(opt);
+                    setFeedback("none");
+                  }}
                   className={`w-full p-3 rounded border text-left text-xs ${
                     previewAnswerKey ? "cursor-default" : "cursor-pointer"
                   } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
-                  <span className="font-mono font-bold text-gray-400 mt-0.5">
+                  <span className="font-mono font-bold text-gray-500 dark:text-gray-400 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
                   <span className="flex-1 leading-normal">{opt}</span>
@@ -296,12 +300,12 @@ export function DailyPuzzleCard({
             </AlertBanner>
           )}
 
-          {feedback === "incorrect" && (
+          {(feedback === "incorrect" || feedback === "failed") && (
             <AlertBanner
               variant="error"
               className="rounded font-sans text-red-900 dark:text-red-300"
             >
-              <div className="font-bold">Incorrect Answer</div>
+              <div className="font-bold">{feedback === "failed" ? "Answer not checked" : "Incorrect Answer"}</div>
               <p className="mt-1 text-[11px]">
                 {apiFeedback || "Review the code or asymptotic calculation carefully and try again."}
               </p>
@@ -318,6 +322,11 @@ export function DailyPuzzleCard({
               <span className="font-mono text-gray-500 text-[11px]">Solved</span>
             </div>
           )}
+          {isAlreadySolved && feedback === "none" && puzzle.explanation && (
+            <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+              <strong>Explanation:</strong> {puzzle.explanation}
+            </p>
+          )}
 
           {/* Explanation in Admin Preview */}
           {previewAnswerKey && (
@@ -327,7 +336,7 @@ export function DailyPuzzleCard({
           )}
 
           {/* Submit Action */}
-          <div className="pt-2 flex items-center justify-between">
+          <div className="pt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[11px] text-gray-500">
               {previewAnswerKey
                 ? "Trainee game mode • Admins manage challenges in Community Settings"
@@ -344,7 +353,7 @@ export function DailyPuzzleCard({
             ) : (
               <Button
                 onClick={handleSubmitAnswer}
-                disabled={!selectedOption || isAlreadySolved || feedback === "correct" || isSubmitting}
+                disabled={!selectedOption || isAlreadySolved || feedback === "correct" || feedback === "incorrect" || isSubmitting}
                 variant="primaryBlue"
                 className="rounded px-5 py-2 font-bold text-xs cursor-pointer"
               >

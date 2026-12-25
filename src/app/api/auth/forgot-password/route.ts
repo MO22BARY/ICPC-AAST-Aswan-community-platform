@@ -7,16 +7,13 @@
 // submits a Compilation Error on Codeforces, and we confirm it via `user.status`.
 //
 // Security rules:
-//   - Founder and ADMIN accounts are never reset via unauthenticated self-service.
-//   - Missing, unverified, and Admin accounts return the same generic fallback
-//     response on `start` to avoid username/status enumeration.
+//   - Requires a verified Codeforces handle; missing or unverified accounts return
+//     the same generic fallback response on `start` to avoid username enumeration.
 //   - Rate-limited per IP and per username.
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { Role } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { isFounder } from "@/lib/founder";
 import { fetchRecentUserStatus } from "@/lib/codeforces";
 import {
   VERIFICATION_WINDOW_SECONDS,
@@ -46,7 +43,7 @@ const confirmSchema = z.object({
 });
 
 const GENERIC_FALLBACK_MESSAGE =
-  "Self-service password reset is available for non-admin accounts with a verified Codeforces handle. If your handle isn't verified yet (or you need staff recovery), ask an Admin on Discord or in the lab to generate a temporary password.";
+  "Self-service password reset is available for accounts with a verified Codeforces handle. If your handle isn't verified yet, ask an Admin on Discord or in the lab to generate a temporary password.";
 
 export async function POST(request: NextRequest) {
   try {
@@ -89,13 +86,12 @@ export async function POST(request: NextRequest) {
         select: {
           id: true,
           username: true,
-          role: true,
           cfHandle: true,
           isVerified: true,
         },
       });
 
-      if (!user || !user.isVerified || !user.cfHandle || user.role === Role.ADMIN || isFounder(user.username)) {
+      if (!user || !user.isVerified || !user.cfHandle) {
         return NextResponse.json({
           success: true,
           canSelfReset: false,
@@ -166,14 +162,13 @@ export async function POST(request: NextRequest) {
         select: {
           id: true,
           username: true,
-          role: true,
           cfHandle: true,
           isVerified: true,
           verificationCode: true,
         },
       });
 
-      if (!user || !user.isVerified || !user.cfHandle || user.role === Role.ADMIN || isFounder(user.username)) {
+      if (!user || !user.isVerified || !user.cfHandle) {
         return NextResponse.json(
           { error: "No active password reset challenge found for this account." },
           { status: 400 }

@@ -17,7 +17,7 @@ export async function GET() {
   }
   const where = isStaff(session.user.role)
     ? {}
-    : { id: session.user.squadId ?? "__none__" };
+    : { members: { some: { id: session.user.id } } };
 
   const [squads, rooms] = await Promise.all([
     prisma.squad.findMany({
@@ -50,7 +50,7 @@ export async function GET() {
 }
 
 const createSquadSchema = z.object({
-  name: z.string().min(2).max(80),
+  name: z.string().trim().min(2).max(80),
   description: z.string().max(500).optional(),
 });
 

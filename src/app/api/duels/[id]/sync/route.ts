@@ -8,6 +8,7 @@ import {
   fetchRecentUserSubmissions,
   type DuelModeKey,
 } from "@/lib/duels";
+import { holdPlayers, moveDuelRatings } from "@/lib/duel-store";
 import { awardDuelXp } from "@/lib/xp-engine";
 
 export const dynamic = "force-dynamic";
@@ -28,8 +29,8 @@ export async function POST(
     const duel = await prisma.duel.findUnique({
       where: { id: duelId },
       include: {
-        challenger: { select: { id: true, username: true, cfHandle: true } },
-        opponent: { select: { id: true, username: true, cfHandle: true } },
+        challenger: { select: { id: true, username: true, cfHandle: true, duelRating: true, duelMaxRating: true } },
+        opponent: { select: { id: true, username: true, cfHandle: true, duelRating: true, duelMaxRating: true } },
         problems: { orderBy: { order: "asc" } },
       },
     });
@@ -88,7 +89,17 @@ export async function POST(
       now,
     });
 
+    const opponent = duel.opponent;
     const updated = await prisma.$transaction(async (tx) => {
+      // Both players' pages ask at the bell. The duel is settled once, from the ratings
+      // as they stand now, and never after somebody gave it up.
+      await holdPlayers(tx, [duel.challengerId, opponent.id]);
+      const current = await tx.duel.findUnique({
+        where: { id: duelId },
+        select: { status: true, opponentId: true },
+      });
+      if (current?.status !== "ACTIVE" || !current.opponentId) return null;
+
       for (const solved of evaluation.newlySolved) {
         await tx.duelProblem.updateMany({
           where: { id: solved.problemRowId, solvedById: null },
@@ -109,6 +120,14 @@ export async function POST(
         });
       }
 
+      const deltas = evaluation.completed
+        ? await moveDuelRatings(tx, {
+            challengerId: duel.challengerId,
+            opponentId: opponent.id,
+            winnerId: evaluation.winnerId,
+          })
+        : {};
+
       return tx.duel.update({
         where: { id: duelId },
         data: {
@@ -120,15 +139,32 @@ export async function POST(
                 status: "COMPLETED",
                 winnerId: evaluation.winnerId,
                 completedAt: now,
+                ...deltas,
               }
             : {}),
         },
         include: {
           challenger: {
-            select: { id: true, username: true, name: true, cfHandle: true, cfRating: true, titleColor: true },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              cfHandle: true,
+              cfRating: true,
+              duelRating: true,
+              titleColor: true,
+            },
           },
           opponent: {
-            select: { id: true, username: true, name: true, cfHandle: true, cfRating: true, titleColor: true },
+            select: {
+              id: true,
+              username: true,
+              name: true,
+              cfHandle: true,
+              cfRating: true,
+              duelRating: true,
+              titleColor: true,
+            },
           },
           winner: {
             select: { id: true, username: true, name: true, cfHandle: true },
@@ -137,6 +173,8 @@ export async function POST(
         },
       });
     });
+
+    if (!updated) return NextResponse.json({ duel, synced: false });
 
     // Award capped XP via src/lib/xp-engine.ts when the duel completes
     let xpSummary: { challenger?: unknown; opponent?: unknown } | undefined;

@@ -15,6 +15,7 @@ export interface SearchInputProps {
   iconClassName?: string;
   className?: string;
   inputClassName?: string;
+  onFocus?: () => void;
 }
 
 export function SearchInput({
@@ -22,6 +23,7 @@ export function SearchInput({
   onChange,
   placeholder = "Search...",
   clearable = true,
+  onFocus,
   iconClassName,
   className,
   inputClassName,
@@ -38,6 +40,7 @@ export function SearchInput({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onFocus={onFocus}
         placeholder={placeholder}
         aria-label={placeholder}
         className={cn(

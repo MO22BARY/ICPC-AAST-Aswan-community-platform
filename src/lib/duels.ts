@@ -61,6 +61,36 @@ export const DUEL_MODE_CONFIG: Record<
   },
 };
 
+export type DuelEnding = "points" | "time" | "forfeit";
+
+/**
+ * How a finished duel came to its end. A player who leaves is not recorded as such, but
+ * nothing else stops a duel early with problems still open and the match undecided, and
+ * nothing else gives it to a player who is not ahead.
+ */
+export function duelEnding(d: {
+  mode: DuelModeKey;
+  challengerId: string;
+  winnerId: string | null;
+  challengerScore: number;
+  opponentScore: number;
+  endsAt: Date | string | null;
+  completedAt: Date | string | null;
+  problems: { points: number; solvedById: string | null }[];
+}): DuelEnding {
+  const lead = d.challengerScore - d.opponentScore;
+  if (d.winnerId && (d.winnerId === d.challengerId ? lead : -lead) <= 0) return "forfeit";
+
+  const total = d.problems.reduce((sum, p) => sum + p.points, 0);
+  const allSolved = d.problems.every((p) => p.solvedById);
+  const clinched =
+    d.mode === "LOCKOUT" && Math.max(d.challengerScore, d.opponentScore) > total / 2;
+  if (allSolved || clinched) return "points";
+
+  const inTime = d.endsAt && d.completedAt && new Date(d.completedAt) < new Date(d.endsAt);
+  return inTime && d.winnerId ? "forfeit" : "time";
+}
+
 export interface CfProblemCandidate {
   contestId: number;
   index: string;
@@ -357,6 +387,8 @@ export function evaluateDuelVerdicts(input: {
 // Codeforces Live API Fetchers (with 30-min problemset cache)
 // =========================================================================
 
+const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
+
 let cachedProblemset: { fetchedAt: number; problems: CfProblemCandidate[] } | null = null;
 const PROBLEMSET_TTL_MS = 30 * 60 * 1000;
 
@@ -364,7 +396,7 @@ export async function fetchCfProblemset(): Promise<CfProblemCandidate[]> {
   if (cachedProblemset && Date.now() - cachedProblemset.fetchedAt < PROBLEMSET_TTL_MS) {
     return cachedProblemset.problems;
   }
-  const res = await fetch("https://codeforces.com/api/problemset.problems", {
+  const res = await fetch(`${CF_BASE}/problemset.problems`, {
     cache: "no-store",
     signal: AbortSignal.timeout(12_000),
   });
@@ -387,7 +419,7 @@ export async function fetchRecentUserSubmissions(
   handle: string,
   count = 50
 ): Promise<CfDuelSubmission[]> {
-  const url = `https://codeforces.com/api/user.status?handle=${encodeURIComponent(
+  const url = `${CF_BASE}/user.status?handle=${encodeURIComponent(
     handle
   )}&from=1&count=${count}`;
   const res = await fetch(url, {

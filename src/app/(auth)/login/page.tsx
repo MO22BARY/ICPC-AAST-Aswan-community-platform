@@ -1,10 +1,10 @@
 // src/app/(auth)/login/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { signIn, useSession } from "next-auth/react";
+import { signIn, signOut, useSession } from "next-auth/react";
 import Link from "next/link";
 import { loginSchema, LoginFormValues } from "@/lib/validations/auth";
 import { ArrowRight } from "lucide-react";
@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
-import { ChoiceInput } from "@/components/forms/choice-input";
 import { PasswordInput } from "@/components/forms/password-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { Spinner } from "@/components/feedback/spinner";
@@ -20,32 +19,39 @@ import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
 
+/** Where ?callbackUrl= asks to go, when that is a page of this site; otherwise home. */
+function requestedPage(): string {
+  const requested = new URLSearchParams(window.location.search).get("callbackUrl");
+  return requested &&
+    requested.startsWith("/") &&
+    !requested.startsWith("//") &&
+    !requested.startsWith("/\\") &&
+    !requested.startsWith("/login") &&
+    !requested.startsWith("/enter")
+    ? requested
+    : "/";
+}
+
 export default function LoginPage() {
-  const { data: session, status } = useSession();
+  const { status, update } = useSession();
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
   const serverTime = useServerClock();
 
-  // If already logged in, redirect user directly to their respective hub
+  // If already logged in, go straight in. The page can still remember a session whose
+  // account is gone, and trusting that would bounce the visitor away from the form he was
+  // sent here to fill in, so the server is asked first (`update` skips its cached answer).
+  const asked = useRef(false);
   useEffect(() => {
-    if (status === "authenticated" && session?.user) {
-      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
-      const safeRequested =
-        requested &&
-        requested.startsWith("/") &&
-        !requested.startsWith("//") &&
-        !requested.startsWith("/\\") &&
-        !requested.startsWith("/login") &&
-        !requested.startsWith("/enter")
-          ? requested
-          : null;
-
-      const destination = "/";
-      window.location.href = safeRequested ?? destination;
-    }
-  }, [status, session]);
+    if (status !== "authenticated" || asked.current) return;
+    asked.current = true;
+    update({}).then((live) => {
+      if (live?.user) window.location.href = requestedPage();
+      else void signOut({ redirect: false });
+    });
+  }, [status, update]);
 
   // Read URL query parameters for next-auth redirect errors
   useEffect(() => {
@@ -100,23 +106,8 @@ export default function LoginPage() {
         return;
       }
 
-      // Preserve callback URL if valid relative path
-      const requested = new URLSearchParams(window.location.search).get("callbackUrl");
-      const safeRequested =
-        requested &&
-        requested.startsWith("/") &&
-        !requested.startsWith("//") &&
-        !requested.startsWith("/\\") &&
-        !requested.startsWith("/login") &&
-        !requested.startsWith("/enter")
-          ? requested
-          : null;
-
-      // Default destination is the main community platform (/)
-      const destination = safeRequested ?? "/";
-
       // Use full navigation to sync cookies with Next.js App Router server components
-      window.location.href = destination;
+      window.location.href = requestedPage();
     } catch {
       setLoading(false);
       setActiveAccountKey(null);
@@ -165,17 +156,6 @@ export default function LoginPage() {
                 />
               </FormField>
 
-              <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
-                <ChoiceInput
-                  id="rememberMe"
-                  defaultChecked
-                  label="Use your unique username and password"
-                  wrapperClassName="gap-2 sm:col-span-2 sm:col-start-2"
-                  controlClassName="h-4 w-4 shrink-0 rounded border-gray-300 text-sky-600 focus:ring-0 sm:h-3.5 sm:w-3.5"
-                  labelClassName="text-[11px] text-gray-600 dark:text-gray-400"
-                />
-              </div>
-
               <div className="grid grid-cols-1 items-center gap-2 pt-2 sm:grid-cols-3">
                 <div className="flex flex-col items-stretch gap-2 sm:col-span-2 sm:col-start-2 sm:flex-row sm:items-center sm:gap-3">
                   <Button
@@ -201,7 +181,7 @@ export default function LoginPage() {
                     >
                       Forgot password?
                     </Link>
-                    <span className="text-gray-400">|</span>
+                    <span className="text-gray-500 dark:text-gray-400">|</span>
                     <Link
                       href="/register"
                       className="py-1 text-center text-[11px] text-sky-600 hover:underline dark:text-sky-400"

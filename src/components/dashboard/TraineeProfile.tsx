@@ -16,6 +16,7 @@ import {
   RefreshCw,
   Settings2,
   Star,
+  Swords,
   X,
   Zap,
 } from "lucide-react";
@@ -36,6 +37,7 @@ import {
   type SolveStreakSummary,
 } from "@/lib/achievements";
 import { AchievementShowcase } from "@/components/dashboard/AchievementShowcase";
+import { DuelRankBadge } from "@/components/duels/DuelRankBadge";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +66,8 @@ export interface TraineeProfileProps {
   levelLabel: string | null;
   memberSince: string;
   streak?: SolveStreakSummary;
+  duelRating?: number | null;
+  duelMaxRating?: number | null;
   badges?: AchievementBadge[];
   badgeCatalog?: AchievementBadge[];
 }
@@ -98,7 +102,7 @@ function ProfileRow({
 }) {
   return (
     <div className="flex items-start gap-2 py-1">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-zinc-500" aria-hidden />
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-500" aria-hidden />
       <span className="text-gray-700 dark:text-gray-300">
         {label}:{" "}
         <span className="font-semibold text-gray-900 dark:text-gray-100">{children}</span>
@@ -128,6 +132,8 @@ export function TraineeProfile(props: TraineeProfileProps) {
     levelLabel,
     memberSince,
     streak,
+    duelRating,
+    duelMaxRating,
     badges,
     badgeCatalog,
   } = props;
@@ -344,7 +350,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
                 </label>
                 {avatarUrl && (
                   <>
-                    <span className="text-gray-400">|</span>
+                    <span className="text-gray-500 dark:text-gray-400">|</span>
                     <Button
                       variant="link"
                       disabled={busy !== null}
@@ -468,11 +474,22 @@ export function TraineeProfile(props: TraineeProfileProps) {
           </ProfileRow>
         ) : null}
 
+        {typeof duelRating === "number" ? (
+          <ProfileRow icon={Swords} label="Duel rank">
+            <DuelRankBadge rating={duelRating} />
+            {typeof duelMaxRating === "number" && duelMaxRating > duelRating ? (
+              <span className="ml-1.5 font-mono text-[11px] font-normal text-gray-500 dark:text-gray-400">
+                (peak {duelMaxRating})
+              </span>
+            ) : null}
+          </ProfileRow>
+        ) : null}
+
         {/* The squad row says where a trainee trains, so it only ever shows for
          *  one — a staff account that trains in no group has nothing to put here. */}
         {isTrainee ? (
           <div className="flex items-start gap-2 py-1">
-            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-400 dark:text-zinc-500" aria-hidden />
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-500" aria-hidden />
             <span className={cn("font-bold", nameClass)}>
               {traineeTitleLabel(groupName, levelLabel)}
             </span>
@@ -485,7 +502,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </ProfileRow>
 
         {lastSyncedAt ? (
-          <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-400 dark:text-gray-500">
+          <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-500 dark:text-gray-500">
             <RefreshCw className="h-3 w-3" aria-hidden />
             Handle last synced {lastSyncedAt}
           </div>
@@ -507,7 +524,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
               <Settings2 className="h-3.5 w-3.5" aria-hidden />
               Change settings
             </Link>
-            <span className="text-gray-400">|</span>
+            <span className="text-gray-500 dark:text-gray-400">|</span>
             <Button
               variant="link"
               disabled={busy !== null}
@@ -519,7 +536,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
             </Button>
             {coverUrl ? (
               <>
-                <span className="text-gray-400">|</span>
+                <span className="text-gray-500 dark:text-gray-400">|</span>
                 <Button
                   variant="link"
                   disabled={busy !== null}

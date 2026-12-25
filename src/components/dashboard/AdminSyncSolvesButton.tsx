@@ -65,8 +65,8 @@ export function AdminSyncSolvesButton() {
     }, 8000);
   };
 
-  async function postBatch(limit: number | null): Promise<SyncSummary> {
-    const res = await fetch(`/api/cron/fetch-solves${limit ? `?limit=${limit}` : ""}`, {
+  async function postBatch(limit: number): Promise<SyncSummary> {
+    const res = await fetch(`/api/cron/fetch-solves?limit=${limit}`, {
       method: "POST",
     });
     const data = await res.json().catch(() => ({}));
@@ -74,22 +74,6 @@ export function AdminSyncSolvesButton() {
       throw new Error(data.error || "Sync failed");
     }
     return (data.summary ?? {}) as SyncSummary;
-  }
-
-  async function handleSync() {
-    setLoading(true);
-    setStatus("idle");
-    setMsg("");
-    try {
-      const summary = await postBatch(null);
-      const failures = Array.isArray(summary.failures) ? summary.failures.length : 0;
-      showOutcome(failures ? "error" : "success", bitsOf(summary, "Synced").join(" · "));
-      router.refresh();
-    } catch (err) {
-      showOutcome("error", (err as Error).message);
-    } finally {
-      setLoading(false);
-    }
   }
 
   /**
@@ -101,7 +85,7 @@ export function AdminSyncSolvesButton() {
   async function handleSyncAll() {
     setLoading(true);
     setStatus("running");
-    setMsg(`Sync all: batch 1 (up to ${SYNC_ALL_BATCH} handles)...`);
+    setMsg("Reading Codeforces...");
     const totals: SyncSummary = {};
     let stoppedByClock = false;
 
@@ -133,7 +117,7 @@ export function AdminSyncSolvesButton() {
         if (batch === SYNC_ALL_MAX_BATCHES) {
           showOutcome(
             "error",
-            `Sync all stopped after ${SYNC_ALL_MAX_BATCHES} batches with ${totals.handlesProcessed} handles done — run it again to continue.`
+            `Sync stopped after ${SYNC_ALL_MAX_BATCHES} batches with ${totals.handlesProcessed} handles done — run it again to continue.`
           );
           router.refresh();
           return;
@@ -142,12 +126,12 @@ export function AdminSyncSolvesButton() {
       const failures = (totals.failures ?? []).length;
       showOutcome(
         failures || stoppedByClock ? "error" : "success",
-        bitsOf(totals, "Synced all:").join(" · ") +
+        bitsOf(totals, "Synced").join(" · ") +
           (stoppedByClock ? " · the clock ran out, run again to continue" : "")
       );
       router.refresh();
     } catch (err) {
-      showOutcome("error", `Sync all stopped: ${(err as Error).message}`);
+      showOutcome("error", `Sync stopped: ${(err as Error).message}`);
       router.refresh();
     } finally {
       setLoading(false);
@@ -156,21 +140,6 @@ export function AdminSyncSolvesButton() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <SyncButton
-        onClick={handleSync}
-        busy={loading}
-        label="Sync CF Solves"
-        busyLabel="Syncing CF..."
-        variant="outline"
-      />
-      <SyncButton
-        onClick={handleSyncAll}
-        busy={loading}
-        label="Sync all handles"
-        busyLabel="Syncing all..."
-        variant="outline"
-      />
-
       {status === "running" && <StatusPill color="sky">{msg}</StatusPill>}
       {status === "success" && <StatusPill color="emerald">{msg}</StatusPill>}
       {status === "error" && (
@@ -178,6 +147,13 @@ export function AdminSyncSolvesButton() {
           {msg}
         </StatusPill>
       )}
+      <SyncButton
+        onClick={handleSyncAll}
+        busy={loading}
+        label="Sync Codeforces"
+        busyLabel="Syncing..."
+        variant="outline"
+      />
     </div>
   );
 }

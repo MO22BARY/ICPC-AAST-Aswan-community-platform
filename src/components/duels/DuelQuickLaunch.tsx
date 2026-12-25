@@ -145,7 +145,7 @@ export function DuelQuickLaunch({
             type="button"
             onClick={onCloseMobile}
             aria-label="Close duel launcher"
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="rounded-lg p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200/70 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
           >
             <X className="h-4 w-4" />
           </button>
@@ -174,7 +174,7 @@ export function DuelQuickLaunch({
               You already have an active match
             </p>
             <p className="text-[11px] leading-relaxed text-sky-800/80 dark:text-cyan-200/80">
-              Finish or cancel your current duel above before launching a new challenge.
+              Finish the duel above before launching a new one. Giving up after it starts counts as a loss.
             </p>
           </div>
         ) : (
@@ -281,7 +281,7 @@ export function DuelQuickLaunch({
                     type="button"
                     onClick={() => onOpponentIdChange("_open")}
                     aria-label="Clear selected opponent"
-                    className="rounded-md p-1 text-gray-400 hover:bg-white/70 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                    className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-white/70 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -297,7 +297,7 @@ export function DuelQuickLaunch({
                   {opponentQuery.trim().length > 0 && (
                     <div className="max-h-40 divide-y divide-gray-100 overflow-y-auto rounded-xl border border-gray-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950/50">
                       {filteredOpponents.length === 0 ? (
-                        <p className="px-3 py-2 text-[11px] text-gray-400">
+                        <p className="px-3 py-2 text-[11px] text-gray-500 dark:text-gray-400">
                           No verified player matched &ldquo;{opponentQuery}&rdquo;.
                         </p>
                       ) : (
@@ -345,9 +345,9 @@ export function DuelQuickLaunch({
                   Customize problems, time &amp; tags
                 </span>
                 {showAdvanced ? (
-                  <ChevronUp className="h-3.5 w-3.5 text-gray-400" />
+                  <ChevronUp className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" />
                 ) : (
-                  <ChevronDown className="h-3.5 w-3.5 text-gray-400" />
+                  <ChevronDown className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" />
                 )}
               </button>
 

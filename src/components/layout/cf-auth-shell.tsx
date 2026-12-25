@@ -133,7 +133,7 @@ export function CfAuthShell({
               {account === "login" ? (
                 <>
                   <span className="font-bold text-gray-900 dark:text-gray-100">Enter</span>
-                  <span className="text-gray-400">|</span>
+                  <span className="text-gray-500 dark:text-gray-400">|</span>
                   <Link
                     href="/register"
                     className="inline-flex items-center font-medium text-sky-700 hover:underline dark:text-sky-400"
@@ -149,7 +149,7 @@ export function CfAuthShell({
                   >
                     Enter
                   </Link>
-                  <span className="text-gray-400">|</span>
+                  <span className="text-gray-500 dark:text-gray-400">|</span>
                   <span className="font-bold text-gray-900 dark:text-gray-100">Register</span>
                 </>
               )}

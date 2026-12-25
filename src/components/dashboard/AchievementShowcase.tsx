@@ -327,7 +327,7 @@ export function AchievementShowcase({
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close stickers collection"
-                className="rounded-full p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                className="rounded-full p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -415,7 +415,7 @@ export function AchievementShowcase({
               type="button"
               onClick={() => setSelectedBadge(null)}
               aria-label="Close collectible card"
-              className="absolute right-4 top-4 rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
+              className="absolute right-4 top-4 rounded-full p-2 text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>

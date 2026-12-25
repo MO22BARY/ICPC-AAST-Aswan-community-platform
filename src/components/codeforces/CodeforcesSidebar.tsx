@@ -160,7 +160,7 @@ export function CodeforcesSidebar({
                 </a>
               )}
               {item.note && (
-                <p className="text-[10px] text-gray-400 dark:text-zinc-500">{item.note}</p>
+                <p className="text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
               )}
             </div>
           ))}
@@ -205,7 +205,7 @@ export function CodeforcesSidebar({
                   idx === 0 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
                 )}
               >
-                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-400 dark:text-zinc-500">
+                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-500">
                   {idx < 3 ? (
                     <span
                       className={cn(
@@ -307,12 +307,12 @@ export function CodeforcesSidebar({
                     {room.name}
                   </span>
                   <span className="shrink-0 font-mono text-sm font-extrabold text-sky-700 dark:text-sky-400">
-                    {room.roomNumber}
+                    {room.roomNumber === room.name ? null : room.roomNumber}
                   </span>
                 </div>
                 <p className="mt-0.5 truncate text-[11px] font-semibold text-gray-700 dark:text-zinc-200">
                   {room.assignedGroupName}
-                  {level !== null ? ` — Level ${level}` : ""}
+                  {level !== null && !room.assignedGroupName.includes(`Level ${level}`) ? ` — Level ${level}` : ""}
                 </p>
                 <p className="mt-1 text-[11px] text-gray-600 dark:text-zinc-300">
                   {room.days} · {room.hours}

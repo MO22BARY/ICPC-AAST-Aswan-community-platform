@@ -29,7 +29,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-5">
-      <div className="border-b border-gray-200 pb-4 dark:border-zinc-800">
+      <div className="scenery-heading border-b border-gray-200 pb-4 dark:border-zinc-800">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">Manage your profile and account security.</p>
       </div>

@@ -202,7 +202,7 @@ export function ConsistencyHeatmap({
                 {monthSlots.map((label, col) => (
                   <div key={col} className="relative h-3.5 min-w-0">
                     {label ? (
-                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-400 dark:text-zinc-500">
+                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-zinc-500">
                         {label}
                       </span>
                     ) : null}
@@ -220,7 +220,7 @@ export function ConsistencyHeatmap({
                 {ROW_LABELS.map((label, row) => (
                   <span
                     key={row}
-                    className="flex items-center justify-end text-[9px] leading-none text-gray-400 dark:text-zinc-500"
+                    className="flex items-center justify-end text-[9px] leading-none text-gray-500 dark:text-zinc-500"
                   >
                     {label}
                   </span>
@@ -296,7 +296,7 @@ export function ConsistencyHeatmap({
               return (
                 <div key={solve.id} className="flex items-center justify-between gap-3 py-3 text-xs">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-gray-400">
+                    <span className="w-5 shrink-0 text-center text-[11px] font-mono font-bold text-gray-500 dark:text-gray-400">
                       #{idx + 1}
                     </span>
                     {solve.source === "ticked" ? (
@@ -312,7 +312,7 @@ export function ConsistencyHeatmap({
                       <span className="block truncate font-bold text-gray-900 dark:text-zinc-100">
                         {solve.problemName ?? "Untitled problem"}
                       </span>
-                      <span className="block text-[10px] font-mono text-gray-400">
+                      <span className="block text-[10px] font-mono text-gray-500 dark:text-gray-400">
                         {solve.source === "ticked" ? "Marked on" : "Solved on"} {dateStr}
                       </span>
                     </div>

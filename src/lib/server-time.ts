@@ -132,6 +132,12 @@ function labDayStartUtc(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month - 1, day) - offsetAtNoon);
 }
 
+/** "YYYY-MM-DD" naming a day that exists: 2026-02-31 is refused, not read as 3 March. */
+export function isCalendarDate(value: string): boolean {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;
+  return !!at && !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value);
+}
+
 /**
  * The [start, end) instants covering one lab-calendar day, for queries that must
  * agree with what the attendance picker shows. Takes the same "YYYY-MM-DD" the

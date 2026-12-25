@@ -50,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
 
   const target = await prisma.user.findUnique({
     where: { id: params.userId },
-    select: { id: true, name: true, role: true, squadId: true },
+    select: { id: true, name: true, role: true, squadId: true, totalXp: true },
   });
   if (!target) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
@@ -63,6 +63,12 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
   }
 
   const { amount, reason } = parsed.data;
+  if (target.totalXp + amount < 0) {
+    return NextResponse.json(
+      { error: `${target.name} has ${target.totalXp} XP, so no more than that can be taken.` },
+      { status: 400 }
+    );
+  }
   const { transaction, user } = await executeXpTransaction({
     userId: target.id,
     amount,

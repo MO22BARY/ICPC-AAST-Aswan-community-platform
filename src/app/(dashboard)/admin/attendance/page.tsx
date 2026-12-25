@@ -120,7 +120,7 @@ export default async function AdminAttendancePage({
   return (
     <div className="space-y-4 font-sans">
       {/* Admin Panel Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-zinc-800 pb-3">
+      <div className="scenery-heading flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-zinc-800 pb-3">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <StatusPill color={isAdmin ? "emerald" : "sky"} uppercase className={isAdmin ? "dark:border-emerald-800" : undefined}>

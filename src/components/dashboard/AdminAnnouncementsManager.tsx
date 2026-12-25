@@ -25,10 +25,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { activeMention, applyMention } from "@/lib/mentions";
 import type { AccountRecord } from "@/components/dashboard/AdminAccountsManager";
@@ -122,7 +124,6 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
 
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
-    if (ok) setTimeout(() => setFeedback(null), 3000);
   };
 
   const handleStartCreate = () => {
@@ -193,7 +194,8 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   };
 
   const handleDelete = async (id: string, annTitle: string) => {
-    if (!confirm(`Delete announcement "${annTitle}"?`) || busyId) return;
+    if (busyId) return;
+    if (!(await confirmAction({ title: `Delete "${annTitle}"?`, action: "Delete announcement" }))) return;
 
     setBusyId(id);
     try {
@@ -250,32 +252,33 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   };
 
   return (
-    <div className="space-y-4 font-sans">
+    <SettingsPanel>
       <SectionHeader
         icon={Megaphone}
-        title={`Announcements (${announcements.length})`}
+        title="Announcements"
+        subtitle="Posts on the community feed."
         actions={
           !isCreating && (
             <Button variant="primaryBlue" size="sm" onClick={handleStartCreate}>
               <Plus className="h-3.5 w-3.5" />
-              New Announcement
+              New announcement
             </Button>
           )
         }
       />
 
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.ok ? "success" : "error"}
-          onDismiss={() => setFeedback(null)}
-        >
+          onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {isCreating && (
         <EditorPanel
-          title={editingId ? "Edit Announcement" : "Create New Announcement"}
+          key={editingId ?? "new"}
+          title={editingId ? "Edit announcement" : "New announcement"}
           onClose={() => setIsCreating(false)}
         >
           <Form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -307,8 +310,8 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
             </div>
 
             <FormField
-              label="Content / Message"
-              hint="Type @ to mention a member — his name shows in the post with his community title."
+              label="Message"
+              hint="Type @ to mention a member."
             >
               <Textarea
                 ref={messageRef}
@@ -328,7 +331,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                   className="mt-1 max-h-44 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   {mentionChoices.length === 0 ? (
-                    <p className="px-2 py-2 text-xs text-gray-400 dark:text-zinc-500">
+                    <p className="px-2 py-2 text-xs text-gray-500 dark:text-zinc-500">
                       No member called {mention.query}
                     </p>
                   ) : (
@@ -345,7 +348,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                         <span className="shrink-0 font-mono font-bold">
                           @{account.username}
                         </span>
-                        <span className="truncate text-gray-400 dark:text-zinc-500">
+                        <span className="truncate text-gray-500 dark:text-zinc-500">
                           {account.name}
                         </span>
                       </button>
@@ -356,7 +359,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
             </FormField>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Button label" hint="Optional — adds a call-to-action button to the card.">
+              <FormField label="Button label" hint="Optional.">
                 <Input
                   type="text"
                   maxLength={120}
@@ -399,7 +402,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
 
               <EditorActions
                 onCancel={() => setIsCreating(false)}
-                submitLabel={editingId ? "Save Changes" : "Post Announcement"}
+                submitLabel={editingId ? "Save changes" : "Post"}
                 busy={isSaving}
               />
             </div>
@@ -407,91 +410,58 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         </EditorPanel>
       )}
 
-      <div className="space-y-3">
-        {announcements.length === 0 ? (
-          <EmptyState
-            icon={Megaphone}
-            title={isSyncing ? "Loading announcements" : "No announcements"}
-            hint={
-              isSyncing
-                ? "Reading the community feed…"
-                : "Use New Announcement to post the first update."
-            }
-            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
-          />
-        ) : (
-          announcements.map((ann) => (
-            <div
+      {announcements.length === 0 ? (
+        <EmptyState
+          icon={Megaphone}
+          title={isSyncing ? "Loading announcements" : "No announcements"}
+          hint={isSyncing ? undefined : "Post the first one with New announcement."}
+        />
+      ) : (
+        <SettingsList>
+          {announcements.map((ann) => (
+            <SettingsRow
               key={ann.id}
-              className={`rounded-xl border bg-white p-4 transition-colors dark:bg-zinc-900 ${
-                ann.isPinned
-                  ? "border-amber-300 bg-amber-50/15 dark:border-amber-800/80 dark:bg-amber-950/10"
-                  : "border-gray-200 dark:border-zinc-800"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
+              title={ann.title}
+              badges={
+                <>
                   {ann.isPinned && (
-                    <StatusPill color="amber" className="shrink-0 whitespace-nowrap" icon={<Pin className="h-2.5 w-2.5" />}>
+                    <StatusPill color="amber" icon={<Pin className="h-2.5 w-2.5" />}>
                       Pinned
                     </StatusPill>
                   )}
-                  <StatusPill color="sky" className="shrink-0 whitespace-nowrap">{ann.category}</StatusPill>
-                  <h3 className="truncate text-xs font-bold text-gray-900 dark:text-gray-100 sm:text-sm">
-                    {ann.title}
-                  </h3>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  <StatusPill color="sky">{ann.category}</StatusPill>
+                </>
+              }
+              actions={
+                <>
+                  <RowAction
+                    icon={Pin}
+                    label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
+                    tone={ann.isPinned ? "on" : "default"}
                     disabled={busyId !== null}
                     onClick={() => handleTogglePin(ann)}
-                    title={ann.isPinned ? "Unpin" : "Pin"}
-                    aria-label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
-                    className={`h-7 w-7 hover:bg-gray-100 dark:hover:bg-zinc-800 ${
-                      ann.isPinned ? "text-amber-600 dark:text-amber-400" : "text-gray-400"
-                    }`}
-                  >
-                    <Pin className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleStartEdit(ann)}
-                    title="Edit"
-                    aria-label="Edit announcement"
-                    className="h-7 w-7 text-gray-500 hover:bg-gray-100 hover:text-sky-600 dark:hover:bg-zinc-800 dark:hover:text-sky-400"
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
+                  />
+                  <RowAction icon={Edit2} label="Edit announcement" onClick={() => handleStartEdit(ann)} />
+                  <RowAction
+                    icon={Trash2}
+                    label="Delete announcement"
+                    tone="danger"
                     disabled={busyId !== null}
                     onClick={() => handleDelete(ann.id, ann.title)}
-                    title="Delete"
-                    aria-label="Delete announcement"
-                    className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-
-              <p className="mt-1.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-400">
+                  />
+                </>
+              }
+            >
+              <p dir="auto" className="mt-1 line-clamp-2 break-words text-left text-xs text-gray-600 dark:text-gray-400">
                 {ann.content}
               </p>
-
-              <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-gray-400">
-                <span>By {ann.author}</span>
-                <span>{ann.date}</span>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
+              <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+                {ann.author} · {ann.date}
+              </p>
+            </SettingsRow>
+          ))}
+        </SettingsList>
+      )}
+    </SettingsPanel>
   );
 }

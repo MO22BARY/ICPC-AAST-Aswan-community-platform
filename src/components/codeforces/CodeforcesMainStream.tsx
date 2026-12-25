@@ -1,7 +1,7 @@
 // src/components/codeforces/CodeforcesMainStream.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Fragment, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
@@ -20,6 +20,27 @@ import { StatusPill } from "@/components/data-display/status-pill";
 interface CodeforcesMainStreamProps {
   activeTab: NavTab;
   onTabChange: (tab: NavTab) => void;
+}
+
+/** Addresses typed into a message open; everything around them stays as written. */
+function LinkedText({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/(https?:\/\/[^\s<>"]+)/g).map((part, i) => {
+        if (i % 2 === 0) return part;
+        // A full stop or a closing bracket after the address ends the sentence, not the link.
+        const url = part.replace(/[.,;:!?)\]،؛؟]+$/, "");
+        return (
+          <Fragment key={i}>
+            <a dir="ltr" href={url} target="_blank" rel="noreferrer noopener" className="break-all hover:underline">
+              {url}
+            </a>
+            {part.slice(url.length)}
+          </Fragment>
+        );
+      })}
+    </>
+  );
 }
 
 /**
@@ -41,13 +62,14 @@ function AnnouncementMessage({
         const account = part.startsWith("@")
           ? people[part.slice(1).toLowerCase()]
           : undefined;
-        if (!account) return part;
+        if (!account) return <LinkedText key={i} text={part} />;
         const title = communityTitleFor(account.username, account.communityTitle);
         return (
           <Link
             key={i}
             href={`/profile/${encodeURIComponent(account.username)}`}
             title={`${account.username}'s profile`}
+            dir="ltr"
             className={cn(
               "cf-nav-tab font-mono font-bold hover:underline",
               displayNameClass(account.username, account.cfRating, account.titleColor)
@@ -153,7 +175,7 @@ export function CodeforcesMainStream({
         <div className="space-y-5">
           {/* Community Announcements & Updates */}
           <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-2">
+            <div className="scenery-heading flex items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-2">
               <h3 className="rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
                 Announcements &amp; Training Updates
               </h3>
@@ -179,7 +201,7 @@ export function CodeforcesMainStream({
                     {ann.isPinned && (
                       <StatusPill color="amber" className="shrink-0 whitespace-nowrap">PINNED</StatusPill>
                     )}
-                    <h2 className="min-w-0 text-sm font-bold text-gray-900 dark:text-gray-100">
+                    <h2 dir="auto" className="min-w-0 break-words text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
                     </h2>
                   </div>
@@ -219,7 +241,7 @@ export function CodeforcesMainStream({
                 </div>
 
                 <div className="p-4 text-xs text-gray-700 dark:text-gray-300 leading-relaxed space-y-2 whitespace-pre-line">
-                  <p>
+                  <p dir="auto" className="break-words">
                     <AnnouncementMessage text={ann.content} people={people} />
                   </p>
 
@@ -314,7 +336,7 @@ export function CodeforcesMainStream({
               Daily Puzzle is for Trainees Only
             </h3>
             <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-md mx-auto">
-              Daily Puzzle challenges are for trainees to play and earn XP. Manage or publish puzzles from Community Settings &rarr; Challenge.
+              The daily puzzle is for trainees. Publish it from Community settings &rarr; Daily puzzle.
             </p>
             <div className="pt-1">
               <Button asChild variant="primaryBlue" size="sm" className="text-xs font-bold">

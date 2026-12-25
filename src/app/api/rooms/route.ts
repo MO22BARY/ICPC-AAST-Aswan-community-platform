@@ -15,14 +15,14 @@ export const dynamic = "force-dynamic";
 // had typed it. Every field a room is labelled with must come from the form.
 const trainingRoomSchema = z.object({
   id: z.string().optional(),
-  name: z.string().min(2).max(100),
-  roomNumber: z.string().min(1).max(60),
-  building: z.string().min(2).max(120),
-  days: z.string().min(2).max(100),
-  hours: z.string().min(2).max(100),
+  name: z.string().trim().min(2).max(100),
+  roomNumber: z.string().trim().min(1).max(60),
+  building: z.string().trim().min(2).max(120),
+  days: z.string().trim().min(2).max(100),
+  hours: z.string().trim().min(2).max(100),
   assignedGroupId: z.string().min(1).max(100),
   assignedGroupName: z.string().min(1).max(100),
-  coachName: z.string().min(2).max(100),
+  coachName: z.string().trim().min(2).max(100),
   capacity: z.number().int().positive().max(500).default(35),
   notes: z.string().max(1000).optional(),
   isOnline: z.boolean().optional(),
@@ -37,13 +37,16 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ rooms: [] });
 
-  const squadId = session.user.squadId ?? "";
   const staff = isStaff(session.user.role);
+  // Asked fresh: the session learns of a new group up to a minute late.
+  const squadId = staff
+    ? null
+    : (await prisma.user.findUnique({ where: { id: session.user.id }, select: { squadId: true } }))?.squadId;
   // A trainee without a squad has no room to show.
   if (!staff && !squadId) return NextResponse.json({ rooms: [] });
 
   const rooms = await prisma.trainingRoom.findMany({
-    where: staff ? {} : { assignedGroupId: squadId },
+    where: squadId ? { assignedGroupId: squadId } : {},
     orderBy: { createdAt: "asc" },
   });
   return NextResponse.json({ rooms });

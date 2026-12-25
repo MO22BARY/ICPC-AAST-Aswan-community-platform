@@ -2,16 +2,14 @@
 "use client";
 
 import { type ReactNode } from "react";
-import { CheckCircle2, X, AlertCircle } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 
 export type AlertBannerVariant = "success" | "error" | "info";
 
 export interface AlertBannerProps {
   variant: AlertBannerVariant;
   children: ReactNode;
-  onDismiss?: () => void;
   className?: string;
 }
 
@@ -23,7 +21,8 @@ const variantStyles: Record<AlertBannerVariant, string> = {
   info: "bg-sky-50 dark:bg-sky-950/40 border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-300",
 };
 
-export function AlertBanner({ variant, children, onDismiss, className }: AlertBannerProps) {
+/** A standing note that belongs to its place on the page. For the outcome of a click use `Toast`. */
+export function AlertBanner({ variant, children, className }: AlertBannerProps) {
   const Icon = variant === "success" ? CheckCircle2 : AlertCircle;
   return (
     <div
@@ -36,18 +35,6 @@ export function AlertBanner({ variant, children, onDismiss, className }: AlertBa
     >
       <Icon className="h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">{children}</div>
-      {onDismiss && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          className="h-6 w-6 shrink-0 opacity-60 hover:bg-transparent hover:opacity-100"
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      )}
     </div>
   );
 }

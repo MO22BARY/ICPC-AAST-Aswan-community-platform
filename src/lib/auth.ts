@@ -40,6 +40,8 @@ const ROLE_RECHECK_MS = 60_000;
 
 interface RoleSnapshot {
   at: number;
+  /** The account was deleted while its cookie was still signed in. */
+  gone?: boolean;
   username: string | null;
   role: Role;
   squadId: string | null;
@@ -103,7 +105,7 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       // On sign-in, `user` is populated by authorize(); persist it into the token.
       if (user) {
         const snapshot: RoleSnapshot = {
@@ -126,16 +128,16 @@ export const authOptions: NextAuthOptions = {
       if (!id) return token;
 
       let snapshot = roleSnapshots.get(id);
-      if (!snapshot || Date.now() - snapshot.at >= ROLE_RECHECK_MS) {
+      // The login page asks with `update` before it trusts a remembered session.
+      if (!snapshot || trigger === "update" || Date.now() - snapshot.at >= ROLE_RECHECK_MS) {
         try {
           const viewer = await prisma.user.findUnique({
             where: { id },
             select: { username: true, role: true, squadId: true, titleColor: true },
           });
-          // A row that is gone leaves no powers behind: the token falls back to the
-          // plain trainee, which every staff guard then rejects.
           snapshot = {
             at: Date.now(),
+            gone: !viewer,
             username: viewer?.username ?? null,
             role: viewer?.role ?? Role.TRAINEE,
             squadId: viewer?.squadId ?? null,
@@ -148,6 +150,11 @@ export const authOptions: NextAuthOptions = {
           if (snapshot) snapshot = { ...snapshot, at: Date.now() };
         }
       }
+
+      // Nobody is behind this cookie any more. Throwing here is how next-auth ends a JWT
+      // session: it clears the cookie and answers "signed out", instead of a page that
+      // looks signed in while /trainee keeps sending the visitor back to /login.
+      if (snapshot?.gone) throw new Error("This account no longer exists");
 
       if (snapshot) {
         token.username = snapshot.username;

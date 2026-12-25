@@ -6,9 +6,10 @@ import { Check, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/forms/search-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { SectionHeader } from "@/components/layout/section-header";
+import { SettingsList, SettingsPanel } from "@/components/layout/settings-list";
 import { TITLE_COLOR_KEYS, titleSwatchClass } from "@/lib/community-title";
 import { FOUNDER_TITLE, isFounder } from "@/lib/founder";
 import { apiErrorMessage } from "@/lib/api-error";
@@ -107,18 +108,17 @@ export function AdminCommunityRolesManager({
   }
 
   return (
-    <div className="space-y-3 font-sans">
-      <SectionHeader icon={ShieldCheck} title={`Community roles (${rows.length})`} />
-
-      <p className="text-[11px] text-gray-500 dark:text-zinc-400">
-        Only staff accounts are listed. The word a profile shows beside its username — leave it
-        empty for an account with no role.
-      </p>
+    <SettingsPanel>
+      <SectionHeader
+        icon={ShieldCheck}
+        title="Community roles"
+        subtitle="The word beside a staff member's username."
+      />
 
       {error && (
-        <AlertBanner variant="error" onDismiss={() => setError(null)}>
+        <Toast variant="error" onDismiss={() => setError(null)}>
           {error}
-        </AlertBanner>
+        </Toast>
       )}
 
       <SearchInput
@@ -136,7 +136,7 @@ export function AdminCommunityRolesManager({
         />
       ) : (
         <>
-          <ul className="divide-y divide-gray-100 dark:divide-zinc-800">
+          <SettingsList>
             {visible.map((account) => {
               const founder = isFounder(account.username);
               const draft = draftFor(account);
@@ -146,19 +146,19 @@ export function AdminCommunityRolesManager({
                 effectiveColour !== (account.titleColor ?? "");
 
               return (
-                <li key={account.id} className="flex flex-wrap items-center gap-3 py-2">
+                <li key={account.id} className="flex flex-wrap items-center gap-3 py-3.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-bold text-gray-900 dark:text-zinc-100">
+                    <p className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
                       {account.username}
                     </p>
-                    <p className="truncate text-[11px] text-gray-500 dark:text-zinc-400">
+                    <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                       {account.name} · {roleLabel(account.role)}
                     </p>
                   </div>
 
                   {founder ? (
-                    <p className="text-[11px] text-gray-500 dark:text-zinc-400">
-                      {FOUNDER_TITLE} — fixed for the founder account
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      {FOUNDER_TITLE} (fixed)
                     </p>
                   ) : (
                     <>
@@ -198,7 +198,7 @@ export function AdminCommunityRolesManager({
                         variant="primaryBlue"
                         disabled={!dirty || pendingId !== null}
                         onClick={() => save(account)}
-                        className="shrink-0 font-bold"
+                        className="ml-auto shrink-0 font-bold"
                       >
                         {pendingId === account.id ? (
                           <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
@@ -212,7 +212,7 @@ export function AdminCommunityRolesManager({
                 </li>
               );
             })}
-          </ul>
+          </SettingsList>
 
           {matches.length > visible.length && (
             <p className="pt-1 text-[11px] text-gray-500 dark:text-zinc-400">
@@ -221,6 +221,6 @@ export function AdminCommunityRolesManager({
           )}
         </>
       )}
-    </div>
+    </SettingsPanel>
   );
 }

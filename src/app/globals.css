@@ -416,6 +416,13 @@
     display: inline-block;
   }
 
+  /* A heading that stands straight on the painted backdrop needs its own paper. */
+  .cf-theme-winter .scenery-heading {
+    padding: 0.625rem 0.875rem;
+    border-radius: 0.5rem;
+    background: rgba(251, 248, 239, 0.88);
+  }
+
   .cf-theme-winter .winter-scoreboard-header {
     background: linear-gradient(
       135deg,

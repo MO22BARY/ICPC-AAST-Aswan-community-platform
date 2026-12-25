@@ -5,8 +5,13 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { DUEL_MODE_CONFIG, type DuelModeKey } from "@/lib/duels";
+import { holdPlayers } from "@/lib/duel-store";
 
 export const dynamic = "force-dynamic";
+
+const RECENT_DUELS = 20;
+/** How long a finished duel still greets its players with the result. */
+const RESULT_SHOWN_MS = 24 * 60 * 60 * 1000;
 
 const DUEL_USER_SELECT = {
   id: true,
@@ -14,6 +19,7 @@ const DUEL_USER_SELECT = {
   name: true,
   cfHandle: true,
   cfRating: true,
+  duelRating: true,
   titleColor: true,
   image: true,
   cfAvatar: true,
@@ -37,21 +43,51 @@ export async function GET() {
   const userId = session.user.id;
 
   try {
-    const [me, duels, verifiedOpponents] = await Promise.all([
+    const [me, openDuels, recentDuels, lastDuel, verifiedOpponents] = await Promise.all([
       prisma.user.findUnique({
         where: { id: userId },
-        select: { id: true, username: true, name: true, cfHandle: true, isVerified: true },
+        select: {
+          id: true,
+          username: true,
+          name: true,
+          cfHandle: true,
+          isVerified: true,
+          duelRating: true,
+          duelMaxRating: true,
+        },
+      }),
+      // Read apart from the finished ones: a busy week must not push a duel that is
+      // still open off the page while it keeps its players from starting another.
+      prisma.duel.findMany({
+        where: { status: { in: ["WAITING", "ACTIVE"] } },
+        orderBy: { createdAt: "desc" },
+        include: {
+          challenger: { select: DUEL_USER_SELECT },
+          opponent: { select: DUEL_USER_SELECT },
+          winner: { select: DUEL_USER_SELECT },
+          problems: { orderBy: { order: "asc" } },
+        },
       }),
       prisma.duel.findMany({
-        where: {
-          OR: [
-            { status: "WAITING" },
-            { status: "ACTIVE" },
-            { status: "COMPLETED" },
-          ],
-        },
+        where: { status: "COMPLETED" },
         orderBy: { createdAt: "desc" },
-        take: 60,
+        take: RECENT_DUELS,
+        include: {
+          challenger: { select: DUEL_USER_SELECT },
+          opponent: { select: DUEL_USER_SELECT },
+          winner: { select: DUEL_USER_SELECT },
+          problems: { orderBy: { order: "asc" } },
+        },
+      }),
+      prisma.duel.findFirst({
+        where: {
+          status: "COMPLETED",
+          completedAt: { gte: new Date(Date.now() - RESULT_SHOWN_MS) },
+          // A rival who deleted the account took the winner's name along.
+          opponentId: { not: null },
+          OR: [{ challengerId: userId }, { opponentId: userId }],
+        },
+        orderBy: { completedAt: "desc" },
         include: {
           challenger: { select: DUEL_USER_SELECT },
           opponent: { select: DUEL_USER_SELECT },
@@ -71,6 +107,8 @@ export async function GET() {
           cfHandle: true,
           cfRating: true,
           cfRank: true,
+          duelRating: true,
+          duelMaxRating: true,
           titleColor: true,
           squad: { select: { name: true } },
         },
@@ -79,32 +117,38 @@ export async function GET() {
       }),
     ]);
 
-    const myActiveOrWaiting =
-      duels.find(
-        (d) =>
-          (d.status === "ACTIVE" || d.status === "WAITING") &&
-          (d.challengerId === userId || d.opponentId === userId)
-      ) ?? null;
+    // A challenge someone else sent is theirs until it is accepted.
+    const myDuel =
+      openDuels.find(
+        (d) => d.status === "ACTIVE" && (d.challengerId === userId || d.opponentId === userId)
+      ) ??
+      openDuels.find((d) => d.status === "WAITING" && d.challengerId === userId) ??
+      null;
 
-    const incomingChallenges = duels.filter(
+    const incomingChallenges = openDuels.filter(
       (d) => d.status === "WAITING" && d.opponentId === userId
     );
 
-    const openLobby = duels.filter(
-      (d) =>
-        d.status === "WAITING" &&
-        d.opponentId === null &&
-        d.challengerId !== userId
+    const openLobby = openDuels.filter(
+      (d) => d.status === "WAITING" && d.opponentId === null && d.challengerId !== userId
     );
 
-    const liveArena = duels.filter((d) => d.status === "ACTIVE");
-    const recentDuels = duels.filter((d) => d.status === "COMPLETED").slice(0, 20);
+    const liveArena = openDuels.filter((d) => d.status === "ACTIVE");
 
     // W/L/D records across all completed duels (for both current user and Verified Players directory)
-    const allCompleted = await prisma.duel.findMany({
-      where: { status: "COMPLETED" },
-      select: { challengerId: true, opponentId: true, winnerId: true },
-    });
+    const [allCompleted, lastDuelXp] = await Promise.all([
+      prisma.duel.findMany({
+        where: { status: "COMPLETED" },
+        select: { challengerId: true, opponentId: true, winnerId: true },
+      }),
+      // What the ledger paid, which the daily limits can make nothing.
+      lastDuel
+        ? prisma.xpTransaction.findFirst({
+            where: { userId, reason: { contains: `[duel:${lastDuel.id}]` } },
+            select: { amount: true },
+          })
+        : null,
+    ]);
 
     const recordMap = new Map<string, { wins: number; losses: number; draws: number }>();
     const bump = (uid: string, field: "wins" | "losses" | "draws") => {
@@ -131,6 +175,8 @@ export async function GET() {
         cfHandle: u.cfHandle!,
         cfRating: u.cfRating,
         cfRank: u.cfRank,
+        duelRating: u.duelRating,
+        duelMaxRating: u.duelMaxRating,
         titleColor: u.titleColor,
         group: u.squad?.name ?? null,
         wins: rec.wins,
@@ -139,13 +185,25 @@ export async function GET() {
       };
     });
 
+    const rankings = verifiedPlayers
+      .filter((u) => typeof u.duelRating === "number")
+      .sort((a, b) => {
+        const diff = (b.duelRating ?? 0) - (a.duelRating ?? 0);
+        if (diff !== 0) return diff;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.losses - b.losses;
+      });
+
     return NextResponse.json({
       currentUser: {
         id: me?.id ?? userId,
         cfHandle: me?.cfHandle ?? null,
         isVerified: Boolean(me?.isVerified && me?.cfHandle),
+        duelRating: me?.duelRating ?? null,
+        duelMaxRating: me?.duelMaxRating ?? null,
       },
-      myDuel: myActiveOrWaiting,
+      myDuel,
+      myResult: lastDuel ? { duel: lastDuel, xp: lastDuelXp?.amount ?? null } : null,
       incomingChallenges,
       openLobby,
       liveArena,
@@ -153,6 +211,7 @@ export async function GET() {
       record: myRecord,
       opponents: verifiedPlayers.filter((u) => u.id !== userId),
       verifiedPlayers,
+      rankings,
     });
   } catch (err) {
     console.error("[GET /api/duels] error:", err);
@@ -171,7 +230,7 @@ export async function POST(req: Request) {
   const userId = session.user.id;
 
   try {
-    const body = await req.json();
+    const body = await req.json().catch(() => null);
     const parsed = createDuelSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -219,43 +278,49 @@ export async function POST(req: Request) {
       }
     }
 
-    const existing = await prisma.duel.findFirst({
-      where: {
-        status: { in: ["WAITING", "ACTIVE"] },
-        OR: [{ challengerId: userId }, { opponentId: userId }],
-      },
-      select: { id: true, status: true },
-    });
-    if (existing) {
-      return NextResponse.json(
-        { error: "Finish or cancel your current duel before starting a new one." },
-        { status: 409 }
-      );
-    }
-
     const cfg = DUEL_MODE_CONFIG[mode as DuelModeKey];
     const finalProblemCount = problemCount ?? cfg.problemCount;
     const finalDuration = durationMinutes ?? cfg.durationMinutes;
     const cleanTags = Array.from(new Set(tags.map((t) => t.toLowerCase())));
 
-    const duel = await prisma.duel.create({
-      data: {
-        mode,
-        status: "WAITING",
-        ratingMin,
-        ratingMax,
-        problemCount: finalProblemCount,
-        durationMinutes: finalDuration,
-        tags: cleanTags,
-        challengerId: userId,
-        opponentId: opponentId || null,
-      },
-      include: {
-        challenger: { select: DUEL_USER_SELECT },
-        opponent: { select: DUEL_USER_SELECT },
-        problems: true,
-      },
+    const duel = await prisma.$transaction(async (tx) => {
+      await holdPlayers(tx, [userId]);
+      const existing = await tx.duel.findFirst({
+        where: {
+          OR: [
+            { status: "WAITING", challengerId: userId },
+            { status: "ACTIVE", OR: [{ challengerId: userId }, { opponentId: userId }] },
+          ],
+        },
+        select: { id: true },
+      });
+      if (existing) return null;
+
+      return tx.duel.create({
+        data: {
+          mode,
+          status: "WAITING",
+          ratingMin,
+          ratingMax,
+          problemCount: finalProblemCount,
+          durationMinutes: finalDuration,
+          tags: cleanTags,
+          challengerId: userId,
+          opponentId: opponentId || null,
+        },
+        include: {
+          challenger: { select: DUEL_USER_SELECT },
+          opponent: { select: DUEL_USER_SELECT },
+          problems: true,
+        },
+      });
     });
+    if (!duel) {
+      return NextResponse.json(
+        { error: "Finish or cancel your current duel before starting a new one." },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({ duel }, { status: 201 });
   } catch (err) {

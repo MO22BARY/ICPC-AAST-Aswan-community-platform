@@ -7,5 +7,6 @@ export type NavTab =
   | "MY_DASHBOARD"
   | "DAILY_PUZZLE"
   | "DUELS"
+  | "CHAMPIONS_LEAGUE"
   | "SETTINGS"
   | "VERIFY_HANDLE";

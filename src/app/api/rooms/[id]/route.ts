@@ -11,11 +11,11 @@ import { isHttpUrl } from "@/lib/safe-url";
 
 // Same caps as the create schema: a PATCH must not be the way around a limit.
 const roomUpdateSchema = z.object({
-  name: z.string().min(2).max(100).optional(),
+  name: z.string().trim().min(2).max(100).optional(),
   roomNumber: z.string().max(60).optional(),
-  building: z.string().min(2).max(120).optional(),
-  days: z.string().min(2).max(100).optional(),
-  hours: z.string().min(2).max(100).optional(),
+  building: z.string().trim().min(2).max(120).optional(),
+  days: z.string().trim().min(2).max(100).optional(),
+  hours: z.string().trim().min(2).max(100).optional(),
   assignedGroupId: z.string().max(100).optional(),
   assignedGroupName: z.string().max(100).optional(),
   coachName: z.string().max(100).optional(),

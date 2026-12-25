@@ -3,10 +3,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, RotateCcw, Save, Snowflake } from "lucide-react";
+import { Snowflake } from "lucide-react";
 import { SectionHeader } from "@/components/layout/section-header";
+import { SettingsPanel } from "@/components/layout/settings-list";
+import { StatusPill } from "@/components/data-display/status-pill";
 import { FormField } from "@/components/forms/form-field";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cairoDateString } from "@/lib/server-time";
@@ -78,38 +80,33 @@ export function AdminSeasonSettingsManager() {
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-gray-200 bg-white p-5 font-sans dark:border-zinc-800 dark:bg-zinc-900">
+    <SettingsPanel>
       <SectionHeader
         icon={Snowflake}
-        title="Winter Camp Scoreboard Season"
+        title="Winter Camp season"
+        subtitle="XP from this day on counts for Winter Camp. Older XP stays in the Previous Scoreboard."
         actions={
-          <span className="font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-300">
-            {savedDate ? `Active since ${savedDate}` : "Not started"}
-          </span>
+          !loading && (
+            <StatusPill color={savedDate ? "emerald" : "neutral"}>
+              {savedDate ? `Since ${savedDate}` : "Not started"}
+            </StatusPill>
+          )
         }
       />
 
-      <p className="text-xs text-gray-600 dark:text-gray-400">
-        Set the Cairo start date for the <strong>Winter Camp</strong> scoreboard. XP earned on or
-        after this date counts toward Winter Camp; all earlier XP stays safely preserved in{" "}
-        <strong>Previous Scoreboard</strong> (nothing is deleted).
-      </p>
-
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.ok ? "success" : "error"}
-          onDismiss={() => setFeedback(null)}
-        >
+          onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <FormField
-          label="Winter Camp start date (Cairo midnight)"
+          label="Start date (Cairo midnight)"
           htmlFor="winter-camp-start-date"
-          labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400"
-          className="flex-1 max-w-xs"
+          className="flex-1 text-xs sm:max-w-xs"
         >
           <Input
             id="winter-camp-start-date"
@@ -130,8 +127,7 @@ export function AdminSeasonSettingsManager() {
             onClick={() => setDateValue(cairoDateString())}
             className="gap-1.5 text-xs font-semibold"
           >
-            <Calendar className="h-3.5 w-3.5" />
-            Set Today
+            Today
           </Button>
           <Button
             type="button"
@@ -141,8 +137,7 @@ export function AdminSeasonSettingsManager() {
             onClick={() => saveSeasonDate(dateValue)}
             className="gap-1.5 text-xs font-bold"
           >
-            <Save className="h-3.5 w-3.5" />
-            {saving ? "Saving..." : "Save Season Date"}
+            {saving ? "Saving..." : "Save date"}
           </Button>
           {savedDate && (
             <Button
@@ -153,12 +148,11 @@ export function AdminSeasonSettingsManager() {
               onClick={() => saveSeasonDate(null)}
               className="gap-1.5 text-xs text-gray-500 hover:text-red-600 dark:text-gray-400"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Clear Cutoff
+              Clear
             </Button>
           )}
         </div>
       </div>
-    </section>
+    </SettingsPanel>
   );
 }

@@ -10,7 +10,7 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -51,6 +51,7 @@ import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
 import {
   ALL_ROLES,
   accountDeleteBlockReason,
+  canHostChampions,
   canManage,
   canTakeAttendance,
   isStaff,
@@ -78,7 +79,27 @@ import {
 } from "../src/lib/notifications";
 import { getRankTier } from "../src/lib/codeforces-data";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
-import { evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
+import {
+  bracketOptions,
+  championsFormat,
+  cutPots,
+  defaultSettings,
+  drawLeague,
+  matchOptions,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  seedEntries,
+  validSettings,
+} from "../src/lib/champions-league";
+import {
+  afterPeriod,
+  drawBracket,
+  judgePeriod,
+  knockoutRounds,
+  leagueTable,
+  type TableMatch,
+} from "../src/lib/champions-match";
+import { duelEnding, evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -95,6 +116,7 @@ import {
   labDayRangeUtc,
   labOffsetHours,
   labOffsetLabel,
+  isCalendarDate,
 } from "../src/lib/server-time";
 
 interface TestResult {
@@ -675,6 +697,183 @@ async function runLogicSuites() {
       "The route guard lets every role open the my-dashboard"
     );
 
+    const guardSource = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
+    assert(
+      guardSource.includes('"/champions-league": ALL_ROLES') &&
+        guardSource.includes('"/champions-league/:path*"'),
+      "Champions League",
+      "The tab is guarded for signed-in accounts and open to every role"
+    );
+    // The host picks any size, so every league the form offers is drawn and checked.
+    const sizes = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
+    const badDraws = new Set<string>();
+    for (const size of sizes) {
+      const ids = Array.from({ length: size }, (_, i) => `p${i}`);
+      for (const matchesEach of matchOptions(size)) {
+        const f = championsFormat({ ...defaultSettings(size), matchesEach });
+        const potOf = (id: string) => Math.floor(ids.indexOf(id) / f.potSize);
+        const bad = (why: string) => badDraws.add(`${size}/${matchesEach}: ${why}`);
+        for (let round = 0; round < 8; round++) {
+          const fixtures = drawLeague(f, ids, Math.random);
+          if (fixtures.length !== (size * matchesEach) / 2 || fixtures.length !== f.totalMatches) bad("match count");
+          const key = (m: { home: string; away: string }) =>
+            f.kind === "all-twice" ? `${m.home}-${m.away}` : [m.home, m.away].sort().join();
+          if (new Set(fixtures.map(key)).size !== fixtures.length) bad("rematch");
+          for (const id of ids) {
+            const mine = fixtures.filter((m) => m.home === id || m.away === id);
+            const home = mine.filter((m) => m.home === id).length;
+            if (mine.length !== matchesEach) bad("matches each");
+            if (new Set(mine.map((m) => m.matchday)).size !== matchesEach) bad("two matches in a matchday");
+            if (Math.abs(home * 2 - matchesEach) > 1) bad("home and away");
+            if (f.kind !== "pots") continue;
+            for (let pot = 0; pot < f.pots; pot++) {
+              const at = mine.filter((m) => m.home === id && potOf(m.away) === pot).length;
+              const to = mine.filter((m) => m.away === id && potOf(m.home) === pot).length;
+              if (at !== 1 || to !== 1) bad("pot opponents");
+            }
+          }
+        }
+      }
+    }
+    assert(
+      badDraws.size === 0,
+      "Champions League",
+      `Every league of 4 to 36 players is drawn fairly: full, balanced, no rematch ${[...badDraws].slice(0, 5).join("; ")}`
+    );
+    const four = championsFormat(defaultSettings(4));
+    assert(
+      sizes.every((n) => validSettings(defaultSettings(n))) &&
+        [3, 37, 4.5].every((n) => !validSettings({ ...defaultSettings(4), players: n })) &&
+        !validSettings({ ...defaultSettings(4), bracket: 8 }) &&
+        four.totalMatches === 6 &&
+        four.directRound === "Final",
+      "Champions League",
+      "Every size has a sound default; four players all meet and the top two play the final"
+    );
+    assert(
+      canHostChampions("ADMIN") &&
+        canHostChampions("SCIENTIFIC") &&
+        ALL_ROLES.filter((role) => canHostChampions(role)).length === 2,
+      "Champions League",
+      "Only ADMIN and SCIENTIFIC run the league"
+    );
+    // Six groups of three, one member per pot: keeping every groupmate apart is possible.
+    const squadIds = Array.from({ length: 18 }, (_, i) => `p${i}`);
+    const squadOf = (id: string) => String(Number(id.slice(1)) % 6);
+    const inThreePots = { ...defaultSettings(18), matchesEach: 6 };
+    assert(
+      cutPots(squadIds, championsFormat(inThreePots).potSize).length === 3 &&
+        Array.from({ length: 40 }).every(() =>
+          drawLeague(inThreePots, squadIds, Math.random, squadOf).every((m) => squadOf(m.home) !== squadOf(m.away))
+        ),
+      "Champions League",
+      "Groupmates are not drawn against each other when the pots allow it"
+    );
+    assert(
+      seedEntries([
+        { name: "low", xp: 5, seed: null },
+        { name: "high", xp: 90, seed: null },
+        { name: "manual", xp: 0, seed: 0 },
+      ]).map((e) => e.name).join() === "manual,high,low",
+      "Champions League",
+      "Pots follow the host's order first, then XP"
+    );
+
+    // A match is judged from the raw submissions, so every odd case is a small list of them.
+    const kickOff = new Date("2027-01-10T18:00:00Z");
+    const cfSub = (id: number, minute: number, index: string, verdict?: string) => ({
+      id,
+      creationTimeSeconds: kickOff.getTime() / 1000 + minute * 60,
+      verdict,
+      problem: { contestId: 1, index },
+    });
+    const judge = (homeSubs: ReturnType<typeof cfSub>[], awaySubs: ReturnType<typeof cfSub>[], minute: number) => {
+      const r = judgePeriod({
+        problems: ["A", "B", "C"].map((x) => ({ id: x, problemId: `1${x}` })),
+        startedAt: kickOff,
+        endsAt: new Date(kickOff.getTime() + 45 * 60_000),
+        homeSubs,
+        awaySubs,
+        now: new Date(kickOff.getTime() + minute * 60_000),
+      });
+      return `${r.goals.map((g) => g.scorer?.[0] ?? "-").join("")} ${r.homeCards}:${r.awayCards} ${r.over ? "over" : "on"}`;
+    };
+    const MATCH_CASES: [string, string, string][] = [
+      ["A goal goes to whoever solved first, and 2-0 does not end the match",
+        judge([cfSub(1, 5, "A", "OK"), cfSub(3, 9, "B", "OK")], [cfSub(2, 6, "A", "OK")], 20), "hh- 0:0 on"],
+      ["Solves before kick-off and after the whistle do not count",
+        judge([cfSub(1, -1, "A", "OK")], [cfSub(2, 46, "B", "OK")], 47), "--- 0:0 over"],
+      ["All three solved ends the match early",
+        judge([cfSub(1, 5, "A", "OK"), cfSub(2, 6, "B", "OK")], [cfSub(3, 7, "C", "OK")], 10), "hha 0:0 over"],
+      ["The last seconds are left time to reach Codeforces' list", judge([], [], 45.1), "--- 0:0 on"],
+      ["A submission still being judged holds the result back",
+        judge([cfSub(1, 44, "A", "TESTING")], [cfSub(2, 44.5, "A", "OK")], 46), "a-- 0:0 on"],
+      ["Its late Accepted takes the goal back",
+        judge([cfSub(1, 44, "A", "OK")], [cfSub(2, 44.5, "A", "OK")], 46), "h-- 0:0 over"],
+      ["A verdict that never comes cannot freeze the match", judge([cfSub(1, 44, "A")], [], 56), "--- 0:0 over"],
+      ["The same second is settled by the submission id",
+        judge([cfSub(9, 5, "A", "OK")], [cfSub(8, 5, "A", "OK")], 20), "a-- 0:0 on"],
+      ["Wrong attempts are the cards; compile errors are not",
+        judge([cfSub(1, 5, "A", "WRONG_ANSWER"), cfSub(2, 6, "A", "COMPILATION_ERROR")], [], 20), "--- 1:0 on"],
+    ];
+    for (const [name, got, want] of MATCH_CASES) assert(got === want, "Champions League", `${name} ${got === want ? "" : got}`);
+
+    const level = { homeGoals: 1, awayGoals: 1, homePens: 0, awayPens: 0, penaltiesTaken: 0 };
+    const route = (o: Partial<Parameters<typeof afterPeriod>[0]>) =>
+      JSON.stringify(Object.values(afterPeriod({ round: "QF", period: "NORMAL", ...level, ...o })));
+    assert(
+      route({ round: "LEAGUE" }) === '[true,null,"PLAY"]' &&
+        route({}) === '[false,"EXTRA"]' &&
+        route({ period: "EXTRA" }) === '[false,"PENALTIES"]' &&
+        route({ period: "EXTRA", awayGoals: 2 }) === '[true,"away","EXTRA"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 2 }) === '[false,"PENALTIES"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 1, awayPens: 1 }) === '[true,"away","PENALTIES"]' &&
+        route({ period: "PENALTIES", penaltiesTaken: 3 }) === '[true,"home","RANK"]',
+      "Champions League",
+      "A league draw stands; a knockout goes to extra time, penalties, then league place"
+    );
+
+    const result = (homeId: string, awayId: string, homeGoals: number, awayGoals: number, more = {}): TableMatch => ({
+      homeId, awayId, homeGoals, awayGoals, homeCards: 0, awayCards: 0, status: "FINISHED", decidedBy: "PLAY", ...more,
+    });
+    const order = (matches: TableMatch[], ids = "abcd") =>
+      leagueTable([...ids].map((id, seed) => ({ id, seed })), matches)
+        .map((r) => `${r.id}${r.points}`)
+        .join(" ");
+    assert(
+      order([result("a", "b", 0, 1), result("c", "d", 0, 3)]) === "d3 b3 a0 c0" &&
+        order([result("a", "b", 1, 0), result("c", "d", 0, 1)]) === "d3 a3 b0 c0" &&
+        order([result("a", "b", 1, 1, { homeCards: 2 })], "ab") === "b1 a1" &&
+        order([result("a", "b", 0, 0, { decidedBy: "VOID" })], "ab") === "a0 b0" &&
+        order([result("a", "b", 0, 1, { status: "LIVE" })], "ab") === "a0 b0",
+      "Champions League",
+      "The table follows points, goal difference, away goals, discipline and seeding, finished matches only"
+    );
+
+    for (const { bracket, playoffs } of bracketOptions(MAX_PLAYERS)) {
+      const qualifiers = playoffs ? bracket * 1.5 : bracket;
+      let broken = "";
+      for (let i = 0; i < 200 && !broken; i++) {
+        const ties = drawBracket({ bracket, playoffs }, Math.random);
+        const ranks = ties
+          .flatMap((t) => [t.direct, t.home, t.away])
+          .filter((r): r is number => r !== null)
+          .sort((a, b) => a - b);
+        if (ranks.join() !== Array.from({ length: qualifiers }, (_, r) => r + 1).join()) broken = "ranks";
+        if (ties.some((t, slot) => t.slot !== slot || t.home > t.away)) broken = "slots or home side";
+        if (ties.length < 2) continue;
+        const half = (rank: number) =>
+          Math.floor(ties.findIndex((t) => t.direct === rank || t.home === rank) / (ties.length / 2));
+        for (let r = 1; r < ties.length; r += 2) if (half(r) === half(r + 1)) broken = `${r} and ${r + 1} in one half`;
+      }
+      const rounds = knockoutRounds({ bracket, playoffs });
+      assert(
+        !broken && 2 ** (rounds.length - (playoffs ? 1 : 0)) === bracket && rounds[rounds.length - 1] === "FINAL",
+        "Champions League",
+        `Bracket of ${bracket}${playoffs ? " with play-offs" : ""}: every qualifier once, neighbours in opposite halves ${broken}`
+      );
+    }
+
     // 5 staff roles, one capability map: what each may run, and nothing more.
     assert(
       JSON.stringify(ALL_ROLES) === JSON.stringify(Object.keys(Role)),
@@ -964,6 +1163,33 @@ async function runLogicSuites() {
       "Notifications",
       "No caller picks the feed's window, so nobody can ask it for the archive"
     );
+    assert(
+      isCalendarDate("2028-02-29") &&
+        !isCalendarDate("2026-02-31") &&
+        !isCalendarDate("2026-13-01") &&
+        !isCalendarDate("26-1-1"),
+      "Resilience",
+      "Only a day that exists in the calendar is accepted as a date"
+    );
+    const prismaSource = readFileSync(join(process.cwd(), "src/lib/prisma.ts"), "utf8");
+    const retried = prismaSource.slice(prismaSource.indexOf("const READS"), prismaSource.indexOf("]);"));
+    assert(
+      retried.includes('"findMany"') &&
+        !/create|update|delete|upsert|execute/i.test(retried) &&
+        prismaSource.includes("if (!READS.has(operation)) throw err"),
+      "Resilience",
+      "A lost connection is asked again for reads only, never for a write"
+    );
+    const puzzleCard = readFileSync(
+      join(process.cwd(), "src/components/master-plan/DailyPuzzleCard.tsx"),
+      "utf8"
+    );
+    assert(
+      /const canPick = [^;]*feedback !== "correct"/.test(puzzleCard) &&
+        puzzleCard.includes('setFeedback(res.ok ? "incorrect" : "failed")'),
+      "Daily puzzle",
+      "A wrong answer leaves the options open, and an ungraded one is not called wrong"
+    );
     const traineePage = readFileSync(
       join(process.cwd(), "src/app/(dashboard)/trainee/page.tsx"),
       "utf8"
@@ -972,6 +1198,50 @@ async function runLogicSuites() {
       traineePage.includes("searchParams?.section") && traineePage.includes('section === "learning"'),
       "Notifications",
       "The dashboard reads ?section= so a material notification lands on Materials"
+    );
+  }
+
+  {
+    // A signed-in cookie outlives its account. The session has to end with the row, or
+    // the site looks signed in while every private page sends the visitor to /login.
+    const { authOptions } = await import("../src/lib/auth");
+    const realFindUnique = prisma.user.findUnique;
+    const readSession = (id: string) =>
+      Promise.resolve(
+        authOptions.callbacks!.jwt!({ token: { id, role: "ADMIN" } } as never)
+      ).then(
+        (token) => ({ ended: false, role: token.role }),
+        () => ({ ended: true, role: undefined })
+      );
+    try {
+      prisma.user.findUnique = (async () => null) as never;
+      const gone = await readSession("test-deleted-account");
+      prisma.user.findUnique = (async () => {
+        throw new Error("the database is asleep");
+      }) as never;
+      const asleep = await readSession("test-unreachable-account");
+      assert(
+        gone.ended && !asleep.ended && asleep.role === "ADMIN",
+        "Session",
+        "A deleted account is signed out, a sleeping database signs nobody out"
+      );
+    } finally {
+      prisma.user.findUnique = realFindUnique;
+    }
+
+    const nativePrompts = readdirSync(join(process.cwd(), "src"), { recursive: true })
+      .map(String)
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) =>
+        /(^|[^\w.]|window\.)(?<!function )(confirm|alert)\(/m.test(
+          readFileSync(join(process.cwd(), "src", file), "utf8").replace(/^\s*(\/\/|\*).*$/gm, "")
+        )
+      );
+    assert(
+      nativePrompts.length === 0,
+      "Feedback",
+      "Questions use the site's own dialog, never the browser's",
+      nativePrompts.join(", ")
     );
   }
 
@@ -1463,6 +1733,91 @@ async function runLogicSuites() {
         p2Att?.opponentAttempts === 2,
       "Duels",
       "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
+    );
+
+    const cancelRoute = readFileSync(join(process.cwd(), "src/app/api/duels/[id]/cancel/route.ts"), "utf8");
+    assert(
+      cancelRoute.includes('status: winnerId ? "COMPLETED" : "CANCELLED", winnerId') &&
+        cancelRoute.includes("moveDuelRatings(tx") &&
+        cancelRoute.includes("body?.forfeit !== true"),
+      "Duels",
+      "Leaving a running duel is a loss, and only when the player knew it was running"
+    );
+    const finished = {
+      mode: "LOCKOUT" as const,
+      challengerId: "a",
+      winnerId: "a" as string | null,
+      challengerScore: 200,
+      opponentScore: 100,
+      endsAt: "2026-12-26T12:45:00Z",
+      completedAt: "2026-12-26T12:20:00Z",
+      problems: [
+        { points: 100, solvedById: "b" as string | null },
+        { points: 200, solvedById: "a" as string | null },
+        { points: 300, solvedById: null as string | null },
+      ],
+    };
+    const late = { ...finished, completedAt: "2026-12-26T12:45:02Z" };
+    assert(
+      duelEnding(finished) === "forfeit" &&
+        duelEnding({ ...finished, challengerScore: 0 }) === "forfeit" &&
+        duelEnding(late) === "time" &&
+        duelEnding({ ...late, winnerId: null, challengerScore: 100 }) === "time" &&
+        duelEnding({ ...finished, challengerScore: 500 }) === "points" &&
+        duelEnding({
+          ...finished,
+          mode: "SPRINT",
+          problems: finished.problems.map((p) => ({ ...p, solvedById: "a" })),
+        }) === "points",
+      "Duels",
+      "A result says whether it was won on points, by the clock or because the rival left"
+    );
+
+    const { computeDuelElo, getDuelRankTier, nextDuelRankTier } = await import("../src/lib/duel-rank");
+    const evenMatch = computeDuelElo({ challengerRating: null, opponentRating: null, outcome: 1 });
+    assert(
+      evenMatch.challengerAfter === 1216 &&
+        evenMatch.opponentAfter === 1184 &&
+        evenMatch.challengerDelta === 16 &&
+        evenMatch.opponentDelta === -16,
+      "Duel Rank",
+      "Even first match starts at 1200 and applies zero-sum K=32 Elo (+16 / -16)"
+    );
+
+    const upsetMatch = computeDuelElo({ challengerRating: 1100, opponentRating: 1500, outcome: 1 });
+    assert(
+      upsetMatch.challengerDelta >= 28 && upsetMatch.opponentDelta === -upsetMatch.challengerDelta,
+      "Duel Rank",
+      "Upset victory against higher-rated opponent awards a larger Elo gain"
+    );
+
+    const floorMatch = computeDuelElo({ challengerRating: 805, opponentRating: 805, outcome: 0 });
+    assert(
+      floorMatch.challengerAfter === 800,
+      "Duel Rank",
+      "Duel Elo never drops below the 800 floor"
+    );
+
+    assert(
+      getDuelRankTier(null).id === "unranked" &&
+        getDuelRankTier(1050).name === "Challenger" &&
+        getDuelRankTier(1216).name === "Contender" &&
+        getDuelRankTier(1350).name === "Tactician" &&
+        getDuelRankTier(1550).name === "Vanguard" &&
+        getDuelRankTier(1750).name === "Gladiator" &&
+        getDuelRankTier(1950).name === "Champion" &&
+        getDuelRankTier(2150).name === "Legend",
+      "Duel Rank",
+      "Maps every Arena rating boundary to its custom rank tier name"
+    );
+    assert(
+      nextDuelRankTier(1200)?.name === "Tactician" &&
+        nextDuelRankTier(1299)?.name === "Tactician" &&
+        nextDuelRankTier(1300)?.name === "Vanguard" &&
+        nextDuelRankTier(2100) === null &&
+        nextDuelRankTier(null) === null,
+      "Duel Rank",
+      "Names the next tier, and none at the top or before the first duel"
     );
   }
 }

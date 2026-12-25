@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminGroupsManager.tsx
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   Users,
@@ -9,9 +9,9 @@ import {
   UserPlus,
   Trash2,
   X,
-  GraduationCap,
   Edit2,
-  Loader2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,10 +20,12 @@ import { Form } from "@/components/forms/form";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -68,18 +70,13 @@ export function AdminGroupsManager({
   const [squads, setSquads] = useState<SquadRecord[]>(initialSquads);
   const [userList, setUserList] = useState<GroupManagerUserRecord[]>(allUsers);
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(null);
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [newGroupDescription, setNewGroupDescription] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Successes fade on their own; failures stay until dismissed so a validation
-  // message isn't gone before it can be read.
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
-    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-    if (ok) feedbackTimer.current = setTimeout(() => setFeedback(null), 3000);
   };
 
   const [editingSquad, setEditingSquad] = useState<SquadRecord | null>(null);
@@ -210,13 +207,12 @@ export function AdminGroupsManager({
   };
 
   const handleDeleteGroup = async (squad: SquadRecord) => {
-    if (
-      !confirm(
-        `Remove the group "${squad.name}"? Enrolled trainees stay in the community as unassigned.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: `Delete ${squad.name}?`,
+      body: "Its trainees stay in the community, without a group.",
+      action: "Delete group",
+    });
+    if (!confirmed) return;
 
     setDeletingSquadId(squad.id);
     try {
@@ -293,7 +289,13 @@ export function AdminGroupsManager({
   };
 
   const handleRemoveTrainee = async (userId: string, userName: string, squadId: string) => {
-    if (!confirm(`Remove ${userName} from this group?`) || isRemovingTrainee) return;
+    if (isRemovingTrainee) return;
+    const confirmed = await confirmAction({
+      title: `Remove ${userName} from this group?`,
+      body: "Their account, XP and progress stay as they are.",
+      action: "Remove",
+    });
+    if (!confirmed) return;
 
     setIsRemovingTrainee(true);
     try {
@@ -380,11 +382,14 @@ export function AdminGroupsManager({
     });
   }, [squads, userList, groupQuery]);
 
+  const searchedName = groupQuery.trim().toLowerCase();
+
   return (
-    <div className="space-y-4 font-sans">
+    <SettingsPanel>
       <SectionHeader
         icon={Users}
-        title={`Training Groups (${squads.length})`}
+        title="Groups"
+        subtitle="Who trains together."
         actions={
           !isCreatingGroup && (
             <Button
@@ -393,27 +398,26 @@ export function AdminGroupsManager({
               onClick={() => setIsCreatingGroup(true)}
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Create Group</span>
+              <span>New group</span>
             </Button>
           )
         }
       />
 
       {feedback && (
-        <AlertBanner variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
+        <Toast variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {isCreatingGroup && (
         <EditorPanel
-          title="Create New Training Group"
-          accent="sky"
+          title="New group"
           onClose={() => setIsCreatingGroup(false)}
         >
           <Form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Group Name">
+              <FormField label="Name">
                 <Input
                   type="text"
                   required
@@ -424,7 +428,7 @@ export function AdminGroupsManager({
                 />
               </FormField>
 
-              <FormField label="Curriculum Focus / Description">
+              <FormField label="Description">
                 <Input
                   type="text"
                   placeholder="e.g. Fundamentals of C++, basic loops and math"
@@ -436,9 +440,8 @@ export function AdminGroupsManager({
 
             <EditorActions
               onCancel={() => setIsCreatingGroup(false)}
-              submitLabel="Save Group"
+              submitLabel="Create group"
               busy={isSavingGroup}
-              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
         </EditorPanel>
@@ -446,13 +449,13 @@ export function AdminGroupsManager({
 
       {editingSquad && (
         <EditorPanel
-          title={`Edit Group: ${editingSquad.name}`}
-          accent="amber"
+          key={editingSquad.id}
+          title={`Edit ${editingSquad.name}`}
           onClose={() => setEditingSquad(null)}
         >
           <Form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Group Name">
+              <FormField label="Name">
                 <Input
                   type="text"
                   required
@@ -462,7 +465,7 @@ export function AdminGroupsManager({
                 />
               </FormField>
 
-              <FormField label="Curriculum Focus / Description">
+              <FormField label="Description">
                 <Input
                   type="text"
                   value={editDescription}
@@ -473,9 +476,8 @@ export function AdminGroupsManager({
 
             <EditorActions
               onCancel={() => setEditingSquad(null)}
-              submitLabel="Save Changes"
+              submitLabel="Save changes"
               busy={isSavingEdit}
-              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
         </EditorPanel>
@@ -483,14 +485,14 @@ export function AdminGroupsManager({
 
       {targetSquad && (
         <EditorPanel
-          title={`Add trainees to "${targetSquad.name}"`}
-          accent="sky"
+          key={targetSquad.id}
+          title={`Add trainees to ${targetSquad.name}`}
           onClose={closeTraineePicker}
         >
           <SearchInput
             value={traineeSearch}
             onChange={setTraineeSearch}
-            placeholder="Search trainee by name, email, or handle..."
+            placeholder="Search by name, email or handle"
           />
 
           <SegmentedToggle<"all" | "unassigned">
@@ -501,15 +503,13 @@ export function AdminGroupsManager({
               { value: "all", label: `All (${matchingCandidates.length})` },
               {
                 value: "unassigned",
-                label: `Unassigned only (${unassignedCandidates.length})`,
+                label: `No group (${unassignedCandidates.length})`,
               },
             ]}
           />
 
           <div className="flex items-center justify-between gap-2 text-[11px] text-gray-500 dark:text-gray-400">
-            <span>
-              Tick everyone who attends this group, then add them in one go.
-            </span>
+            <span>{selectedUserIds.length} selected</span>
             {candidateTrainees.length > 0 && (
               <Button
                 type="button"
@@ -522,12 +522,12 @@ export function AdminGroupsManager({
                   )
                 }
               >
-                {allCandidatesSelected ? "Clear" : `Select all matches (${candidateTrainees.length})`}
+                {allCandidatesSelected ? "Clear" : `Select all (${candidateTrainees.length})`}
               </Button>
             )}
           </div>
 
-          <div className="max-h-56 overflow-y-auto divide-y divide-gray-100 rounded-md border dark:divide-zinc-800">
+          <div className="max-h-72 divide-y divide-gray-200 overflow-y-auto dark:divide-zinc-800">
             {candidateTrainees.length === 0 ? (
               <EmptyState
                 title={
@@ -546,8 +546,8 @@ export function AdminGroupsManager({
                     key={trainee.id}
                     className={`flex cursor-pointer items-center justify-between p-2.5 text-xs transition-colors ${
                       isSelected
-                        ? "bg-sky-50 ring-1 ring-inset ring-sky-300 dark:bg-sky-950/40 dark:ring-sky-800"
-                        : "hover:bg-gray-50 dark:hover:bg-zinc-800/50"
+                        ? "bg-sky-500/10"
+                        : "hover:bg-gray-500/10"
                     }`}
                   >
                     <div>
@@ -580,16 +580,16 @@ export function AdminGroupsManager({
                   );
                 })}
                 {candidateTrainees.length > visibleCandidates.length && (
-                  <p className="p-2.5 text-[11px] text-gray-400 dark:text-zinc-500">
+                  <p className="p-2.5 text-[11px] text-gray-500 dark:text-zinc-500">
                     {candidateTrainees.length - visibleCandidates.length} more not shown — keep
-                    typing to narrow the list, or use Select all matches to add them in one go.
+                    typing to narrow the list, or use Select all.
                   </p>
                 )}
               </>
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-gray-100 pt-2 dark:border-zinc-800">
+          <div className="flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
@@ -619,152 +619,114 @@ export function AdminGroupsManager({
       {squads.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No training groups yet"
+          title="No groups yet"
           hint="Create a group, then add the trainees who attend it."
-          className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <SearchInput
-              value={groupQuery}
-              onChange={setGroupQuery}
-              placeholder="Filter groups or trainees..."
-              className="w-full sm:w-72"
-            />
-            {groupQuery.trim() && (
-              <span className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                Showing {filteredSquads.length} of {squads.length} groups
-              </span>
-            )}
-          </div>
+          <SearchInput
+            value={groupQuery}
+            onChange={setGroupQuery}
+            placeholder="Search groups or trainees"
+            className="w-full sm:w-72"
+          />
 
           {filteredSquads.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="No matching groups"
-              hint="Try a different group name, trainee name, or Codeforces handle."
-              className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-700"
-            />
+            <EmptyState icon={Users} title="No group or trainee matches that search" />
           ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <SettingsList>
               {filteredSquads.map((squad) => {
-                const squadMembers = userList.filter(
+                const members = userList.filter(
                   (u) => u.squadId === squad.id || u.squad?.id === squad.id
                 );
+                // A search for a person has to show that person, not just the group.
+                const found = searchedName
+                  ? members.filter(
+                      (u) =>
+                        u.name.toLowerCase().includes(searchedName) ||
+                        u.cfHandle?.toLowerCase().includes(searchedName)
+                    )
+                  : [];
+                const isOpen = openGroupId === squad.id;
+                const listed = isOpen ? members : found;
 
                 return (
-                  <div
+                  <SettingsRow
                     key={squad.id}
-                    className="space-y-3 rounded-xl border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
+                    title={squad.name}
+                    meta={
+                      <>
+                        <span>
+                          {members.length} {members.length === 1 ? "trainee" : "trainees"}
+                        </span>
+                        {squad.description && <span>· {squad.description}</span>}
+                      </>
+                    }
+                    actions={
+                      <>
+                        <RowAction
+                          icon={UserPlus}
+                          label={`Add trainees to ${squad.name}`}
+                          onClick={() => {
+                            setTargetSquad(squad);
+                            setSelectedUserIds([]);
+                          }}
+                        />
+                        <RowAction
+                          icon={Edit2}
+                          label={`Edit ${squad.name}`}
+                          onClick={() => handleOpenEdit(squad)}
+                        />
+                        <RowAction
+                          icon={Trash2}
+                          label={`Remove ${squad.name}`}
+                          tone="danger"
+                          busy={deletingSquadId === squad.id}
+                          onClick={() => handleDeleteGroup(squad)}
+                        />
+                        <RowAction
+                          icon={isOpen ? ChevronUp : ChevronDown}
+                          label={isOpen ? `Hide ${squad.name} trainees` : `Show ${squad.name} trainees`}
+                          expanded={isOpen}
+                          onClick={() => setOpenGroupId(isOpen ? null : squad.id)}
+                        />
+                      </>
+                    }
                   >
-              <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2.5 dark:border-zinc-800">
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
-                    {squad.name}
-                  </h3>
-                  <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
-                    {squadMembers.length} {squadMembers.length === 1 ? "trainee" : "trainees"}
-                    {squad.description ? ` • ${squad.description}` : ""}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="primaryBlue"
-                    size="sm"
-                    onClick={() => {
-                      setTargetSquad(squad);
-                      setSelectedUserIds([]);
-                    }}
-                    title="Add trainees to this group"
-                  >
-                    <UserPlus className="h-3.5 w-3.5" />
-                    <span>Add</span>
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-gray-500 hover:text-amber-600 dark:text-gray-400"
-                    onClick={() => handleOpenEdit(squad)}
-                    title="Edit group name and description"
-                    aria-label={`Edit ${squad.name}`}
-                  >
-                    <Edit2 className="h-3.5 w-3.5" />
-                  </Button>
-
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-gray-500 hover:text-red-600 dark:text-gray-400"
-                    disabled={deletingSquadId === squad.id}
-                    onClick={() => handleDeleteGroup(squad)}
-                    title="Remove group"
-                    aria-label={`Remove ${squad.name}`}
-                  >
-                    {deletingSquadId === squad.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" />
+                    {isOpen && members.length === 0 && (
+                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">No trainees yet.</p>
                     )}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                {squadMembers.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-gray-200 py-2 text-center text-xs text-gray-400 dark:border-zinc-800">
-                    No trainees in this group yet.
-                  </p>
-                ) : (
-                  <div className="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-zinc-800/60">
-                    {squadMembers.map((member) => (
-                      <div
-                        key={member.id}
-                        className="flex items-center justify-between py-1.5 text-xs"
-                      >
-                        <div className="flex min-w-0 items-center gap-2 truncate">
-                          <GraduationCap className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          <span className="truncate font-bold text-gray-900 dark:text-gray-100">
-                            {member.name}
-                          </span>
-                          <span className="truncate font-mono text-[10px] text-gray-400">
-                            {member.cfHandle
-                              ? `@${member.cfHandle}`
-                              : member.email && !member.email.endsWith(".invalid")
-                                ? member.email
-                                : "No CF handle"}
-                          </span>
-                        </div>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-gray-400 hover:text-red-600"
-                          disabled={isRemovingTrainee}
-                          onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
-                          title="Remove from group"
-                          aria-label={`Remove ${member.name} from ${squad.name}`}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-            </div>
+                    {listed.length > 0 && (
+                      <ul className="mt-3 grid gap-x-6 gap-y-0.5 rounded-2xl bg-gray-500/[0.06] p-3 dark:bg-white/[0.04] sm:grid-cols-2">
+                        {listed.map((member) => (
+                          <li key={member.id} className="flex items-center justify-between gap-2 text-xs">
+                            <span className="min-w-0 truncate">
+                              <span className="font-bold text-gray-900 dark:text-gray-100">{member.name}</span>
+                              {member.cfHandle && (
+                                <span className="ml-1.5 font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                                  @{member.cfHandle}
+                                </span>
+                              )}
+                            </span>
+                            <RowAction
+                              icon={X}
+                              label={`Remove ${member.name} from ${squad.name}`}
+                              tone="danger"
+                              disabled={isRemovingTrainee}
+                              onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
+                              className="h-7 w-7"
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </SettingsRow>
+                );
+              })}
+            </SettingsList>
           )}
         </>
       )}
-    </div>
+    </SettingsPanel>
   );
 }

@@ -20,6 +20,7 @@ export function formatCairoDay(date: Date): string {
 /** Codeforces counts membership in days then months, never years. */
 export function memberSince(createdAt: Date, now: Date = new Date()): string {
   const days = Math.max(0, Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS));
+  if (days < 1) return "today";
   if (days < 30) return `${days} ${days === 1 ? "day" : "days"} ago`;
   const months = Math.floor(days / 30);
   return `${months} ${months === 1 ? "month" : "months"} ago`;

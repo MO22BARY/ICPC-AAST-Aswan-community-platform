@@ -24,7 +24,7 @@ const accentIcon: Record<StatAccent, string> = {
   teal: "text-teal-500",
   sky: "text-sky-500",
   emerald: "text-emerald-500",
-  neutral: "text-gray-400",
+  neutral: "text-gray-500 dark:text-gray-400",
 };
 
 export function StatCard({

@@ -12,9 +12,15 @@ import type { WorkspaceSheet } from "@/context/WorkspaceContext";
  * contest submissions) or marked by an admin, so trainees only see progress,
  * not ticks.
  */
-export function TaskList({ sheets }: { sheets: WorkspaceSheet[] }) {
+export function TaskList({ sheets, hasGroup }: { sheets: WorkspaceSheet[]; hasGroup: boolean }) {
   if (sheets.length === 0) {
-    return <EmptyState title="No sheets available yet." className="p-4 text-left font-normal" />;
+    return (
+      <EmptyState
+        title={hasGroup ? "No sheets available yet." : "You are not in a training group yet."}
+        hint={hasGroup ? undefined : "Your sheets show up here once a coach adds you to one."}
+        className="rounded-lg border border-gray-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+      />
+    );
   }
 
   return (

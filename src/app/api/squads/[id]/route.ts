@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
 
 const updateSquadSchema = z.object({
-  name: z.string().min(2).max(80).optional(),
+  name: z.string().trim().min(2).max(80).optional(),
   description: z.string().max(500).nullable().optional(),
 });
 

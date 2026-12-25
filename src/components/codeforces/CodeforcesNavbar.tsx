@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
 import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
+import { requestIntro } from "@/lib/champions-intro";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
+import { ChampionsTrophy } from "@/components/champions/ChampionsTrophy";
 import { NotificationsBell } from "./NotificationsBell";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
@@ -47,6 +49,8 @@ export function CodeforcesNavbar({
         return "/?tab=daily_puzzle";
       case "DUELS":
         return "/duels";
+      case "CHAMPIONS_LEAGUE":
+        return "/champions-league";
       case "SETTINGS":
         return "/settings";
       default:
@@ -69,6 +73,7 @@ export function CodeforcesNavbar({
           // Staff has a dashboard too — it just shows his profile and his tools.
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
           // Community settings opens on the viewer's own section: an Operation,
           // Training or Scientific account never sees a tab it cannot run.
           {
@@ -86,6 +91,7 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
@@ -153,17 +159,44 @@ export function CodeforcesNavbar({
       );
     }
 
+    // The Champions League tab wears its own night sky in every theme.
+    const isChampions = tab.id === "CHAMPIONS_LEAGUE";
+    const championsClasses = cn(
+      "group/ucl overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#4f5fe0_0%,#1b2580_45%,#080d38_100%)] text-white hover:text-white",
+      stacked ? "border-l-4" : "mx-1 rounded-md",
+      isActive ? "border-sky-300 shadow-[0_0_14px_rgba(79,95,224,0.75)]" : "border-transparent"
+    );
+
     return (
       <Link
         key={tab.id}
         href={tab.href || getTabHref(tab.id)}
-        onClick={closePanels}
+        onClick={(e) => {
+          closePanels();
+          // The opening belongs to this window; a new-tab click must not start it here.
+          const newTab = e.metaKey || e.ctrlKey || e.shiftKey;
+          if (tab.id === "CHAMPIONS_LEAGUE" && !newTab) requestIntro();
+        }}
         className={`cf-nav-tab relative whitespace-nowrap px-3 py-2 text-xs font-bold tracking-tight cursor-pointer sm:px-4 sm:text-[13px] ${
           stacked ? "block border-l-2 py-2.5" : "border-b-2"
-        } ${isActive ? activeClasses : idleClasses}`}
+        } ${isChampions ? championsClasses : isActive ? activeClasses : idleClasses}`}
       >
-        {tab.label}
-        {winterTabFrost}
+        {isChampions ? (
+          <>
+            {/* A floodlight crosses the tab under the pointer. */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-transform duration-700 motion-safe:group-hover/ucl:translate-x-[420%]"
+            />
+            <span className="relative inline-flex items-center gap-1.5 align-top">
+              <ChampionsTrophy className="-my-1 h-5 w-auto shrink-0" />
+              {tab.label}
+            </span>
+          </>
+        ) : (
+          tab.label
+        )}
+        {!isChampions && winterTabFrost}
       </Link>
     );
   };
@@ -290,7 +323,7 @@ export function CodeforcesNavbar({
                 >
                   <span>{session.user.username ?? session.user.name ?? "My profile"}</span>
                 </Link>
-                <span className="text-gray-400">|</span>
+                <span className="text-gray-500 dark:text-gray-400">|</span>
                 <Button
                   onClick={() => signOut({ callbackUrl: "/" })}
                   variant="ghost"
@@ -308,7 +341,7 @@ export function CodeforcesNavbar({
                 >
                   Enter
                 </Link>
-                <span className="text-gray-400 font-normal">|</span>
+                <span className="text-gray-500 dark:text-gray-400 font-normal">|</span>
                 <Link
                   href="/register"
                   className="text-sky-700 dark:text-sky-400 hover:underline"

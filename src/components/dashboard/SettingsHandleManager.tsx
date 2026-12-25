@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { SyncButton } from "@/components/data-display/sync-button";
 
@@ -172,13 +173,11 @@ export function SettingsHandleManager({
           )}
 
           {syncMessage && (
-            <AlertBanner
+            <Toast
               variant={syncMessage.ok ? "success" : "error"}
-              onDismiss={() => setSyncMessage(null)}
-              className="mt-3"
-            >
+              onDismiss={() => setSyncMessage(null)}>
               {syncMessage.text}
-            </AlertBanner>
+            </Toast>
           )}
         </div>
       </div>
@@ -188,12 +187,11 @@ export function SettingsHandleManager({
   return (
     <div className="space-y-3 font-sans text-xs">
       {syncMessage ? (
-        <AlertBanner
+        <Toast
           variant={syncMessage.ok ? "success" : "error"}
-          onDismiss={() => setSyncMessage(null)}
-        >
+          onDismiss={() => setSyncMessage(null)}>
           {syncMessage.text}
-        </AlertBanner>
+        </Toast>
       ) : (
         <AlertBanner variant="info">
           Verify your Codeforces handle to connect your profile.

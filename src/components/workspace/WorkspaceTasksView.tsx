@@ -2,11 +2,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -15,6 +17,7 @@ import { apiErrorMessage } from "@/lib/api-error";
  * tagged with the trainee's own level, so this view just renders what arrives.
  */
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
+  const { data: session } = useSession();
   const { state, activeSheets, fetchSheets } = useWorkspace();
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -63,16 +66,16 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           title="Tasks"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
           actions={syncButton}
+          className="scenery-heading"
         />
       )}
 
       {syncFeedback && (
-        <AlertBanner
+        <Toast
           variant={syncFeedback.ok ? "success" : "error"}
-          onDismiss={() => setSyncFeedback(null)}
-        >
+          onDismiss={() => setSyncFeedback(null)}>
           {syncFeedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
       {state.task.isLoading ? (
@@ -87,7 +90,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           </Button>
         </div>
       ) : (
-        <TaskList sheets={activeSheets} />
+        <TaskList sheets={activeSheets} hasGroup={!!session?.user?.squadId} />
       )}
     </div>
   );

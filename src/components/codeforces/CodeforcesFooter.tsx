@@ -91,7 +91,7 @@ export function CodeforcesFooter() {
           <div className="text-gray-600 dark:text-gray-400 font-mono">
             &copy; 2027 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
           </div>
-          <div className="text-gray-400 text-[10px] font-mono">
+          <div className="text-gray-500 dark:text-gray-400 text-[10px] font-mono">
             Server time{labOffset ? ` (${labOffset})` : ""} &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
           </div>
         </div>

@@ -27,7 +27,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee } from "@/types";
 
@@ -416,13 +416,11 @@ export function InstructorAttendance({
         </div>
 
         {notification && (
-          <AlertBanner
+          <Toast
             variant={notification.ok ? "success" : "error"}
-            onDismiss={() => setNotification(null)}
-            className="mt-3.5 font-sans"
-          >
+            onDismiss={() => setNotification(null)}>
             {notification.text}
-          </AlertBanner>
+          </Toast>
         )}
       </div>
 
@@ -446,7 +444,7 @@ export function InstructorAttendance({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800">
             {filteredTrainees.length === 0 ? (
-              <TableEmptyRow colSpan={3} className="py-12 text-gray-400 dark:text-gray-500">
+              <TableEmptyRow colSpan={3} className="py-12 text-gray-500 dark:text-gray-500">
                 {isLoadingData
                   ? "Loading trainees list..."
                   : "No trainees found matching the search or selected group filter."}
@@ -463,7 +461,7 @@ export function InstructorAttendance({
                     )}
                   >
                     {/* # Index */}
-                    <TableCell className="py-3.5 px-3 text-center font-mono text-gray-400">
+                    <TableCell className="py-3.5 px-3 text-center font-mono text-gray-500 dark:text-gray-400">
                       {idx + 1}
                     </TableCell>
 
@@ -477,7 +475,7 @@ export function InstructorAttendance({
                           @{trainee.cfHandle}
                         </div>
                       ) : (
-                        <div className="text-[11px] font-mono text-gray-400 dark:text-zinc-500">
+                        <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-500">
                           Not linked
                         </div>
                       )}
@@ -514,7 +512,7 @@ export function InstructorAttendance({
           <div className="text-gray-600 dark:text-gray-300 font-medium">
             Showing {filteredTrainees.length} trainees •{" "}
             <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
-            <span className="text-gray-400">{absentCount} Absent</span>
+            <span className="text-gray-500 dark:text-gray-400">{absentCount} Absent</span>
           </div>
 
           <Button
@@ -524,7 +522,7 @@ export function InstructorAttendance({
             className="rounded-xl px-5 py-2 font-bold text-xs cursor-pointer"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>Save Attendance Now</span>
+            <span>{selectedGroupKey === "all" ? "Choose a group to save" : "Save Attendance Now"}</span>
           </Button>
         </div>
       </div>

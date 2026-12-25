@@ -1,13 +1,13 @@
 // src/components/dashboard/AdminCodeforcesSheetsManager.tsx
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   FileSpreadsheet,
   Plus,
   ExternalLink,
-  BookOpen,
+  Link2,
   ChevronDown,
   ChevronUp,
   Trash2,
@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Circle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,10 +23,12 @@ import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Form } from "@/components/forms/form";
 import { SearchInput } from "@/components/forms/search-input";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
+import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
+import { RowAction, RowLink, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
@@ -112,9 +113,7 @@ export function AdminCodeforcesSheetsManager({
     });
   }, [sheets, levelFilter, sheetQuery]);
 
-  const [expandedSheetId, setExpandedSheetId] = useState<string | null>(
-    initialSheets.length > 0 ? initialSheets[0].id : null
-  );
+  const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
 
   // New Sheet form state
   const [title, setTitle] = useState("");
@@ -127,14 +126,8 @@ export function AdminCodeforcesSheetsManager({
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
-  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // Successes fade on their own; failures stay on screen until dismissed, so a
-  // validation message can't disappear before it's read.
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
-    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
-    if (ok) feedbackTimer.current = setTimeout(() => setFeedback(null), 5000);
   };
 
   // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
@@ -441,15 +434,14 @@ export function AdminCodeforcesSheetsManager({
   ) => {
     // The sheet row is hard-deleted and its tasks + every trainee's progress on
     // them cascade with it, so the warning has to say exactly that.
-    if (
-      !confirm(
-        `Delete "${sheetTitle}"? This removes ${problemCount} problem${
-          problemCount === 1 ? "" : "s"
-        } and every trainee's completion record on them. XP already awarded stays. This cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: `Delete "${sheetTitle}"?`,
+      body: `This removes ${problemCount} problem${
+        problemCount === 1 ? "" : "s"
+      } and every trainee's completion record on them. XP already awarded stays. This cannot be undone.`,
+      action: "Delete sheet",
+    });
+    if (!confirmed) return;
 
     setDeletingSheetId(sheetId);
     try {
@@ -480,11 +472,11 @@ export function AdminCodeforcesSheetsManager({
   };
 
   return (
-    <div className="space-y-4 font-sans">
-      {/* Top Bar */}
+    <SettingsPanel>
       <SectionHeader
         icon={FileSpreadsheet}
-        title={`Codeforces Problem Sheets (${sheets.length})`}
+        title="Sheets"
+        subtitle="Codeforces problem sheets for each level."
         actions={
           !isCreatingSheet && (
             <Button
@@ -497,31 +489,28 @@ export function AdminCodeforcesSheetsManager({
               }}
             >
               <Plus className="h-3.5 w-3.5" />
-              Add Sheet (Codeforces Link)
+              Add sheet
             </Button>
           )
         }
       />
 
       {feedback && (
-        <AlertBanner
+        <Toast
           variant={feedback.ok ? "success" : "error"}
-          onDismiss={() => setFeedback(null)}
-        >
+          onDismiss={() => setFeedback(null)}>
           {feedback.text}
-        </AlertBanner>
+        </Toast>
       )}
 
-      {/* Add Sheet Form Modal */}
       {isCreatingSheet && (
         <EditorPanel
-          title="Add Sheet from Codeforces"
-          accent="teal"
+          title="New sheet"
           onClose={() => setIsCreatingSheet(false)}
         >
           <Form onSubmit={handleCreateSheet} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-              <FormField label="Sheet Title">
+              <FormField label="Title">
                 <Input
                   type="text"
                   required
@@ -531,7 +520,7 @@ export function AdminCodeforcesSheetsManager({
                 />
               </FormField>
 
-              <FormField label="Target Level">
+              <FormField label="Level">
                 <Select value={String(level)} onValueChange={(v) => setLevel(Number(v))}>
                   <SelectTrigger className="h-9 text-xs font-bold">
                     <SelectValue />
@@ -547,28 +536,18 @@ export function AdminCodeforcesSheetsManager({
               </FormField>
             </div>
 
-            {/* Primary Field: Link for Sheet from Codeforces */}
-            <FormField
-              label="Link for Sheet from Codeforces (Contest / Group Mashup / Gym)"
-              labelClassName="font-bold text-teal-900 dark:text-teal-300"
-              className="rounded-md border border-teal-200 bg-teal-50 p-3 text-xs dark:border-teal-800/60 dark:bg-teal-950/30"
-              hint={
-                <span className="text-teal-700 dark:text-teal-400">
-                  Paste the Codeforces link directly (e.g. Assiut Sheet, Gym contest, or group problemset mashup). Trainees will open and solve the entire sheet on Codeforces.
-                </span>
-              }
-            >
+            <FormField label="Codeforces link" hint="A contest, gym or group contest.">
               <Input
                 type="url"
                 required
                 placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
                 value={sheetUrl}
                 onChange={(e) => setSheetUrl(e.target.value)}
-                className="border-teal-300 bg-white font-mono text-xs dark:border-teal-700 dark:bg-zinc-900"
+                className="font-mono text-xs"
               />
             </FormField>
 
-            <FormField label="Description / Instructions (Optional)">
+            <FormField label="Description (optional)">
               <Input
                 type="text"
                 placeholder="e.g. Mandatory weekly practice. Solve all A-E problems on Codeforces."
@@ -577,8 +556,7 @@ export function AdminCodeforcesSheetsManager({
               />
             </FormField>
 
-            {/* Toggle for optional individual problem breakdown */}
-            <div className="pt-1">
+            <div>
               <Button
                 type="button"
                 variant="ghost"
@@ -586,15 +564,15 @@ export function AdminCodeforcesSheetsManager({
                 onClick={() => setShowOptionalProblems(!showOptionalProblems)}
                 className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer hover:bg-transparent justify-start h-auto p-0"
               >
-                <span>{showOptionalProblems ? "Hide problem breakdown" : "Add optional individual problem breakdown"}</span>
+                <span>{showOptionalProblems ? "Hide the problem list" : "List the problems by hand"}</span>
               </Button>
             </div>
 
             {showOptionalProblems && (
-              <div className="space-y-2 pt-2 border-t border-gray-100 dark:border-zinc-800">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-gray-800 dark:text-gray-200">
-                    Problems in this Sheet ({problems.length}):
+                    Problems
                   </span>
                   <Button
                     type="button"
@@ -603,7 +581,7 @@ export function AdminCodeforcesSheetsManager({
                     onClick={handleAddProblemRow}
                     className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline cursor-pointer hover:bg-transparent h-auto p-0"
                   >
-                    + Add Row
+                    + Add row
                   </Button>
                 </div>
 
@@ -611,9 +589,9 @@ export function AdminCodeforcesSheetsManager({
                   {problems.map((p, idx) => (
                     <div
                       key={idx}
-                      className="p-2 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-800/40 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
+                      className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center text-xs"
                     >
-                      <div className="sm:col-span-1 text-center font-mono text-gray-400 font-bold">
+                      <div className="sm:col-span-1 text-center font-mono text-gray-500 dark:text-gray-400 font-bold">
                         #{idx + 1}
                       </div>
 
@@ -655,7 +633,7 @@ export function AdminCodeforcesSheetsManager({
                             type="button"
                             onClick={() => handleRemoveProblemRow(idx)}
                             aria-label="Remove this problem"
-                            className="h-7 w-7 text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                            className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -669,259 +647,155 @@ export function AdminCodeforcesSheetsManager({
 
             <EditorActions
               onCancel={() => setIsCreatingSheet(false)}
-              submitLabel={isSubmitting ? "Creating Sheet..." : "Save Sheet from Codeforces"}
+              submitLabel={isSubmitting ? "Creating..." : "Create sheet"}
               busy={isSubmitting}
-              className="border-t border-gray-100 pt-2 dark:border-zinc-800"
             />
           </Form>
         </EditorPanel>
       )}
 
-      {/* Filter Toolbar */}
       {sheets.length > 0 && (
-        <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3.5 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="mr-1 text-[11px] font-bold uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              Level
-            </span>
-            <SegmentedToggle<"all" | number>
-              ariaLabel="Filter sheets by level"
-              value={levelFilter}
-              onChange={setLevelFilter}
-              options={[
-                { value: "all", label: `All (${sheets.length})` },
-                ...AUTHORABLE_LEVELS.map((lvl) => ({
-                  value: lvl,
-                  label: `${levelBadgeLabel(lvl)} (${sheets.filter((s) => s.level === lvl).length})`,
-                })),
-              ]}
-            />
-          </div>
-
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <SegmentedToggle<"all" | number>
+            ariaLabel="Filter sheets by level"
+            value={levelFilter}
+            onChange={setLevelFilter}
+            options={[
+              { value: "all", label: "All" },
+              ...AUTHORABLE_LEVELS.map((lvl) => ({ value: lvl, label: levelBadgeLabel(lvl) })),
+            ]}
+          />
           <SearchInput
             value={sheetQuery}
             onChange={setSheetQuery}
-            placeholder="Search sheet title..."
-            className="w-full sm:w-64"
+            placeholder="Search sheets"
+            className="w-full sm:w-60"
           />
         </div>
       )}
 
-      {/* Sheets List with Accordion */}
-      <div className="space-y-3">
-        {sheets.length === 0 ? (
-          <EmptyState
-            title={'No curriculum sheets created yet. Click "Add Sheet (Codeforces Link)" to add your first Codeforces sheet!'}
-            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-800"
-          />
-        ) : filteredSheets.length === 0 ? (
-          <EmptyState
-            title="No sheets match this filter"
-            hint="Pick another level or clear the search query."
-            className="rounded-xl border border-dashed border-gray-300 dark:border-zinc-800"
-          />
-        ) : (
-          filteredSheets.map((sheet) => {
+      {sheets.length === 0 ? (
+        <EmptyState icon={FileSpreadsheet} title="No sheets yet" hint="Add the first one with Add sheet." />
+      ) : filteredSheets.length === 0 ? (
+        <EmptyState
+          icon={FileSpreadsheet}
+          title="No sheet matches this filter"
+          hint="Pick another level or clear the search."
+        />
+      ) : (
+        <SettingsList>
+          {filteredSheets.map((sheet) => {
             const isExpanded = expandedSheetId === sheet.id;
             const taskCount = sheet.tasks?.length || 0;
             const cfSheetUrl = extractCodeforcesSheetUrl(sheet);
+            const isImporting = importingSheetId === sheet.id;
+            const note = sheet.description
+              ?.replace(/Codeforces Sheet:\s*https?:\/\/[^\s]+/gi, "")
+              .trim();
 
             return (
-              <div
+              <SettingsRow
                 key={sheet.id}
-                className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-hidden"
-              >
-                {/* Header row */}
-                <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                    <BookOpen className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100 truncate">
-                          {sheet.title}
-                        </span>
-                        <StatusPill color="teal" className="shrink-0 whitespace-nowrap">
-                          {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
-                        </StatusPill>
-                      </div>
-
-                      {sheet.description && (
-                        <p className="text-[11px] text-gray-500 line-clamp-1 mt-0.5">
-                          {sheet.description.replace(/Codeforces Sheet:\s*https?:\/\/[^\s]+/gi, "").trim() ||
-                            sheet.description}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Actions & Codeforces Sheet Link Button */}
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                    {cfSheetUrl && (
-                      <a
-                        href={cfSheetUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="cf-nav-tab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition-colors"
-                        title="Open this sheet on Codeforces"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Open Sheet on Codeforces</span>
-                      </a>
-                    )}
-
-                    {cfSheetUrl && GROUP_SHEET_URL_RE.test(cfSheetUrl) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleImportProblems(sheet)}
-                        disabled={importingSheetId === sheet.id}
-                        className="border-teal-200 px-2.5 font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-800/60 dark:text-teal-300 dark:hover:bg-teal-950/40"
-                        title="Import the problem list from this group link"
-                      >
-                        <Download className={`w-3.5 h-3.5 ${importingSheetId === sheet.id ? "animate-pulse" : ""}`} />
-                        <span className="hidden sm:inline">
-                          {importingSheetId === sheet.id ? "Importing..." : "Import problems"}
-                        </span>
-                      </Button>
-                    )}
-
-                    {/* Remove Sheet Button */}
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDeleteSheet(sheet.id, sheet.title, taskCount)}
-                      disabled={deletingSheetId === sheet.id}
-                      className="border-red-200 px-2.5 font-semibold text-red-600 hover:bg-red-50 hover:text-red-600 dark:border-red-800/60 dark:text-red-400 dark:hover:bg-red-950/40"
-                      title="Remove this sheet"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">Remove</span>
-                    </Button>
-
-                    {taskCount > 0 && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => toggleExpand(sheet.id)}
-                        title={isExpanded ? "Collapse problems" : "Expand problems"}
-                        aria-label={isExpanded ? "Collapse problems" : "Expand problems"}
-                        className="h-7 w-7 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
-                      >
-                        {isExpanded ? (
-                          <ChevronUp className="w-4 h-4" />
-                        ) : (
-                          <ChevronDown className="w-4 h-4" />
-                        )}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Sheet link bar: display existing link, or add one + import its problems */}
-                <div className="px-3.5 py-1.5 bg-gray-50 dark:bg-zinc-800/60 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between gap-2 text-[11px] font-mono text-gray-600 dark:text-gray-400">
-                  {cfSheetUrl ? (
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="text-gray-400 shrink-0 font-bold">CF Sheet Link:</span>
-                      <a
-                        href={cfSheetUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="text-teal-600 dark:text-teal-400 hover:underline truncate"
-                      >
-                        {cfSheetUrl}
-                      </a>
-                    </div>
-                  ) : linkInputSheetId === sheet.id ? (
-                    <div className="flex w-full items-center gap-2">
-                      <Input
-                        type="url"
-                        value={linkInputValue}
-                        onChange={(e) => setLinkInputValue(e.target.value)}
-                        placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
-                        className="h-7 flex-1 font-mono text-[11px]"
-                        autoFocus
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="primaryBlue"
-                        disabled={importingSheetId === sheet.id || !linkInputValue.trim()}
-                        onClick={() => handleAddLinkAndImport(sheet)}
-                        className="shrink-0 text-[11px]"
-                      >
-                        <Download className="w-3 h-3" />
-                        {importingSheetId === sheet.id ? "Importing..." : "Add link & import"}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setLinkInputSheetId(null)}
-                        className="shrink-0 text-[11px]"
-                      >
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <>
-                      <span className="text-gray-400">
-                        <span className="font-bold">CF Sheet Link:</span> none yet
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
+                title={sheet.title}
+                badges={
+                  <StatusPill color="teal">
+                    {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
+                  </StatusPill>
+                }
+                meta={
+                  <>
+                    <span className="shrink-0">
+                      {taskCount} {taskCount === 1 ? "problem" : "problems"}
+                    </span>
+                    {note && <span className="line-clamp-1">· {note}</span>}
+                  </>
+                }
+                actions={
+                  <>
+                    {cfSheetUrl ? (
+                      <RowLink icon={ExternalLink} label={`Open ${sheet.title} on Codeforces`} href={cfSheetUrl} />
+                    ) : (
+                      <RowAction
+                        icon={Link2}
+                        label={`Add a link to ${sheet.title}`}
                         onClick={() => {
                           setLinkInputSheetId(sheet.id);
                           setLinkInputValue("");
                         }}
-                        className="shrink-0 border-teal-200 px-2 text-[11px] font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-800/60 dark:text-teal-300 dark:hover:bg-teal-950/40"
-                      >
-                        <Plus className="w-3 h-3" />
-                        Add Sheet Link
-                      </Button>
-                    </>
-                  )}
-                  {taskCount > 0 && cfSheetUrl && (
-                    <span className="text-gray-400 shrink-0">
-                      {taskCount} problems tracked
-                    </span>
-                  )}
-                </div>
-
-                {/* Expanded Problems + coach mark-solve panel */}
-                {isExpanded && taskCount > 0 && (
-                  <div className="border-t border-gray-100 dark:border-zinc-800 p-3 bg-gray-50/40 dark:bg-zinc-900/60 space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wide shrink-0">
-                        Mark solved for
-                      </span>
-                      <TraineePicker
-                        trainees={trainees}
-                        value={traineeId}
-                        onChange={setTraineeId}
-                        size="sm"
-                        className="min-w-[300px] flex-1"
                       />
-                    </div>
-                    {!traineeId && (
-                      <p className="text-[11px] text-gray-400">
-                        Pick a trainee, then click a problem to tick it for them.
-                      </p>
                     )}
+                    {cfSheetUrl && GROUP_SHEET_URL_RE.test(cfSheetUrl) && (
+                      <RowAction
+                        icon={Download}
+                        label={`Import problems of ${sheet.title}`}
+                        busy={isImporting}
+                        onClick={() => handleImportProblems(sheet)}
+                      />
+                    )}
+                    <RowAction
+                      icon={Trash2}
+                      label={`Delete ${sheet.title}`}
+                      tone="danger"
+                      busy={deletingSheetId === sheet.id}
+                      onClick={() => handleDeleteSheet(sheet.id, sheet.title, taskCount)}
+                    />
+                    {taskCount > 0 && (
+                      <RowAction
+                        icon={isExpanded ? ChevronUp : ChevronDown}
+                        label={isExpanded ? "Collapse problems" : "Expand problems"}
+                        expanded={isExpanded}
+                        onClick={() => toggleExpand(sheet.id)}
+                      />
+                    )}
+                  </>
+                }
+              >
+                {linkInputSheetId === sheet.id && !cfSheetUrl && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Input
+                      type="url"
+                      value={linkInputValue}
+                      onChange={(e) => setLinkInputValue(e.target.value)}
+                      placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
+                      aria-label={`Codeforces link of ${sheet.title}`}
+                      className="h-8 min-w-[200px] flex-1 font-mono text-[11px]"
+                      autoFocus
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primaryBlue"
+                      disabled={isImporting || !linkInputValue.trim()}
+                      onClick={() => handleAddLinkAndImport(sheet)}
+                    >
+                      {isImporting ? "Importing..." : "Save & import"}
+                    </Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setLinkInputSheetId(null)}>
+                      Cancel
+                    </Button>
+                  </div>
+                )}
 
-                    <div className="grid gap-1.5">
+                {isExpanded && taskCount > 0 && (
+                  <div className="mt-3 space-y-3 rounded-2xl bg-gray-500/[0.06] p-4 dark:bg-white/[0.04]">
+                    <TraineePicker
+                      trainees={trainees}
+                      value={traineeId}
+                      onChange={setTraineeId}
+                      size="sm"
+                      placeholder="Pick a trainee to tick problems for"
+                    />
+
+                    <ul className="divide-y divide-gray-200 dark:divide-zinc-800">
                       {sheet.tasks?.map((task, idx) => {
                         // Codeforces problems are only ever marked by the handle sync;
                         // group/imported (INTERNAL) ones are what a coach can tick.
                         const isCodeforcesTask = task.platform === "CODEFORCES";
                         const isSolved = completedTaskIds.has(task.id);
                         return (
-                          <div
+                          <li
                             key={task.id || idx}
-                            className="flex items-center justify-between gap-2 p-2 rounded border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs"
+                            className="flex min-w-0 items-center justify-between gap-3 py-2 text-xs"
                           >
                             <button
                               type="button"
@@ -929,53 +803,48 @@ export function AdminCodeforcesSheetsManager({
                               onClick={() => handleMarkSolved(sheet, task.id, !isSolved)}
                               title={
                                 isCodeforcesTask
-                                  ? "Synced automatically from Codeforces — not clickable"
+                                  ? "Read from Codeforces, not ticked by hand"
                                   : isSolved
                                     ? "Mark unsolved"
                                     : "Mark solved for the selected trainee"
                               }
-                              className="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-default"
+                              className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
                             >
                               {isSolved ? (
                                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
                               ) : (
-                                <Circle className="h-4 w-4 shrink-0 text-gray-400" />
+                                <Circle className="h-4 w-4 shrink-0 text-gray-400 dark:text-gray-500" />
                               )}
-                              <span className="font-mono text-gray-400 text-[11px] w-4 shrink-0">
-                                {idx + 1}.
-                              </span>
-                              <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                              <span className="truncate font-semibold text-gray-900 dark:text-gray-100">
                                 {task.title}
                               </span>
                             </button>
 
-                            <div className="flex items-center gap-2 shrink-0">
-                              {task.rating && (
-                                <Badge variant="secondary" className="text-[10px] font-mono font-bold">
-                                  {task.rating}
-                                </Badge>
-                              )}
-                              <a
-                                href={task.problemUrl}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:underline font-mono text-[11px] border border-sky-200 dark:border-sky-900/60 font-bold"
-                              >
-                                <span>Codeforces</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            </div>
-                          </div>
+                            {task.rating && (
+                              <span className="font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                                {task.rating}
+                              </span>
+                            )}
+                            <a
+                              href={task.problemUrl}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              aria-label={`Open ${task.title} on Codeforces`}
+                              className="cf-nav-tab shrink-0 text-gray-500 hover:text-sky-700 dark:text-gray-400 dark:hover:text-sky-300"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ul>
                   </div>
                 )}
-              </div>
+              </SettingsRow>
             );
-          })
-        )}
-      </div>
-    </div>
+          })}
+        </SettingsList>
+      )}
+    </SettingsPanel>
   );
 }
