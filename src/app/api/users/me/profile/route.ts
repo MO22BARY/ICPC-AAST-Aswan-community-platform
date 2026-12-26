@@ -121,7 +121,7 @@ export async function PATCH(request: NextRequest) {
 
   const parsed = profileSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+    return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
   }
 
   const updated = await prisma.user.update({

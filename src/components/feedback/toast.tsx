@@ -17,6 +17,8 @@ export interface ToastProps {
 
 /** An error has something to read and act on, so it stays a little longer. */
 const VISIBLE_MS: Record<ToastVariant, number> = { success: 2000, info: 2000, error: 3000 };
+/** A long message needs the time to read it. */
+const READING_MS_PER_LETTER = 50;
 
 const LOOK = {
   success: { Icon: CheckCircle2, tone: "text-emerald-600 dark:text-emerald-400" },
@@ -39,7 +41,8 @@ export function Toast({ variant, onDismiss, children }: ToastProps) {
   // A new message starts the clock again even when the previous one is still up.
   useEffect(() => {
     if (held) return;
-    const timer = setTimeout(() => dismiss.current(), VISIBLE_MS[variant]);
+    const visible = Math.max(VISIBLE_MS[variant], children.length * READING_MS_PER_LETTER);
+    const timer = setTimeout(() => dismiss.current(), visible);
     return () => clearTimeout(timer);
   }, [variant, children, held]);
 
@@ -48,10 +51,12 @@ export function Toast({ variant, onDismiss, children }: ToastProps) {
 
   return createPortal(
     <div
+      data-toast
       role={variant === "error" ? "alert" : "status"}
       onMouseEnter={() => setHeld(true)}
       onMouseLeave={() => setHeld(false)}
-      className="winter-popover fixed inset-x-4 bottom-4 z-[110] flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3.5 shadow-xl animate-in fade-in slide-in-from-bottom-3 duration-200 motion-reduce:animate-none dark:border-zinc-700 dark:bg-zinc-900 sm:inset-x-0 sm:bottom-6 sm:mx-auto sm:w-[22rem]"
+      // An open dialog turns the pointer off for everything outside it.
+      className="winter-popover pointer-events-auto fixed inset-x-4 bottom-4 z-[110] flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-3.5 shadow-xl animate-in fade-in slide-in-from-bottom-3 duration-200 motion-reduce:animate-none dark:border-zinc-700 dark:bg-zinc-900 sm:inset-x-0 sm:bottom-6 sm:mx-auto sm:w-[22rem]"
     >
       <Icon className={cn("mt-px h-4 w-4 shrink-0", tone)} aria-hidden="true" />
       <div className="min-w-0 flex-1 break-words text-[13px] font-medium leading-snug text-gray-800 dark:text-gray-100">

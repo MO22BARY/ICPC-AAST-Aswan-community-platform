@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ import {
   titleColorClass,
   traineeTitleLabel,
 } from "@/lib/community-title";
+import { apiErrorMessage } from "@/lib/api-error";
 import { podiumFrameClass } from "@/lib/podium-frame";
 import {
   type AchievementBadge,
@@ -81,14 +82,6 @@ interface PendingCrop {
   file: File;
   kind: Kind;
   aspect: number;
-}
-
-function readError(data: unknown, fallback: string): string {
-  const error = (data as { error?: unknown })?.error;
-  if (typeof error === "string") return error;
-  const fieldErrors = (error as { fieldErrors?: Record<string, string[]> })?.fieldErrors;
-  const first = fieldErrors && Object.values(fieldErrors).flat()[0];
-  return first ?? fallback;
 }
 
 function ProfileRow({
@@ -198,7 +191,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
       const res = await fetch("/api/users/me/profile", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Upload failed. Please try again."));
+        // The host turns an oversized file away before our own check can answer.
+        const fallback =
+          res.status === 413
+            ? "That picture is too large. Choose a smaller one."
+            : "Upload failed. Please try again.";
+        setError(apiErrorMessage(data, fallback));
         return;
       }
       router.refresh();
@@ -242,7 +240,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
       const res = await fetch(`/api/users/me/profile?kind=${kind}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Could not remove the image."));
+        setError(apiErrorMessage(data, "Could not remove the image."));
         return;
       }
       router.refresh();
@@ -264,7 +262,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Could not save the name."));
+        setError(apiErrorMessage(data, "Could not save the name."));
         return;
       }
       // The navbar reads the name from the JWT, so it needs an explicit refresh.
@@ -442,7 +440,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </ProfileRow>
 
         <ProfileRow icon={Zap} label="Community XP">
-          {totalXp.toLocaleString()} XP
+          {totalXp.toLocaleString("en")} XP
           {communityRank !== null ? (
             <span className="font-normal text-gray-500 dark:text-gray-400">
               {" "}
@@ -552,9 +550,9 @@ export function TraineeProfile(props: TraineeProfileProps) {
       </div>
 
       {error ? (
-        <div className="px-4 pb-4 sm:px-6">
-          <AlertBanner variant="error">{error}</AlertBanner>
-        </div>
+        <Toast variant="error" onDismiss={() => setError(null)}>
+          {error}
+        </Toast>
       ) : null}
 
       {crop ? (
