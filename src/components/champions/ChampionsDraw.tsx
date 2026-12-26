@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Play, Square } from "lucide-react";
+import { Play, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { championsFormat } from "@/lib/champions-league";
 import type { ChampionsEditionView, ChampionsEntryView } from "@/lib/champions-store";
@@ -76,8 +76,8 @@ export function ChampionsDraw({
           )}
         </p>
         <Button variant="ghost" className={quietButton} onClick={() => setTurn(playing ? null : 0)}>
-          {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-          {playing ? "Stop" : "Play the draw"}
+          {playing ? <SkipForward className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          {playing ? "Skip" : "Play the draw"}
         </Button>
       </div>
 

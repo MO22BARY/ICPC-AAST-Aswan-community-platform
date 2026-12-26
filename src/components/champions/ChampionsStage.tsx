@@ -3,13 +3,13 @@
 // big screen fills with that player's opponents by itself.
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { championsFormat, drawSteps, stageAt } from "@/lib/champions-league";
 import type { ChampionsEditionView, ChampionsEntryView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
-import { quietButton } from "./ChampionsRegistration";
+import { ConfirmButton, quietButton } from "./ChampionsRegistration";
 import { DrawBowl } from "./DrawBowl";
 import { FLY_AND_OPEN_MS, FlyingBall } from "./FlyingBall";
 
@@ -59,13 +59,11 @@ interface ChampionsStageProps {
 
 /** One opponent line. Names spin until the computer settles this pot. */
 function OpponentRow({
-  pot,
   player,
   pool,
   offset,
   spinning,
 }: {
-  pot?: number;
   player?: ChampionsEntryView;
   pool: ChampionsEntryView[];
   offset: number;
@@ -85,19 +83,15 @@ function OpponentRow({
         spinning ? "bg-white/5 text-emerald-200/70" : player ? "bg-white/15 text-white" : "bg-white/5"
       )}
     >
-      {pot && <span className="shrink-0 text-xs font-bold text-emerald-200">Pot {pot}</span>}
-      <bdi aria-hidden={spinning} className="min-w-0 flex-1 truncate text-left font-semibold">
+      <bdi aria-hidden={spinning} className="min-w-0 flex-1 truncate text-center font-semibold">
         {name}
       </bdi>
-      {!spinning && player?.group && (
-        <span className="hidden max-w-[40%] truncate text-xs text-zinc-300 sm:block">{player.group}</span>
-      )}
     </li>
   );
 }
 
 function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: number }) {
-  const { pots, matchesEach, opponents } = championsFormat(edition);
+  const { pots, matchesEach } = championsFormat(edition);
   /** Lines on each side; with an odd number of matches one side has one fewer. */
   const lines = Math.ceil(matchesEach / 2);
   const { ballsOpen, awaitingOpponents } = stageAt(step);
@@ -131,43 +125,30 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
   return (
     <div className="w-full max-w-4xl">
       <div className={cn("text-center", awaitingOpponents && "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-700")}>
-        {pots > 1 && <p className="text-sm font-semibold text-emerald-200">Pot {current.pot}</p>}
-        <p aria-live="polite" className="mt-1 text-3xl font-extrabold leading-tight text-white sm:text-5xl">
+        <p aria-live="polite" className="text-4xl font-extrabold leading-tight text-amber-300 sm:text-6xl">
           <bdi>{current.name}</bdi>
         </p>
-        <p className="mt-1 text-sm text-zinc-300">
-          {current.members.length > 0 ? (
+        {current.members.length > 0 && (
+          <p className="mt-1 text-sm text-zinc-300">
             <bdi>{current.members.map((m) => m.name).join(", ")}</bdi>
-          ) : (
-            <span className="font-mono text-emerald-200">@{current.cfHandle}</span>
-          )}
-          {current.group && <span className="ml-3">{current.group}</span>}
-        </p>
-        <p className="mt-2 text-sm font-semibold text-emerald-100 sm:text-base">
-          {awaitingOpponents
-            ? `Who are the ${opponents} opponents?`
-            : `${opponents} opponents, ${matchesEach} separate matches`}
-        </p>
+          </p>
+        )}
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:mt-6 sm:gap-6">
         {(["home", "away"] as const).map((side) => (
           <section key={side} aria-label={side === "home" ? "Home matches" : "Away matches"}>
             <h3
               className={cn(
-                "border-b-2 pb-2 text-base font-extrabold text-white sm:text-lg",
+                "border-b-2 pb-2 text-center text-base font-extrabold text-white sm:text-lg",
                 side === "home" ? "border-emerald-300" : "border-zinc-200"
               )}
             >
               {side === "home" ? "Home" : "Away"}
-              <span className="block text-xs font-medium text-zinc-300 sm:text-sm">
-                {side === "home" ? "This side picks the topic" : "The opponent picks the topic"}
-              </span>
             </h3>
             <ul className="mt-2 space-y-1.5">
               {column(side).map((player, p) => (
                 <OpponentRow
                   key={p}
-                  pot={pots > 1 ? p + 1 : undefined}
                   player={player}
                   pool={edition.entries.filter((e) => (pots === 1 || e.pot === p + 1) && e.id !== current.id)}
                   offset={p + (side === "home" ? 0 : 2)}
@@ -223,13 +204,8 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
   // Four bowls share the width a phone has; two can be the centrepiece.
   const bowlWidth = pots <= 2 ? "max-w-36 sm:max-w-44" : "max-w-36";
 
-  const prompt = useMemo(() => {
-    const from = pots > 1 ? `pot ${activePot + 1}` : "the bowl";
-    if (done) return "That completes the draw.";
-    if (ball !== "open") return `A ball from ${from}.`;
-    if (awaitingOpponents) return "The opponents are coming.";
-    return host ? `Take a ball from ${from}.` : `The next ball comes from ${from}.`;
-  }, [done, awaitingOpponents, host, activePot, ball, pots]);
+  // The lit bowl already says where the next ball is; words are for whoever has to act.
+  const prompt = done ? "The draw is complete." : host && ball === "open" && !awaitingOpponents ? "Take a ball" : null;
 
   return createPortal(
     <section
@@ -239,12 +215,15 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
       className="fixed inset-0 z-[150] flex flex-col overflow-y-auto bg-[radial-gradient(ellipse_at_50%_35%,#17492f_0%,#0a2015_38%,#040a07_80%)] font-sans text-white outline-none"
     >
       {/* Plain divs: the winter themes repaint every <header> and <footer>. */}
-      <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-8 sm:py-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-8 sm:py-5">
         <p className="truncate text-sm font-bold sm:text-base">{edition.title}</p>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <span className="font-mono text-sm text-emerald-200">
             {ballsOpen}/{edition.players}
           </span>
+          {host && !done && (
+            <ConfirmButton label="Skip draw" confirmLabel="Skip for everyone" disabled={host.busy} onConfirm={host.onFinish} />
+          )}
           <Button variant="ghost" className={quietButton} onClick={onLeave}>
             {done ? "See the results" : "Leave"}
           </Button>
@@ -254,11 +233,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
       <div className="flex flex-1 items-center justify-center px-4 py-2 sm:px-8">
         {ball === "flying" ? (
           <FlyingBall bowl={() => root.current?.querySelector(`[data-bowl="${activePot}"]`) ?? null} />
-        ) : ball === "stirring" ? (
-          <p className="text-4xl font-extrabold text-emerald-100 motion-safe:animate-pulse sm:text-6xl">
-            {pots > 1 ? `Pot ${activePot + 1}` : "Who is next?"}
-          </p>
-        ) : ballsOpen > 0 ? (
+        ) : ball === "stirring" ? null : ballsOpen > 0 ? (
           <BigScreen key={step} edition={edition} step={step} />
         ) : (
           <p className="text-center text-4xl font-extrabold uppercase tracking-wide sm:text-7xl">The draw</p>
@@ -326,18 +301,6 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
             );
           })}
         </div>
-        {host && !done && (
-          <div className="mt-3 text-center">
-            <Button
-              variant="ghost"
-              disabled={host.busy}
-              onClick={host.onFinish}
-              className="h-8 text-xs text-zinc-300 hover:bg-white/10 hover:text-white"
-            >
-              Reveal the rest now
-            </Button>
-          </div>
-        )}
       </div>
     </section>,
     document.body

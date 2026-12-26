@@ -299,7 +299,8 @@ export function ChampionsLeagueClient() {
               ? {
                   busy,
                   onNext: () => run({ action: "advanceDraw", from: edition.drawStep }),
-                  onFinish: () => run({ action: "finishDraw" }),
+                  // Whoever skips the show wants the result, not its last scene.
+                  onFinish: () => void run({ action: "finishDraw" }).then(() => setLeftStage(edition.id)),
                 }
               : undefined
           }
