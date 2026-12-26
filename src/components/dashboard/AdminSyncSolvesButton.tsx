@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { StatusPill } from "@/components/data-display/status-pill";
+import { apiErrorMessage } from "@/lib/api-error";
 
 interface SyncSummary {
   handlesProcessed?: number;
@@ -66,12 +67,12 @@ export function AdminSyncSolvesButton() {
   };
 
   async function postBatch(limit: number): Promise<SyncSummary> {
-    const res = await fetch(`/api/cron/fetch-solves?limit=${limit}`, {
-      method: "POST",
+    const res = await fetch(`/api/cron/fetch-solves?limit=${limit}`, { method: "POST" }).catch(() => {
+      throw new Error("the server could not be reached. Try again.");
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
-      throw new Error(data.error || "Sync failed");
+      throw new Error(apiErrorMessage(data, "the server did not finish. Try again."));
     }
     return (data.summary ?? {}) as SyncSummary;
   }

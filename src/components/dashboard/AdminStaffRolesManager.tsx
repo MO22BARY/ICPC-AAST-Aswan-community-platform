@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserCog } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api-error";
 import { roleLabel, STAFF_ROLES, STAFF_TOOLS, toolsFor } from "@/lib/roles";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { FOUNDER_USERNAME } from "@/lib/founder";
@@ -67,7 +68,7 @@ export function AdminStaffRolesManager({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(typeof data.error === "string" ? data.error : `Could not update ${name}.`);
+        setError(apiErrorMessage(data, `Could not update ${name}.`));
         return false;
       }
       router.refresh();
@@ -154,7 +155,7 @@ export function AdminStaffRolesManager({
             />
             <div className="flex shrink-0 items-center gap-2">
               <Select value={grantRole} onValueChange={setGrantRole} disabled={pendingId !== null}>
-                <SelectTrigger className="h-9 w-[130px] text-xs">
+                <SelectTrigger aria-label="Staff role to give" className="h-9 w-[130px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

@@ -172,7 +172,7 @@ export function XpPodiumCard({
           className="mx-auto mb-2.5 hidden h-px w-4/5 bg-gradient-to-r from-transparent via-[color:var(--podium-line)] to-transparent sm:block"
         />
         <span className={cn("font-mono font-extrabold tabular-nums", first ? "text-lg sm:text-2xl" : "text-base sm:text-xl", INK[rank])}>
-          {xp.toLocaleString()}
+          {xp.toLocaleString("en")}
           <span className="ml-1 text-xs font-bold">XP</span>
         </span>
       </div>

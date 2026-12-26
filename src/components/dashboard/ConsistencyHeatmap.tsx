@@ -1,7 +1,7 @@
 // src/components/dashboard/ConsistencyHeatmap.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cairoDayDate, dayKeyOf } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -20,6 +20,8 @@ import { type RecentSolveItem } from "@/types";
 interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
   recentSolves?: RecentSolveItem[];
+  /** The viewer looks at his own record, so an empty one can say how to fill it. */
+  own?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -101,8 +103,15 @@ function longestRunThrough(cutoff: string, solvedKeys: string[]): number {
 export function ConsistencyHeatmap({
   activityByDate,
   recentSolves = [],
+  own = false,
 }: ConsistencyHeatmapProps) {
   const [year, setYear] = useState("recent");
+
+  // On a phone the year does not fit, and the end of it is the part people came to see.
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (track.current) track.current.scrollLeft = track.current.scrollWidth;
+  }, [year]);
 
   const { cells, monthSlots, columns, years, stats } = useMemo(() => {
     const today = cairoDayDate();
@@ -190,7 +199,7 @@ export function ConsistencyHeatmap({
           </Select>
         </div>
 
-        <div className="overflow-x-auto pt-2">
+        <div ref={track} className="overflow-x-auto pt-2">
           <div style={{ minWidth: GUTTER_PX + trackWidth }}>
             <div className="flex gap-1.5">
               <div className="w-6 shrink-0" />
@@ -286,7 +295,11 @@ export function ConsistencyHeatmap({
             <EmptyState
               icon={Target}
               title="No solves recorded yet"
-              hint="Link your Codeforces handle in Settings and sync, or have your coaches tick the group-sheet problems you solved."
+              hint={
+                own
+                  ? "Link your Codeforces handle in Settings and sync, or have your coaches tick the group-sheet problems you solved."
+                  : undefined
+              }
             />
           ) : (
             displaySolves.map((solve, idx) => {

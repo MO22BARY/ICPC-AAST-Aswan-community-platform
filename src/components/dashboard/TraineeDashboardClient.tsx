@@ -73,6 +73,7 @@ export function TraineeDashboardClient({
         <ConsistencyHeatmap
           activityByDate={activityByDate}
           recentSolves={recentSolves}
+          own
         />
       )}
 

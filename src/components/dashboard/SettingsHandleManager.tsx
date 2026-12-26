@@ -8,6 +8,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { SyncButton } from "@/components/data-display/sync-button";
+import { apiErrorMessage } from "@/lib/api-error";
 
 interface HandleSummary {
   handle: string;
@@ -41,7 +42,7 @@ export function SettingsHandleManager({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setSyncMessage({
-          text: typeof data.error === "string" ? data.error : "Could not sync Codeforces submissions.",
+          text: apiErrorMessage(data, "Could not sync Codeforces submissions."),
           ok: false,
         });
         return;
@@ -74,7 +75,7 @@ export function SettingsHandleManager({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setSyncMessage({
-          text: typeof data.error === "string" ? data.error : "Could not remove Codeforces handle.",
+          text: apiErrorMessage(data, "Could not remove Codeforces handle."),
           ok: false,
         });
         return;

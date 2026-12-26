@@ -74,6 +74,7 @@ import { pageEntries } from "../src/lib/pagination";
 import {
   MAX_NOTIFICATIONS,
   MAX_READ_KEYS,
+  NOTIFICATION_KEY,
   feedWindowStart,
   hideRead,
   mergeNotifications,
@@ -126,6 +127,8 @@ import {
   getServerTimeDate,
   getTimeUntilLabMidnight,
   labDayRangeUtc,
+  labInputToDate,
+  labInputValue,
   labOffsetHours,
   labOffsetLabel,
   isCalendarDate,
@@ -1524,6 +1527,13 @@ async function runLogicSuites() {
       "A sheet and a puzzle sharing an id stay two different rows"
     );
     assert(
+      NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
+        !NOTIFICATION_KEY.test("anything else") &&
+        !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
+      "Notifications",
+      "Only the mark of a real row can be stored as read"
+    );
+    assert(
       hideRead(merged, ["puzzle:c"]).map((item) => item.id).join(",") === "b,a",
       "Notifications",
       "A marked row leaves the panel and the others keep their order"
@@ -1682,6 +1692,21 @@ async function runLogicSuites() {
       formatServerTime(winter).endsWith(" UTC+2"),
       "Lab Clock",
       `A formatted winter timestamp names its own offset (got "${formatServerTime(winter)}")`
+    );
+
+    // The box a coach types a contest's start in holds Cairo time, on any laptop.
+    assert(
+      labInputToDate("2027-01-16T18:00").toISOString() === "2027-01-16T16:00:00.000Z" &&
+        labInputToDate("2027-07-15T18:00").toISOString() === "2027-07-15T15:00:00.000Z",
+      "Lab Clock",
+      "A typed start time is read on the Cairo clock, winter and summer"
+    );
+    // 23 April 2026 ends an hour early, 29 October 2026 lives its last hour twice.
+    const aroundTheChange = ["2026-04-23T23:30", "2026-04-24T01:30", "2026-10-29T22:30", "2026-10-30T00:30"];
+    assert(
+      aroundTheChange.every((typed) => labInputValue(labInputToDate(typed)) === typed),
+      "Lab Clock",
+      "A start time comes back as it was typed, even beside a clock change"
     );
 
     const shifted = getServerTimeDate(new Date("2026-12-20T00:30:00Z"));
@@ -1965,6 +1990,21 @@ async function runLogicSuites() {
       blankBadges.length === 0,
       "Achievements",
       "Unqualified account earns zero badges (nothing fabricated)"
+    );
+
+    const undated = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: true,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: 1,
+    });
+    assert(
+      undated.length === 2 && undated.every((badge) => badge.earnedOn === null),
+      "Achievements",
+      "A badge with no record of its day carries no date"
     );
 
     const duelBadges1 = computeAchievementBadges({

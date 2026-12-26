@@ -52,7 +52,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
               </span>
               {xpEarned > 0 && (
                 <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
-                  +{xpEarned.toLocaleString()} XP earned
+                  +{xpEarned.toLocaleString("en")} XP earned
                 </span>
               )}
             </>
