@@ -168,7 +168,7 @@ export function ChampionsIntro({
           <p
             key={text}
             className={cn(
-              "absolute inset-x-0 top-0 text-3xl font-extrabold transition-all duration-300 ease-out sm:text-5xl",
+              "absolute inset-x-0 top-0 text-[clamp(1.75rem,min(8vw,6vh),3rem)] font-extrabold transition-all duration-300 ease-out",
               i === caption ? "translate-y-0 opacity-100" : "opacity-0",
               i < caption || caption < 0 ? "-translate-y-4" : i > caption && "translate-y-4"
             )}
@@ -189,7 +189,7 @@ export function ChampionsIntro({
         </div>
         <p
           className={cn(
-            "mt-6 bg-[linear-gradient(100deg,#fff_0%,#d9ffe8_38%,#ffd75e_50%,#d9ffe8_62%,#fff_100%)] bg-[length:300%_100%] bg-clip-text text-4xl font-extrabold uppercase leading-none tracking-[0.06em] text-transparent delay-200 ease-out [transition-duration:900ms,900ms,2400ms] [transition-property:opacity,transform,background-position] sm:text-7xl",
+            "mt-[min(1.5rem,3vh)] bg-[linear-gradient(100deg,#fff_0%,#d9ffe8_38%,#ffd75e_50%,#d9ffe8_62%,#fff_100%)] bg-[length:300%_100%] bg-clip-text text-[clamp(2.25rem,min(10vw,9vh),4.5rem)] font-extrabold uppercase leading-none tracking-[0.06em] text-transparent delay-200 ease-out [transition-duration:900ms,900ms,2400ms] [transition-property:opacity,transform,background-position]",
             shown ? "translate-y-0 opacity-100 [background-position:0%_0]" : "translate-y-6 opacity-0 [background-position:100%_0]"
           )}
         >
@@ -197,14 +197,14 @@ export function ChampionsIntro({
         </p>
         <p
           className={cn(
-            "mt-3 text-sm font-medium text-emerald-100 transition-opacity delay-500 duration-1000 sm:text-lg",
+            "mt-[min(0.75rem,1.5vh)] text-sm font-medium text-emerald-100 transition-opacity delay-500 duration-1000 sm:text-lg",
             shown ? "opacity-100" : "opacity-0"
           )}
         >
           {COMMUNITY.name}
         </p>
         {gate && (
-          <div className="pointer-events-auto mt-8">
+          <div className="pointer-events-auto mt-[min(2rem,4vh)]">
             <Button
               ref={skipRef}
               onClick={onEnter}
