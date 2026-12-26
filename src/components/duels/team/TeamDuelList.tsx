@@ -1,49 +1,39 @@
 // src/components/duels/team/TeamDuelList.tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
 import { ChevronRight, Plus, UsersRound } from "lucide-react";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { Button } from "@/components/ui/button";
 import type { TeamDuelListItem } from "@/lib/team-duel-store";
-import { TEAM_RULES, teamName } from "@/lib/team-duels";
-
-const POLL_MS = 15_000;
+import { DUEL_RULES, teamName } from "@/lib/duel-rules";
+import { cn } from "@/lib/utils";
+import { duelFacts } from "../duel-card";
 
 const stateOf = (d: TeamDuelListItem) =>
   d.status === "LOBBY"
     ? { label: `${d.joined}/${d.teams * d.teamSize} joined`, color: "sky" as const }
     : d.status === "ACTIVE"
       ? { label: "Live", color: "emerald" as const }
-      : { label: d.winnerTeam === null ? "Draw" : `${teamName(d.winnerTeam)} won`, color: "neutral" as const };
+      : {
+          label: d.winnerTeam === null ? "Draw" : `${teamName(d.winnerTeam)} won`,
+          color: "neutral" as const,
+        };
 
-/** The arena's way into team duels: open one, join one, or go back to yours. */
-export function TeamDuelList({ live, verified }: { live: boolean; verified: boolean }) {
-  const [duels, setDuels] = useState<TeamDuelListItem[]>([]);
-  useEffect(() => {
-    let gone = false;
-    const load = async () => {
-      if (document.hidden) return;
-      try {
-        const res = await fetch("/api/team-duels", { cache: "no-store" });
-        const body = await res.json();
-        if (!gone && res.ok) setDuels(body.duels);
-      } catch {
-        // The next round asks again; what is on show stays.
-      }
-    };
-    void load();
-    // A tab opened in the background loads when somebody looks at it.
-    document.addEventListener("visibilitychange", load);
-    const timer = live ? window.setInterval(load, POLL_MS) : undefined;
-    return () => {
-      gone = true;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, [live]);
-
+/** The arena's way into team duels: open a lobby, join one, or watch one. */
+export function TeamDuelList({
+  duels,
+  shown,
+  canCreate,
+  onOpen,
+  onCreate,
+}: {
+  duels: TeamDuelListItem[];
+  /** The ones already open on the page. */
+  shown: string[];
+  canCreate: boolean;
+  onOpen: (duelId: string) => void;
+  onCreate: () => void;
+}) {
   const mineFirst = [...duels].sort((a, b) => rank(a) - rank(b));
   return (
     <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
@@ -52,11 +42,14 @@ export function TeamDuelList({ live, verified }: { live: boolean; verified: bool
           <UsersRound className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-300" aria-hidden="true" />
           Team duels
         </h2>
-        {verified && (
-          <Button asChild size="sm" variant="primaryBlue" className="h-8 gap-1.5 text-xs font-bold">
-            <Link href="/duels/team/new" className="cf-nav-tab">
-              <Plus className="h-3.5 w-3.5" /> New team duel
-            </Link>
+        {canCreate && (
+          <Button
+            size="sm"
+            variant="primaryBlue"
+            onClick={onCreate}
+            className="h-8 gap-1.5 text-xs font-bold"
+          >
+            <Plus className="h-3.5 w-3.5" /> New team duel
           </Button>
         )}
       </div>
@@ -70,9 +63,14 @@ export function TeamDuelList({ live, verified }: { live: boolean; verified: bool
             const state = stateOf(d);
             return (
               <li key={d.id}>
-                <Link
-                  href={`/duels/team/${d.id}`}
-                  className="cf-nav-tab flex items-center gap-3 px-4 py-3 hover:bg-gray-500/[0.06] dark:hover:bg-white/[0.04] sm:px-5"
+                <button
+                  type="button"
+                  onClick={() => onOpen(d.id)}
+                  aria-current={shown.includes(d.id) ? "true" : undefined}
+                  className={cn(
+                    "flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-gray-500/[0.06] dark:hover:bg-white/[0.04] sm:px-5",
+                    shown.includes(d.id) && "bg-sky-500/[0.08] dark:bg-cyan-400/[0.07]",
+                  )}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-gray-900 dark:text-gray-50">
@@ -82,13 +80,14 @@ export function TeamDuelList({ live, verified }: { live: boolean; verified: bool
                       )}
                     </span>
                     <span className="block truncate text-xs text-gray-600 dark:text-zinc-400">
-                      {TEAM_RULES[d.rules].label}, {d.teams === 2 ? `${d.teamSize}v${d.teamSize}` : `${d.teams} teams of ${d.teamSize}`}, {d.problemCount} problems,{" "}
-                      {d.durationMinutes} min
+                      {DUEL_RULES[d.rules].label} ·{" "}
+                      {d.teams === 2 ? `${d.teamSize}v${d.teamSize}` : `${d.teams} teams of ${d.teamSize}`} ·{" "}
+                      {duelFacts(d)}
                     </span>
                   </span>
                   <StatusPill color={state.color}>{state.label}</StatusPill>
                   <ChevronRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden="true" />
-                </Link>
+                </button>
               </li>
             );
           })}

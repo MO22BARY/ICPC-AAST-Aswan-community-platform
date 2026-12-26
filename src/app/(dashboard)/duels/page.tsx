@@ -6,14 +6,16 @@ import { DuelsArenaClient } from "@/components/duels/DuelsArenaClient";
 
 export const metadata = {
   title: "Codeforces Duels | ICPC AAST Aswan",
-  description: "Challenge teammates to Quick Sprint or Lockout 1v1 Codeforces duels judged live by Codeforces.",
+  description: "Challenge teammates to ICPC, Lockout, Sprint or Freestyle duels, alone or in teams, judged live by Codeforces.",
 };
 
 export const dynamic = "force-dynamic";
 
-export default async function DuelsPage() {
+/** `?team=` opens a team duel, which is what its host shares. */
+export default async function DuelsPage({ searchParams }: { searchParams: { team?: string | string[] } }) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  return <DuelsArenaClient />;
+  const { team } = searchParams;
+  return <DuelsArenaClient teamDuelId={typeof team === "string" ? team : null} />;
 }

@@ -61,9 +61,12 @@ enum XpType {
   MANUAL_ADJUSTMENT        // custom
 }
 
+/// How a duel is judged; src/lib/duel-rules.ts holds the rules themselves.
 enum DuelMode {
-  SPRINT   // 1 problem, 30 min, first AC wins
-  LOCKOUT  // 3 problems (100/200/300 pts), 45 min, first AC locks each problem
+  SPRINT
+  LOCKOUT
+  ICPC
+  FREESTYLE
 }
 
 enum DuelStatus {
@@ -536,6 +539,19 @@ model Duel {
   problemCount    Int        @default(1)
   durationMinutes Int        @default(30)
   tags            String[]   @default([])
+  avoidTags         String[] @default([])
+  /// Only problems of contests held since the start of this year.
+  sinceYear         Int?
+  /// Sprint: how long one problem stays open.
+  minutesPerProblem Int?
+  /// The last minutes in which nobody sees what the others send.
+  freezeMinutes     Int      @default(0)
+  /// The host's own list; empty when the problems are picked at random.
+  customProblems    String[] @default([])
+  /// Freestyle: what the challenger set for the rival. A secret until the start.
+  challengerPick    String?
+  /// Off when a player knew a problem beforehand: no rating moves and no XP is paid.
+  rated             Boolean  @default(true)
 
   challengerId String
   challenger   User   @relation("DuelChallenger", fields: [challengerId], references: [id], onDelete: Cascade)
@@ -550,6 +566,8 @@ model Duel {
   opponentScore   Int  @default(0)
   challengerDelta Int?
   opponentDelta   Int?
+  /// "points", "time" or "forfeit"; older duels have it worked out from the score.
+  ending          String?
 
   startedAt    DateTime?
   endsAt       DateTime?
@@ -584,9 +602,27 @@ model DuelProblem {
   solvedAt           DateTime?
   challengerAttempts Int       @default(0)
   opponentAttempts   Int       @default(0)
+  /// Freestyle: the only player this problem is for; null when it is for both.
+  forId              String?
+
+  submissions DuelSubmission[]
 
   @@unique([duelId, order])
   @@index([duelId])
+}
+
+/// A judged Codeforces submission to one of the duel's problems; the score follows from these.
+model DuelSubmission {
+  id        String      @id @default(cuid())
+  problemId String
+  problem   DuelProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  userId    String
+
+  cfId   Int
+  ok     Boolean
+  sentAt DateTime
+
+  @@unique([problemId, cfId])
 }
 
 // ==========================================
@@ -799,6 +835,7 @@ model ChampionsProblem {
 enum TeamDuelRules {
   ICPC // most solved wins, ties by penalty time
   LOCKOUT // the first team to solve a problem takes its points
+  SPRINT // a lockout that opens one problem at a time
 }
 
 enum TeamDuelStatus {
@@ -823,6 +860,15 @@ model TeamDuel {
   ratingMin       Int
   ratingMax       Int
   tags            String[]      @default([])
+  avoidTags         String[] @default([])
+  /// Only problems of contests held since the start of this year.
+  sinceYear         Int?
+  /// Sprint: how long one problem stays open.
+  minutesPerProblem Int?
+  /// The last minutes in which nobody sees what the others send.
+  freezeMinutes     Int      @default(0)
+  /// The host's own list; empty when the problems are picked at random.
+  customProblems    String[] @default([])
 
   startedAt    DateTime?
   endsAt       DateTime?

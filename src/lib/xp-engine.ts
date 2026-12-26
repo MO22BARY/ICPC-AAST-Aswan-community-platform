@@ -1,6 +1,7 @@
 // src/lib/xp-engine.ts
 // ICPC AAST Aswan Master Plan — XP Ledger Engine & Business Logic (Option A)
 
+import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
@@ -735,7 +736,7 @@ export async function awardDuelXp({
   opponentLabel: string;
   duelId: string;
   won: boolean;
-  mode: "SPRINT" | "LOCKOUT";
+  mode: DuelRulesKey;
 }) {
   const type: XpEventType = won ? "DUEL_WIN" : "DUEL_PARTICIPATION";
   const amount = won ? XP_CONFIG.DUEL_WIN : XP_CONFIG.DUEL_PARTICIPATION;
@@ -773,7 +774,7 @@ export async function awardDuelXp({
       return { awarded: false as const, reason: "opponent_cooldown" as const };
     }
 
-    const modeLabel = mode === "LOCKOUT" ? "Lockout" : "Sprint";
+    const modeLabel = DUEL_RULES[mode].label;
     const result = await executeXpTransactionTx(tx, {
       userId,
       amount,

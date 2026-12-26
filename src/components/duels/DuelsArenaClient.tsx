@@ -18,20 +18,31 @@ import {
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { StatusPill } from "@/components/data-display/status-pill";
+import { StatusPill, type PillColor } from "@/components/data-display/status-pill";
 import { SearchInput } from "@/components/forms/search-input";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
-import { DUEL_MODE_CONFIG, duelEnding } from "@/lib/duels";
+import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
 import { DUEL_RANK_TIERS, getDuelRankTier } from "@/lib/duel-rank";
+import { apiErrorMessage } from "@/lib/api-error";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { DuelDelta, DuelMatchCard, type DuelCardData } from "./DuelMatchCard";
-import { DuelQuickLaunch, type DuelLaunchPayload } from "./DuelQuickLaunch";
+import { AcceptDuel } from "./AcceptDuel";
+import { duelFacts } from "./duel-card";
+import { DuelQuickLaunch, type DuelLaunchPayload, type WhoPlays } from "./DuelQuickLaunch";
 import { DuelRankBadge, DuelRankCard } from "./DuelRankBadge";
 import { DuelRankCrest } from "@/components/duels/DuelRankCrest";
 import { TeamDuelList } from "./team/TeamDuelList";
+import { TeamDuelRoom } from "./team/TeamDuelRoom";
+import { useTeamDuels } from "./team/use-team-duels";
 
 type DuelRow = DuelCardData;
+const MODE_COLOR: Record<DuelRulesKey, PillColor> = {
+  ICPC: "sky",
+  LOCKOUT: "amber",
+  SPRINT: "teal",
+  FREESTYLE: "neutral",
+};
 type ArenaTab = "arena" | "rankings" | "players" | "history";
 
 interface VerifiedDuelPlayer {
@@ -51,6 +62,7 @@ interface VerifiedDuelPlayer {
 }
 
 interface DuelsPayload {
+  now: string;
   currentUser: {
     id: string;
     cfHandle: string | null;
@@ -81,7 +93,7 @@ function readClosedResult(): string | null {
   }
 }
 
-export function DuelsArenaClient() {
+export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | null }) {
   const [data, setData] = useState<DuelsPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -90,17 +102,20 @@ export function DuelsArenaClient() {
   // Navigation & launch state
   const [activeTab, setActiveTab] = useState<ArenaTab>("arena");
   const [mobileLauncherOpen, setMobileLauncherOpen] = useState(false);
+  const [who, setWho] = useState<WhoPlays>("Individual");
   const [opponentId, setOpponentId] = useState<string>("_open");
   const [directoryQuery, setDirectoryQuery] = useState("");
   const [onlyRatedPlayers, setOnlyRatedPlayers] = useState(false);
   const mobileLauncherRef = useRef<HTMLDivElement>(null);
 
   // Live countdown ticker & real-time arena polling (scoped only to /duels)
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [localMs, setNowMs] = useState(() => Date.now());
+  /** How far the viewer's clock is from the server's, which the countdowns follow. */
+  const [clockOffset, setClockOffset] = useState(0);
+  const nowMs = localMs + clockOffset;
   const [liveEnabled, setLiveEnabled] = useState(true);
   const inFlightRef = useRef(false);
   const syncInFlightRef = useRef(false);
-  const expiredSyncedRef = useRef<string | null>(null);
 
   const loadDuels = useCallback(async (opts?: { silent?: boolean }) => {
     if (inFlightRef.current) return;
@@ -118,6 +133,7 @@ export function DuelsArenaClient() {
         return;
       }
       setData(json as DuelsPayload);
+      setClockOffset(Date.parse((json as DuelsPayload).now) - Date.now());
     } catch {
       if (!opts?.silent) {
         setFeedback({ text: "Could not reach the duels server.", ok: false });
@@ -131,6 +147,8 @@ export function DuelsArenaClient() {
   useEffect(() => {
     loadDuels();
   }, [loadDuels]);
+
+  const teamDuels = useTeamDuels(liveEnabled, teamDuelId);
 
   const myDuelId = data?.myDuel?.id ?? null;
   const myDuelStatus = data?.myDuel?.status ?? null;
@@ -146,6 +164,19 @@ export function DuelsArenaClient() {
       myDuelId === postedDuelId ? { text: "Your opponent accepted. The clock is running!", ok: true } : null
     );
   }, [postedDuelId, myDuelId, myDuelStatus]);
+
+  // Posting, accepting and being accepted all happen further down the page than the match.
+  const myDuelRef = useRef<HTMLDivElement>(null);
+  const seenDuelRef = useRef<string | null>(null);
+  const loaded = data !== null;
+  useEffect(() => {
+    if (!loaded) return;
+    const state = `${myDuelId}:${myDuelStatus}`;
+    const first = seenDuelRef.current === null;
+    if (seenDuelRef.current === state) return;
+    seenDuelRef.current = state;
+    if (!first && myDuelId) myDuelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [loaded, myDuelId, myDuelStatus]);
 
   // The result takes the finished duel's place and stays until it is closed or the next
   // duel begins.
@@ -226,7 +257,7 @@ export function DuelsArenaClient() {
           setFeedback({
             text: `${json.newlySolvedCount} new Accepted ${
               json.newlySolvedCount === 1 ? "solve" : "solves"
-            } locked!`,
+            }!`,
             ok: true,
           });
           await loadDuels({ silent: true });
@@ -240,7 +271,7 @@ export function DuelsArenaClient() {
     [loadDuels]
   );
 
-  // Auto-sync active duel verdicts with Codeforces every 15s (respecting 8s server cooldown)
+  // Auto-sync active duel verdicts with Codeforces every 15s (the server spaces the calls)
   useEffect(() => {
     if (!liveEnabled || myDuelStatus !== "ACTIVE" || !myDuelId) return;
     const tick = () => {
@@ -251,14 +282,22 @@ export function DuelsArenaClient() {
     return () => clearInterval(id);
   }, [liveEnabled, myDuelStatus, myDuelId, syncActiveDuelSilently]);
 
-  // Auto-finalize active duel the moment its countdown reaches 00:00
+  // Once the time is up or the duel is decided, the result follows as soon as Codeforces has listed the last seconds.
+  const timeIsUp =
+    myDuelStatus === "ACTIVE" &&
+    (data?.myDuel?.settling || (myDuelEndsAt !== null && nowMs >= Date.parse(myDuelEndsAt)));
   useEffect(() => {
-    if (!liveEnabled || myDuelStatus !== "ACTIVE" || !myDuelId || !myDuelEndsAt) return;
-    if (nowMs < Date.parse(myDuelEndsAt)) return;
-    if (expiredSyncedRef.current === myDuelId) return;
-    expiredSyncedRef.current = myDuelId;
-    void syncActiveDuelSilently(myDuelId);
-  }, [liveEnabled, myDuelStatus, myDuelId, myDuelEndsAt, nowMs, syncActiveDuelSilently]);
+    if (!liveEnabled || !timeIsUp || !myDuelId) return;
+    const id = setInterval(() => void syncActiveDuelSilently(myDuelId), 5_000);
+    return () => clearInterval(id);
+  }, [liveEnabled, timeIsUp, myDuelId, syncActiveDuelSilently]);
+
+  // A sprint's next problem opens on the clock, so nobody should see it seconds late.
+  const closesAt = data?.myDuel?.closesAt ?? null;
+  const problemClosed = closesAt !== null && nowMs >= Date.parse(closesAt);
+  useEffect(() => {
+    if (problemClosed) void loadDuels({ silent: true });
+  }, [problemClosed, loadDuels]);
 
   const filteredDirectory = useMemo(() => {
     const list = data?.verifiedPlayers ?? [];
@@ -275,33 +314,42 @@ export function DuelsArenaClient() {
     });
   }, [data?.verifiedPlayers, directoryQuery, onlyRatedPlayers]);
 
-  const handleQuickChallenge = (playerId: string) => {
-    setOpponentId(playerId);
+  const openLauncher = (next: WhoPlays) => {
+    setWho(next);
     setMobileLauncherOpen(true);
     setTimeout(() => {
       mobileLauncherRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 40);
   };
 
-  const handleCreate = async (payload: DuelLaunchPayload) => {
+  const handleQuickChallenge = (playerId: string) => {
+    setOpponentId(playerId);
+    openLauncher("Individual");
+  };
+
+  const handleCreate = async ({ kind, ...payload }: DuelLaunchPayload) => {
     setBusyAction("create");
     setFeedback(null);
     try {
-      const res = await fetch("/api/duels", {
+      const res = await fetch(kind === "Teams" ? "/api/team-duels" : "/api/duels", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setFeedback({ text: json.error || "Could not create duel.", ok: false });
+        setFeedback({ text: apiErrorMessage(json, "Could not create duel."), ok: false });
         return;
       }
       setMobileLauncherOpen(false);
+      if (kind === "Teams") {
+        teamDuels.open(json.id);
+        return;
+      }
       setOpponentId("_open");
       setFeedback({
         text:
-          payload.opponentId === null
+          !("opponentId" in payload) || payload.opponentId === null
             ? "Open lobby duel posted! Waiting for an opponent to accept."
             : "Challenge sent! Waiting for your opponent to accept.",
         ok: true,
@@ -315,27 +363,40 @@ export function DuelsArenaClient() {
 
   const handleRematch = (d: DuelRow) =>
     handleCreate({
-      mode: d.mode,
+      kind: "Individual",
+      // Sprints used to show every problem at once, which is what a lockout does.
+      mode: d.mode === "SPRINT" && !d.minutesPerProblem ? "LOCKOUT" : d.mode,
       problemCount: d.problemCount,
       durationMinutes: d.durationMinutes,
+      minutesPerProblem: d.minutesPerProblem,
+      freezeMinutes: d.freezeMinutes,
       ratingMin: d.ratingMin,
       ratingMax: d.ratingMax,
+      sinceYear: d.sinceYear,
       tags: d.tags,
+      avoidTags: d.avoidTags,
+      customProblems: [],
+      pick: null,
       opponentId: d.challengerId === data?.currentUser.id ? d.opponentId : d.challengerId,
     });
 
-  const handleAccept = async (duelId: string) => {
+  const handleAccept = async (duelId: string, pick?: string) => {
     setBusyAction(`accept:${duelId}`);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/duels/${duelId}/accept`, { method: "POST" });
+      const res = await fetch(`/api/duels/${duelId}/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pick }),
+      });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setFeedback({ text: json.error || "Could not accept duel.", ok: false });
+        await loadDuels({ silent: true });
         return;
       }
       setFeedback({
-        text: "Duel started! Unsolved Codeforces problems picked — first AC wins!",
+        text: "Duel started. The clock is running!",
         ok: true,
       });
       await loadDuels();
@@ -386,7 +447,7 @@ export function DuelsArenaClient() {
         setFeedback({
           text: `${json.newlySolvedCount} new Accepted ${
             json.newlySolvedCount === 1 ? "solve" : "solves"
-          } locked!`,
+          }!`,
           ok: true,
         });
       } else if (!json.completed) {
@@ -472,7 +533,7 @@ export function DuelsArenaClient() {
               {liveEnabled ? "Live" : "Paused"}
             </button>
 
-            {verified && !myDuel && (
+            {verified && (
               <Button
                 type="button"
                 variant="primaryBlue"
@@ -574,11 +635,10 @@ export function DuelsArenaClient() {
               >
                 <div className="min-w-0 space-y-0.5">
                   <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
-                    {d.challenger.name} challenged you to {DUEL_MODE_CONFIG[d.mode].label}
+                    {d.challenger.name} challenged you to {DUEL_RULES[d.mode].label}
                   </p>
                   <p className="font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                    {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes} min
-                    {d.tags?.length > 0 ? ` · ${d.tags.map((t) => `#${t}`).join(" ")}` : ""}
+                    {duelFacts(d)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -592,21 +652,12 @@ export function DuelsArenaClient() {
                   >
                     Decline
                   </Button>
-                  <Button
-                    type="button"
-                    variant="primaryBlue"
-                    size="sm"
+                  <AcceptDuel
+                    duel={d}
+                    busy={busyAction === `accept:${d.id}`}
                     disabled={busyAction !== null || !verified}
-                    onClick={() => handleAccept(d.id)}
-                    className="h-8 gap-1.5 text-xs font-bold"
-                  >
-                    {busyAction === `accept:${d.id}` ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Swords className="h-3.5 w-3.5" />
-                    )}
-                    Accept Duel
-                  </Button>
+                    onAccept={handleAccept}
+                  />
                 </div>
               </div>
             ))}
@@ -616,15 +667,17 @@ export function DuelsArenaClient() {
 
       {/* Pinned Priority Zone: Your Active / Waiting Duel */}
       {myDuel && (
-        <DuelMatchCard
-          duel={myDuel}
-          nowMs={nowMs}
-          isParticipant
-          isSyncing={busyAction === `sync:${myDuel.id}`}
-          isCancelling={busyAction === `cancel:${myDuel.id}`}
-          onSync={handleSync}
-          onCancel={handleCancel}
-        />
+        <div ref={myDuelRef} className="scroll-mt-20">
+          <DuelMatchCard
+            duel={myDuel}
+            nowMs={nowMs}
+            isParticipant
+            isSyncing={busyAction === `sync:${myDuel.id}`}
+            isCancelling={busyAction === `cancel:${myDuel.id}`}
+            onSync={handleSync}
+            onCancel={handleCancel}
+          />
+        </div>
       )}
 
       {/* Pinned Priority Zone: The Result of Your Last Duel */}
@@ -638,19 +691,26 @@ export function DuelsArenaClient() {
               viewerId: data!.currentUser.id,
               xp: result.xp,
               rematching: busyAction === "create",
-              onRematch: () => handleRematch(result.duel),
+              onRematch: result.duel.rated ? () => handleRematch(result.duel) : undefined,
               onClose: () => closeResult(result.duel.id),
             }}
           />
         </div>
       )}
 
+      {/* Pinned Priority Zone: Your Team Duel, and the one opened from the list or a link */}
+      {teamDuels.shown.map((id) => (
+        <TeamDuelRoom key={id} duelId={id} onChanged={teamDuels.reload} onClose={() => teamDuels.close(id)} />
+      ))}
+
       {/* Mobile Collapsible Quick-Launch */}
       <div ref={mobileLauncherRef} className="lg:hidden">
         {mobileLauncherOpen && (
           <DuelQuickLaunch
             verified={verified}
-            hasActiveDuel={Boolean(myDuel)}
+            who={who}
+            onWhoChange={setWho}
+            playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
             opponents={data?.opponents ?? []}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}
@@ -715,7 +775,13 @@ export function DuelsArenaClient() {
           {/* TAB 1: Lobby & Live Arena */}
           {activeTab === "arena" && (
             <div className="space-y-4">
-              <TeamDuelList live={liveEnabled} verified={verified} />
+              <TeamDuelList
+                duels={teamDuels.duels}
+                shown={teamDuels.shown}
+                canCreate={verified && !teamDuels.playing}
+                onOpen={teamDuels.open}
+                onCreate={() => openLauncher("Teams")}
+              />
 
               {/* Open Lobby */}
               <section className="overflow-hidden rounded-2xl border border-gray-200/90 bg-white/95 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/90">
@@ -738,36 +804,28 @@ export function DuelsArenaClient() {
                       {openLobby.map((d) => (
                         <div
                           key={d.id}
-                          className="flex items-center justify-between gap-3 rounded-xl border border-gray-200/90 bg-gray-50/40 p-3.5 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40"
+                          className={cn(
+                            "flex items-center justify-between gap-3 rounded-xl border border-gray-200/90 bg-gray-50/40 p-3.5 transition-colors hover:border-sky-300 dark:border-zinc-800 dark:bg-zinc-950/30 dark:hover:border-cyan-400/40",
+                            d.mode === "FREESTYLE" && "flex-wrap"
+                          )}
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex items-center gap-1.5">
                               <span className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">
                                 {d.challenger.name}
                               </span>
-                              <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
-                                {DUEL_MODE_CONFIG[d.mode].label}
-                              </StatusPill>
+                              <StatusPill color={MODE_COLOR[d.mode]}>{DUEL_RULES[d.mode].label}</StatusPill>
                             </div>
                             <p className="truncate font-mono text-[11px] text-gray-500 dark:text-zinc-400">
-                              @{d.challenger.cfHandle} · {d.problemCount}p · ★ {d.ratingMin}–{d.ratingMax} · {d.durationMinutes}m
+                              @{d.challenger.cfHandle} · {duelFacts(d)}
                             </p>
                           </div>
-                          <Button
-                            type="button"
-                            variant="primaryBlue"
-                            size="sm"
+                          <AcceptDuel
+                            duel={d}
+                            busy={busyAction === `accept:${d.id}`}
                             disabled={busyAction !== null || !verified || Boolean(myDuel)}
-                            onClick={() => handleAccept(d.id)}
-                            className="h-8 shrink-0 gap-1.5 px-3 text-xs font-bold"
-                          >
-                            {busyAction === `accept:${d.id}` ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <Swords className="h-3.5 w-3.5" />
-                            )}
-                            Accept
-                          </Button>
+                            onAccept={handleAccept}
+                          />
                         </div>
                       ))}
                     </div>
@@ -1048,7 +1106,7 @@ export function DuelsArenaClient() {
                   <EmptyState
                     icon={Trophy}
                     title="No completed duels yet"
-                    hint="Finish your first Sprint or Lockout match to appear on the arena log."
+                    hint="Finish your first match to appear on the arena log."
                   />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-zinc-800">
@@ -1058,9 +1116,7 @@ export function DuelsArenaClient() {
                         className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0 text-xs"
                       >
                         <div className="flex flex-wrap items-center gap-2">
-                          <StatusPill color={d.mode === "LOCKOUT" ? "amber" : "sky"}>
-                            {d.mode}
-                          </StatusPill>
+                          <StatusPill color={MODE_COLOR[d.mode]}>{DUEL_RULES[d.mode].label}</StatusPill>
                           <span className="font-bold text-gray-900 dark:text-gray-100">
                             {d.challenger.name}
                           </span>
@@ -1081,11 +1137,16 @@ export function DuelsArenaClient() {
                           ) : (
                             <StatusPill color="neutral">Draw</StatusPill>
                           )}
-                          {duelEnding(d) === "forfeit" && (
+                          {d.ending === "forfeit" && (
                             <span className="text-gray-500 dark:text-gray-400">opponent gave up</span>
                           )}
+                          {d.penalty && d.solved[0] === d.solved[1] && d.solved[0] > 0 && (
+                            <span className="text-gray-500 dark:text-gray-400">
+                              {d.penalty[0]}′–{d.penalty[1]}′ penalty
+                            </span>
+                          )}
                           <span className="text-gray-500 dark:text-gray-400">
-                            ★ {d.ratingMin}–{d.ratingMax}
+                            {d.ownList ? "own list" : `★ ${d.ratingMin}–${d.ratingMax}`}
                           </span>
                         </div>
                       </div>
@@ -1101,7 +1162,9 @@ export function DuelsArenaClient() {
         <aside className="hidden lg:block lg:sticky lg:top-20">
           <DuelQuickLaunch
             verified={verified}
-            hasActiveDuel={Boolean(myDuel)}
+            who={who}
+            onWhoChange={setWho}
+            playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
             opponents={data?.opponents ?? []}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}

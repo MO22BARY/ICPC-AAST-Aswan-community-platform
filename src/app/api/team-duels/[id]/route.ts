@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { duelFailure } from "@/lib/duel-http";
+import { DuelError } from "@/lib/duel-problems";
 import { isStaff } from "@/lib/roles";
 import {
   cancelTeamDuel,
@@ -14,9 +16,7 @@ import {
   startTeamDuel,
   syncTeamDuel,
   takeSeat,
-  TeamDuelError,
 } from "@/lib/team-duel-store";
-import { teamDuelFailure } from "@/lib/team-duel-http";
 
 export const dynamic = "force-dynamic";
 /** Starting reads the history of up to 36 handles. */
@@ -40,7 +40,7 @@ export async function GET(_req: Request, { params }: Context) {
   try {
     return NextResponse.json(await readTeamDuel(params.id, session.user.id));
   } catch (err) {
-    return teamDuelFailure(err);
+    return duelFailure(err);
   }
 }
 
@@ -54,11 +54,11 @@ export async function POST(req: Request, { params }: Context) {
 
   try {
     if (body.action === "start" || body.action === "remove") {
-      if ((await hostOf(params.id)) !== userId) throw new TeamDuelError("Only the host can do that.", 403);
+      if ((await hostOf(params.id)) !== userId) throw new DuelError("Only the host can do that.", 403);
     }
     // Calling a running duel off takes everybody's result away, so it is a staff matter.
     if (body.action === "cancel" && !isStaff(session.user.role)) {
-      throw new TeamDuelError("Only the staff can call a duel off.", 403);
+      throw new DuelError("Only the staff can call a duel off.", 403);
     }
 
     if (body.action === "join") await takeSeat(params.id, userId, body.team);
@@ -70,6 +70,6 @@ export async function POST(req: Request, { params }: Context) {
     else await cancelTeamDuel(params.id);
     return NextResponse.json(await readTeamDuel(params.id, userId));
   } catch (err) {
-    return teamDuelFailure(err);
+    return duelFailure(err);
   }
 }

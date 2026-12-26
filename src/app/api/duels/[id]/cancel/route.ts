@@ -8,7 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { isStaff } from "@/lib/roles";
 import { holdPlayers, moveDuelRatings } from "@/lib/duel-store";
 import { awardDuelXp } from "@/lib/xp-engine";
-import type { DuelModeKey } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +28,7 @@ export async function POST(
     select: {
       status: true,
       mode: true,
+      rated: true,
       challengerId: true,
       opponentId: true,
       challenger: { select: { username: true, cfHandle: true } },
@@ -66,10 +66,10 @@ export async function POST(
     if (duel.opponentId) await holdPlayers(tx, [duel.challengerId, duel.opponentId]);
     const { count } = await tx.duel.updateMany({
       where: { id: duelId, status: duel.status },
-      data: { status: winnerId ? "COMPLETED" : "CANCELLED", winnerId, completedAt: new Date() },
+      data: { status: winnerId ? "COMPLETED" : "CANCELLED", winnerId, completedAt: new Date(), ending: winnerId ? "forfeit" : null },
     });
     if (count === 0) return false;
-    if (winnerId && duel.opponentId) {
+    if (winnerId && duel.opponentId && duel.rated) {
       const deltas = await moveDuelRatings(tx, {
         challengerId: duel.challengerId,
         opponentId: duel.opponentId,
@@ -88,14 +88,14 @@ export async function POST(
   }
 
   // The player who stayed won; the one who left did not play it out, so earns nothing.
-  if (winnerId) {
+  if (winnerId && duel.rated) {
     await awardDuelXp({
       userId: winnerId,
       opponentId: userId,
       opponentLabel: (isChallenger ? duel.challenger : duel.opponent)?.username ?? "",
       duelId,
       won: true,
-      mode: duel.mode as DuelModeKey,
+      mode: duel.mode,
     });
   }
 

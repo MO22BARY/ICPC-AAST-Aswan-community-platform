@@ -14,7 +14,7 @@ import {
   walkoverGoals,
 } from "@/lib/champions-match";
 import { ChampionsError, currentEdition, deadlineIn, secureRandom } from "@/lib/champions-store";
-import { fetchRecentUserStatus, fetchUserStatus, type CFSubmission } from "@/lib/codeforces";
+import { fetchUserStatus, submissionsSince, type CFSubmission } from "@/lib/codeforces";
 import { cfProblemKey, fetchCfProblemset, pickDuelProblems } from "@/lib/duels";
 import { prisma } from "@/lib/prisma";
 
@@ -114,7 +114,6 @@ async function kickOff(matchId: string) {
 
   const pick = (tags: string[]) =>
     pickDuelProblems(pool, seen, {
-      mode: "LOCKOUT",
       problemCount: rules.problems,
       ratingMin: edition.ratingMin,
       // A penalty is an easy one, whatever the topic.
@@ -167,16 +166,6 @@ async function kickOff(matchId: string) {
 }
 
 const SYNC_SPACING_MS = 4_000;
-const RECENT = 100;
-
-/** Everything a handle sent since `since`, however long ago the match was. */
-export async function submissionsSince(handle: string | null, since: Date): Promise<CFSubmission[]> {
-  if (!handle) return [];
-  const recent = await fetchRecentUserStatus(handle, RECENT);
-  const oldest = recent[recent.length - 1];
-  const reachesBack = recent.length < RECENT || oldest.creationTimeSeconds * 1000 < since.getTime();
-  return reachesBack ? recent : fetchUserStatus(handle);
-}
 
 /**
  * Asks Codeforces about the live match that has waited longest. Every viewer calls this,

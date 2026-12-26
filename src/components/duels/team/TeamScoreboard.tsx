@@ -3,49 +3,17 @@
 
 import { Trophy } from "lucide-react";
 import type { TeamDuelView } from "@/lib/team-duel-store";
-import { teamName, type TeamCell } from "@/lib/team-duels";
+import { everySolveCounts, teamName } from "@/lib/duel-rules";
 import { cn } from "@/lib/utils";
+import { problemLetter, VerdictCell } from "../duel-card";
 import { TEAM_LOOK } from "./team-ui";
 
-export const problemLetter = (order: number) => String.fromCharCode(65 + order);
-
 const head = "px-2 py-2 text-center text-[11px] font-semibold text-gray-500 dark:text-zinc-400";
-
-function Cell({ cell, startedAt, solver }: { cell?: TeamCell; startedAt: number; solver?: string }) {
-  const wrong = cell?.wrong ?? 0;
-  if (cell?.solvedAt) {
-    return (
-      <span
-        title={`${cell.counts ? "Solved" : "Solved too late"} by ${solver ?? "a member"}`}
-        className={cn(
-          "flex h-11 flex-col items-center justify-center rounded-lg font-mono leading-tight",
-          cell.counts
-            ? "bg-emerald-500/20 text-emerald-800 dark:bg-emerald-400/20 dark:text-emerald-200"
-            : "bg-gray-500/10 text-gray-500 dark:bg-white/[0.06] dark:text-zinc-400"
-        )}
-      >
-        <span className="text-xs font-bold">{cell.counts ? `+${wrong || ""}` : "late"}</span>
-        <span className="text-[11px]">{Math.floor((cell.solvedAt - startedAt) / 60_000)}&prime;</span>
-      </span>
-    );
-  }
-  return (
-    <span
-      className={cn(
-        "flex h-11 items-center justify-center rounded-lg font-mono text-xs font-bold",
-        wrong
-          ? "bg-rose-500/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300"
-          : "bg-gray-500/[0.06] text-transparent dark:bg-white/[0.04]"
-      )}
-    >
-      {wrong ? `-${wrong}` : "·"}
-    </span>
-  );
-}
 
 /** The ICPC table: one row per team, best first, one column per problem. */
 export function TeamScoreboard({ duel }: { duel: TeamDuelView }) {
   const startedAt = duel.startedAt ? new Date(duel.startedAt).getTime() : 0;
+  const icpc = everySolveCounts(duel.rules);
   const nameOf = new Map(duel.players.map((p) => [p.id, p.name]));
   const myTeam = duel.players.find((p) => p.id === duel.me)?.team;
   return (
@@ -60,11 +28,11 @@ export function TeamScoreboard({ duel }: { duel: TeamDuelView }) {
               Team
             </th>
             <th scope="col" className={cn(head, "w-14")}>
-              {duel.rules === "ICPC" ? "Solved" : "Points"}
+              {icpc ? "Solved" : "Points"}
             </th>
-            {duel.rules === "ICPC" && (
+            {icpc && (
               <th scope="col" className={cn(head, "w-14")}>
-                Time
+                Penalty
               </th>
             )}
             {duel.problems.map((p) => (
@@ -77,10 +45,15 @@ export function TeamScoreboard({ duel }: { duel: TeamDuelView }) {
         <tbody>
           {duel.standings.map((row) => (
             <tr key={row.team}>
-              <td className="text-center font-mono text-sm font-bold text-gray-600 dark:text-zinc-300">{row.place}</td>
+              <td className="text-center font-mono text-sm font-bold text-gray-600 dark:text-zinc-300">
+                {row.place}
+              </td>
               <th scope="row" className="max-w-52 py-1.5 pl-1 text-left">
                 <span className="flex items-center gap-2">
-                  <span className={cn("h-7 w-1 shrink-0 rounded-full", TEAM_LOOK[row.team].dot)} aria-hidden="true" />
+                  <span
+                    className={cn("h-7 w-1 shrink-0 rounded-full", TEAM_LOOK[row.team].dot)}
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 text-sm font-bold text-gray-900 dark:text-gray-50">
                       <span className="whitespace-nowrap">{teamName(row.team)}</span>
@@ -103,20 +76,33 @@ export function TeamScoreboard({ duel }: { duel: TeamDuelView }) {
                 </span>
               </th>
               <td className="text-center font-mono text-base font-extrabold text-gray-900 dark:text-gray-50">
-                {duel.rules === "ICPC" ? row.solved : row.points}
+                {icpc ? row.solved : row.points}
               </td>
-              {duel.rules === "ICPC" && (
-                <td className="text-center font-mono text-sm text-gray-600 dark:text-zinc-300">{row.penalty}</td>
-              )}
-              {duel.problems.map((p) => (
-                <td key={p.id}>
-                  <Cell
-                    cell={row.cells[p.id]}
-                    startedAt={startedAt}
-                    solver={nameOf.get(row.cells[p.id]?.solvedBy ?? "")}
-                  />
+              {icpc && (
+                <td className="text-center font-mono text-sm text-gray-600 dark:text-zinc-300">
+                  {row.penalty}
                 </td>
-              ))}
+              )}
+              {duel.problems.map((p) => {
+                const cell = row.cells[p.id];
+                return (
+                  <td key={p.id}>
+                    <VerdictCell
+                      cell={{
+                        wrong: cell?.wrong ?? 0,
+                        minute: cell?.solvedAt ? Math.max(0, Math.floor((cell.solvedAt - startedAt) / 60_000)) : null,
+                        counts: cell?.counts ?? true,
+                        hidden: duel.hidden[`${row.team}:${p.id}`] ?? 0,
+                      }}
+                      title={
+                        cell?.solvedAt
+                          ? `${cell.counts ? "Solved" : "Solved too late"} by ${nameOf.get(cell.solvedBy ?? "") ?? "a member"}`
+                          : undefined
+                      }
+                    />
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
