@@ -1,21 +1,21 @@
 // src/components/champions/ChampionsCelebration.tsx
-// The lift: the stage goes dark, the cup rises into the light, and the name lands with
-// the choir under a fall of silver and gold.
+// The lift: the stage goes dark, the cup rises into the light, and the name lands at the
+// root of the tree, on the theme's last great entry, under a fall of green and gold.
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { playAnthem, stopAnthem } from "@/lib/champions-intro";
+import { playTheme, stopTheme } from "@/lib/champions-intro";
 import { cn } from "@/lib/utils";
-import { ChampionsStadium } from "./ChampionsStadium";
+import { RootTree } from "./RootTree";
 import { ChampionsTrophy } from "./ChampionsTrophy";
-import { primaryButton } from "./ChampionsRegistration";
+import { primaryButton } from "./ui";
 import { FINALE_AT } from "./intro-scene";
 
-/** The cup starts to rise this long before the anthem's finale. */
+/** The cup starts to rise this long before the theme's finale. */
 const RISE_S = 1.9;
-const COLOURS = ["#f8fafc", "#dbe7ff", "#7dd3fc", "#fcd34d", "#fbbf24", "#a5b4fc"];
+const COLOURS = ["#f7fff9", "#b9f6cf", "#4ade80", "#fcd34d", "#fbbf24", "#22c55e"];
 
 interface Paper {
   x: number;
@@ -119,14 +119,14 @@ export function ChampionsCelebration({
       return;
     }
     // Without a click first the browser may refuse the sound; the show goes on.
-    playAnthem(FINALE_AT - RISE_S - 0.5).catch(() => undefined);
+    playTheme(FINALE_AT - RISE_S - 0.5).catch(() => undefined);
     const timers = [
       window.setTimeout(() => setAct("rising"), 500),
       window.setTimeout(() => setAct("lifted"), 500 + RISE_S * 1000),
     ];
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
-      stopAnthem();
+      stopTheme();
     };
   }, []);
 
@@ -155,47 +155,44 @@ export function ChampionsCelebration({
   return createPortal(
     <section
       aria-label="Champion"
-      className="fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#2b37ad_0%,#101a5c_40%,#030617_82%)] px-6 text-center font-sans text-white"
+      className="cup-night fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#17492f_0%,#0a2015_40%,#030705_82%)] px-6 text-center font-sans text-white"
     >
-      <ChampionsStadium
+      <RootTree
+        focus={0.13}
         className={cn("transition-opacity [transition-duration:1500ms]", lifted ? "opacity-100" : "opacity-40")}
       />
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030617] via-[#030617]/75 to-transparent" />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030705] via-[#030705]/75 to-transparent" />
 
-      {/* Rays turning behind the cup */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "absolute left-1/2 top-[36%] h-[180vmax] w-[180vmax] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-1000",
-          lifted ? "opacity-100" : "opacity-0"
-        )}
-      >
-        <div className="h-full w-full bg-[repeating-conic-gradient(rgba(190,215,255,0.16)_0deg_7deg,transparent_7deg_20deg)] [mask-image:radial-gradient(circle,black_0%,transparent_58%)] motion-safe:animate-[spin_70s_linear_infinite]" />
-      </div>
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" />
 
-      <ChampionsTrophy
+      {/* The champion's name stands where the root is, above the cup. */}
+      <p
         className={cn(
-          "relative h-[46vh] max-h-[440px] ease-out",
-          act === "dark" && "translate-y-[70vh] scale-75 brightness-50",
-          up && "translate-y-0 transition-all [transition-duration:1900ms]",
-          up && !lifted && "scale-90 brightness-75",
-          lifted && "scale-100 brightness-110 drop-shadow-[0_0_60px_rgba(190,215,255,0.9)] ![transition-duration:500ms]"
-        )}
-      />
-      <div
-        className={cn(
-          "relative mt-6 transition-all duration-700 ease-out",
+          "relative mb-5 max-w-full break-words text-4xl font-black leading-[1.05] drop-shadow-[0_4px_30px_rgba(3,7,5,0.9)] transition-all duration-700 ease-out sm:text-7xl",
           lifted ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-125 opacity-0"
         )}
       >
-        <p className="text-5xl font-black leading-[1.05] drop-shadow-[0_4px_30px_rgba(3,6,23,0.8)] sm:text-8xl">
-          <bdi>{name}</bdi>
-        </p>
-        <p className="mt-4 text-xl font-bold text-amber-200 sm:text-3xl">
+        <bdi>{name}</bdi>
+      </p>
+      <ChampionsTrophy
+        className={cn(
+          "relative h-[40vh] max-h-[400px] ease-out",
+          act === "dark" && "translate-y-[70vh] scale-75 brightness-50",
+          up && "translate-y-0 transition-all [transition-duration:1900ms]",
+          up && !lifted && "scale-90 brightness-75",
+          lifted && "scale-100 brightness-110 drop-shadow-[0_0_60px_rgba(255,210,90,0.7)] ![transition-duration:500ms]"
+        )}
+      />
+      <div
+        className={cn(
+          "relative mt-5 transition-all duration-700 ease-out",
+          lifted ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-125 opacity-0"
+        )}
+      >
+        <p className="text-xl font-bold text-amber-200 sm:text-3xl">
           {isMe ? `You are the champion${isTeam ? "s" : ""}` : isTeam ? "Champions" : "Champion"}
         </p>
-        <p className="mt-1 text-sm text-sky-100 sm:text-lg">{title}</p>
+        <p className="mt-1 text-sm text-emerald-100 sm:text-lg">{title}</p>
       </div>
       <Button ref={close} onClick={onDone} className={cn("relative z-20 mt-8", primaryButton)}>
         {lifted ? "Continue" : "Skip"}

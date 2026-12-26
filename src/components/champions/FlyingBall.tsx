@@ -4,9 +4,9 @@
 
 import React, { useId, useLayoutEffect, useRef } from "react";
 
-export const FLY_MS = 1_000;
+export const FLY_MS = 650;
 /** From leaving the bowl until the halves are apart and the name can appear. */
-export const FLY_AND_OPEN_MS = 1_950;
+export const FLY_AND_OPEN_MS = 1_250;
 
 function Half({ side, id }: { side: "top" | "bottom"; id: string }) {
   const top = side === "top";
@@ -15,8 +15,8 @@ function Half({ side, id }: { side: "top" | "bottom"; id: string }) {
       <defs>
         <radialGradient id={`${id}${side}`} cx="38%" cy="30%" r="75%">
           <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.5" stopColor="#d5e0ff" />
-          <stop offset="1" stopColor="#5b6cc4" />
+          <stop offset="0.5" stopColor="#cdf5dd" />
+          <stop offset="1" stopColor="#2f8a58" />
         </radialGradient>
         <clipPath id={`${id}${side}c`}>
           <rect x="-5" y={top ? -5 : 60} width="130" height="65" />
@@ -24,10 +24,13 @@ function Half({ side, id }: { side: "top" | "bottom"; id: string }) {
       </defs>
       <g clipPath={`url(#${id}${side}c)`}>
         <circle cx="60" cy="60" r="58" fill={`url(#${id}${side})`} />
-        <path
-          d="M60 27L67.900 49.100L91.400 49.800L72.800 64.200L79.400 86.700L60 73.500L40.600 86.700L47.200 64.200L28.600 49.800L52.100 49.100Z"
-          fill="#1c2878"
-        />
+        {/* A root and its two children */}
+        <path d="M36 80L60 38L84 80" stroke="#0b3a22" strokeWidth="6" fill="none" />
+        <g fill="#0b3a22">
+          <circle cx="60" cy="38" r="11" />
+          <circle cx="36" cy="80" r="9" />
+          <circle cx="84" cy="80" r="9" />
+        </g>
       </g>
       <path d="M2 60H118" stroke="#fcd34d" strokeWidth="3.5" />
     </svg>
@@ -67,7 +70,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "translateY(0) rotate(10deg)", opacity: 1, offset: 0.5 },
           { transform: "translateY(-90%) rotate(-32deg)", opacity: 0 },
         ],
-        { duration: 1_000, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
+        { duration: 600, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
       ),
       bottomHalf.current?.animate(
         [
@@ -76,7 +79,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "translateY(0) rotate(-10deg)", opacity: 1, offset: 0.5 },
           { transform: "translateY(90%) rotate(28deg)", opacity: 0 },
         ],
-        { duration: 1_000, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
+        { duration: 600, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
       ),
       flash.current?.animate(
         [
@@ -84,7 +87,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "scale(1)", opacity: 1, offset: 0.5 },
           { transform: "scale(1.9)", opacity: 0 },
         ],
-        { duration: 800, delay: FLY_MS + 450, fill: "both", easing: "ease-out" }
+        { duration: 550, delay: FLY_MS + 250, fill: "both", easing: "ease-out" }
       ),
     ];
     return () => runs.forEach((run) => run?.cancel());
@@ -96,9 +99,9 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
     <div className="relative z-10 h-32 w-32 sm:h-44 sm:w-44" aria-hidden="true">
       <div
         ref={flash}
-        className="absolute -inset-24 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.95)_0%,rgba(150,205,255,0.5)_30%,transparent_68%)] opacity-0"
+        className="absolute -inset-24 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.95)_0%,rgba(120,255,180,0.5)_30%,transparent_68%)] opacity-0"
       />
-      <div ref={ball} className="absolute inset-0 drop-shadow-[0_0_35px_rgba(150,190,255,0.7)]">
+      <div ref={ball} className="absolute inset-0 drop-shadow-[0_0_35px_rgba(110,255,170,0.6)]">
         <div ref={topHalf} className="absolute inset-0">
           <Half side="top" id={id} />
         </div>

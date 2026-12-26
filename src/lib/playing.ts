@@ -22,6 +22,6 @@ export async function handleLockedBy(userId: string): Promise<string | null> {
     }),
   ]);
   if (duel || teamDuel) return "You are in a duel. Finish it or leave it before changing your Codeforces handle.";
-  if (match) return "Your Champions League match is being played. Change your Codeforces handle after it.";
+  if (match) return "Your Root Cup match is being played. Change your Codeforces handle after it.";
   return null;
 }

@@ -1,22 +1,22 @@
 // src/lib/champions-intro.ts
-// Browser-side state shared by the CHAMPIONS LEAGUE tab and its opening: one audio
+// Browser-side state shared by the ROOT CUP tab and its opening: one audio
 // element, the visitor's sound choice, and whether the tab has just been pressed.
 
 const SOUND_KEY = "champions-sound";
 const SEEN_KEY = "champions-intro-seen";
 export const INTRO_EVENT = "champions-intro";
 
-let anthem: HTMLAudioElement | null = null;
+let theme: HTMLAudioElement | null = null;
 let requested = false;
 let fadeTimer: number | undefined;
 
-function getAnthem(): HTMLAudioElement {
-  if (!anthem) {
-    anthem = new Audio("/audio/champions-anthem.mp3");
-    anthem.preload = "auto";
-    anthem.muted = !isSoundOn();
+function getTheme(): HTMLAudioElement {
+  if (!theme) {
+    theme = new Audio("/audio/a-legend-will-rise.mp3");
+    theme.preload = "auto";
+    theme.muted = !isSoundOn();
   }
-  return anthem;
+  return theme;
 }
 
 /** Storage can throw in a locked-down browser; the opening still has to run. */
@@ -41,7 +41,7 @@ export function isSoundOn(): boolean {
 
 export function setSoundOn(on: boolean) {
   write("localStorage", SOUND_KEY, on ? "on" : "off");
-  if (anthem) anthem.muted = !on;
+  if (theme) theme.muted = !on;
 }
 
 /**
@@ -50,7 +50,7 @@ export function setSoundOn(on: boolean) {
  */
 export function requestIntro() {
   requested = true;
-  const audio = getAnthem();
+  const audio = getTheme();
   audio.play().catch(() => undefined);
   audio.pause();
   window.dispatchEvent(new Event(INTRO_EVENT));
@@ -81,17 +81,17 @@ export function markCelebrated(editionId: string) {
 }
 
 /** Plays from `at` seconds in. Rejects with NotAllowedError when the browser wants a click first. */
-export function playAnthem(at = 0): Promise<void> {
+export function playTheme(at = 0): Promise<void> {
   window.clearInterval(fadeTimer);
-  const audio = getAnthem();
+  const audio = getTheme();
   audio.muted = !isSoundOn();
   audio.volume = 1;
   audio.currentTime = at;
   return audio.play();
 }
 
-export function stopAnthem(fadeMs = 600) {
-  const audio = anthem;
+export function stopTheme(fadeMs = 600) {
+  const audio = theme;
   if (!audio || audio.paused) return;
   window.clearInterval(fadeTimer);
   const step = 50 / fadeMs;

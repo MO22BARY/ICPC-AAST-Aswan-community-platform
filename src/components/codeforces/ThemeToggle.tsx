@@ -23,7 +23,7 @@ const THEME_OPTIONS: {
   {
     id: "winter",
     label: "Winter Camp",
-    subtitle: "Ukiyo-e parchment",
+    subtitle: "The standard look",
     Icon: Snowflake,
     tint: "text-[#3c6e8c]",
     swatchBg: "#faf6ec",

@@ -1,6 +1,8 @@
 // src/lib/champions-league.ts
-// Champions League format and draw — the UEFA league-phase system scaled to our
+// Root Cup format and draw: a league with one shared table, then a knockout tree, sized to our
 // community. Pure functions only, shared by the API, the page and the test suite.
+
+export const CUP_NAME = "Root Cup";
 
 /** What the host chooses. Everything else about the league follows from it. */
 export interface LeagueSettings {
@@ -35,11 +37,12 @@ export const sideNoun = (teamSize: number) => (teamSize > 1 ? "team" : "player")
 
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 36;
-const BRACKET_ROUND: Record<number, string> = {
+/** A knockout round by the players left in it. */
+export const BRACKET_ROUND: Record<number, string> = {
   2: "Final",
   4: "Semi-finals",
   8: "Quarter-finals",
-  16: "Round of 16",
+  16: "Last 16",
 };
 
 /** Two opponents from every pot is the real system; it needs even pots of three or more. */
@@ -389,7 +392,7 @@ export function drawLeague(
   return drawEveryone(seeded, kind === "all-twice", rng);
 }
 
-// ---- The show: a ball is opened by hand, then a button brings the opponents ----
+// ---- The show: a ball is opened by hand, then the opponents follow ----
 
 export function drawSteps(players: number): number {
   return players * 2;
@@ -400,7 +403,7 @@ export function stageAt(step: number) {
   return {
     ballsOpen: Math.ceil(step / 2),
     opponentsOut: Math.floor(step / 2),
-    /** True when the next press is the opponents button, not a new ball. */
+    /** True while a name is out and its opponents are not yet. */
     awaitingOpponents: step % 2 === 1,
   };
 }

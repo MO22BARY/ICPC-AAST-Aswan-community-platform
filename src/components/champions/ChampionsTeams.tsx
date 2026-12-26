@@ -7,9 +7,11 @@ import { X } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ConfirmButton, primaryButton, type RegistrationProps } from "./ChampionsRegistration";
+import { cn } from "@/lib/utils";
+import type { RegistrationProps } from "./ChampionsRegistration";
+import { ConfirmButton, field, panel, primaryButton } from "./ui";
 
-const box = "mt-6 rounded-2xl bg-white/[0.07] p-5";
+const box = cn(panel, "p-5");
 
 export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: RegistrationProps) {
   const { data: session } = useSession();
@@ -24,16 +26,16 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
   if (mine) {
     const free = edition.teamSize - mine.members.length;
     const iAmCaptain = mine.userId === session?.user?.id;
-    const link = `${window.location.origin}/champions-league?team=${mine.id}`;
+    const link = `${window.location.origin}/root-cup?team=${mine.id}`;
     return (
       <section aria-label="Your team" className={box}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="break-words font-bold text-white">
+            <h3 className="break-words font-bold text-cup-ink">
               <bdi>{mine.name}</bdi>
             </h3>
-            <p className="mt-1 text-sm text-slate-300">
-              {free ? `${free} ${free === 1 ? "place" : "places"} free. Send the link to your team mates.` : "Your team is complete."}
+            <p className="mt-1 text-sm text-cup-soft">
+              {free ? `${free} ${free === 1 ? "place" : "places"} left. Share the invite link.` : "Your team is full."}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -55,7 +57,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
             )}
             <ConfirmButton
               label="Leave team"
-              confirmLabel={mine.members.length === 1 ? "Delete the team" : "Leave"}
+              confirmLabel={mine.members.length === 1 ? "Delete the team" : "Leave the team"}
               disabled={busy}
               onConfirm={() => run({ action: "leave" })}
             />
@@ -63,9 +65,9 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
         </div>
         <ul className="mt-4 flex flex-wrap gap-2">
           {mine.members.map((m) => (
-            <li key={m.userId} className="flex min-h-9 items-center gap-2 rounded-full bg-white/10 px-4 text-sm text-white">
+            <li key={m.userId} className="flex min-h-9 items-center gap-2 rounded-full bg-cup-tint px-4 text-sm text-cup-ink">
               <bdi>{m.name}</bdi>
-              {m.captain && <span className="text-xs text-sky-200">Captain</span>}
+              {m.captain && <span className="text-xs text-cup-main">Captain</span>}
               {iAmCaptain && !m.captain && (
                 <Button
                   variant="ghost"
@@ -73,7 +75,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
                   disabled={busy}
                   aria-label={`Remove ${m.name}`}
                   onClick={() => run({ action: "removeMember", userId: m.userId })}
-                  className="-mr-2 h-7 w-7 rounded-full text-white hover:bg-red-500/40 hover:text-white"
+                  className="-mr-3 h-9 w-9 rounded-full text-cup-ink hover:bg-red-500/30 hover:text-cup-ink"
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
@@ -95,10 +97,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
           {invitation && !full ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="break-words font-bold text-white">
+                <h3 className="break-words font-bold text-cup-ink">
                   You are invited to <bdi>{invitation.name}</bdi>
                 </h3>
-                <p className="mt-1 text-sm text-slate-300">
+                <p className="mt-1 text-sm text-cup-soft">
                   <bdi>{invitation.members.map((m) => m.name).join(", ")}</bdi>
                 </p>
               </div>
@@ -107,17 +109,17 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
                 disabled={busy}
                 onClick={() => run({ action: "joinTeam", entryId: invitation.id })}
               >
-                Join the team
+                Join
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-slate-200">
+            <p className="text-sm text-cup-soft">
               {invitation ? (
                 <>
-                  <bdi>{invitation.name}</bdi> is full already.
+                  <bdi>{invitation.name}</bdi> is already full.
                 </>
               ) : (
-                "The team you were invited to is gone."
+                "That team no longer exists."
               )}
             </p>
           )}
@@ -131,10 +133,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
             void run({ action: "join", team: name.trim() });
           }}
         >
-          <label htmlFor="champions-team" className="font-bold text-white">
+          <label htmlFor="champions-team" className="font-bold text-cup-ink">
             Create a team
           </label>
-          <p className="mt-1 text-sm text-slate-300">Teams of {edition.teamSize}. You get a link for your team mates.</p>
+          <p className="mt-1 text-sm text-cup-soft">{edition.teamSize} players. You get a link to invite the others.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Input
               id="champions-team"
@@ -144,11 +146,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
               required
               placeholder="Team name"
               onChange={(e) => setName(e.target.value)}
-              // The winter themes repaint every field light, so this one is light everywhere.
-              className="w-full max-w-xs !bg-white font-semibold !text-[#0b1450]"
+              className={cn("w-full max-w-xs", field)}
             />
             <Button type="submit" className={primaryButton} disabled={busy || name.trim().length < 2}>
-              Create team
+              Create
             </Button>
           </div>
         </form>

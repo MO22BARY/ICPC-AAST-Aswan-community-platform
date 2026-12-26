@@ -188,7 +188,7 @@ model User {
   duelsWon           Duel[]        @relation("DuelWinner")
   duelProblemsSolved DuelProblem[] @relation("DuelProblemSolver")
 
-  // Champions League
+  // Root Cup
   championsEditions ChampionsEdition[]
   championsEntries  ChampionsEntry[]
   championsTeams    ChampionsMember[]
@@ -626,7 +626,7 @@ model DuelSubmission {
 }
 
 // ==========================================
-// CHAMPIONS LEAGUE (UEFA LEAGUE-PHASE FORMAT)
+// ROOT CUP (A LEAGUE, THEN A KNOCKOUT TREE)
 // ==========================================
 
 enum ChampionsStatus {

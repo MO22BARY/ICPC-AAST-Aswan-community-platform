@@ -9,55 +9,7 @@ import { championsFormat, cutPots, sideNoun } from "@/lib/champions-league";
 import type { ChampionsEditionView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
 import { ChampionsTeams } from "./ChampionsTeams";
-
-export type ChampionsAction = { action: string } & Record<string, unknown>;
-export type RunAction = (body: ChampionsAction) => Promise<void>;
-
-export const primaryButton =
-  "rounded-full bg-sky-300 px-5 font-bold text-[#0b1450] hover:bg-sky-200";
-export const quietButton =
-  "rounded-full bg-white/10 px-4 text-white hover:bg-white/20 hover:text-white";
-
-/** A button for something that cannot be taken back: the first press only asks. */
-export function ConfirmButton({
-  label,
-  confirmLabel,
-  onConfirm,
-  disabled,
-  className = quietButton,
-}: {
-  label: string;
-  confirmLabel: string;
-  onConfirm: () => void;
-  disabled?: boolean;
-  className?: string;
-}) {
-  const [asking, setAsking] = useState(false);
-  if (!asking) {
-    return (
-      <Button variant="ghost" className={className} disabled={disabled} onClick={() => setAsking(true)}>
-        {label}
-      </Button>
-    );
-  }
-  return (
-    <span className="flex gap-2">
-      <Button
-        className="rounded-full bg-amber-300 px-5 font-bold text-[#0b1450] hover:bg-amber-200"
-        disabled={disabled}
-        onClick={() => {
-          setAsking(false);
-          onConfirm();
-        }}
-      >
-        {confirmLabel}
-      </Button>
-      <Button variant="ghost" className={quietButton} onClick={() => setAsking(false)}>
-        Go back
-      </Button>
-    </span>
-  );
-}
+import { ConfirmButton, goldButton, iconButton, primaryButton, quietButton, SectionHead, type RunAction } from "./ui";
 
 export interface RegistrationProps {
   edition: ChampionsEditionView;
@@ -72,12 +24,14 @@ export function ChampionsRegistration(props: RegistrationProps) {
   const { edition, myEntryId, verified, canHost, busy, run } = props;
   const teams = edition.teamSize > 1;
   const side = sideNoun(edition.teamSize);
-  const format = championsFormat(edition);
+  const { potSize } = championsFormat(edition);
   const { entries } = edition;
   const missing = edition.players - entries.length;
   const short = teams ? entries.filter((e) => e.members.length < edition.teamSize).length : 0;
-  const pots = cutPots(entries, format.potSize);
-  const seededByHand = entries.some((e) => e.seed !== null);
+  const pots = cutPots(entries, potSize);
+  /** The host's tools stay out of the way until they are asked for. */
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const move = (from: number, to: number) => {
     const order = entries.map((e) => e.id);
@@ -85,88 +39,90 @@ export function ChampionsRegistration(props: RegistrationProps) {
     void run({ action: "seed", order });
   };
 
+  const waitingFor = missing
+    ? `${missing} more ${side}${missing === 1 ? "" : "s"} needed`
+    : short
+      ? `${short} team${short === 1 ? "" : "s"} not full yet`
+      : null;
+
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-bold text-white">Registration</h2>
-          <p className="mt-1 text-sm text-slate-300">
-            <span className="font-mono font-bold text-white">
-              {entries.length}/{edition.players}
-            </span>{" "}
-            {missing
-              ? `${side}s in, ${missing} to go`
-              : short
-                ? `${side}s in, ${short} still short of members`
-                : `${side}s in. Ready for the draw.`}
-          </p>
+    <div className="space-y-7">
+      <div>
+        <SectionHead title={teams ? "Teams" : "Players"} note={waitingFor ?? "Ready for the draw"}>
+          <span className="font-mono text-2xl font-bold text-cup-ink">
+            {entries.length}
+            <span className="text-base font-normal text-cup-soft">/{edition.players}</span>
+          </span>
+          {myEntryId ? (
+            !teams && (
+              <ConfirmButton label="Leave" confirmLabel="Leave the cup" disabled={busy} onConfirm={() => run({ action: "leave" })} />
+            )
+          ) : !verified ? (
+            <Link href="/settings" className={cn("cf-nav-tab inline-flex h-9 items-center text-sm", primaryButton)}>
+              Verify your handle to join
+            </Link>
+          ) : (
+            !teams &&
+            missing > 0 && (
+              <Button disabled={busy} className={primaryButton} onClick={() => run({ action: "join" })}>
+                Join
+              </Button>
+            )
+          )}
+        </SectionHead>
+        <div aria-hidden="true" className="mt-4 h-1.5 overflow-hidden rounded-full bg-cup-tint">
+          <div
+            className="h-full rounded-full bg-cup-main transition-[width] duration-700"
+            style={{ width: `${(entries.length / edition.players) * 100}%` }}
+          />
         </div>
-        {myEntryId ? (
-          !teams && (
-            <Button variant="ghost" disabled={busy} className={quietButton} onClick={() => run({ action: "leave" })}>
-              Leave
-            </Button>
-          )
-        ) : !verified ? (
-          <Link
-            href="/settings"
-            className={cn("cf-nav-tab inline-flex h-9 items-center text-sm", primaryButton)}
-          >
-            Verify your Codeforces handle to join
-          </Link>
-        ) : (
-          !teams &&
-          missing > 0 && (
-            <Button disabled={busy} className={primaryButton} onClick={() => run({ action: "join" })}>
-              Join
-            </Button>
-          )
-        )}
       </div>
 
       {teams && <ChampionsTeams {...props} />}
 
       {entries.length > 0 && (
-        <div className={cn("mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2", !teams && "lg:grid-cols-3")}>
+        <div className={cn("grid gap-x-10 gap-y-7", pots.length > 1 && "sm:grid-cols-2")}>
           {pots.map((pot, p) => (
             <section key={p} aria-label={pots.length > 1 ? `Pot ${p + 1}` : `${side}s`}>
-              {pots.length > 1 && (
-                <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-sky-200">Pot {p + 1}</h3>
-              )}
-              <ol>
+              {pots.length > 1 && <h3 className="pb-2 text-sm font-bold text-cup-main">Pot {p + 1}</h3>}
+              <ol className={cn("border-t border-cup-line", pots.length === 1 && "gap-x-10 sm:grid sm:grid-cols-2")}>
                 {pot.map((entry, i) => {
-                  const at = p * format.potSize + i;
+                  const at = p * potSize + i;
+                  const mine = entry.id === myEntryId;
                   return (
-                    <li
-                      key={entry.id}
-                      className={cn(
-                        "flex min-h-11 items-center gap-2 border-b border-white/10 py-1.5 text-sm",
-                        entry.id === myEntryId && "font-bold text-sky-200"
-                      )}
-                    >
+                    <li key={entry.id} className="flex min-h-12 items-center gap-3 border-b border-cup-line py-2 text-sm">
+                      <span className="w-5 shrink-0 text-right font-mono text-xs text-cup-soft">{at + 1}</span>
                       <span className="min-w-0 flex-1 text-left">
-                        <bdi className="block truncate" title={entry.name}>
+                        <bdi
+                          className={cn("block truncate font-semibold", mine ? "text-cup-main" : "text-cup-ink")}
+                          title={entry.name}
+                        >
                           {entry.name}
                         </bdi>
                         {teams && (
-                          <bdi className="block text-xs font-normal text-slate-300">
+                          <bdi className="block truncate text-xs text-cup-soft">
                             {entry.members.map((m) => m.name).join(", ")}
                           </bdi>
                         )}
                       </span>
-                      {teams && (
-                        <span
-                          className={cn(
-                            "font-mono text-xs",
-                            entry.members.length < edition.teamSize ? "text-amber-200" : "text-slate-300"
-                          )}
-                          aria-label={`${entry.members.length} of ${edition.teamSize} members`}
-                        >
-                          {entry.members.length}/{edition.teamSize}
+                      {removing === entry.id ? (
+                        <span className="flex gap-1.5">
+                          <Button
+                            autoFocus
+                            disabled={busy}
+                            className={goldButton}
+                            onClick={() => {
+                              setRemoving(null);
+                              void run({ action: "remove", entryId: entry.id });
+                            }}
+                          >
+                            Remove
+                          </Button>
+                          <Button variant="ghost" className={quietButton} onClick={() => setRemoving(null)}>
+                            Back
+                          </Button>
                         </span>
-                      )}
-                      <span className="font-mono text-xs text-slate-300">{entry.xp} XP</span>
-                      {canHost && (
+                      ) : editing ? (
                         <span className="flex">
                           {[
                             { label: "up", to: at - 1, Icon: ArrowUp },
@@ -179,9 +135,9 @@ export function ChampionsRegistration(props: RegistrationProps) {
                               disabled={busy || to < 0 || to >= entries.length}
                               aria-label={`Move ${entry.name} ${label}`}
                               onClick={() => move(at, to)}
-                              className="h-7 w-7 text-white hover:bg-white/15 hover:text-white"
+                              className={iconButton}
                             >
-                              <Icon className="h-3.5 w-3.5" />
+                              <Icon className="h-4 w-4" />
                             </Button>
                           ))}
                           <Button
@@ -189,12 +145,21 @@ export function ChampionsRegistration(props: RegistrationProps) {
                             size="icon"
                             disabled={busy}
                             aria-label={`Remove ${entry.name}`}
-                            onClick={() => run({ action: "remove", entryId: entry.id })}
-                            className="h-7 w-7 text-white hover:bg-red-500/40 hover:text-white"
+                            onClick={() => setRemoving(entry.id)}
+                            className={cn(iconButton, "hover:bg-red-500/30")}
                           >
-                            <X className="h-3.5 w-3.5" />
+                            <X className="h-4 w-4" />
                           </Button>
                         </span>
+                      ) : (
+                        <>
+                          {teams && entry.members.length < edition.teamSize && (
+                            <span className="text-xs font-bold text-cup-gold">
+                              {edition.teamSize - entry.members.length} short
+                            </span>
+                          )}
+                          <span className="font-mono text-xs text-cup-soft">{entry.xp} XP</span>
+                        </>
                       )}
                     </li>
                   );
@@ -206,26 +171,39 @@ export function ChampionsRegistration(props: RegistrationProps) {
       )}
 
       {canHost && (
-        <div className="mt-7 flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <ConfirmButton
             label="Start the draw"
-            confirmLabel="Go live to everyone"
-            disabled={busy || missing > 0 || short > 0}
+            confirmLabel="Go live for everyone"
+            disabled={busy || waitingFor !== null}
             className={primaryButton}
             onConfirm={() => run({ action: "startDraw" })}
           />
-          {seededByHand && (
+          {entries.length > 0 && (
+            <Button
+              variant="ghost"
+              className={quietButton}
+              aria-pressed={editing}
+              onClick={() => {
+                setEditing(!editing);
+                setRemoving(null);
+              }}
+            >
+              {editing ? "Done" : "Edit list"}
+            </Button>
+          )}
+          {editing && entries.some((e) => e.seed !== null) && (
             <Button
               variant="ghost"
               disabled={busy}
               className={quietButton}
               onClick={() => run({ action: "seed", order: null })}
             >
-              Seed by XP again
+              Sort by XP
             </Button>
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -50,7 +50,7 @@ export function CodeforcesNavbar({
       case "DUELS":
         return "/duels";
       case "CHAMPIONS_LEAGUE":
-        return "/champions-league";
+        return "/root-cup";
       case "SETTINGS":
         return "/settings";
       default:
@@ -73,7 +73,7 @@ export function CodeforcesNavbar({
           // Staff has a dashboard too — it just shows his profile and his tools.
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
+          { id: "CHAMPIONS_LEAGUE", label: "ROOT CUP", href: "/root-cup" },
           // Community settings opens on the viewer's own section: an Operation,
           // Training or Scientific account never sees a tab it cannot run.
           {
@@ -91,7 +91,7 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions-league" },
+          { id: "CHAMPIONS_LEAGUE", label: "ROOT CUP", href: "/root-cup" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
@@ -159,12 +159,12 @@ export function CodeforcesNavbar({
       );
     }
 
-    // The Champions League tab wears its own night sky in every theme.
+    // The Root Cup tab wears its own dark green in every theme.
     const isChampions = tab.id === "CHAMPIONS_LEAGUE";
     const championsClasses = cn(
-      "group/ucl overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#4f5fe0_0%,#1b2580_45%,#080d38_100%)] text-white hover:text-white",
+      "group/cup overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#1d7a4a_0%,#0c3320_45%,#06120b_100%)] text-white hover:text-white",
       stacked ? "border-l-4" : "mx-1 rounded-md",
-      isActive ? "border-sky-300 shadow-[0_0_14px_rgba(79,95,224,0.75)]" : "border-transparent"
+      isActive ? "border-emerald-300 shadow-[0_0_14px_rgba(52,211,153,0.6)]" : "border-transparent"
     );
 
     return (
@@ -183,10 +183,10 @@ export function CodeforcesNavbar({
       >
         {isChampions ? (
           <>
-            {/* A floodlight crosses the tab under the pointer. */}
+            {/* A light crosses the tab under the pointer. */}
             <span
               aria-hidden="true"
-              className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-transform duration-700 motion-safe:group-hover/ucl:translate-x-[420%]"
+              className="absolute inset-y-0 -left-1/3 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-transform duration-700 motion-safe:group-hover/cup:translate-x-[420%]"
             />
             <span className="relative inline-flex items-center gap-1.5 align-top">
               <ChampionsTrophy className="-my-1 h-5 w-auto shrink-0" />

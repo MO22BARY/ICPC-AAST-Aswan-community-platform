@@ -23,6 +23,12 @@ const config: Config = {
       },
       colors: {
         ...(brand && { sky: brand }),
+        // The Root Cup's own palette; its values are in globals.css.
+        cup: Object.fromEntries(
+          ["ground", "paper", "tint", "press", "line", "ink", "soft", "main", "on-main", "glow", "gold", "seam"].map(
+            (name) => [name, `rgb(var(--cup-${name}) / <alpha-value>)`]
+          )
+        ),
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: brand ? brand[500] : "hsl(var(--ring))",

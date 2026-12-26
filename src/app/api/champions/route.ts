@@ -89,7 +89,7 @@ function failure(err: unknown) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
   console.error("[/api/champions] error:", err);
-  return NextResponse.json({ error: "The Champions League could not be loaded." }, { status: 500 });
+  return NextResponse.json({ error: "The cup could not be loaded." }, { status: 500 });
 }
 
 export async function GET() {
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
   }
   const body = parsed.data;
   if (!OPEN_TO_ALL.has(body.action) && !canHostChampions(session.user.role)) {
-    return NextResponse.json({ error: "Only the organisers can do that." }, { status: 403 });
+    return NextResponse.json({ error: "Only the host can do that." }, { status: 403 });
   }
 
   try {
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
     else if (body.action === "finishDraw") await finishDraw();
     else if (body.action === "publishCalendar") await publishCalendar();
     else if (body.action === "setLevel") {
-      if (body.ratingMin > body.ratingMax) throw new ChampionsError("The rating range is upside down.", 400);
+      if (body.ratingMin > body.ratingMax) throw new ChampionsError("The lowest rating is above the highest.", 400);
       await setMatchLevel(body.ratingMin, body.ratingMax);
     } else if (body.action === "ready") await setReady(userId, body.matchId, body.ready, body.topic);
     else if (body.action === "sync") await syncLiveMatch();
