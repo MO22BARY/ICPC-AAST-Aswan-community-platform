@@ -1,9 +1,6 @@
 // src/lib/duels.ts
-// 1v1 Codeforces Duels — Pure Problem Picker, Verdict Evaluator, and CF API Helpers.
-// Codeforces is the judge: every problem comes from problemset.problems and every
-// solve is verified from user.status after duel.startedAt.
-
-export type DuelModeKey = "SPRINT" | "LOCKOUT";
+// Problem picker and Codeforces reads for duels. How a duel is judged is in duel-rules.ts.
+import { MAX_PROBLEMS, type DuelRulesKey } from "@/lib/duel-rules";
 
 export interface DuelBracket {
   id: string;
@@ -19,12 +16,12 @@ export const DUEL_BRACKETS: DuelBracket[] = [
   { id: "high", label: "1700–2000 · Expert", ratingMin: 1700, ratingMax: 2000 },
 ];
 
-/** Valid Codeforces problem ratings in 100-pt steps (800..3000). */
-export const DUEL_RATINGS: number[] = Array.from({ length: 23 }, (_, i) => 800 + i * 100);
+/** Valid Codeforces problem ratings in 100-pt steps (800..3500). */
+export const DUEL_RATINGS: number[] = Array.from({ length: 28 }, (_, i) => 800 + i * 100);
 
 export const DUEL_DURATION_PRESETS = [15, 30, 45, 60, 90, 120] as const;
 
-export const DUEL_PROBLEM_COUNTS = [1, 2, 3, 4, 5, 6] as const;
+export const DUEL_PROBLEM_COUNTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 export const DUEL_TOPIC_TAGS = [
   "implementation",
@@ -41,35 +38,16 @@ export const DUEL_TOPIC_TAGS = [
   "trees",
 ] as const;
 
-export const DUEL_MODE_CONFIG: Record<
-  DuelModeKey,
-  { label: string; durationMinutes: number; problemCount: number; points: number[]; summary: string }
-> = {
-  SPRINT: {
-    label: "Quick Sprint",
-    durationMinutes: 30,
-    problemCount: 1,
-    points: [100],
-    summary: "1 problem · 30 min · First AC wins",
-  },
-  LOCKOUT: {
-    label: "Lockout 1v1",
-    durationMinutes: 45,
-    problemCount: 3,
-    points: [100, 200, 300],
-    summary: "3 problems (100/200/300 pts) · 45 min · First AC locks each problem",
-  },
-};
-
 export type DuelEnding = "points" | "time" | "forfeit";
 
 /**
- * How a finished duel came to its end. A player who leaves is not recorded as such, but
- * nothing else stops a duel early with problems still open and the match undecided, and
- * nothing else gives it to a player who is not ahead.
+ * How a finished duel came to its end. Older duels did not record it, but nothing except a
+ * player leaving stops one early with problems still open and the match undecided, or
+ * gives it to a player who is not ahead.
  */
 export function duelEnding(d: {
-  mode: DuelModeKey;
+  ending?: string | null;
+  mode: DuelRulesKey;
   challengerId: string;
   winnerId: string | null;
   challengerScore: number;
@@ -78,6 +56,7 @@ export function duelEnding(d: {
   completedAt: Date | string | null;
   problems: { points: number; solvedById: string | null }[];
 }): DuelEnding {
+  if (d.ending) return d.ending as DuelEnding;
   const lead = d.challengerScore - d.opponentScore;
   if (d.winnerId && (d.winnerId === d.challengerId ? lead : -lead) <= 0) return "forfeit";
 
@@ -129,38 +108,57 @@ export function cfProblemUrl(contestId: number, index: string): string {
   return `https://codeforces.com/problemset/problem/${contestId}/${encodeURIComponent(index)}`;
 }
 
-/**
- * Pure problem picker: selects 1 (Sprint) or 3 (Lockout) problems in `[ratingMin, ratingMax]`
- * that neither player has ever solved on Codeforces.
- */
+export interface ProblemFilter {
+  ratingMin: number;
+  ratingMax: number;
+  /** At least one of these. */
+  tags?: string[];
+  avoidTags?: string[];
+  /** Only problems of these contests. */
+  contests?: Set<number> | null;
+}
+
+/** The problems a random pick chooses from: rated, inside the filter, solved by nobody in `solved`. */
+export function eligibleProblems(pool: CfProblemCandidate[], solved: Set<string>, filter: ProblemFilter) {
+  const clean = (tags: string[] = []) => tags.map((t) => t.trim().toLowerCase()).filter(Boolean);
+  const wanted = clean(filter.tags);
+  const avoided = clean(filter.avoidTags);
+  return pool.filter((p) => {
+    if (!p.contestId || !p.index || typeof p.rating !== "number") return false;
+    if (p.rating < filter.ratingMin || p.rating > filter.ratingMax) return false;
+    const tags = clean(p.tags);
+    if (tags.includes("*special") || avoided.some((t) => tags.includes(t))) return false;
+    if (wanted.length > 0 && !wanted.some((t) => tags.includes(t))) return false;
+    if (filter.contests && !filter.contests.has(p.contestId)) return false;
+    return !solved.has(cfProblemKey(p.contestId, p.index));
+  });
+}
+
+/** Easiest first, each worth 100 points more than the one before. */
+export function inPlayingOrder(problems: CfProblemCandidate[]): PickedDuelProblem[] {
+  return [...problems]
+    .sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0))
+    .map((p, idx) => ({
+      order: idx,
+      points: (idx + 1) * 100,
+      contestId: p.contestId,
+      index: p.index,
+      problemId: cfProblemKey(p.contestId, p.index),
+      name: p.name,
+      rating: p.rating ?? null,
+      problemUrl: cfProblemUrl(p.contestId, p.index),
+    }));
+}
+
+/** Picks at random from the eligible problems, or nothing when there are too few of them. */
 export function pickDuelProblems(
   pool: CfProblemCandidate[],
   solvedSet: Set<string>,
-  opts: {
-    mode: DuelModeKey;
-    problemCount?: number;
-    ratingMin: number;
-    ratingMax: number;
-    tags?: string[];
-    rng?: () => number;
-  }
+  opts: ProblemFilter & { problemCount: number; rng?: () => number }
 ): PickedDuelProblem[] {
   const rng = opts.rng ?? Math.random;
-  const cfg = DUEL_MODE_CONFIG[opts.mode];
-  const count = Math.max(1, Math.min(6, opts.problemCount ?? cfg.problemCount));
-  const wantedTags = (opts.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean);
-
-  const eligible = pool.filter((p) => {
-    if (!p.contestId || !p.index || typeof p.rating !== "number") return false;
-    if (p.rating < opts.ratingMin || p.rating > opts.ratingMax) return false;
-    if (p.tags?.includes("*special")) return false;
-    if (wantedTags.length > 0) {
-      const pTags = (p.tags ?? []).map((t) => t.toLowerCase());
-      if (!wantedTags.some((t) => pTags.includes(t))) return false;
-    }
-    if (solvedSet.has(cfProblemKey(p.contestId, p.index))) return false;
-    return true;
-  });
+  const count = Math.max(1, Math.min(MAX_PROBLEMS, opts.problemCount));
+  const eligible = eligibleProblems(pool, solvedSet, opts);
 
   if (eligible.length < count) {
     return [];
@@ -189,202 +187,11 @@ export function pickDuelProblems(
     if (!chosen.includes(cand)) chosen.push(cand);
   }
 
-  // Sort ascending by rating so points scale cleanly (100, 200, 300, ..., 600)
-  chosen.sort((a, b) => (a.rating ?? 0) - (b.rating ?? 0));
-
-  return chosen.map((p, idx) => ({
-    order: idx,
-    points: (idx + 1) * 100,
-    contestId: p.contestId,
-    index: p.index,
-    problemId: cfProblemKey(p.contestId, p.index),
-    name: p.name,
-    rating: p.rating ?? null,
-    problemUrl: cfProblemUrl(p.contestId, p.index),
-  }));
-}
-
-export interface DuelProblemState {
-  id: string;
-  problemId: string;
-  points: number;
-  solvedById: string | null;
-  solvedAt: Date | null;
-  challengerAttempts?: number;
-  opponentAttempts?: number;
-}
-
-export interface DuelProblemAttemptSummary {
-  problemRowId: string;
-  challengerAttempts: number;
-  opponentAttempts: number;
-}
-
-export interface DuelEvaluationResult {
-  newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[];
-  problemAttempts: DuelProblemAttemptSummary[];
-  challengerScore: number;
-  opponentScore: number;
-  completed: boolean;
-  winnerId: string | null;
-}
-
-/**
- * Pure, deterministic duel verdict evaluator.
- * - Only `verdict === "OK"` submissions with `startedAt <= creationTime <= endsAt` count.
- * - First Accepted verdict locks the problem; already-locked problems never change owner.
- * - Completes early if Sprint is solved, all Lockout problems are solved, or one player
- *   clinches strictly more than half of the total Lockout points (e.g. >= 400 of 600).
- */
-export function evaluateDuelVerdicts(input: {
-  mode: DuelModeKey;
-  challengerId: string;
-  opponentId: string;
-  startedAt: Date;
-  endsAt: Date;
-  problems: DuelProblemState[];
-  challengerSubs: CfDuelSubmission[];
-  opponentSubs: CfDuelSubmission[];
-  now?: Date;
-}): DuelEvaluationResult {
-  const now = input.now ?? new Date();
-  const startSec = Math.floor(input.startedAt.getTime() / 1000);
-  const endSec = Math.floor(input.endsAt.getTime() / 1000);
-
-  const earliestOk = (subs: CfDuelSubmission[], problemId: string): CfDuelSubmission | null => {
-    let best: CfDuelSubmission | null = null;
-    for (const s of subs) {
-      if (s.verdict !== "OK") continue;
-      const cid = s.problem.contestId ?? s.contestId;
-      if (!cid) continue;
-      if (cfProblemKey(cid, s.problem.index) !== problemId) continue;
-      if (s.creationTimeSeconds < startSec || s.creationTimeSeconds > endSec) continue;
-      if (
-        !best ||
-        s.creationTimeSeconds < best.creationTimeSeconds ||
-        (s.creationTimeSeconds === best.creationTimeSeconds && s.id < best.id)
-      ) {
-        best = s;
-      }
-    }
-    return best;
-  };
-
-  const countWrongAttempts = (
-    subs: CfDuelSubmission[],
-    problemId: string,
-    cutoffSec: number
-  ): number => {
-    let wrong = 0;
-    for (const s of subs) {
-      if (!s.verdict || s.verdict === "OK" || s.verdict === "TESTING" || s.verdict === "COMPILATION_ERROR") {
-        continue;
-      }
-      const cid = s.problem.contestId ?? s.contestId;
-      if (!cid) continue;
-      if (cfProblemKey(cid, s.problem.index) !== problemId) continue;
-      if (s.creationTimeSeconds < startSec || s.creationTimeSeconds > cutoffSec) continue;
-      wrong++;
-    }
-    return wrong;
-  };
-
-  const newlySolved: { problemRowId: string; solvedById: string; solvedAt: Date }[] = [];
-  const problemAttempts: DuelProblemAttemptSummary[] = [];
-  let challengerScore = 0;
-  let opponentScore = 0;
-  let totalPoints = 0;
-  let solvedCount = 0;
-
-  for (const prob of input.problems) {
-    totalPoints += prob.points;
-    let owner = prob.solvedById;
-    let solvedAt = prob.solvedAt;
-
-    if (!owner) {
-      const cSub = earliestOk(input.challengerSubs, prob.problemId);
-      const oSub = earliestOk(input.opponentSubs, prob.problemId);
-
-      if (cSub && oSub) {
-        const winnerSub =
-          cSub.creationTimeSeconds < oSub.creationTimeSeconds ||
-          (cSub.creationTimeSeconds === oSub.creationTimeSeconds && cSub.id <= oSub.id)
-            ? { userId: input.challengerId, sub: cSub }
-            : { userId: input.opponentId, sub: oSub };
-        owner = winnerSub.userId;
-        solvedAt = new Date(winnerSub.sub.creationTimeSeconds * 1000);
-        newlySolved.push({
-          problemRowId: prob.id,
-          solvedById: owner,
-          solvedAt,
-        });
-      } else if (cSub) {
-        owner = input.challengerId;
-        solvedAt = new Date(cSub.creationTimeSeconds * 1000);
-        newlySolved.push({
-          problemRowId: prob.id,
-          solvedById: owner,
-          solvedAt,
-        });
-      } else if (oSub) {
-        owner = input.opponentId;
-        solvedAt = new Date(oSub.creationTimeSeconds * 1000);
-        newlySolved.push({
-          problemRowId: prob.id,
-          solvedById: owner,
-          solvedAt,
-        });
-      }
-    }
-
-    const cutoffSec = solvedAt ? Math.min(endSec, Math.floor(solvedAt.getTime() / 1000)) : endSec;
-    const cWrong = Math.max(
-      prob.challengerAttempts ?? 0,
-      countWrongAttempts(input.challengerSubs, prob.problemId, cutoffSec)
-    );
-    const oWrong = Math.max(
-      prob.opponentAttempts ?? 0,
-      countWrongAttempts(input.opponentSubs, prob.problemId, cutoffSec)
-    );
-    problemAttempts.push({
-      problemRowId: prob.id,
-      challengerAttempts: cWrong,
-      opponentAttempts: oWrong,
-    });
-
-    if (owner) {
-      solvedCount++;
-      if (owner === input.challengerId) challengerScore += prob.points;
-      else if (owner === input.opponentId) opponentScore += prob.points;
-    }
-  }
-
-  const expired = now.getTime() >= input.endsAt.getTime();
-  const allSolved = input.problems.length > 0 && solvedCount >= input.problems.length;
-  const clinched =
-    input.mode === "LOCKOUT" &&
-    totalPoints > 0 &&
-    (challengerScore > totalPoints / 2 || opponentScore > totalPoints / 2);
-
-  const completed = expired || allSolved || clinched;
-  let winnerId: string | null = null;
-  if (completed) {
-    if (challengerScore > opponentScore) winnerId = input.challengerId;
-    else if (opponentScore > challengerScore) winnerId = input.opponentId;
-  }
-
-  return {
-    newlySolved,
-    problemAttempts,
-    challengerScore,
-    opponentScore,
-    completed,
-    winnerId,
-  };
+  return inPlayingOrder(chosen);
 }
 
 // =========================================================================
-// Codeforces Live API Fetchers (with 30-min problemset cache)
+// Codeforces reads. The problemset is kept for half an hour, contest dates for longer.
 // =========================================================================
 
 const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
@@ -413,6 +220,27 @@ export async function fetchCfProblemset(): Promise<CfProblemCandidate[]> {
   }
   cachedProblemset = { fetchedAt: Date.now(), problems: data.result.problems };
   return data.result.problems;
+}
+
+let cachedContests: { fetchedAt: number; startedAt: Map<number, number> } | null = null;
+const CONTESTS_TTL_MS = 6 * 60 * 60 * 1000;
+
+/** The contests held since the start of a year. */
+export async function fetchContestsSince(year: number): Promise<Set<number>> {
+  if (!cachedContests || Date.now() - cachedContests.fetchedAt > CONTESTS_TTL_MS) {
+    const res = await fetch(`${CF_BASE}/contest.list`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+    const data = (await res.json().catch(() => null)) as {
+      status?: string;
+      result?: { id: number; startTimeSeconds?: number }[];
+    } | null;
+    if (data?.status !== "OK" || !data.result) throw new Error("Codeforces contest.list did not answer.");
+    cachedContests = {
+      fetchedAt: Date.now(),
+      startedAt: new Map(data.result.map((c) => [c.id, (c.startTimeSeconds ?? 0) * 1000])),
+    };
+  }
+  const from = Date.UTC(year, 0, 1);
+  return new Set([...cachedContests.startedAt].filter(([, at]) => at >= from).map(([id]) => id));
 }
 
 export async function fetchRecentUserSubmissions(

@@ -84,6 +84,11 @@ export function ChampionsMatchPanel({
       >
         {entry.name}
       </bdi>
+      {entry.members.length > 0 && (
+        <bdi className="mt-1 block break-words text-xs text-slate-300">
+          {entry.members.map((m) => m.name).join(", ")}
+        </bdi>
+      )}
       <span className={cn("text-sm font-bold", side === "Home" ? "text-sky-300" : "text-violet-300")}>{side}</span>
     </div>
   );
@@ -198,7 +203,7 @@ export function ChampionsMatchPanel({
             <div className="mt-4 flex flex-col items-center gap-3">
               {mySide === "home" && !iAmReady && match.period === "NORMAL" && (
                 <label className="flex items-center gap-3">
-                  Your topic
+                  {home.members.length ? "Your team's topic" : "Your topic"}
                   <select
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
@@ -242,7 +247,7 @@ export function ChampionsMatchPanel({
                       })
                     }
                   >
-                    {busy ? "One moment" : "I'm ready"}
+                    {busy ? "One moment" : home.members.length ? "We're ready" : "I'm ready"}
                   </Button>
                   <p className="text-slate-300">
                     {rivalReady ? (

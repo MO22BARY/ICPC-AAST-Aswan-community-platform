@@ -14,16 +14,20 @@ import {
   walkoverGoals,
 } from "@/lib/champions-match";
 import { ChampionsError, currentEdition, deadlineIn, secureRandom } from "@/lib/champions-store";
-import { fetchRecentUserStatus, fetchUserStatus, type CFSubmission } from "@/lib/codeforces";
+import { fetchUserStatus, submissionsSince, type CFSubmission } from "@/lib/codeforces";
 import { cfProblemKey, fetchCfProblemset, pickDuelProblems } from "@/lib/duels";
 import { prisma } from "@/lib/prisma";
 
 type Tx = Prisma.TransactionClient;
 
-const SIDES = {
-  home: { include: { user: { select: { id: true, cfHandle: true, isVerified: true } } } },
-  away: { include: { user: { select: { id: true, cfHandle: true, isVerified: true } } } },
-} as const;
+const PLAYER = { select: { id: true, name: true, cfHandle: true, isVerified: true } } as const;
+const SIDE = { include: { user: PLAYER, members: { include: { user: PLAYER } } } } as const;
+const SIDES = { home: SIDE, away: SIDE } as const;
+
+type Side = Prisma.ChampionsEntryGetPayload<typeof SIDE>;
+
+/** Everybody whose solves count for this side. */
+const squadOf = (side: Side) => (side.members.length ? side.members.map((m) => m.user) : [side.user]);
 
 /** One result at a time per edition, so the bracket never moves twice for one match. */
 async function withMatch<T>(
@@ -49,8 +53,9 @@ async function withMatch<T>(
 /** Marks a player as here (or not). The second one to press starts the clock. */
 export async function setReady(userId: string, matchId: string, ready: boolean, topic?: string) {
   const both = await withMatch(matchId, async (tx, match) => {
-    const side = match.home.userId === userId ? "home" : match.away.userId === userId ? "away" : null;
-    if (!side) throw new ChampionsError("Only the two players can start this match.", 403);
+    const playsFor = (entry: Side) => squadOf(entry).some((p) => p.id === userId);
+    const side = playsFor(match.home) ? "home" : playsFor(match.away) ? "away" : null;
+    if (!side) throw new ChampionsError("Only the two sides can start this match.", 403);
     if (match.status === "LIVE") return false;
     if (match.status === "FINISHED") throw new ChampionsError("This match is already finished.");
     const mine = side === "home" ? "homeReadyAt" : "awayReadyAt";
@@ -58,9 +63,8 @@ export async function setReady(userId: string, matchId: string, ready: boolean, 
       await tx.championsMatch.update({ where: { id: matchId }, data: { [mine]: null } });
       return false;
     }
-    if (![match.home, match.away].every(({ user }) => user.isVerified && user.cfHandle)) {
-      throw new ChampionsError("Both players need a verified Codeforces handle.");
-    }
+    const unlinked = [match.home, match.away].flatMap(squadOf).find((p) => !p.isVerified || !p.cfHandle);
+    if (unlinked) throw new ChampionsError(`${unlinked.name} needs a verified Codeforces handle.`);
     const picked = side === "home" ? (topic ?? match.topic) : match.topic;
     if (side === "home" && !picked) throw new ChampionsError("Pick the topic first.", 400);
     await tx.championsMatch.update({
@@ -96,7 +100,7 @@ async function kickOff(matchId: string) {
   const seen = new Set<string>();
   const pool = await fetchCfProblemset();
   // One after the other: Codeforces refuses parallel callers.
-  for (const { user } of [match.home, match.away]) {
+  for (const user of [match.home, match.away].flatMap(squadOf)) {
     for (const sub of await fetchUserStatus(user.cfHandle as string)) {
       const contestId = sub.problem.contestId ?? sub.contestId;
       if (contestId) seen.add(cfProblemKey(contestId, sub.problem.index));
@@ -110,7 +114,6 @@ async function kickOff(matchId: string) {
 
   const pick = (tags: string[]) =>
     pickDuelProblems(pool, seen, {
-      mode: "LOCKOUT",
       problemCount: rules.problems,
       ratingMin: edition.ratingMin,
       // A penalty is an easy one, whatever the topic.
@@ -163,16 +166,6 @@ async function kickOff(matchId: string) {
 }
 
 const SYNC_SPACING_MS = 4_000;
-const RECENT = 100;
-
-/** Everything a handle sent since `since`, however long ago the match was. */
-async function submissionsSince(handle: string | null, since: Date): Promise<CFSubmission[]> {
-  if (!handle) return [];
-  const recent = await fetchRecentUserStatus(handle, RECENT);
-  const oldest = recent[recent.length - 1];
-  const reachesBack = recent.length < RECENT || oldest.creationTimeSeconds * 1000 < since.getTime();
-  return reachesBack ? recent : fetchUserStatus(handle);
-}
 
 /**
  * Asks Codeforces about the live match that has waited longest. Every viewer calls this,
@@ -189,10 +182,12 @@ export async function syncLiveMatch() {
   if (!match?.startedAt || !match.endsAt) return;
 
   const now = new Date();
+  // Two whole teams take longer to read, and the next reader must not start on top of this one.
+  const spacing = Math.max(SYNC_SPACING_MS, edition.teamSize * 2 * 1_000);
   const turn = await prisma.championsEdition.updateMany({
     where: {
       id: edition.id,
-      OR: [{ syncedAt: null }, { syncedAt: { lt: new Date(now.getTime() - SYNC_SPACING_MS) } }],
+      OR: [{ syncedAt: null }, { syncedAt: { lt: new Date(now.getTime() - spacing) } }],
     },
     data: { syncedAt: now },
   });
@@ -200,11 +195,11 @@ export async function syncLiveMatch() {
   await prisma.championsMatch.update({ where: { id: match.id }, data: { syncedAt: now } });
 
   const { startedAt, endsAt } = match;
-  let homeSubs: CFSubmission[];
-  let awaySubs: CFSubmission[];
+  const homeSubs: CFSubmission[] = [];
+  const awaySubs: CFSubmission[] = [];
   try {
-    homeSubs = await submissionsSince(match.home.user.cfHandle, startedAt);
-    awaySubs = await submissionsSince(match.away.user.cfHandle, startedAt);
+    for (const p of squadOf(match.home)) homeSubs.push(...(await submissionsSince(p.cfHandle, startedAt)));
+    for (const p of squadOf(match.away)) awaySubs.push(...(await submissionsSince(p.cfHandle, startedAt)));
   } catch (err) {
     // The page shows how old the last answer is; the next turn asks again.
     console.warn("[champions] Codeforces did not answer:", err);
@@ -324,7 +319,7 @@ export async function awardMatch(matchId: string, winnerId: string | null) {
   await withMatch(matchId, async (tx, match) => {
     if (match.status === "FINISHED") throw new ChampionsError("This match is already finished.");
     if (winnerId && winnerId !== match.homeId && winnerId !== match.awayId) {
-      throw new ChampionsError("That player is not in this match.", 400);
+      throw new ChampionsError("That side is not in this match.", 400);
     }
     if (!winnerId && match.round !== "LEAGUE") {
       throw new ChampionsError("A knockout match needs a winner.");

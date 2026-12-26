@@ -11,7 +11,7 @@ import { canTakeAttendance } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { communityTitleFor, displayNameClass } from "@/lib/community-title";
 import { MENTION_SPLIT } from "@/lib/mentions";
-import { MasterScoreboard } from "@/components/master-plan/MasterScoreboard";
+import { MasterScoreboard, type StandingsPeriod } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { Trophy, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -91,9 +91,11 @@ export function CodeforcesMainStream({
   const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
-  const [season, setSeason] = useState<"winter" | "previous">("winter");
+  const [season, setSeason] = useState<StandingsPeriod>("winter");
   const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
-  const [isLoadingSeason, setIsLoadingSeason] = useState(false);
+  const [weekStartDate, setWeekStartDate] = useState<string | null>(null);
+  const [isLoadingSeason, setIsLoadingSeason] = useState(true);
+  const [standingsFailed, setStandingsFailed] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   // `people` is every account the feed may turn into a name: an author or an @mention.
   const { announcements, people } = useRealtimeAnnouncements();
@@ -105,10 +107,17 @@ export function CodeforcesMainStream({
       setIsLoadingSeason(true);
       try {
         const usersRes = await fetch(`/api/scoreboard?season=${season}`)
-          .then((r) => r.json())
-          .catch(() => ({ trainees: [], winterCampStartDate: null }));
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
         if (cancelled) return;
+        // The names of another period must not stay under this one's title.
+        setStandingsFailed(!usersRes);
+        if (!usersRes) {
+          setTrainees([]);
+          return;
+        }
         setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
+        setWeekStartDate(usersRes.weekStartDate ?? null);
         if (Array.isArray(usersRes.trainees)) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
@@ -322,6 +331,9 @@ export function CodeforcesMainStream({
           season={season}
           onSeasonChange={setSeason}
           winterCampStartDate={winterCampStartDate}
+          weekStartDate={weekStartDate}
+          viewerId={session?.user?.id ?? null}
+          loadFailed={standingsFailed}
           isLoadingSeason={isLoadingSeason}
         />
       )}

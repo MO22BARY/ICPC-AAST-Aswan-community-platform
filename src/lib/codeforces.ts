@@ -134,6 +134,17 @@ export async function fetchRecentUserStatus(handle: string, count = 20): Promise
   )) as CFSubmission[];
 }
 
+const RECENT = 100;
+
+/** Everything a handle sent since `since`, however long ago that was. */
+export async function submissionsSince(handle: string | null, since: Date): Promise<CFSubmission[]> {
+  if (!handle) return [];
+  const recent = await fetchRecentUserStatus(handle, RECENT);
+  const oldest = recent[recent.length - 1];
+  const reachesBack = recent.length < RECENT || oldest.creationTimeSeconds * 1000 < since.getTime();
+  return reachesBack ? recent : fetchUserStatus(handle);
+}
+
 /** Batch-fetch rating info for multiple handles in a single request (CF supports ';'-separated handles). */
 export async function fetchUserInfo(handles: string[]): Promise<CFUserInfo[]> {
   if (handles.length === 0) return [];

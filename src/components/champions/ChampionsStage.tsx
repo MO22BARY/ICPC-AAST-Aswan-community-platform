@@ -134,7 +134,11 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
           <bdi>{current.name}</bdi>
         </p>
         <p className="mt-1 text-sm text-slate-300">
-          <span className="font-mono text-sky-200">@{current.cfHandle}</span>
+          {current.members.length > 0 ? (
+            <bdi>{current.members.map((m) => m.name).join(", ")}</bdi>
+          ) : (
+            <span className="font-mono text-sky-200">@{current.cfHandle}</span>
+          )}
           {current.group && <span className="ml-3">{current.group}</span>}
         </p>
         <p className="mt-2 text-sm font-semibold text-sky-100 sm:text-base">
@@ -154,7 +158,7 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
             >
               {side === "home" ? "Home" : "Away"}
               <span className="block text-xs font-medium text-slate-300 sm:text-sm">
-                {side === "home" ? "This player picks the topic" : "The opponent picks the topic"}
+                {side === "home" ? "This side picks the topic" : "The opponent picks the topic"}
               </span>
             </h3>
             <ul className="mt-2 space-y-1.5">

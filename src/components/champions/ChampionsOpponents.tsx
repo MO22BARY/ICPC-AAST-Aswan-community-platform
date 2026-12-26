@@ -41,13 +41,13 @@ export function ChampionsOpponents({
   );
 
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Opponents of every player">
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Every side and its opponents">
       <table className={cn("w-full border-collapse text-left text-sm", pots > 1 && "min-w-[860px]")}>
         {/* Not a <thead>: the winter themes repaint it. The scopes carry the meaning. */}
         <tbody>
           <tr>
             <th rowSpan={2} scope="col" className="sticky left-0 z-10 bg-[#0c1445] py-2 pr-3 font-bold text-white">
-              Player
+              {edition.teamSize > 1 ? "Team" : "Player"}
             </th>
             {Array.from({ length: pots }, (_, p) => (
               <th key={p} colSpan={2} scope="colgroup" className="px-2 pt-2 font-bold text-sky-200">

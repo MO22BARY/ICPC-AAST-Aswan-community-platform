@@ -60,6 +60,7 @@ type View = keyof typeof VIEW_LABEL;
 const EXAMPLE = {
   ...defaultSettings(18),
   title: "",
+  teamSize: 1,
   matchProblems: 3,
   matchMinutes: 45,
   roundDays: 7,
@@ -172,7 +173,10 @@ export function ChampionsLeagueClient() {
   const matches = edition ? [...edition.matches, ...edition.knockouts] : [];
   const live = matches.some((m) => m.status === "LIVE");
   const someoneReady = matches.some((m) => m.homeReady || m.awayReady);
-  const pollMs = drawing ? STAGE_POLL_MS : drawn && !live && !someoneReady ? QUIET_POLL_MS : POLL_MS;
+  // Team mates of whoever presses ready must not lose the first seconds of their match.
+  const inTeam = Boolean(state?.myEntryId && edition && edition.teamSize > 1);
+  const quiet = drawn && !live && !someoneReady && !inTeam;
+  const pollMs = drawing ? STAGE_POLL_MS : quiet ? QUIET_POLL_MS : POLL_MS;
   useEffect(() => {
     void load();
     return () => window.clearTimeout(retry.current);
@@ -310,6 +314,7 @@ export function ChampionsLeagueClient() {
           name={champion.name}
           title={edition.title}
           isMe={champion.id === myEntryId}
+          isTeam={edition.teamSize > 1}
           onDone={() => setLifting(false)}
         />
       )}
@@ -366,7 +371,11 @@ export function ChampionsLeagueClient() {
                       v === view ? "text-white" : "text-slate-300 hover:text-white"
                     )}
                   >
-                    {v === "settings" && !edition ? "New league" : VIEW_LABEL[v]}
+                    {v === "settings" && !edition
+                      ? "New league"
+                      : v === "players" && edition && edition.teamSize > 1
+                        ? "Teams"
+                        : VIEW_LABEL[v]}
                     {v === "mine" && myLive && (
                       <span className="ml-2 inline-block h-2 w-2 rounded-full bg-amber-300">
                         <span className="sr-only">Playing now</span>

@@ -5,12 +5,13 @@
 // is partitioned by Cairo midnight of `winter_camp_start_date`:
 //   - "winter"   -> XP earned on or after the cutoff
 //   - "previous" -> frozen standings from before the cutoff
+// "week" stands apart from the cutoff: XP earned since the lab week opened on Saturday.
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { isCalendarDate, labDayRangeUtc } from "@/lib/server-time";
 
 export const WINTER_CAMP_START_KEY = "winter_camp_start_date";
-export type ScoreboardSeason = "winter" | "previous";
+export type ScoreboardSeason = "winter" | "previous" | "week";
 
 export function isValidSeasonDate(value: string | null | undefined): value is string {
   return typeof value === "string" && isCalendarDate(value.trim());

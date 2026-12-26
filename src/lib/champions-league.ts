@@ -27,6 +27,12 @@ export interface ChampionsFormat extends LeagueSettings {
   playoffTo: number;
 }
 
+/** Members of a side; 1 is a league of single players. */
+export const TEAM_SIZE_OPTIONS = [1, 2, 3, 4, 5, 6] as const;
+
+/** What the league calls a side. */
+export const sideNoun = (teamSize: number) => (teamSize > 1 ? "team" : "player");
+
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 36;
 const BRACKET_ROUND: Record<number, string> = {

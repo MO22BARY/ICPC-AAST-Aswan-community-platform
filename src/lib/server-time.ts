@@ -119,6 +119,13 @@ export function cairoDateString(baseDate: Date = new Date()): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** The Saturday that opened the lab's current week, as "YYYY-MM-DD". */
+export function labWeekStart(baseDate: Date = new Date()): string {
+  const d = cairoDayDate(baseDate);
+  d.setDate(d.getDate() - ((d.getDay() + 1) % 7));
+  return dayKeyOf(d);
+}
+
 /** "YYYY-MM-DD" for a Date already produced by `cairoDayDate`. */
 export function dayKeyOf(dayDate: Date): string {
   const pad = (n: number) => n.toString().padStart(2, "0");

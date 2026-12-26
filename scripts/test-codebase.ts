@@ -99,7 +99,11 @@ import {
   leagueTable,
   type TableMatch,
 } from "../src/lib/champions-match";
-import { duelEnding, evaluateDuelVerdicts, pickDuelProblems } from "../src/lib/duels";
+import { freezeFor, judgeDuel, parseProblemList, type DuelJudgeInput, type DuelRulesKey } from "../src/lib/duel-rules";
+import { settleDuelSettings } from "../src/lib/duel-settings";
+import { communityRank } from "../src/lib/profile-fields";
+import { placesByXp } from "../src/lib/standings";
+import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -109,6 +113,7 @@ import {
   traineeTitleLabel,
 } from "../src/lib/community-title";
 import {
+  labWeekStart,
   cairoDateString,
   formatServerTime,
   getServerTimeDate,
@@ -777,6 +782,149 @@ async function runLogicSuites() {
       ]).map((e) => e.name).join() === "manual,high,low",
       "Champions League",
       "Pots follow the host's order first, then XP"
+    );
+
+    // ---- Duels: two players a side, a0 a1 against b0 b1 (and c0 c1), three problems, one hour ----
+    type Sent = [player: string, minute: number, problem: string, ok?: boolean];
+    interface DuelOptions {
+      teams?: number;
+      left?: Record<string, number>;
+      read?: Record<string, number>;
+      /** Sprint: minutes per problem. */
+      each?: number;
+      /** Problems that are for one side only. */
+      only?: Record<string, number>;
+      freeze?: { from: number; side: number | null };
+    }
+    const at = (m: number) => m * 60_000;
+    const duelInput = (rules: DuelRulesKey, sent: Sent[], minute: number, o: DuelOptions = {}): DuelJudgeInput => ({
+      rules,
+      teams: o.teams ?? 2,
+      problems: ["A", "B", "C"].map((id, i) => ({ id, points: 100 * (i + 1), team: o.only?.[id] ?? null })),
+      submissions: sent.map(([playerId, m, problemId, ok = true], i) => ({ playerId, problemId, ok, cfId: i, sentAt: at(m) })),
+      players: ["a0", "a1", "b0", "b1", "c0", "c1"].slice(0, 2 * (o.teams ?? 2)).map((id) => ({
+        id,
+        team: "abc".indexOf(id[0]),
+        leftAt: o.left?.[id] === undefined ? null : at(o.left[id]),
+        checkedAt: at(o.read?.[id] ?? minute),
+      })),
+      startedAt: 0,
+      endsAt: at(o.each ? o.each * 3 : 60),
+      minutesPerProblem: o.each,
+      now: at(minute),
+    });
+    const teamDuel = (rules: DuelRulesKey, sent: Sent[], minute: number, o: DuelOptions = {}) => {
+      let input = duelInput(rules, sent, minute, o);
+      if (o.freeze) input = freezeFor(input, at(o.freeze.from), o.freeze.side).input;
+      const v = judgeDuel(input);
+      const icpc = rules === "ICPC" || rules === "FREESTYLE";
+      const table = v.standings.map((r) => `${r.place}${"abc"[r.team]}${icpc ? `${r.solved}/${r.penalty}` : r.points}`);
+      const sprint = o.each ? ` p${v.opened}${v.closesAt === null ? "" : `-${v.closesAt / 60_000}`}` : "";
+      return `${table.join(" ")} ${v.ending ?? "on"}${v.over ? ` ${v.winner === null ? "draw" : "abc"[v.winner]}` : ""}${sprint}`;
+    };
+    const DUEL_CASES: [string, string, string][] = [
+      ["ICPC: any member's solve counts once, wrong tries of the whole team cost 20 minutes",
+        teamDuel("ICPC", [["a0", 4, "A", false], ["a1", 10, "A"], ["a0", 12, "A"], ["b0", 25, "A"]], 30), "1b1/25 2a1/30 on"],
+      ["ICPC: a wrong try on a problem never solved costs nothing",
+        teamDuel("ICPC", [["a0", 4, "B", false], ["a1", 10, "A"], ["b0", 12, "A"]], 61), "1a1/10 2b1/12 time a"],
+      ["ICPC: more solved beats less time",
+        teamDuel("ICPC", [["a0", 1, "A"], ["b0", 50, "A"], ["b1", 50, "B"]], 61), "1b2/100 2a1/1 time b"],
+      ["ICPC: the same solved and the same time is a draw",
+        teamDuel("ICPC", [["a0", 10, "A"], ["a1", 30, "B"], ["b0", 20, "A"], ["b1", 20, "B"]], 61), "1a2/40 1b2/40 time draw"],
+      ["ICPC: everything solved by both in the same time ends early as a draw",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a0", 2, "B"], ["a0", 3, "C"], ["b0", 1, "C"], ["b0", 2, "A"], ["b0", 3, "B"]], 30),
+        "1a3/6 1b3/6 played draw"],
+      ["A draw at the bell waits for the last seconds to be read",
+        teamDuel("ICPC", [["a0", 10, "A"], ["b0", 10, "A"]], 60.2), "1a1/10 1b1/10 on"],
+      ["and a solve in the last second breaks it",
+        teamDuel("ICPC", [["a0", 10, "A"], ["b0", 10, "A"], ["b1", 59.9, "B"]], 60.4), "1b2/69 2a1/10 time b"],
+      ["Three teams: two level on top is a draw, not a win for the first listed",
+        teamDuel("ICPC", [["c0", 7, "A"], ["b0", 7, "B"]], 61, { teams: 3 }), "1b1/7 1c1/7 3a0/0 time draw"],
+      ["Lockout: nobody solved anything is a draw", teamDuel("LOCKOUT", [], 61), "1a0 1b0 time draw"],
+      ["Lockout: one point apart at the bell is not a draw",
+        teamDuel("LOCKOUT", [["a0", 50, "A"]], 61), "1a100 2b0 time a"],
+      ["Sprint: only the first problem is open, until its time is up",
+        teamDuel("SPRINT", [], 9, { each: 10 }), "1a0 1b0 on p1-10"],
+      ["Sprint: a solve opens the next one at once, with its own full time",
+        teamDuel("SPRINT", [["a0", 4, "A"]], 5, { each: 10 }), "1a100 2b0 on p2-14"],
+      ["Sprint: a problem nobody solves is skipped without points",
+        teamDuel("SPRINT", [], 12, { each: 10 }), "1a0 1b0 on p2-20"],
+      ["Sprint: a solve of a problem that is not open does not count",
+        teamDuel("SPRINT", [["a0", 3, "B"], ["b0", 12, "A"]], 13, { each: 10 }), "1a0 1b0 on p2-20"],
+      ["Sprint: the second to solve gets nothing",
+        teamDuel("SPRINT", [["a0", 4, "A"], ["b0", 4.5, "A"]], 5, { each: 10 }), "1a100 2b0 on p2-14"],
+      ["Sprint: a lead nobody can catch ends it",
+        teamDuel("SPRINT", [["a0", 1, "A"], ["a0", 2, "B"], ["a0", 3, "C"]], 4, { each: 10 }), "1a600 2b0 played a p3"],
+      ["Sprint: points of skipped problems cannot be won back",
+        teamDuel("SPRINT", [["a0", 1, "A"]], 32, { each: 10 }), "1a100 2b0 played a p3"],
+      ["Sprint: whoever solves the open problem first takes it",
+        teamDuel("SPRINT", [["a0", 1, "A"], ["b0", 2, "B"], ["a0", 3, "B"]], 4, { each: 10 }), "1b200 2a100 on p3-12"],
+      ["Sprint: 100 + 200 against 300 is a draw",
+        teamDuel("SPRINT", [["a0", 1, "A"], ["a0", 2, "B"], ["b0", 3, "C"]], 4, { each: 10 }), "1a300 1b300 played draw p3"],
+      ["Sprint: nobody solved anything is a draw once the last problem has closed",
+        teamDuel("SPRINT", [], 31, { each: 10 }), "1a0 1b0 time draw p3"],
+      ["Freestyle: each side has its own problem and the common one",
+        teamDuel("FREESTYLE", [["a0", 5, "A"], ["a0", 9, "B"], ["b0", 5, "A"], ["b0", 9, "B"]], 30, { only: { B: 0, C: 1 } }),
+        "1a2/14 2b1/5 on"],
+      ["Freestyle: it ends when both have solved all of theirs",
+        teamDuel("FREESTYLE", [["a0", 5, "A"], ["a0", 9, "B"], ["b0", 5, "A"], ["b0", 9, "C"]], 30, { only: { B: 0, C: 1 } }),
+        "1a2/14 1b2/14 played draw"],
+      ["Freeze: a side sees its own solves and not the others'",
+        teamDuel("ICPC", [["a0", 5, "A"], ["b0", 51, "A"], ["b0", 52, "B"], ["a0", 53, "B"]], 55, { freeze: { from: 50, side: 0 } }),
+        "1a2/58 2b0/0 on"],
+      ["Freeze: a visitor sees neither",
+        teamDuel("ICPC", [["a0", 5, "A"], ["b0", 51, "A"], ["a0", 53, "B"]], 55, { freeze: { from: 50, side: null } }),
+        "1a1/5 2b0/0 on"],
+      ["ICPC: nobody solved anything is a draw", teamDuel("ICPC", [], 61), "1a0/0 1b0/0 time draw"],
+      ["ICPC: it ends early only when every team has solved everything",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a1", 2, "B"], ["a1", 3, "C"], ["b0", 4, "A"]], 30), "1a3/6 2b1/4 on"],
+      ["Lockout: the first solve takes the points and locks the problem",
+        teamDuel("LOCKOUT", [["a0", 5, "A"], ["b0", 6, "A"], ["b1", 7, "B"]], 20), "1b200 2a100 on"],
+      ["Lockout: a lead nobody can catch ends it",
+        teamDuel("LOCKOUT", [["a0", 5, "C"], ["b0", 6, "A"], ["a1", 7, "B"]], 20), "1a500 2b100 played a"],
+      ["Lockout: level points are a draw",
+        teamDuel("LOCKOUT", [["a0", 5, "C"], ["b0", 6, "A"], ["b1", 7, "B"]], 20), "1a300 1b300 played draw"],
+      ["Lockout: with three teams only the best one wins",
+        teamDuel("LOCKOUT", [["c0", 5, "B"], ["a0", 6, "A"]], 61, { teams: 3 }), "1c200 2a100 3b0 time c"],
+      ["A member not read yet holds the result back",
+        teamDuel("LOCKOUT", [["a0", 5, "A"]], 61, { read: { b1: 59 } }), "1a100 2b0 on"],
+      ["Solves before the start, after the end and after leaving do not count",
+        teamDuel("ICPC", [["a0", -1, "A"], ["b0", 61, "A"], ["a1", 9, "B"]], 62, { left: { a1: 8 } }), "1a0/0 1b0/0 time draw"],
+      ["A team plays on without a member who left",
+        teamDuel("ICPC", [["a1", 5, "A"], ["a0", 9, "B"]], 20, { left: { a1: 8 } }), "1a2/14 2b0/0 on"],
+      ["The last team left wins, whatever the score",
+        teamDuel("ICPC", [["a1", 5, "A"]], 20, { left: { a0: 8, a1: 9 } }), "1b0/0 2a1/5 walkover b"],
+    ];
+    for (const [name, got, want] of DUEL_CASES) assert(got === want, "Duel rules", `${name} ${got === want ? "" : got}`);
+    const frozen = freezeFor(duelInput("ICPC", [["b0", 51, "A"], ["b1", 52, "A", false], ["b0", 40, "B"]], 55), at(50), 0);
+    assert(
+      frozen.frozen && JSON.stringify(frozen.hidden) === '{"1:A":2}',
+      "Duel rules",
+      "Freeze: the tries sent after it are counted, without their verdicts"
+    );
+    const typed = parseProblemList("1900A, 1901/b\nhttps://codeforces.com/contest/1902/problem/C1\ncodeforces.com/problemset/problem/4/a, 1900a; hello");
+    assert(
+      typed.ids.join() === "1900A,1901B,1902C1,4A" && typed.bad.join() === "hello",
+      "Duel rules",
+      "Own list: ids and links are read, doubles dropped, the rest reported"
+    );
+    const raw = {
+      problemCount: 3, ratingMin: 800, ratingMax: 1000, tags: ["dp" as const, "math" as const], avoidTags: ["dp" as const],
+      sinceYear: null, customProblems: [] as string[], durationMinutes: 60, minutesPerProblem: 10, freezeMinutes: 20,
+    };
+    const settledAs = (rules: DuelRulesKey, change: object = {}) => {
+      const r = settleDuelSettings(rules, { ...raw, ...change });
+      return typeof r === "string" ? r : [r.problemCount, r.durationMinutes, r.minutesPerProblem, r.freezeMinutes, r.tags.join("+")].join();
+    };
+    assert(
+      settledAs("ICPC") === "3,60,,20,math" &&
+        settledAs("LOCKOUT") === "3,60,,0,math" &&
+        settledAs("SPRINT") === "3,30,10,0,math" &&
+        settledAs("ICPC", { customProblems: ["1a", "1A", "2B"] }) === "2,60,,20,math" &&
+        settledAs("ICPC", { freezeMinutes: 60 }).startsWith("The freeze") &&
+        settledAs("ICPC", { ratingMin: 1200 }).startsWith("The highest"),
+      "Duel rules",
+      "Settings: rules keep only what they use, and contradictions are refused"
     );
 
     // A match is judged from the raw submissions, so every odd case is a small list of them.
@@ -1583,6 +1731,34 @@ async function runLogicSuites() {
     );
   }
 
+  // Suite 9b: Standings
+  {
+    const board = [
+      { id: "d", totalXp: 175 },
+      { id: "a", totalXp: 215 },
+      { id: "c", totalXp: 175 },
+      { id: "e", totalXp: 170 },
+      { id: "b", totalXp: 190 },
+      { id: "new", totalXp: 0 },
+    ];
+    const places = placesByXp(board);
+    assert(
+      ["a", "b", "c", "d", "e"].map((id) => places.get(id)).join() === "1,2,3,3,5" &&
+        communityRank(board, "d") === 3 &&
+        communityRank(board, "new") === null,
+      "Standings",
+      "Equal XP shares one place, and nobody is placed before earning XP"
+    );
+    // 2026-12-26 is a Saturday; Cairo is two hours ahead of UTC in winter.
+    assert(
+      labWeekStart(new Date("2026-12-25T21:59:59Z")) === "2026-12-19" &&
+        labWeekStart(new Date("2026-12-25T22:00:00Z")) === "2026-12-26" &&
+        labWeekStart(new Date("2027-01-01T12:00:00Z")) === "2026-12-26",
+      "Standings",
+      "The lab week opens on Saturday at Cairo midnight"
+    );
+  }
+
   // =========================================================================
   // Suite 10: 1v1 Codeforces Duels (Picker & Verdict Evaluator)
   // =========================================================================
@@ -1598,7 +1774,7 @@ async function runLogicSuites() {
     const solved = new Set<string>(["1900A"]);
 
     const sprintPick = pickDuelProblems(pool, solved, {
-      mode: "SPRINT",
+      problemCount: 1,
       ratingMin: 800,
       ratingMax: 1000,
       rng: () => 0.1,
@@ -1609,11 +1785,11 @@ async function runLogicSuites() {
         sprintPick[0].problemId !== "1904C" &&
         sprintPick[0].points === 100,
       "Duels",
-      "Sprint picks 1 unsolved non-special problem worth 100 pts"
+      "One pick is an unsolved, non-special problem worth 100 pts"
     );
 
     const lockoutPick = pickDuelProblems(pool, solved, {
-      mode: "LOCKOUT",
+      problemCount: 3,
       ratingMin: 800,
       ratingMax: 1000,
       rng: () => 0.25,
@@ -1624,70 +1800,10 @@ async function runLogicSuites() {
         (lockoutPick[0].rating ?? 0) <= (lockoutPick[1].rating ?? 0) &&
         (lockoutPick[1].rating ?? 0) <= (lockoutPick[2].rating ?? 0),
       "Duels",
-      "Lockout picks 3 unsolved problems sorted ascending with 100/200/300 pts"
-    );
-
-    const startedAt = new Date("2026-12-19T12:00:00Z");
-    const endsAt = new Date("2026-12-19T12:45:00Z");
-    const startSec = Math.floor(startedAt.getTime() / 1000);
-
-    // Clinch test: challenger solves 200 + 300 = 500 pts (> 300 half) -> duel completes early
-    const clinchEval = evaluateDuelVerdicts({
-      mode: "LOCKOUT",
-      challengerId: "u1",
-      opponentId: "u2",
-      startedAt,
-      endsAt,
-      problems: [
-        { id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null },
-        { id: "p2", problemId: "1901A", points: 200, solvedById: null, solvedAt: null },
-        { id: "p3", problemId: "1902B", points: 300, solvedById: null, solvedAt: null },
-      ],
-      challengerSubs: [
-        // Before start -> must be ignored!
-        { id: 1, creationTimeSeconds: startSec - 60, verdict: "OK", problem: { contestId: 1903, index: "A" } },
-        // Non-OK -> must be ignored!
-        { id: 2, creationTimeSeconds: startSec + 30, verdict: "WRONG_ANSWER", problem: { contestId: 1903, index: "A" } },
-        // Valid solves on p2 (200) and p3 (300)
-        { id: 3, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
-        { id: 4, creationTimeSeconds: startSec + 300, verdict: "OK", problem: { contestId: 1902, index: "B" } },
-      ],
-      opponentSubs: [
-        // Solved p2 AFTER challenger -> challenger keeps lock
-        { id: 5, creationTimeSeconds: startSec + 180, verdict: "OK", problem: { contestId: 1901, index: "A" } },
-      ],
-      now: new Date("2026-12-19T12:10:00Z"),
-    });
-    assert(
-      clinchEval.challengerScore === 500 &&
-        clinchEval.opponentScore === 0 &&
-        clinchEval.completed &&
-        clinchEval.winnerId === "u1" &&
-        clinchEval.newlySolved.length === 2,
-      "Duels",
-      "First AC locks problems, ignores pre-start/WA submissions, and clinches Lockout early"
-    );
-
-    // Expired draw test
-    const drawEval = evaluateDuelVerdicts({
-      mode: "SPRINT",
-      challengerId: "u1",
-      opponentId: "u2",
-      startedAt,
-      endsAt,
-      problems: [{ id: "p1", problemId: "1903A", points: 100, solvedById: null, solvedAt: null }],
-      challengerSubs: [],
-      opponentSubs: [],
-      now: new Date("2026-12-19T12:46:00Z"),
-    });
-    assert(
-      drawEval.completed && drawEval.winnerId === null,
-      "Duels",
-      "Expired duel with tied score completes cleanly as a draw"
+      "Three picks are unsolved problems sorted ascending with 100/200/300 pts"
     );
 
     const tagPick = pickDuelProblems(pool, solved, {
-      mode: "SPRINT",
       problemCount: 2,
       ratingMin: 800,
       ratingMax: 1000,
@@ -1702,37 +1818,18 @@ async function runLogicSuites() {
       "Custom problemCount and topic tags filter picks matching unsolved problems with scaled points"
     );
 
-    const attemptEval = evaluateDuelVerdicts({
-      mode: "LOCKOUT",
-      challengerId: "u1",
-      opponentId: "u2",
-      startedAt,
-      endsAt,
-      problems: [
-        { id: "p1", problemId: "1901A", points: 100, solvedById: null, solvedAt: null },
-        { id: "p2", problemId: "1902B", points: 200, solvedById: null, solvedAt: null },
-      ],
-      challengerSubs: [
-        { id: 10, creationTimeSeconds: startSec + 30, verdict: "COMPILATION_ERROR", problem: { contestId: 1901, index: "A" } },
-        { id: 11, creationTimeSeconds: startSec + 60, verdict: "WRONG_ANSWER", problem: { contestId: 1901, index: "A" } },
-        { id: 12, creationTimeSeconds: startSec + 120, verdict: "OK", problem: { contestId: 1901, index: "A" } },
-      ],
-      opponentSubs: [
-        { id: 13, creationTimeSeconds: startSec - 10, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
-        { id: 14, creationTimeSeconds: startSec + 45, verdict: "WRONG_ANSWER", problem: { contestId: 1902, index: "B" } },
-        { id: 15, creationTimeSeconds: startSec + 90, verdict: "TIME_LIMIT_EXCEEDED", problem: { contestId: 1902, index: "B" } },
-      ],
-      now: new Date("2026-12-19T12:15:00Z"),
-    });
-    const p1Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p1");
-    const p2Att = attemptEval.problemAttempts.find((a) => a.problemRowId === "p2");
+    const left = (filter: Partial<Parameters<typeof eligibleProblems>[2]>) =>
+      eligibleProblems(pool, solved, { ratingMin: 800, ratingMax: 1000, ...filter })
+        .map((p) => p.contestId)
+        .join();
     assert(
-      p1Att?.challengerAttempts === 1 &&
-        p1Att?.opponentAttempts === 0 &&
-        p2Att?.challengerAttempts === 0 &&
-        p2Att?.opponentAttempts === 2,
+      left({}) === "1901,1902,1903" &&
+        left({ avoidTags: ["math"] }) === "1902,1903" &&
+        left({ tags: ["math", "sortings"], avoidTags: ["sortings"] }) === "1901" &&
+        left({ contests: new Set([1902, 1903]) }) === "1902,1903" &&
+        left({ ratingMin: 900, ratingMax: 900 }) === "1901",
       "Duels",
-      "Tracks real wrong attempts (+1 / -2) while ignoring CE and pre-duel submissions"
+      "Avoided tags, the year's contests and the rating range all narrow the pool"
     );
 
     const cancelRoute = readFileSync(join(process.cwd(), "src/app/api/duels/[id]/cancel/route.ts"), "utf8");
