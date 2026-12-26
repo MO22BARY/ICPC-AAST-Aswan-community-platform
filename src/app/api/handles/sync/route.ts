@@ -8,7 +8,7 @@ import { authOptions } from "@/lib/auth";
 import { saveCfProfile } from "@/lib/cf-profile";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
-import { fetchUserInfo } from "@/lib/codeforces";
+import { CodeforcesApiError, fetchUserInfo } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
 // On-demand solve sync pages the CF API at 1.5s spacing — one request per
@@ -73,7 +73,7 @@ export async function POST() {
   } catch (syncErr) {
     console.error("[SYNC_SUBMISSIONS_ERROR]", syncErr);
     return NextResponse.json(
-      { error: (syncErr as Error).message || "Failed to sync submissions from Codeforces." },
+      { error: syncErr instanceof CodeforcesApiError ? syncErr.message : "The sync did not finish. Please try again." },
       { status: 500 }
     );
   }

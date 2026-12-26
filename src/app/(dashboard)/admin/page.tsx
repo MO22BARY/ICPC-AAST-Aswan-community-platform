@@ -28,7 +28,7 @@ export default async function AdminCommunitySettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const [users, squads, sheets, rooms, bucketsByUser, viewer] = await Promise.all([
+  const [accounts, squads, sheets, rooms, bucketsByUser, viewer] = await Promise.all([
     getAllUsers(),
     getAllSquads(),
     getAllSheets(),
@@ -50,6 +50,8 @@ export default async function AdminCommunitySettingsPage() {
 
   const role = viewer.role;
   const canManageRoles = isFounder(viewer.username);
+  // Contact details stay with admins, as in /api/users: what a page is given reaches the browser.
+  const users = canManage(role, "staff") ? accounts : accounts.map((account) => ({ ...account, email: "" }));
 
   const squadOptions = squads.map((s) => ({
     id: s.id,

@@ -123,10 +123,10 @@ export async function POST(req: NextRequest) {
       message: `Check-in passed! You earned +${xpReward} XP for mastering Week ${material.week}: ${material.topic}.`,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Material Check-in API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process check-in." },
+      { error: "The check-in could not be saved. Please try again." },
       { status: 500 }
     );
   }

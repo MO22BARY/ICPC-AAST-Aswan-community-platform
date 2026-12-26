@@ -23,6 +23,7 @@ declare module "next-auth" {
     squadId: string | null;
     username?: string;
     titleColor?: string | null;
+    passwordStamp?: string;
   }
 }
 
@@ -33,5 +34,6 @@ declare module "next-auth/jwt" {
     squadId: string | null;
     username?: string | null;
     titleColor?: string | null;
+    passwordStamp?: string | null;
   }
 }

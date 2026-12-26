@@ -44,7 +44,6 @@ interface DisplayTrainee {
   name: string;
   cfHandle: string;
   group: string;
-  email?: string;
 }
 
 // Filter key for trainees whose squad is missing or outside the created squads.
@@ -65,7 +64,7 @@ export function InstructorAttendance({
   // Fetch real squads and users from API
   useEffect(() => {
     // The server page hands this component the whole roster, so re-fetching every
-    // trainee (emails included) from the client would be a second full request per
+    // trainee from the client would be a second full request per
     // page view. The API path only runs when no roster came down.
     if (initialTrainees.length > 0) return;
     let isMounted = true;
@@ -93,7 +92,6 @@ export function InstructorAttendance({
             name: u.name || "Trainee",
             cfHandle: u.cfHandle || "",
             group: u.squad?.name || "Unassigned",
-            email: u.email,
           }));
           setDbTrainees(formatted);
         } else if (initialTrainees.length > 0) {
@@ -102,7 +100,6 @@ export function InstructorAttendance({
             name: t.name,
             cfHandle: t.cfHandle || "",
             group: t.group || "Unassigned",
-            email: t.email,
           }));
           setDbTrainees(formatted);
         }
@@ -128,7 +125,6 @@ export function InstructorAttendance({
         name: t.name,
         cfHandle: t.cfHandle || "",
         group: t.group || "Unassigned",
-        email: t.email,
       }));
     }
     return [];

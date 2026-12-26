@@ -36,7 +36,6 @@ export default async function AdminAttendancePage({
       select: {
         id: true,
         name: true,
-        email: true,
         role: true,
         squadId: true,
         cfHandle: true,
@@ -65,7 +64,6 @@ export default async function AdminAttendancePage({
       return {
         id: u.id,
         name: u.name,
-        email: u.email,
         group: u.squad?.name || "Unassigned",
         cfHandle: u.cfHandle || "",
       };

@@ -2,7 +2,6 @@
 export interface AttendanceTrainee {
   id: string;
   name: string;
-  email: string;
   cfHandle?: string | null;
   group: string;
 }

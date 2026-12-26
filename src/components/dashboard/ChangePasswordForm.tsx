@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { signIn, useSession } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/forms/password-input";
 import { FormField } from "@/components/forms/form-field";
@@ -10,6 +11,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { KeyRound } from "lucide-react";
 
 export function ChangePasswordForm() {
+  const { data: session } = useSession();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -45,10 +47,17 @@ export function ChangePasswordForm() {
         return;
       }
 
+      // A new password ends every session opened with the old one, so this device signs in again.
+      await signIn("credentials", {
+        redirect: false,
+        username: session?.user?.username ?? "",
+        password: newPassword,
+      }).catch(() => null);
+
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setSuccess("Password changed successfully.");
+      setSuccess("Password changed. Your other devices are signed out within a minute.");
     } catch {
       setError("Could not reach the server. Please try again.");
     } finally {

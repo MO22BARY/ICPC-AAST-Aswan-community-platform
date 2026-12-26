@@ -160,10 +160,10 @@ export async function POST(req: NextRequest) {
       data: saved,
       failed,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Attendance API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process attendance." },
+      { error: "Attendance could not be saved. Please try again." },
       { status: 500 }
     );
   }
@@ -229,10 +229,10 @@ export async function PATCH(req: NextRequest) {
 
     revalidatePath("/admin/attendance");
     return NextResponse.json({ success: true, isBootcamp: updated.isBootcamp });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Attendance session PATCH Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to update the session." },
+      { error: "The session could not be updated. Please try again." },
       { status: 500 }
     );
   }

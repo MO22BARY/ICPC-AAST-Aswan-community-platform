@@ -366,7 +366,7 @@ export async function processSessionAttendanceBatch({
         message
       );
       for (const record of chunk) {
-        failed.push({ userId: record.userId, error: message });
+        failed.push({ userId: record.userId, error: "Please save again." });
       }
     }
   }

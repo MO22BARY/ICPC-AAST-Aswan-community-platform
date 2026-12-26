@@ -42,6 +42,8 @@ import {
   encodeVerificationChallenge,
   matchVerificationSubmission,
 } from "../src/lib/handle-verification";
+import { authOptions } from "../src/lib/auth";
+import { sameSitePath } from "../src/lib/safe-url";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
@@ -408,6 +410,62 @@ async function runLogicSuites() {
     }
   }
 
+  // 2d-ii. Who gets in, and what leaves the server.
+  console.log("\nSuite 2d-ii: Sessions, Redirects & Secrets");
+  {
+    const home = "https://site.test";
+    const elsewhere = ["/\t/evil.com", "/\n/evil.com", "//evil.com", "/\\evil.com", "/.//evil.com", "https://evil.com", "javascript:alert(1)", null];
+    assert(
+      elsewhere.every((value) => sameSitePath(value, home) === null),
+      "Login",
+      "A login link can never send a member to another site"
+    );
+    assert(
+      sameSitePath("/admin?tab=xp#top", home) === "/admin?tab=xp#top",
+      "Login",
+      "A login link still leads back to the page that asked for it"
+    );
+
+    // The row is stubbed: `hash` stands for whatever password the account has now.
+    const users = prisma.user as unknown as { findUnique: unknown };
+    const realFindUnique = users.findUnique;
+    let hash = "first";
+    let reachable = true;
+    const read = async () => {
+      if (!reachable) throw new Error("no database");
+      return { username: "omar", role: Role.TRAINEE, squadId: null, titleColor: null, passwordHash: hash };
+    };
+    Object.defineProperty(prisma, "user", { value: { findUnique: read }, configurable: true, writable: true });
+    try {
+      const jwt = authOptions.callbacks!.jwt as unknown as (input: { token: Record<string, unknown> }) => Promise<Record<string, unknown>>;
+      const session = async (token: Record<string, unknown>) => jwt({ token: { ...token } }).then((next) => next, () => null);
+      const open = await session({ id: "stamp-test" });
+      assert(Boolean(open?.passwordStamp), "Sessions", "A session from before password stamps stays signed in and gets one");
+      hash = "second";
+      reachable = false;
+      assert((await session({ ...open!, passwordStamp: "other" })) !== null, "Sessions", "A database that does not answer signs nobody out");
+      reachable = true;
+      const renewed = await session({ id: "stamp-test-2" });
+      assert((await session(renewed!)) !== null, "Sessions", "A session opened with the current password goes on");
+      hash = "third";
+      assert(
+        (await session({ ...renewed!, id: "stamp-test-3" })) === null,
+        "Sessions",
+        "A new password ends the sessions opened with the old one"
+      );
+    } finally {
+      Object.defineProperty(prisma, "user", { value: { ...users, findUnique: realFindUnique }, configurable: true, writable: true });
+    }
+
+    const routes = readdirSync(join(process.cwd(), "src/app/api"), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith("route.ts"))
+      .map((file) => ({ file, source: readFileSync(join(process.cwd(), "src/app/api", file), "utf8") }));
+    const leaking = routes.filter(({ source }) => /error: \(?error\??\.message|error instanceof Error \? error\.message/.test(source));
+    assert(leaking.length === 0, "API Errors", `No route answers with the text of an unexpected error (${leaking.map((r) => r.file).join(", ") || "none"})`);
+    const handles = routes.find(({ file }) => file === join("handles", "route.ts"))!.source;
+    assert(!/function POST/.test(handles), "CF Names", "A Codeforces name is linked only by proving it");
+  }
+
   // 2e. Attendance chunking — prisma.$transaction stubbed, nothing is written.
   console.log("\nSuite 2e: Attendance Chunking & Conflict Retry");
   {
@@ -550,7 +608,7 @@ async function runLogicSuites() {
       assert(
         partial.failed.length === 25 &&
           partial.saved.length === 1 &&
-          partial.failed.every((record) => record.error.includes("conflict")),
+          partial.failed.every((record) => record.error === "Please save again."),
         "Attendance Chunks",
         "A conflict costs one chunk, not the whole class"
       );

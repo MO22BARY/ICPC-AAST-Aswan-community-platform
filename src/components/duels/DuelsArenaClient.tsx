@@ -500,7 +500,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center rounded-2xl border border-gray-200/90 bg-white/95 p-14 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/90">
+      <div className="flex min-h-[70vh] items-center justify-center rounded-2xl border border-gray-200/90 bg-white/95 p-14 text-xs text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900/90">
         <Loader2 className="mr-2 h-4 w-4 animate-spin text-sky-500" />
         Loading Duels Arena…
       </div>

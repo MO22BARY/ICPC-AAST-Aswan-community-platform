@@ -410,7 +410,7 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     console.error("Handle verification error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error during verification." },
+      { error: "Verification did not finish. Please try again." },
       { status: 500 }
     );
   }

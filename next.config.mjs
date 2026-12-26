@@ -2,6 +2,9 @@
 const nextConfig = {
   output: "standalone",
   reactStrictMode: true,
+  poweredByHeader: false,
+  // Pictures are plain <img>; without this /_next/image stays open for anybody to spend.
+  images: { unoptimized: true },
   experimental: {
     serverComponentsExternalPackages: ["@prisma/client", "bcryptjs"],
   },
@@ -13,8 +16,19 @@ const nextConfig = {
         { key: "X-Frame-Options", value: "SAMEORIGIN" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        {
+          key: "Content-Security-Policy",
+          value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'self'",
+        },
       ],
     },
+    // Pictures and sounds are asked for once a week, not on every page. A file replaced under
+    // the same name takes that long to reach everybody; give it a new name to show it at once.
+    ...["/images/:file*", "/audio/:file*"].map((source) => ({
+      source,
+      headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+    })),
   ],
 };
 

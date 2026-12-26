@@ -233,10 +233,10 @@ export async function POST(req: NextRequest) {
       explanation: puzzle.explanation,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Daily Puzzle API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process puzzle submission." },
+      { error: "Your answer could not be saved. Please try again." },
       { status: 500 }
     );
   }

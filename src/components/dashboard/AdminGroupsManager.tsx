@@ -40,7 +40,9 @@ export interface SquadRecord {
 // accounts list both read.
 export interface GroupManagerUserRecord {
   id: string;
+  username: string;
   name: string;
+  /** Empty for staff who may not see contact details. */
   email: string;
   role: string;
   squadId: string | null;
@@ -341,6 +343,7 @@ export function AdminGroupsManager({
       if (!q) return true;
       return (
         u.name.toLowerCase().includes(q) ||
+        u.username.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         (u.cfHandle && u.cfHandle.toLowerCase().includes(q))
       );
@@ -555,7 +558,7 @@ export function AdminGroupsManager({
                         {trainee.name}
                       </div>
                       <div className="text-[11px] font-mono text-gray-500">
-                        {trainee.email} {trainee.cfHandle ? `• @${trainee.cfHandle}` : ""}
+                        {trainee.email || trainee.username} {trainee.cfHandle ? `• @${trainee.cfHandle}` : ""}
                       </div>
                     </div>
 
