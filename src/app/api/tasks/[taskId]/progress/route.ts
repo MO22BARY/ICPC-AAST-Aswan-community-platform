@@ -12,8 +12,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
 import { canManage, isTrainee } from "@/lib/roles";
-import { buildProblemIdFromUrl } from "@/lib/codeforces";
-import { awardSheetTaskProgressTx, isChallengeTask } from "@/lib/xp-engine";
+import { awardFinishedSheetsTx, isChallengeTask, markSheetTaskTx } from "@/lib/xp-engine";
 
 const bodySchema = z.object({
   isCompleted: z.boolean(),
@@ -59,16 +58,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
 
   const task = await prisma.task.findUnique({
     where: { id: params.taskId },
-    include: {
-      sheet: {
-        include: {
-          tasks: {
-            include: { progress: { where: { userId: target.id } } },
-            orderBy: { order: "asc" },
-          },
-        },
-      },
-    },
+    include: { sheet: { select: { id: true, title: true } } },
   });
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
@@ -83,59 +73,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
     );
   }
 
-  // Completion is measured over the whole sheet, the same way the Codeforces
-  // sync measures it, so the +50 bonus can't fire at two different thresholds.
-  const sheetTasks = task.sheet.tasks;
-  const cfProblemIds = sheetTasks
-    .map((t) => (t.platform === Platform.CODEFORCES ? buildProblemIdFromUrl(t.problemUrl) : null))
-    .filter((id): id is string => id !== null);
-
-  const solvedCfProblemIds = cfProblemIds.length
-    ? new Set(
-        (
-          await prisma.submission.findMany({
-            where: {
-              userId: target.id,
-              platform: Platform.CODEFORCES,
-              problemId: { in: cfProblemIds },
-            },
-            select: { problemId: true },
-          })
-        ).map((row) => row.problemId)
-      )
-    : new Set<string>();
-
-  // A CF task with an unparseable URL can never be solved or ticked, so it is
-  // excluded from the sheet's totals rather than blocking its completion.
-  const countedTasks = sheetTasks.filter(
-    (t) => t.platform !== Platform.CODEFORCES || buildProblemIdFromUrl(t.problemUrl) !== null
-  );
-  const solvedCount = countedTasks.filter((t) => {
-    if (t.id === task.id) return isCompleted;
-    if (t.platform === Platform.CODEFORCES) {
-      return solvedCfProblemIds.has(buildProblemIdFromUrl(t.problemUrl)!);
-    }
-    return t.progress[0]?.isCompleted ?? false;
-  }).length;
-
-  // Progress row and XP are written together: a tick with no ledger row behind
-  // it is exactly the "checked but never paid" state this route used to produce.
-  const { progress, xpDelta } = await prisma.$transaction(async (tx) => {
-    const progress = await tx.taskProgress.upsert({
-      where: { userId_taskId: { userId: target.id, taskId: task.id } },
-      update: {
-        isCompleted,
-        completedAt: isCompleted ? new Date() : null,
-      },
-      create: {
-        userId: target.id,
-        taskId: task.id,
-        isCompleted,
-        completedAt: isCompleted ? new Date() : null,
-      },
-    });
-
-    const award = await awardSheetTaskProgressTx(tx, {
+  const xpDelta = await prisma.$transaction(async (tx) => {
+    const tick = await markSheetTaskTx(tx, {
       userId: target.id,
       sheetId: task.sheet.id,
       sheetTitle: task.sheet.title,
@@ -143,20 +82,13 @@ export async function PATCH(request: NextRequest, { params }: { params: { taskId
       taskTitle: task.title,
       isChallenge: isChallengeTask(task.title),
       isCompleted,
-      totalProblemsInSheet: countedTasks.length,
-      solvedProblemsInSheet: solvedCount,
     });
-
-    const xpDelta =
-      (award.progressResult?.transaction.amount ?? 0) +
-      (award.completionResult?.transaction.amount ?? 0);
-
-    return { progress, xpDelta };
+    return tick + (await awardFinishedSheetsTx(tx, target.id, [task.sheet.id]));
   });
 
   revalidatePath("/", "layout");
   revalidatePath("/trainee");
   refreshStandings();
 
-  return NextResponse.json({ progress, xpDelta });
+  return NextResponse.json({ xpDelta });
 }

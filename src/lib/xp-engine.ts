@@ -1,6 +1,7 @@
 // src/lib/xp-engine.ts
 // Master Plan — XP Ledger Engine & Business Logic (Option A)
 
+import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
@@ -384,26 +385,23 @@ export async function processSessionAttendanceBatch({
  * Option (A): Regular problem +10 XP, challenge +20 XP, 100% sheet +50 XP.
  * Safe to call inside a larger transaction (e.g. alongside the submission
  * insert) so a crash can never leave a recorded solve without its XP.
+ * Each award answers with the XP it paid.
  */
-export interface SheetProgressContext {
+interface SheetAward {
   userId: string;
   sheetId: string;
   sheetTitle: string;
-  totalProblemsInSheet: number;
-  /** Solved problems in the sheet INCLUDING the one being awarded right now. */
-  solvedProblemsInSheet: number;
+  isChallenge?: boolean;
 }
 
-export interface SheetProblemSolveInput extends SheetProgressContext {
+export interface SheetProblemSolveInput extends SheetAward {
   problemId: string;
   problemName: string;
-  isChallenge?: boolean;
 }
 
-export interface SheetTaskProgressInput extends SheetProgressContext {
+export interface SheetTaskProgressInput extends SheetAward {
   taskId: string;
   taskTitle: string;
-  isChallenge?: boolean;
   isCompleted: boolean;
 }
 
@@ -439,179 +437,117 @@ async function sumAwardsForKey(
 }
 
 /**
- * Awards the one-time +50 bonus once a sheet reaches 100%. Safe to call for
- * every sheet that contains a problem: the `[sheet:${sheetId}]` key makes it a
- * no-op after the first award.
+ * Pays the one-time +50 for each of these sheets the member has finished. What is finished is
+ * read here, from the recorded solves and ticks, so it never matters which came last or by which
+ * road, and a sheet made only of problems solved long ago is paid too. The member's row is held
+ * first: of two coaches ticking the last two tasks at once, the second one sees a finished sheet.
  */
-export async function awardSheetCompletionBonusTx(
+export async function awardFinishedSheetsTx(
   tx: Prisma.TransactionClient,
-  { userId, sheetId, sheetTitle, totalProblemsInSheet, solvedProblemsInSheet }: SheetProgressContext
-) {
-  if (totalProblemsInSheet === 0 || solvedProblemsInSheet < totalProblemsInSheet) return null;
-
-  const completionKey = `[sheet:${sheetId}]`;
-  const alreadyAwardedCompletion = await findExistingAward(tx, userId, completionKey, "SHEET_COMPLETION");
-  if (alreadyAwardedCompletion) return null;
-
-  return executeXpTransactionTx(tx, {
-    userId,
-    amount: XP_CONFIG.SHEET_COMPLETION,
-    type: "SHEET_COMPLETION",
-    reason: `Sheet Completion Bonus: 100% finished "${sheetTitle}" (${solvedProblemsInSheet}/${totalProblemsInSheet}) (+${XP_CONFIG.SHEET_COMPLETION} XP) ${completionKey}`,
+  userId: string,
+  sheetIds: string[]
+): Promise<number> {
+  // NO KEY: a tick beside us already holds this row through its foreign key, and a full lock would
+  // have each wait for the other.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  const paid = await tx.xpTransaction.findMany({
+    where: { userId, type: "SHEET_COMPLETION" },
+    select: { reason: true },
   });
+  const unpaid = sheetIds.filter((id) => !paid.some((row) => row.reason.includes(`[sheet:${id}]`)));
+  if (!unpaid.length) return 0;
+
+  const sheets = await tx.sheet.findMany({
+    where: { id: { in: unpaid } },
+    select: {
+      id: true,
+      title: true,
+      tasks: {
+        select: {
+          platform: true,
+          problemUrl: true,
+          progress: { where: { userId, isCompleted: true }, select: { id: true } },
+        },
+      },
+    },
+  });
+  const solves = await tx.submission.findMany({
+    where: { userId, platform: "CODEFORCES" },
+    select: { problemId: true },
+  });
+  const solved = new Set(solves.map((row) => row.problemId));
+
+  let xpPaid = 0;
+  for (const { id, title, tasks } of sheets) {
+    const done = tasks.flatMap((task) => {
+      if (task.platform !== "CODEFORCES") return [task.progress.length > 0];
+      // A Codeforces link nobody can read is neither synced nor ticked, so it holds nothing back.
+      const problemId = buildProblemIdFromUrl(task.problemUrl);
+      return problemId ? [solved.has(problemId)] : [];
+    });
+    if (!done.length || done.includes(false)) continue;
+
+    const { transaction } = await executeXpTransactionTx(tx, {
+      userId,
+      amount: XP_CONFIG.SHEET_COMPLETION,
+      type: "SHEET_COMPLETION",
+      reason: `Sheet Completion Bonus: 100% finished "${title}" (${done.length}/${done.length}) (+${XP_CONFIG.SHEET_COMPLETION} XP) [sheet:${id}]`,
+    });
+    xpPaid += transaction.amount;
+  }
+  return xpPaid;
 }
 
 export async function awardSheetProblemSolveTx(
   tx: Prisma.TransactionClient,
-  {
-    userId,
-    sheetId,
-    sheetTitle,
-    problemId,
-    problemName,
-    isChallenge = false,
-    totalProblemsInSheet,
-    solvedProblemsInSheet,
-  }: SheetProblemSolveInput
-) {
+  { userId, sheetId, sheetTitle, problemId, problemName, isChallenge = false }: SheetProblemSolveInput
+): Promise<number> {
   const { amount, type } = sheetXpFor(isChallenge);
   // Bracketed key: a bare `sheet:${sheetId}` prefix would also match other sheets.
   const problemKey = `[sheet:${sheetId} problem:${problemId}]`;
+  if (await findExistingAward(tx, userId, problemKey, type)) return 0;
 
-  let problemResult = null;
-  const alreadyAwardedProblem = await findExistingAward(tx, userId, problemKey, type);
-  if (!alreadyAwardedProblem) {
-    problemResult = await executeXpTransactionTx(tx, {
-      userId,
-      amount,
-      type,
-      reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) ${problemKey}`,
-    });
-  }
-
-  const completionResult = await awardSheetCompletionBonusTx(tx, {
+  const { transaction } = await executeXpTransactionTx(tx, {
     userId,
-    sheetId,
-    sheetTitle,
-    totalProblemsInSheet,
-    solvedProblemsInSheet,
+    amount,
+    type,
+    reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) ${problemKey}`,
   });
-
-  return {
-    problemResult,
-    completionResult,
-    isSheetCompleted: solvedProblemsInSheet >= totalProblemsInSheet,
-  };
+  return transaction.amount;
 }
 
 /**
- * Manually ticked task (VJUDGE / INTERNAL — anything Codeforces can't confirm).
+ * Ticks (or un-ticks) a task Codeforces can't confirm (VJUDGE / INTERNAL) and settles its XP.
  * Writes the difference between what the tick should be worth and what the
  * ledger already paid for this task key, so retries are free and un-ticking
  * takes the XP back instead of leaving it farmable.
  */
-export async function awardSheetTaskProgressTx(
+export async function markSheetTaskTx(
   tx: Prisma.TransactionClient,
-  {
-    userId,
-    sheetId,
-    sheetTitle,
-    taskId,
-    taskTitle,
-    isChallenge = false,
-    isCompleted,
-    totalProblemsInSheet,
-    solvedProblemsInSheet,
-  }: SheetTaskProgressInput
-) {
+  { userId, sheetId, sheetTitle, taskId, taskTitle, isChallenge = false, isCompleted }: SheetTaskProgressInput
+): Promise<number> {
+  // First, so that two presses at once take turns here and the second finds the XP paid.
+  const tick = { isCompleted, completedAt: isCompleted ? new Date() : null };
+  await tx.taskProgress.upsert({
+    where: { userId_taskId: { userId, taskId } },
+    update: tick,
+    create: { userId, taskId, ...tick },
+  });
+
   const { amount, type } = sheetXpFor(isChallenge);
   const taskKey = `[sheet:${sheetId} task:${taskId}]`;
 
   const awardedSoFar = await sumAwardsForKey(tx, userId, taskKey, SHEET_SOLVE_TYPES);
   const delta = (isCompleted ? amount : 0) - awardedSoFar;
+  if (delta === 0) return 0;
 
-  let progressResult = null;
-  if (delta !== 0) {
-    progressResult = await executeXpTransactionTx(tx, {
-      userId,
-      amount: delta,
-      type,
-      reason: `${delta > 0 ? "Solved Sheet Task" : "Reversed Sheet Task"}: "${taskTitle}" in "${sheetTitle}" (${delta > 0 ? "+" : ""}${delta} XP) ${taskKey}`,
-    });
-  }
-
-  const completionResult = await awardSheetCompletionBonusTx(tx, {
+  const { transaction } = await executeXpTransactionTx(tx, {
     userId,
-    sheetId,
-    sheetTitle,
-    totalProblemsInSheet,
-    solvedProblemsInSheet,
+    amount: delta,
+    type,
+    reason: `${delta > 0 ? "Solved Sheet Task" : "Reversed Sheet Task"}: "${taskTitle}" in "${sheetTitle}" (${delta > 0 ? "+" : ""}${delta} XP) ${taskKey}`,
   });
-
-  return {
-    progressResult,
-    completionResult,
-    isSheetCompleted: solvedProblemsInSheet >= totalProblemsInSheet,
-  };
-}
-
-/**
- * Standalone (non-tx) wrapper around awardSheetProblemSolveTx for callers
- * that don't already hold a transaction.
- */
-export async function processSheetProblemSolve(input: SheetProblemSolveInput) {
-  return prisma.$transaction((tx) => awardSheetProblemSolveTx(tx, input));
-}
-
-/** Standalone wrapper for the manual task-toggle path. */
-export async function processSheetTaskProgress(input: SheetTaskProgressInput) {
-  return prisma.$transaction((tx) => awardSheetTaskProgressTx(tx, input));
-}
-
-/**
- * Contest Performance & Upsolving:
- * Option (A): Separate performance context
- * - Participation: +40 XP
- * - Solve during contest: +15 XP
- * - First AC on problem: +5 XP
- * - Upsolving after contest: +10 XP (if not solved in contest)
- * - Podium: 1st (+100 XP), 2nd (+75 XP), 3rd (+50 XP)
- */
-export async function processContestSolve({
-  userId,
-  contestTitle,
-  problemIndex,
-  isDuringContest,
-  isFirstSolve = false,
-}: {
-  userId: string;
-  contestTitle: string;
-  problemIndex: string;
-  isDuringContest: boolean;
-  isFirstSolve?: boolean;
-}) {
-  if (isDuringContest) {
-    const baseReward = XP_CONFIG.CONTEST_SOLVE;
-    const bonus = isFirstSolve ? XP_CONFIG.CONTEST_FIRST_SOLVE : 0;
-    const total = baseReward + bonus;
-
-    return await executeXpTransaction({
-      userId,
-      amount: total,
-      type: isFirstSolve ? "CONTEST_FIRST_SOLVE" : "CONTEST_SOLVE",
-      reason: `Contest Solve: Problem ${problemIndex} in ${contestTitle} (+${baseReward} XP${
-        isFirstSolve ? " +5 XP First Solve Bonus" : ""
-      })`,
-    });
-  } else {
-    // Upsolving within 7 days
-    return await executeXpTransaction({
-      userId,
-      amount: XP_CONFIG.CONTEST_UPSOLVE,
-      type: "CONTEST_UPSOLVE",
-      reason: `Upsolve: Problem ${problemIndex} in ${contestTitle} (+${XP_CONFIG.CONTEST_UPSOLVE} XP)`,
-    });
-  }
+  return transaction.amount;
 }
 
 /**

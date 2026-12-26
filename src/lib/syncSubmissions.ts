@@ -19,10 +19,10 @@ import {
   hasCfApiAccess,
 } from "@/lib/codeforces";
 import {
-  awardSheetCompletionBonusTx,
+  awardFinishedSheetsTx,
   awardSheetProblemSolveTx,
-  awardSheetTaskProgressTx,
   isChallengeTask,
+  markSheetTaskTx,
 } from "@/lib/xp-engine";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
@@ -48,19 +48,9 @@ function mapVerdict(cfVerdict?: string): SubmissionVerdict {
 }
 
 interface AssignedTaskRef {
-  taskId: string;
   sheetId: string;
   sheetTitle: string;
   isChallenge: boolean;
-}
-
-interface SheetEntry {
-  sheetId: string;
-  sheetTitle: string;
-  /** Codeforces task problem ids — what a synced AC submission can satisfy. */
-  problemIds: string[];
-  /** VJUDGE/INTERNAL task ids — satisfied by a manual tick, not by Codeforces. */
-  manualTaskIds: string[];
 }
 
 /**
@@ -75,8 +65,7 @@ interface SheetEntry {
  */
 async function loadAssignedTasks(userId: string): Promise<{
   byProblemId: Map<string, AssignedTaskRef>;
-  sheetsByProblemId: Map<string, string[]>;
-  sheets: Map<string, SheetEntry>;
+  sheetIds: string[];
 }> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -89,42 +78,24 @@ async function loadAssignedTasks(userId: string): Promise<{
       ? []
       : await prisma.sheet.findMany({
           where: { level },
-          include: { tasks: true },
+          include: { tasks: { where: { platform: Platform.CODEFORCES } } },
         });
 
+  // A problem on two sheets pays once, on the first, and counts as done on both.
   const byProblemId = new Map<string, AssignedTaskRef>();
-  const sheetsByProblemId = new Map<string, string[]>();
-  const sheets = new Map<string, SheetEntry>();
-
   for (const sheet of assignedSheets) {
-    const problemIds: string[] = [];
-    const manualTaskIds: string[] = [];
     for (const task of sheet.tasks) {
-      if (task.platform !== Platform.CODEFORCES) {
-        manualTaskIds.push(task.id);
-        continue;
-      }
       const problemId = buildProblemIdFromUrl(task.problemUrl);
-      // An unparseable CF URL can neither be synced nor ticked manually, so it
-      // is left out of the sheet's totals rather than blocking completion.
-      if (!problemId) continue;
-      problemIds.push(problemId);
-      if (!byProblemId.has(problemId)) {
-        byProblemId.set(problemId, {
-          taskId: task.id,
-          sheetId: sheet.id,
-          sheetTitle: sheet.title,
-          isChallenge: isChallengeTask(task.title),
-        });
-      }
-      const owners = sheetsByProblemId.get(problemId) ?? [];
-      if (!owners.includes(sheet.id)) owners.push(sheet.id);
-      sheetsByProblemId.set(problemId, owners);
+      if (!problemId || byProblemId.has(problemId)) continue;
+      byProblemId.set(problemId, {
+        sheetId: sheet.id,
+        sheetTitle: sheet.title,
+        isChallenge: isChallengeTask(task.title),
+      });
     }
-    sheets.set(sheet.id, { sheetId: sheet.id, sheetTitle: sheet.title, problemIds, manualTaskIds });
   }
 
-  return { byProblemId, sheetsByProblemId, sheets };
+  return { byProblemId, sheetIds: assignedSheets.map((sheet) => sheet.id) };
 }
 
 /** Problem index ("A", "B2") from a group-contest task URL, if parseable. */
@@ -182,45 +153,10 @@ async function syncGroupSheetSolves(
     const solvedIndexes = solves.get(handle.toLowerCase());
     if (!solvedIndexes || solvedIndexes.size === 0) continue;
 
-    // Completion totals mirror the manual-tick route exactly, so the +50 bonus
-    // fires at the same threshold no matter which path marked the tasks done.
-    const cfProblemIds = sheet.tasks
-      .map((t) => (t.platform === Platform.CODEFORCES ? buildProblemIdFromUrl(t.problemUrl) : null))
-      .filter((id): id is string => id !== null);
-    const solvedCf = cfProblemIds.length
-      ? new Set(
-          (
-            await prisma.submission.findMany({
-              where: { userId, platform: Platform.CODEFORCES, problemId: { in: cfProblemIds } },
-              select: { problemId: true },
-            })
-          ).map((row) => row.problemId)
-        )
-      : new Set<string>();
-    const counted = sheet.tasks.filter(
-      (t) => t.platform !== Platform.CODEFORCES || buildProblemIdFromUrl(t.problemUrl) !== null
-    );
-    const justTicked = new Set<string>();
-    const solvedWith = (taskId: string) =>
-      counted.filter((t) => {
-        if (t.id === taskId || justTicked.has(t.id)) return true;
-        if (t.platform === Platform.CODEFORCES) {
-          return solvedCf.has(buildProblemIdFromUrl(t.problemUrl)!);
-        }
-        return t.progress[0]?.isCompleted ?? false;
-      }).length;
-
     for (const task of pending) {
-      const index = taskProblemIndex(task.problemUrl)!;
-      if (!solvedIndexes.has(index)) continue;
-
-      const xpDelta = await prisma.$transaction(async (tx) => {
-        await tx.taskProgress.upsert({
-          where: { userId_taskId: { userId, taskId: task.id } },
-          update: { isCompleted: true, completedAt: new Date() },
-          create: { userId, taskId: task.id, isCompleted: true, completedAt: new Date() },
-        });
-        const award = await awardSheetTaskProgressTx(tx, {
+      if (!solvedIndexes.has(taskProblemIndex(task.problemUrl)!)) continue;
+      result.xpAwarded += await prisma.$transaction((tx) =>
+        markSheetTaskTx(tx, {
           userId,
           sheetId: sheet.id,
           sheetTitle: sheet.title,
@@ -228,18 +164,9 @@ async function syncGroupSheetSolves(
           taskTitle: task.title,
           isChallenge: isChallengeTask(task.title),
           isCompleted: true,
-          totalProblemsInSheet: counted.length,
-          solvedProblemsInSheet: solvedWith(task.id),
-        });
-        return (
-          (award.progressResult?.transaction.amount ?? 0) +
-          (award.completionResult?.transaction.amount ?? 0)
-        );
-      });
-
+        })
+      );
       result.groupSolvesSynced++;
-      result.xpAwarded += xpDelta;
-      justTicked.add(task.id);
     }
   }
 
@@ -252,7 +179,7 @@ async function syncGroupSheetSolves(
  * sheets — everything else is ignored. Idempotent: existing rows are left
  * untouched, so the earliest recorded `solvedAt` timestamp always wins.
  * Each newly recorded solve is routed through the XP engine
- * (SHEET_REGULAR/SHEET_CHALLENGE + one-time SHEET_COMPLETION bonus per sheet).
+ * (SHEET_REGULAR/SHEET_CHALLENGE), then the finished sheets (SHEET_COMPLETION).
  */
 export async function syncHandleSubmissions(
   handleRecord: {
@@ -279,8 +206,7 @@ export async function syncHandleSubmissions(
 
   const acSubmissions = submissions.filter((s) => s.verdict === "OK" && s.problem?.index);
 
-  // Know in advance which problemIds are already recorded, so we can report
-  // an accurate "newly synced" count and compute per-sheet solved baselines.
+  // Know in advance which problemIds are already recorded, so only new ones are written.
   const existing = await prisma.submission.findMany({
     where: { userId: handleRecord.userId, platform: Platform.CODEFORCES },
     select: { problemId: true },
@@ -332,45 +258,13 @@ export async function syncHandleSubmissions(
     }
   }
 
-  // Manual ticks (VJUDGE/INTERNAL) feed the same completion totals the sync
-  // sees, so a mixed sheet can actually reach 100%.
-  const allManualTaskIds = [...assigned.sheets.values()].flatMap((s) => s.manualTaskIds);
-  const tickedTaskIds = allManualTaskIds.length
-    ? new Set(
-        (
-          await prisma.taskProgress.findMany({
-            where: {
-              userId: handleRecord.userId,
-              taskId: { in: allManualTaskIds },
-              isCompleted: true,
-            },
-            select: { taskId: true },
-          })
-        ).map((row) => row.taskId)
-      )
-    : new Set<string>();
-
-  const totalInSheet = (entry: SheetEntry) =>
-    entry.problemIds.length + entry.manualTaskIds.length;
-
-  // `seen` now holds every assigned problem this trainee has solved: the rows
-  // already in the database plus everything about to be recorded. Each sheet's
-  // completion bonus is measured against that set, so it fires exactly when that
-  // sheet's own problem list is fully covered.
-  const solvedInSheet = (entry: SheetEntry) =>
-    entry.problemIds.filter((problemId) => seen.has(problemId)).length +
-    entry.manualTaskIds.filter((taskId) => tickedTaskIds.has(taskId)).length;
-
   // Each solve is recorded AND awarded in one transaction: if the XP award
   // fails, the submission row rolls back too, so the next sync retries it
   // cleanly instead of leaving an un-rewarded solve behind forever.
   let xpAwarded = 0;
   let recorded = 0;
   for (const created of toCreate) {
-    const ref = assigned.byProblemId.get(created.problemId)!;
-    const entry = assigned.sheets.get(ref.sheetId)!;
-
-    const result = await prisma.$transaction(async (tx) => {
+    const xpPaid = await prisma.$transaction(async (tx) => {
       try {
         await tx.submission.create({ data: created });
       } catch (e) {
@@ -381,50 +275,28 @@ export async function syncHandleSubmissions(
         }
         throw e;
       }
-
-      const awarded = await awardSheetProblemSolveTx(tx, {
+      return awardSheetProblemSolveTx(tx, {
         userId: handleRecord.userId,
-        sheetId: entry.sheetId,
-        sheetTitle: entry.sheetTitle,
         problemId: created.problemId,
         problemName: created.problemName,
-        isChallenge: ref.isChallenge,
-        totalProblemsInSheet: totalInSheet(entry),
-        solvedProblemsInSheet: solvedInSheet(entry),
+        ...assigned.byProblemId.get(created.problemId)!,
       });
-
-      // The same problem can also sit on the trainee's other sheets. They get no
-      // second problem XP — only the completion credit, which is what makes a
-      // shared problem count toward every sheet that assigned it.
-      let sharedCompletionXp = 0;
-      for (const otherSheetId of assigned.sheetsByProblemId.get(created.problemId) ?? []) {
-        if (otherSheetId === entry.sheetId) continue;
-        const other = assigned.sheets.get(otherSheetId)!;
-        const bonus = await awardSheetCompletionBonusTx(tx, {
-          userId: handleRecord.userId,
-          sheetId: other.sheetId,
-          sheetTitle: other.sheetTitle,
-          totalProblemsInSheet: totalInSheet(other),
-          solvedProblemsInSheet: solvedInSheet(other),
-        });
-        if (bonus) sharedCompletionXp += bonus.transaction.amount;
-      }
-
-      return { ...awarded, sharedCompletionXp };
     });
-
-    if (result) {
-      recorded++;
-      if (result.problemResult) xpAwarded += result.problemResult.transaction.amount;
-      if (result.completionResult) xpAwarded += result.completionResult.transaction.amount;
-      xpAwarded += result.sharedCompletionXp;
-    }
+    if (xpPaid === null) continue;
+    recorded++;
+    xpAwarded += xpPaid;
   }
 
   // Private-group sheets are not visible to user.status (it only reports
   // problemset submissions), so their solves come from a signed contest.status
   // pass and pay XP through the manual tick keys.
   const groupSync = await syncGroupSheetSolves(handleRecord.userId, handleRecord.handle);
+
+  // Last, once every solve is on record. Asked on every sync, not only after a new solve: a
+  // sheet can also be finished by a coach's tick, or be made of problems solved long ago.
+  xpAwarded += await prisma.$transaction((tx) =>
+    awardFinishedSheetsTx(tx, handleRecord.userId, assigned.sheetIds)
+  );
 
   await prisma.platformHandle.update({
     where: { id: handleRecord.id },
