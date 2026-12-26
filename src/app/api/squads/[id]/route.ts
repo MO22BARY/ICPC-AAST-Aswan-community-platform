@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -55,7 +56,7 @@ export async function PATCH(
     revalidatePath("/", "layout");
     revalidatePath("/admin");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({ squad: updated });
   } catch (err) {
@@ -101,7 +102,7 @@ export async function DELETE(
     revalidatePath("/", "layout");
     revalidatePath("/admin");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({ success: true, message: "Group deleted successfully" });
   } catch (err) {

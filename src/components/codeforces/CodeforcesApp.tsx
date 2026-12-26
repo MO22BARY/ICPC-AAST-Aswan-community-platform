@@ -1,7 +1,7 @@
 // src/components/codeforces/CodeforcesApp.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type NavTab } from "@/types";
@@ -20,9 +20,16 @@ const ROUTE_TABS: Partial<Record<NavTab, string>> = {
   ATTENDANCE: "/admin/attendance",
 };
 
+/** Reads ?tab= on its own, so the rest of the page is ready-made HTML that any server can hand out. */
+function TabParam({ onChange }: { onChange: (tab: string | null) => void }) {
+  const tab = useSearchParams().get("tab");
+  useEffect(() => onChange(tab), [tab, onChange]);
+  return null;
+}
+
 export function CodeforcesApp() {
   const { data: session } = useSession();
-  const searchParams = useSearchParams();
+  const [requestedTab, setRequestedTab] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavTab>("HOME");
@@ -30,7 +37,7 @@ export function CodeforcesApp() {
   // Support ?tab=scoreboard, ?tab=attendance, etc. in URL. Anything
   // unrecognised or unavailable for this user falls back to HOME.
   useEffect(() => {
-    const tabParam = searchParams.get("tab")?.toUpperCase() as NavTab | undefined;
+    const tabParam = requestedTab?.toUpperCase() as NavTab | undefined;
     if (!tabParam) {
       setActiveTab("HOME");
       return;
@@ -44,7 +51,7 @@ export function CodeforcesApp() {
     } else {
       setActiveTab("HOME");
     }
-  }, [searchParams, session]);
+  }, [requestedTab, session]);
 
   // If unauthenticated or trainee lands on a forbidden in-page tab, revert to HOME.
   useEffect(() => {
@@ -82,6 +89,9 @@ export function CodeforcesApp() {
 
   return (
     <CfPage activeTab={activeTab} onTabChange={handleTabChange} hasSidebar>
+      <Suspense>
+        <TabParam onChange={setRequestedTab} />
+      </Suspense>
       <WinterCampBanner />
       <CfTwoColumn
         main={

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -26,8 +27,8 @@ const trainingRoomSchema = z.object({
   capacity: z.number().int().positive().max(500).default(35),
   notes: z.string().max(1000).optional(),
   isOnline: z.boolean().optional(),
-  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").optional(),
-  meetingPlatform: z.string().max(60).optional(),
+  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").nullish(),
+  meetingPlatform: z.string().max(60).nullish(),
 });
 
 // GET /api/rooms -> rooms visible to the caller. A room belongs to one group, so
@@ -70,6 +71,7 @@ export async function POST(request: NextRequest) {
 
   // Invalidate server cache across both admin and trainee views immediately
   revalidatePath("/", "layout");
+  refreshStandings();
   revalidatePath("/admin");
   revalidatePath("/trainee");
 

@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   TrainingRoomRecord,
   useRealtimeTrainingRooms,
 } from "@/lib/rooms-store";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { cairoDateString } from "@/lib/server-time";
-import { AUTHORABLE_LEVELS, levelGroupLabel } from "@/lib/squad-level";
+import { AUTHORABLE_LEVELS, deriveSquadLevel, levelGroupLabel } from "@/lib/squad-level";
 import { apiErrorMessage } from "@/lib/api-error";
 import {
   Building2,
@@ -72,6 +72,8 @@ export function AdminTrainingRoomsManager({
   const [sessionDate, setSessionDate] = useState(() => cairoDateString());
   const [sessionTopic, setSessionTopic] = useState("");
   const [attendeeMap, setAttendeeMap] = useState<Record<string, boolean>>({});
+  /** Who the chosen day already has as present; null until that is known. */
+  const [savedPresent, setSavedPresent] = useState<Set<string> | null>(null);
   const [feedback, setFeedbackState] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
   const setFeedback = (msg: string, tone: "success" | "error" = "success") => {
     setFeedbackState({ msg, tone });
@@ -138,8 +140,9 @@ export function AdminTrainingRoomsManager({
       capacity: Number(capacity) || 35,
       notes: notes.trim(),
       isOnline,
-      meetingUrl: isOnline && meetingUrl.trim() ? meetingUrl.trim() : undefined,
-      meetingPlatform: isOnline ? meetingPlatform : undefined,
+      // null and not "nothing sent": a room that is no longer online drops its old link.
+      meetingUrl: isOnline ? meetingUrl.trim() || null : null,
+      meetingPlatform: isOnline ? meetingPlatform : null,
     };
 
     if (isOnline && !roomPayload.meetingUrl) {
@@ -214,46 +217,60 @@ export function AdminTrainingRoomsManager({
     }
   };
 
-  // Trainees belonging to a room: matched on its room number or its cohort name.
-  const rosterForRoom = (room: TrainingRoomRecord) =>
-    trainees.filter(
-      (t) =>
-        t.room?.toLowerCase().includes(room.roomNumber.toLowerCase()) ||
-        t.group?.toLowerCase().includes(room.assignedGroupName.toLowerCase()) ||
-        room.assignedGroupName.toLowerCase().includes(t.group?.toLowerCase() || "")
+  // The trainees of a room: its group, a whole level, or everybody for an open lab.
+  const rosterForRoom = (room: TrainingRoomRecord) => {
+    const group = squads.find((s) => s.id === room.assignedGroupId)?.name;
+    const level = deriveSquadLevel(room.assignedGroupName);
+    const roster = trainees.filter((t) =>
+      group ? t.group === group : level === null || t.level === level
     );
+    return roster.length > 0 ? roster : trainees;
+  };
 
   // Launch "Take Session" on a specific room
   const handleStartSession = (room: TrainingRoomRecord) => {
     setActiveSessionRoom(room);
     setSessionDate(cairoDateString());
     setSessionTopic("");
-
-    // Nobody starts out present — attendance is a claim the admin must make,
-    // and "Mark All Present" is one click away when that is the truth.
-    const roster = rosterForRoom(room);
-    const initialMap: Record<string, boolean> = {};
-    (roster.length > 0 ? roster : trainees).forEach((t) => {
-      initialMap[t.id] = false;
-    });
-    setAttendeeMap(initialMap);
   };
 
-  const relevantTrainees = activeSessionRoom ? rosterForRoom(activeSessionRoom) : [];
+  const displayTrainees = activeSessionRoom ? rosterForRoom(activeSessionRoom) : [];
 
-  const displayTrainees =
-    relevantTrainees.length > 0 ? relevantTrainees : trainees;
+  // Saving writes every name on the list, so the list opens with what the day already has:
+  // starting from "all absent" would take back the attendance saved earlier that day.
+  const sessionRoomId = activeSessionRoom?.id;
+  useEffect(() => {
+    if (!sessionRoomId || !sessionDate) return;
+    let current = true;
+    setSavedPresent(null);
+    setAttendeeMap({});
+    fetch(`/api/attendance?date=${sessionDate}`)
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error);
+        if (!current) return;
+        const present: string[] = data.present;
+        setSavedPresent(new Set(present));
+        setAttendeeMap(Object.fromEntries(present.map((id) => [id, true])));
+      })
+      .catch(() => {
+        if (current) {
+          setFeedbackState({ msg: "Could not read the attendance of that day. Choose the day again.", tone: "error" });
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [sessionRoomId, sessionDate]);
+
+  const presentCount = displayTrainees.filter((t) => attendeeMap[t.id]).length;
 
   const togglePresent = (id: string) => {
     setAttendeeMap((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const markAllPresent = () => {
-    const updated: Record<string, boolean> = {};
-    displayTrainees.forEach((t) => {
-      updated[t.id] = true;
-    });
-    setAttendeeMap(updated);
+    setAttendeeMap(Object.fromEntries(displayTrainees.map((t) => [t.id, true])));
   };
 
   const handleCommitSession = async () => {
@@ -268,8 +285,8 @@ export function AdminTrainingRoomsManager({
       setFeedback("Attendance cannot be recorded for a future date.", "error");
       return;
     }
-    const presentCount = Object.values(attendeeMap).filter(Boolean).length;
-    if (presentCount === 0) {
+    if (!savedPresent) return;
+    if (presentCount === 0 && !displayTrainees.some((t) => savedPresent.has(t.id))) {
       setFeedback("No trainee is marked present — nothing to save.", "error");
       return;
     }
@@ -284,10 +301,7 @@ export function AdminTrainingRoomsManager({
         body: JSON.stringify({
           date: sessionDate,
           title: sessionTopic.trim() || undefined,
-          records: Object.entries(attendeeMap).map(([userId, present]) => ({
-            userId,
-            present,
-          })),
+          records: displayTrainees.map((t) => ({ userId: t.id, present: attendeeMap[t.id] === true })),
         }),
       });
       const responseBody = await response.json().catch(() => ({}));
@@ -309,8 +323,9 @@ export function AdminTrainingRoomsManager({
       }
 
       setFeedback(
-        `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, +${xpAwarded} XP awarded.`
+        `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, ${xpAwarded < 0 ? xpAwarded : `+${xpAwarded}`} XP.`
       );
+      setActiveSessionRoom(null);
     } catch (err) {
       console.error("Room session attendance error:", err);
       setFeedback(
@@ -319,7 +334,6 @@ export function AdminTrainingRoomsManager({
       );
     } finally {
       setIsCommitting(false);
-      setActiveSessionRoom(null);
     }
   };
 
@@ -628,7 +642,7 @@ export function AdminTrainingRoomsManager({
           {/* Commit Session Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-mono text-gray-500">
-              {Object.values(attendeeMap).filter(Boolean).length} of {displayTrainees.length} present
+              {savedPresent ? `${presentCount} of ${displayTrainees.length} present` : "Reading that day..."}
             </span>
 
             <div className="flex items-center gap-2">
@@ -645,7 +659,7 @@ export function AdminTrainingRoomsManager({
                 type="button"
                 variant="primaryBlue"
                 size="sm"
-                disabled={isCommitting}
+                disabled={isCommitting || !savedPresent}
                 onClick={handleCommitSession}
               >
                 <span>{isCommitting ? "Saving..." : "Save session"}</span>

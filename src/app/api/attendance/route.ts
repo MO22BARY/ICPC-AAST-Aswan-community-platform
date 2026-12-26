@@ -2,9 +2,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { isCalendarDate, labDayRangeUtc } from "@/lib/server-time";
+import { findSessionOfDay, openSessionOfDay } from "@/lib/attendance-day";
+import { isCalendarDate } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 
@@ -13,8 +15,20 @@ import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 // default and a long save is killed mid-write, after some chunks already landed.
 export const maxDuration = 300;
 
-export async function GET() {
-  return NextResponse.json({ error: "Use the admin attendance page to load sessions." }, { status: 405 });
+/** GET /api/attendance?date=YYYY-MM-DD -> who is already marked present on that Cairo day. */
+export async function GET(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canTakeAttendance(session.user.role)) {
+    return NextResponse.json({ error: "Forbidden: Only admins and operations staff can read attendance." }, { status: 403 });
+  }
+  const date = req.nextUrl.searchParams.get("date") ?? "";
+  if (!isCalendarDate(date)) return NextResponse.json({ error: "Choose a day." }, { status: 400 });
+  const day = await findSessionOfDay(prisma, date);
+  const present = day
+    ? await prisma.attendance.findMany({ where: { sessionId: day.id, present: true }, select: { userId: true } })
+    : [];
+  return NextResponse.json({ present: present.map((row) => row.userId) });
 }
 
 export async function POST(req: NextRequest) {
@@ -80,34 +94,7 @@ export async function POST(req: NextRequest) {
         })
       : null;
 
-    if (!communitySession && date) {
-      // Room "take session" flow: resolve (or auto-create) the Cairo-day
-      // training session, exactly like the admin attendance page does.
-      const { start: dayStart, end: dayEnd } = labDayRangeUtc(date);
-      // Two staff members may save the first group of a day at the same moment; the
-      // second waits here and joins the session the first one opened.
-      communitySession = await prisma.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`attendance:${date}`}))`;
-        const select = { id: true, title: true, isBootcamp: true } as const;
-        const existing = await tx.communitySession.findFirst({
-          where: { date: { gte: dayStart, lt: dayEnd } },
-          orderBy: { date: "asc" },
-          select,
-        });
-        return (
-          existing ??
-          tx.communitySession.create({
-            data: {
-              title: title || `Training Session — ${date}`,
-              date: dayStart,
-              description: "Daily attendance session",
-              instructorId: session.user.id,
-            },
-            select,
-          })
-        );
-      });
-    }
+    if (!communitySession && date) communitySession = await openSessionOfDay(date, session.user.id, title);
 
     if (!communitySession) {
       return NextResponse.json({ error: "Community session not found." }, { status: 404 });
@@ -161,7 +148,7 @@ export async function POST(req: NextRequest) {
     revalidatePath("/admin/attendance");
     revalidatePath("/admin");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({
       success: true,
@@ -173,10 +160,10 @@ export async function POST(req: NextRequest) {
       data: saved,
       failed,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Attendance API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process attendance." },
+      { error: "Attendance could not be saved. Please try again." },
       { status: 500 }
     );
   }
@@ -242,10 +229,10 @@ export async function PATCH(req: NextRequest) {
 
     revalidatePath("/admin/attendance");
     return NextResponse.json({ success: true, isBootcamp: updated.isBootcamp });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Attendance session PATCH Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to update the session." },
+      { error: "The session could not be updated. Please try again." },
       { status: 500 }
     );
   }

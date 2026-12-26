@@ -264,7 +264,7 @@ export function AdminDashboardTabs({
         )}
         {tab === "xp" && (
           <>
-            <AdminXpAdjustManager trainees={trainees} />
+            <AdminXpAdjustManager trainees={trainees.filter((t) => t.id !== currentUserId)} />
             {canManage(role, "staff") && <AdminSeasonSettingsManager />}
           </>
         )}

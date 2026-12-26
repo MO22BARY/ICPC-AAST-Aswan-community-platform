@@ -11,8 +11,9 @@ import { type AttendanceTrainee } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/data-display/status-pill";
-import { ArrowLeft, Globe, Settings, Users } from "lucide-react";
-import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
+import { Globe, Settings, Users } from "lucide-react";
+import { findSessionOfDay, openSessionOfDay } from "@/lib/attendance-day";
+import { cairoDateString, isCalendarDate } from "@/lib/server-time";
 
 export const metadata = {
   title: "Admin Attendance Panel | ICPC AAST Aswan",
@@ -35,7 +36,6 @@ export default async function AdminAttendancePage({
       select: {
         id: true,
         name: true,
-        email: true,
         role: true,
         squadId: true,
         cfHandle: true,
@@ -64,7 +64,6 @@ export default async function AdminAttendancePage({
       return {
         id: u.id,
         name: u.name,
-        email: u.email,
         group: u.squad?.name || "Unassigned",
         cfHandle: u.cfHandle || "",
       };
@@ -76,29 +75,14 @@ export default async function AdminAttendancePage({
   // instead of minting an empty session for it. Dates are ISO, so they compare.
   const requested = searchParams?.date;
   const requestedDate =
-    requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= today
+    requested && isCalendarDate(requested) && requested <= today
       ? requested
       : today;
-  const { start: todayStart, end: tomorrowStart } = labDayRangeUtc(requestedDate);
-
-  const todaySession = await prisma.communitySession.findFirst({
-    where: { date: { gte: todayStart, lt: tomorrowStart } },
-    orderBy: { date: "asc" },
-  });
-
-  const todayCommunitySession =
-    todaySession ||
-    (await prisma.communitySession.create({
-      data: {
-        title: `Training Session — ${requestedDate}`,
-        date: todayStart,
-        description: "Daily attendance session",
-        instructorId: session.user.id,
-      },
-    }));
+  const { id: sessionId } =
+    (await findSessionOfDay(prisma, requestedDate)) ?? (await openSessionOfDay(requestedDate, session.user.id));
 
   const communitySessions = await prisma.communitySession.findMany({
-    where: { id: todayCommunitySession.id },
+    where: { id: sessionId },
     include: { attendances: true },
   });
   const persistedSessions = communitySessions.map((communitySession) => ({

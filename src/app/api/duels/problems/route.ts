@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { duelFailure } from "@/lib/duel-http";
+import { duelFailure, tooManySetups } from "@/lib/duel-http";
 import { countEligible, findProblem, loadProblems } from "@/lib/duel-problems";
 import { parseProblemId } from "@/lib/duel-rules";
 import { problemChoiceFields } from "@/lib/duel-settings";
@@ -18,6 +18,8 @@ const body = z.object({ ...problemChoiceFields, opponentId: z.string().min(1).nu
 export async function POST(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const wait = tooManySetups(session.user.id, "check", 40);
+  if (wait) return wait;
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   const { opponentId, ...choice } = parsed.data;

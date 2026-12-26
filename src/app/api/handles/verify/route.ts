@@ -17,9 +17,12 @@
 //   - The +20 XP verification bonus is awarded at most once per account.
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { isHandleClaimedByAnotherUser, releaseHandleTo } from "@/lib/cf-profile";
+import { handleLockedBy } from "@/lib/playing";
 import { prisma } from "@/lib/prisma";
 import {
   CF_REQUEST_SPACING_MS,
@@ -51,35 +54,6 @@ const SAMPLE_CE_SNIPPET = `// ICPC AAST Aswan — handle ownership verification
 AAST_ASWAN_VERIFY_COMPILE_ERROR;`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function isHandleClaimedByAnotherUser(
-  handle: string,
-  currentUserId: string,
-  tx: Prisma.TransactionClient = prisma
-) {
-  const claimed = await tx.platformHandle.findFirst({
-    where: {
-      platform: "CODEFORCES",
-      handle: { equals: handle, mode: "insensitive" },
-      userId: { not: currentUserId },
-      // A handle somebody typed in without proving it does not keep its owner out.
-      user: { isVerified: true },
-    },
-    select: { userId: true },
-  });
-  if (claimed) return true;
-
-  // Older rows may only live on User.cfHandle (verified via this wizard).
-  const otherVerified = await tx.user.findFirst({
-    where: {
-      cfHandle: { equals: handle, mode: "insensitive" },
-      isVerified: true,
-      NOT: { id: currentUserId },
-    },
-    select: { id: true },
-  });
-  return !!otherVerified;
-}
 
 class HandleClaimedError extends Error {}
 
@@ -115,6 +89,9 @@ export async function POST(req: NextRequest) {
         { status: 429, headers: { "Retry-After": String(verifyLimit.retryAfterSeconds) } }
       );
     }
+
+    const locked = await handleLockedBy(session.user.id);
+    if (locked) return NextResponse.json({ error: locked }, { status: 409 });
 
     // ========================================================
     // ACTION 1: ASSIGN A RANDOM PROBLEM + 5-MINUTE WINDOW
@@ -325,21 +302,7 @@ export async function POST(req: NextRequest) {
           if (await isHandleClaimedByAnotherUser(canonicalHandle, session.user.id, tx)) {
             throw new HandleClaimedError();
           }
-          // Whoever had typed this handle in without proving it loses it to its owner.
-          await tx.platformHandle.deleteMany({
-            where: {
-              platform: "CODEFORCES",
-              handle: { equals: canonicalHandle, mode: "insensitive" },
-              userId: { not: session.user.id },
-            },
-          });
-          await tx.user.updateMany({
-            where: {
-              cfHandle: { equals: canonicalHandle, mode: "insensitive" },
-              id: { not: session.user.id },
-            },
-            data: { cfHandle: null, cfAvatar: null, cfRating: null, cfRank: null },
-          });
+          await releaseHandleTo(tx, canonicalHandle, session.user.id);
 
           await tx.user.update({
             where: { id: session.user.id },
@@ -422,7 +385,7 @@ export async function POST(req: NextRequest) {
       revalidatePath("/settings");
       revalidatePath("/trainee");
       revalidatePath("/admin");
-      revalidatePath("/scoreboard");
+      refreshStandings();
 
       return NextResponse.json({
         success: true,
@@ -447,7 +410,7 @@ export async function POST(req: NextRequest) {
   } catch (error: unknown) {
     console.error("Handle verification error:", error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error during verification." },
+      { error: "Verification did not finish. Please try again." },
       { status: 500 }
     );
   }

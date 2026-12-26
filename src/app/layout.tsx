@@ -1,9 +1,13 @@
 // src/app/layout.tsx
 import type { Metadata } from "next";
+import { Cinzel, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 
-export const dynamic = "force-dynamic";
+// Served from this site, so no page waits for Google before it shows its first words.
+const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", preload: false });
+const serif = Cinzel({ subsets: ["latin"], variable: "--font-serif", preload: false });
 
 export const metadata: Metadata = {
   title: "ICPC AAST Aswan Community",
@@ -30,7 +34,11 @@ const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("cf-theme"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="cf-theme-winter light" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${sans.variable} ${mono.variable} ${serif.variable} cf-theme-winter light`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>

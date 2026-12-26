@@ -159,8 +159,9 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         category,
         content: content.trim(),
         isPinned,
-        actionLabel: actionLabel.trim() || undefined,
-        actionTab: actionTab.trim() || undefined,
+        // Sent even when empty, so choosing "No button" on an edit really removes it.
+        actionLabel: actionTab ? actionLabel.trim() : "",
+        actionTab,
       };
 
       const response = await fetch("/api/announcements", {

@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
@@ -45,7 +46,7 @@ export async function DELETE(
     revalidatePath("/trainee/roadmap");
     revalidatePath("/admin");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({ success: true, removedId: id });
   } catch (error: any) {

@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { authOptions } from "@/lib/auth";
 import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
@@ -114,7 +115,7 @@ export async function POST(req: NextRequest) {
     revalidatePath("/", "layout");
     revalidatePath("/trainee");
     revalidatePath("/admin");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({
       success: true,
@@ -122,10 +123,10 @@ export async function POST(req: NextRequest) {
       message: `Check-in passed! You earned +${xpReward} XP for mastering Week ${material.week}: ${material.topic}.`,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Material Check-in API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process check-in." },
+      { error: "The check-in could not be saved. Please try again." },
       { status: 500 }
     );
   }

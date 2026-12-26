@@ -5,11 +5,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
-import { handOverTeams } from "@/lib/champions-store";
+import { ChampionsError, handOverTeams } from "@/lib/champions-store";
 import { prisma } from "@/lib/prisma";
 import { accountDeleteBlockReason, canManage } from "@/lib/roles";
 
@@ -110,7 +111,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
 
   return NextResponse.json({ user });
 }
@@ -163,21 +164,26 @@ export async function DELETE(
   // takes the attendance, XP and solve history with it. A sheet is different: its
   // author column is required and cannot cascade, and the community keeps reading
   // the sheet — so it changes hands instead of disappearing.
-  await prisma.$transaction(async (tx) => {
-    if (reassignedSheets > 0) {
-      await tx.sheet.updateMany({
-        where: { createdById: target.id },
-        data: { createdById: viewer.id },
-      });
-    }
-    await handOverTeams(tx, target.id);
-    await tx.user.delete({ where: { id: target.id } });
-  });
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (reassignedSheets > 0) {
+        await tx.sheet.updateMany({
+          where: { createdById: target.id },
+          data: { createdById: viewer.id },
+        });
+      }
+      await handOverTeams(tx, target.id);
+      await tx.user.delete({ where: { id: target.id } });
+    });
+  } catch (err) {
+    if (err instanceof ChampionsError) return NextResponse.json({ error: err.message }, { status: err.status });
+    throw err;
+  }
 
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
   revalidatePath(`/profile/${target.username}`);
 
   return NextResponse.json({

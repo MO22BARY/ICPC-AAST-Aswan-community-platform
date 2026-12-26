@@ -2,13 +2,15 @@
 // Central NextAuth configuration — Credentials provider backed by Prisma,
 // JWT session strategy (stateless, works well on Vercel's edge/serverless split).
 
+import { createHash } from "crypto";
 import { type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
-import { clearRateLimit, peekRateLimit, recordRateLimitFailure } from "@/lib/rate-limit";
+import { LOGIN_PAUSED } from "@/lib/login-pause";
+import { checkRateLimit, clearRateLimit, peekRateLimit, recordRateLimitFailure } from "@/lib/rate-limit";
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 // Ten wrong passwords on one account start a pause, not a lock: the next attempt
@@ -16,6 +18,9 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 // a username — the founder's, most of all — shut its owner out for the window.
 const LOGIN_FAILURE_ALLOWANCE = 10;
 const THROTTLED_ATTEMPT_DELAY_MS = 1500;
+// The pause alone does not stop somebody who sends hundreds of guesses side by side. One
+// address that misses one account this often is refused; its owner still gets in from any other.
+const SAME_ADDRESS_ALLOWANCE = 20;
 // Unknown usernames are the enumeration path, and no real account waits behind
 // them, so that budget is spent per address instead. It is generous because a
 // campus NAT puts a whole lab behind one IP.
@@ -46,7 +51,15 @@ interface RoleSnapshot {
   role: Role;
   squadId: string | null;
   titleColor: string | null;
+  passwordStamp: string | null;
 }
+
+/**
+ * Changes whenever the password does. A session carries the stamp it was opened with, so a new
+ * password signs every other device out: whoever learned the old one does not stay in.
+ */
+const stampOf = (passwordHash: string) =>
+  createHash("sha256").update(passwordHash).digest("base64url").slice(0, 16);
 
 const roleSnapshots = new Map<string, RoleSnapshot>();
 
@@ -67,6 +80,7 @@ export const authOptions: NextAuthOptions = {
         const username = credentials.username.trim();
         const userKey = `login:user:${username.toLowerCase()}`;
         const ipKey = `login:ip:${requestIp(req?.headers)}`;
+        const addressKey = `${userKey}|${requestIp(req?.headers)}`;
         const userThrottled = !peekRateLimit(userKey, LOGIN_FAILURE_ALLOWANCE).ok;
 
         const user = await prisma.user.findFirst({
@@ -78,6 +92,10 @@ export const authOptions: NextAuthOptions = {
           return null;
         }
 
+        // Counted before the password is checked, so guesses sent together all count.
+        if (!checkRateLimit(addressKey, SAME_ADDRESS_ALLOWANCE, LOGIN_WINDOW_MS).ok) {
+          throw new Error(LOGIN_PAUSED);
+        }
         if (userThrottled) {
           await new Promise((resolve) => setTimeout(resolve, THROTTLED_ATTEMPT_DELAY_MS));
         }
@@ -91,6 +109,7 @@ export const authOptions: NextAuthOptions = {
         // A good password wipes the account's debt; a run of typos is not held
         // against the next sign-in.
         clearRateLimit(userKey);
+        clearRateLimit(addressKey);
 
         return {
           id: user.id,
@@ -100,6 +119,7 @@ export const authOptions: NextAuthOptions = {
           role: user.role,
           squadId: user.squadId,
           titleColor: user.titleColor,
+          passwordStamp: stampOf(user.passwordHash),
         };
       },
     }),
@@ -114,12 +134,14 @@ export const authOptions: NextAuthOptions = {
           role: (user as { role: Role }).role,
           squadId: (user as { squadId: string | null }).squadId,
           titleColor: (user as { titleColor?: string | null }).titleColor ?? null,
+          passwordStamp: user.passwordStamp ?? null,
         };
         token.id = user.id;
         token.username = snapshot.username;
         token.role = snapshot.role;
         token.squadId = snapshot.squadId;
         token.titleColor = snapshot.titleColor;
+        token.passwordStamp = snapshot.passwordStamp;
         roleSnapshots.set(String(user.id), snapshot);
         return token;
       }
@@ -128,12 +150,16 @@ export const authOptions: NextAuthOptions = {
       if (!id) return token;
 
       let snapshot = roleSnapshots.get(id);
-      // The login page asks with `update` before it trusts a remembered session.
-      if (!snapshot || trigger === "update" || Date.now() - snapshot.at >= ROLE_RECHECK_MS) {
+      let answered = true;
+      const otherPassword = () =>
+        Boolean(token.passwordStamp && snapshot && token.passwordStamp !== snapshot.passwordStamp);
+      // The login page asks with `update` before it trusts a remembered session. Another password
+      // is looked up again too: this server may be the one that has not heard of the new one.
+      if (!snapshot || trigger === "update" || otherPassword() || Date.now() - snapshot.at >= ROLE_RECHECK_MS) {
         try {
           const viewer = await prisma.user.findUnique({
             where: { id },
-            select: { username: true, role: true, squadId: true, titleColor: true },
+            select: { username: true, role: true, squadId: true, titleColor: true, passwordHash: true },
           });
           snapshot = {
             at: Date.now(),
@@ -142,12 +168,17 @@ export const authOptions: NextAuthOptions = {
             role: viewer?.role ?? Role.TRAINEE,
             squadId: viewer?.squadId ?? null,
             titleColor: viewer?.titleColor ?? null,
+            passwordStamp: viewer ? stampOf(viewer.passwordHash) : null,
           };
           roleSnapshots.set(id, snapshot);
         } catch {
           // A pooler blip must not strip an active staff member mid-request, so the
           // last answer stands and the clock restarts instead of hammering the database.
-          if (snapshot) snapshot = { ...snapshot, at: Date.now() };
+          answered = false;
+          if (snapshot) {
+            snapshot = { ...snapshot, at: Date.now() };
+            roleSnapshots.set(id, snapshot);
+          }
         }
       }
 
@@ -155,12 +186,15 @@ export const authOptions: NextAuthOptions = {
       // session: it clears the cookie and answers "signed out", instead of a page that
       // looks signed in while /trainee keeps sending the visitor back to /login.
       if (snapshot?.gone) throw new Error("This account no longer exists");
+      if (answered && otherPassword()) throw new Error("The password was changed");
 
       if (snapshot) {
         token.username = snapshot.username;
         token.role = snapshot.role;
         token.squadId = snapshot.squadId;
         token.titleColor = snapshot.titleColor;
+        // Sessions opened before stamps existed get theirs here, so nobody is signed out for it.
+        token.passwordStamp ??= snapshot.passwordStamp;
       }
       return token;
     },

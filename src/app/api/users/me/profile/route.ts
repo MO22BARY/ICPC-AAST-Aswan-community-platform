@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { del, put } from "@vercel/blob";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
@@ -131,6 +132,7 @@ export async function PATCH(request: NextRequest) {
 
   revalidatePath("/trainee");
   revalidatePath("/", "layout");
+  refreshStandings();
   return NextResponse.json({ success: true, ...updated });
 }
 
@@ -202,6 +204,7 @@ export async function POST(request: NextRequest) {
 
   revalidatePath("/trainee");
   revalidatePath("/", "layout");
+  refreshStandings();
   return NextResponse.json({ success: true, url });
 }
 
@@ -231,5 +234,6 @@ export async function DELETE(request: NextRequest) {
 
   revalidatePath("/trainee");
   revalidatePath("/", "layout");
+  refreshStandings();
   return NextResponse.json({ success: true });
 }

@@ -18,18 +18,16 @@ import { Spinner } from "@/components/feedback/spinner";
 import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
+import { LOGIN_PAUSED } from "@/lib/login-pause";
+import { sameSitePath } from "@/lib/safe-url";
 
 /** Where ?callbackUrl= asks to go, when that is a page of this site; otherwise home. */
 function requestedPage(): string {
-  const requested = new URLSearchParams(window.location.search).get("callbackUrl");
-  return requested &&
-    requested.startsWith("/") &&
-    !requested.startsWith("//") &&
-    !requested.startsWith("/\\") &&
-    !requested.startsWith("/login") &&
-    !requested.startsWith("/enter")
-    ? requested
-    : "/";
+  const requested = sameSitePath(
+    new URLSearchParams(window.location.search).get("callbackUrl"),
+    window.location.origin
+  );
+  return requested && !/^\/(login|enter)/.test(requested) ? requested : "/";
 }
 
 export default function LoginPage() {
@@ -71,7 +69,8 @@ export default function LoginPage() {
       } else if (err === "SessionRequired") {
         setError("Please enter your account to access that page.");
       } else {
-        setError(`Sign-in notification: ${err}`);
+        // Never the text of the address: a link could put any words on this page.
+        setError("Sign-in did not finish. Please try again.");
       }
     }
   }, []);
@@ -102,7 +101,7 @@ export default function LoginPage() {
       if (res?.error) {
         setLoading(false);
         setActiveAccountKey(null);
-        setError("Invalid username or password.");
+        setError(res.error === LOGIN_PAUSED ? LOGIN_PAUSED : "Invalid username or password.");
         return;
       }
 

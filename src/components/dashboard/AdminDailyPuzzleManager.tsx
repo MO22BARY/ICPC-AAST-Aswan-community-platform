@@ -46,7 +46,9 @@ export function AdminDailyPuzzleManager() {
   const [question, setQuestion] = useState("");
   const [codeSnippet, setCodeSnippet] = useState("");
   const [options, setOptions] = useState<string[]>([]);
-  const [correctAnswer, setCorrectAnswer] = useState("");
+  // The place of the right answer and not its text: while an option is being typed it can read
+  // the same as another one, and the answer key must not move because of that.
+  const [correctIndex, setCorrectIndex] = useState(-1);
   const [explanation, setExplanation] = useState("");
   const [xpReward, setXpReward] = useState(15);
 
@@ -57,7 +59,7 @@ export function AdminDailyPuzzleManager() {
       setQuestion(puzzle.question);
       setCodeSnippet(puzzle.codeSnippet || "");
       setOptions(puzzle.options);
-      setCorrectAnswer(puzzle.correctAnswer);
+      setCorrectIndex(puzzle.options.indexOf(puzzle.correctAnswer));
       setExplanation(puzzle.explanation);
       setXpReward(puzzle.xpReward || 15);
     }
@@ -72,7 +74,7 @@ export function AdminDailyPuzzleManager() {
       setQuestion("");
       setCodeSnippet("");
       setOptions(["", "", "", ""]);
-      setCorrectAnswer("");
+      setCorrectIndex(-1);
       setExplanation("");
       setXpReward(15);
     }
@@ -88,7 +90,8 @@ export function AdminDailyPuzzleManager() {
       showFeedback("Add a title, question, and at least two answer options.", false);
       return;
     }
-    if (!correctAnswer.trim() || !cleanedOptions.includes(correctAnswer.trim())) {
+    const correctAnswer = options[correctIndex]?.trim();
+    if (!correctAnswer) {
       showFeedback("Select one of the answer options as the correct answer.", false);
       return;
     }
@@ -99,7 +102,7 @@ export function AdminDailyPuzzleManager() {
       question: question.trim(),
       codeSnippet: codeSnippet.trim() || undefined,
       options: cleanedOptions,
-      correctAnswer: correctAnswer.trim(),
+      correctAnswer,
       explanation: explanation.trim(),
       xpReward: Number(xpReward) || 15,
     };
@@ -118,13 +121,7 @@ export function AdminDailyPuzzleManager() {
   };
 
   const handleOptionChange = (idx: number, val: string) => {
-    const next = [...options];
-    const previousValue = next[idx];
-    next[idx] = val;
-    setOptions(next);
-    if (correctAnswer === previousValue) {
-      setCorrectAnswer(val);
-    }
+    setOptions(options.map((option, i) => (i === idx ? val : option)));
   };
 
   return (
@@ -222,7 +219,7 @@ export function AdminDailyPuzzleManager() {
             >
               {options.map((opt, idx) => {
                 const letter = String.fromCharCode(65 + idx);
-                const isChosen = correctAnswer === opt && opt.trim() !== "";
+                const isChosen = idx === correctIndex;
                 return (
                 <div key={idx} className="flex items-center gap-2">
                   <span className="w-5 font-mono font-bold text-gray-500 dark:text-gray-400">
@@ -241,7 +238,7 @@ export function AdminDailyPuzzleManager() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => setCorrectAnswer(opt)}
+                    onClick={() => setCorrectIndex(idx)}
                     aria-pressed={isChosen}
                     aria-label={
                       isChosen

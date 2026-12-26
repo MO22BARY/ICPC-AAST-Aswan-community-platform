@@ -158,8 +158,13 @@ export function AdminAccountsManager({
                   }
                   meta={
                     <>
-                      <span className="break-all">{account.email}</span>
-                      {account.squad?.name && <span>· {account.squad.name}</span>}
+                      {account.email && <span className="break-all">{account.email}</span>}
+                      {account.squad?.name && (
+                        <span>
+                          {account.email && "· "}
+                          {account.squad.name}
+                        </span>
+                      )}
                     </>
                   }
                   actions={

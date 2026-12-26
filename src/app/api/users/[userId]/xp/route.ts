@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -34,6 +35,11 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
   const session = await getServerSession(authOptions);
   if (!session || !canManage(session.user.role, "xp")) {
     return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
+  }
+
+  // Staff who train in a group are ranked with it, so somebody else decides their XP.
+  if (params.userId === session.user.id) {
+    return NextResponse.json({ error: "You cannot adjust your own XP." }, { status: 403 });
   }
 
   let body: unknown;
@@ -81,7 +87,7 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
 
   return NextResponse.json({ ok: true, totalXp: user.totalXp, transactionId: transaction.id });
 }

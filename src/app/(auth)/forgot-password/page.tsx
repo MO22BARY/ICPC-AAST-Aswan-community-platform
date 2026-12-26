@@ -28,6 +28,8 @@ import { useServerClock } from "@/hooks/use-server-clock";
 interface ResetChallenge {
   username: string;
   cfHandle: string;
+  /** Proves to the server that this browser started the reset. */
+  resetKey: string;
   problem: {
     contestId: number;
     index: string;
@@ -118,6 +120,7 @@ export default function ForgotPasswordPage() {
       setChallenge({
         username: data.username,
         cfHandle: data.cfHandle,
+        resetKey: data.resetKey,
         problem: data.problem,
         sampleSnippet: data.sampleSnippet,
         expiresAt: data.expiresAt,
@@ -153,6 +156,7 @@ export default function ForgotPasswordPage() {
         body: JSON.stringify({
           action: "confirm",
           username: challenge.username,
+          resetKey: challenge.resetKey,
           newPassword,
         }),
       });

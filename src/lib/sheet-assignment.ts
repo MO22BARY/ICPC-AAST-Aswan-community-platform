@@ -103,55 +103,54 @@ export async function loadTickedCfSolves(
 }
 
 /**
- * The batch shape of `loadTickedCfSolves`, for a whole roster at once. The
- * standings count solves for every trainee in one request, so calling the
- * per-user helper there would be one query per trainee.
+ * How many assigned problems each trainee has solved, for a whole roster at once. The
+ * database counts, so a season of solves never travels here just to be counted.
  *
- * These ticks are not optional detail: group-sheet tasks are stored as INTERNAL
- * because the public API cannot see private-group solves, so a tick is often the
- * ONLY record that a problem was solved.
+ * With no dates, coach ticks count too: group-sheet tasks are stored as INTERNAL because
+ * the public API cannot see private-group solves, so a tick is often the ONLY record that
+ * a problem was solved. A problem both synced and ticked counts once.
  */
-export async function loadTickedCfProblemIdsByUser(
-  levelsByUserId: Map<string, number | null>,
-  // A short standings feed (the community sidebar asks for five) should not read
-  // every tick of every trainee just to report five rows.
-  onlyUserIds?: string[]
-): Promise<Map<string, Set<string>>> {
-  const ticksByUser = new Map<string, Set<string>>();
-  const levels = [
-    ...new Set([...levelsByUserId.values()].filter((level): level is number => level !== null)),
-  ];
-  if (levels.length === 0) return ticksByUser;
+export async function countSolvesByUser(
+  levelByUserId: Map<string, number | null>,
+  dates?: { gte?: Date; lt?: Date }
+): Promise<Map<string, number>> {
+  const solves = new Map<string, number>();
+  const usersByLevel = new Map<number, string[]>();
+  for (const [userId, level] of levelByUserId) {
+    if (level !== null) usersByLevel.set(level, [...(usersByLevel.get(level) ?? []), userId]);
+  }
+  if (usersByLevel.size === 0) return solves;
 
   const tasks = await prisma.task.findMany({
-    where: {
-      sheet: { level: { in: levels } },
-      progress: {
-        some: { isCompleted: true, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) },
-      },
-    },
-    select: {
-      problemUrl: true,
-      sheet: { select: { level: true } },
-      progress: {
-        where: { isCompleted: true, ...(onlyUserIds ? { userId: { in: onlyUserIds } } : {}) },
-        select: { userId: true, completedAt: true },
-      },
-    },
+    where: { sheet: { level: { in: [...usersByLevel.keys()] } }, ...(dates ? { platform: Platform.CODEFORCES } : {}) },
+    select: { id: true, problemUrl: true, platform: true, sheet: { select: { level: true } } },
   });
 
-  for (const task of tasks) {
-    const problemId = buildProblemIdFromAnyUrl(task.problemUrl);
-    if (!problemId) continue;
-    for (const row of task.progress) {
-      // A tick counts only for the cohort its sheet belongs to, and only when it
-      // really carries a completion time — the two guards the per-user helper
-      // applies with its `sheet: { level }` filter and its solvedAt check.
-      if (!row.completedAt || levelsByUserId.get(row.userId) !== task.sheet.level) continue;
-      const ids = ticksByUser.get(row.userId) ?? new Set<string>();
-      ids.add(problemId);
-      ticksByUser.set(row.userId, ids);
-    }
+  for (const [level, userIds] of usersByLevel) {
+    const ofLevel = tasks.filter((t) => t.sheet.level === level);
+    const synced = ofLevel.flatMap((t) => (t.platform === Platform.CODEFORCES && buildProblemIdFromUrl(t.problemUrl)) || []);
+    const ticked = dates
+      ? []
+      : ofLevel.flatMap((t) => {
+          const problemId = buildProblemIdFromAnyUrl(t.problemUrl);
+          return problemId ? [{ taskId: t.id, problemId }] : [];
+        });
+    if (!synced.length && !ticked.length) continue;
+
+    const rows = await prisma.$queryRaw<{ userId: string; solved: number }[]>`
+      SELECT "userId", COUNT(DISTINCT "problemId")::int AS solved
+      FROM (
+        SELECT "userId", "problemId" FROM "Submission"
+        WHERE "problemId" = ANY(${synced}) AND "userId" = ANY(${userIds})
+          AND "solvedAt" >= ${dates?.gte ?? new Date(0)} AND "solvedAt" < ${dates?.lt ?? new Date(8.64e13)}
+        UNION ALL
+        SELECT p."userId", t."problemId" FROM "TaskProgress" p
+        JOIN UNNEST(${ticked.map((t) => t.taskId)}::text[], ${ticked.map((t) => t.problemId)}::text[]) AS t("taskId", "problemId")
+          ON t."taskId" = p."taskId"
+        WHERE p."isCompleted" AND p."completedAt" IS NOT NULL AND p."userId" = ANY(${userIds})
+      ) AS solved
+      GROUP BY "userId"`;
+    for (const row of rows) solves.set(row.userId, row.solved);
   }
-  return ticksByUser;
+  return solves;
 }

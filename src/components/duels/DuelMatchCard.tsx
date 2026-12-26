@@ -195,7 +195,7 @@ export function DuelMatchCard({
           <>
             <span>Submissions go to Codeforces</span>
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[11px]">verdicts in ~15s</span>
+              <span className="font-mono text-[11px]">verdicts come by themselves</span>
               {isParticipant && isActive && onSync && (
                 <Button
                   type="button"

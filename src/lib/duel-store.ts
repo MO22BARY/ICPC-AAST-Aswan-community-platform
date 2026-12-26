@@ -9,12 +9,14 @@ import {
   pickRandom,
   readTries,
 } from "@/lib/duel-problems";
+import { fairSpacing } from "@/lib/codeforces-turns";
 import { computeDuelElo } from "@/lib/duel-rank";
 import {
   everySolveCounts,
   freezeFor,
   freezesAt,
   judgeDuel,
+  LOBBY_HOURS,
   parseProblemId,
   type DuelJudgeInput,
   type DuelRulesKey,
@@ -187,6 +189,9 @@ export function presentDuel(duel: FullDuel, viewerId: string, now = Date.now()) 
 
 export type DuelView = ReturnType<typeof presentDuel>;
 
+/** Whatever was posted before this and not started since is no longer open. */
+export const lobbyOpenSince = () => new Date(Date.now() - LOBBY_HOURS * 60 * 60_000);
+
 const lead = (name: string) => name.trim().split(/\s+/)[0];
 
 async function requirePlayer(userId: string, message: string, status: number) {
@@ -246,7 +251,7 @@ export async function createDuel(
     const existing = await tx.duel.findFirst({
       where: {
         OR: [
-          { status: "WAITING", challengerId },
+          { status: "WAITING", challengerId, createdAt: { gte: lobbyOpenSince() } },
           { status: "ACTIVE", OR: [{ challengerId }, { opponentId: challengerId }] },
         ],
       },
@@ -274,7 +279,9 @@ export async function acceptDuel(duelId: string, userId: string, pick: string | 
   const me = await requirePlayer(userId, "Verify your Codeforces handle in Settings before accepting a duel.", 403);
   const duel = await prisma.duel.findUnique({ where: { id: duelId }, include: { challenger: { select: PLAYER_SELECT } } });
   if (!duel) throw new DuelError("Duel not found.", 404);
-  if (duel.status !== "WAITING") throw new DuelError("This duel is no longer open.");
+  if (duel.status !== "WAITING" || duel.createdAt < lobbyOpenSince()) {
+    throw new DuelError("This duel is no longer open.");
+  }
   if (duel.challengerId === userId) throw new DuelError("You cannot accept your own duel.", 400);
   if (duel.opponentId && duel.opponentId !== userId) {
     throw new DuelError("This challenge was sent to a specific trainee.", 403);
@@ -351,20 +358,26 @@ export async function acceptDuel(duelId: string, userId: string, pick: string | 
 const SYNC_SPACING_MS = 8_000;
 /** Once the time is up both players wait for the result, so the last readings come faster. */
 const LAST_SPACING_MS = 4_000;
+const PLAYERS = 2;
 
 /** Reads what both players sent and closes the duel once the judge says it is over. */
 export async function syncDuel(duelId: string, viewerId: string) {
   const before = await prisma.duel.findUnique({ where: { id: duelId }, include: DUEL_INCLUDE });
   if (!before) throw new DuelError("Duel not found.", 404);
   const { opponent, challenger, startedAt, endsAt } = before;
-  const unchanged = { duel: presentDuel(before, viewerId), newlySolvedCount: 0, completed: before.status === "COMPLETED" };
+  const unchanged = { duel: presentDuel(before, viewerId), newlySolvedCount: 0, completed: before.status === "COMPLETED", justEnded: false, checked: false };
   if (before.status !== "ACTIVE" || !opponent || !startedAt || !endsAt) return unchanged;
   if (!challenger.cfHandle || !opponent.cfHandle) {
     throw new DuelError("Both players must have linked Codeforces handles.", 400);
   }
 
   const now = new Date();
-  const spacing = now > endsAt ? LAST_SPACING_MS : SYNC_SPACING_MS;
+  const spacing = await fairSpacing({
+    least: now > endsAt ? LAST_SPACING_MS : SYNC_SPACING_MS,
+    reads: PLAYERS,
+    players: PLAYERS,
+    timeIsUp: now > endsAt,
+  });
   // Both players' pages ask; one of them gets through.
   const turn = await prisma.duel.updateMany({
     where: {
@@ -458,5 +471,7 @@ export async function syncDuel(duelId: string, viewerId: string) {
     duel: after,
     newlySolvedCount: Math.max(0, visible(after) - visible(unchanged.duel)),
     completed: done.duel.status === "COMPLETED",
+    justEnded: done.over,
+    checked: true,
   };
 }

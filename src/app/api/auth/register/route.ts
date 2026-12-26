@@ -5,6 +5,10 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { refreshStandings } from "@/lib/standings-cache";
+
+/** Per address and hour. The campus network puts a whole hall of new members behind one address. */
+const REGISTRATIONS_PER_ADDRESS = 300;
 
 const registerSchema = z.object({
   username: z.string().min(3).max(30).regex(/^[A-Za-z0-9_]+$/),
@@ -13,7 +17,7 @@ const registerSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const limit = checkRateLimit(`register:${clientKey(request)}`, 10, 60 * 60 * 1000);
+    const limit = checkRateLimit(`register:${clientKey(request)}`, REGISTRATIONS_PER_ADDRESS, 60 * 60 * 1000);
     if (!limit.ok) {
       return NextResponse.json(
         { error: "Too many registration attempts. Please try again later." },
@@ -48,6 +52,7 @@ export async function POST(request: NextRequest) {
       },
       select: { id: true, username: true, name: true, role: true },
     });
+    refreshStandings();
     return NextResponse.json({ user }, { status: 201 });
   } catch (err) {
     console.error("[REGISTER_ERROR]", err);

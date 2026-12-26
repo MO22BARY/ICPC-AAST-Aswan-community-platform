@@ -64,6 +64,9 @@ export async function currentEdition(db: Prisma.TransactionClient = prisma) {
   });
 }
 
+const finalPlayed = async (tx: Prisma.TransactionClient, editionId: string) =>
+  (await tx.championsMatch.count({ where: { editionId, round: "FINAL", status: "FINISHED" } })) > 0;
+
 /**
  * Runs a write while holding the edition's row, so two people taking the last place,
  * or two hosts starting the draw, are handled one after the other.
@@ -219,10 +222,7 @@ export async function openEdition(hostId: string, settings: EditionSettings) {
     // One edition at a time, even when two hosts press the button together.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('champions-edition'))`;
     const current = await currentEdition(tx);
-    const over =
-      !current ||
-      (await tx.championsMatch.count({ where: { editionId: current.id, round: "FINAL", status: "FINISHED" } })) > 0;
-    if (!over) throw new ChampionsError("An edition is already open. Cancel it before opening another.");
+    if (current && !(await finalPlayed(tx, current.id))) throw new ChampionsError("An edition is already open. Cancel it before opening another.");
     await tx.championsEdition.create({ data: { ...settings, createdById: hostId } });
   });
 }
@@ -359,9 +359,21 @@ export async function removeEntry(id: string) {
 
 /**
  * An account that is about to be deleted leaves its teams behind: somebody else becomes
- * captain, so the team keeps its place, its matches and its results.
+ * captain, so the team keeps its place, its matches and its results. Somebody who plays alone
+ * would take their matches along, so while a drawn league is running they cannot be deleted.
  */
 export async function handOverTeams(tx: Prisma.TransactionClient, userId: string) {
+  const edition = await currentEdition(tx);
+  if (edition && edition.status !== "REGISTRATION" && !(await finalPlayed(tx, edition.id))) {
+    const alone = await tx.championsEntry.count({
+      where: { editionId: edition.id, userId, members: { none: { userId: { not: userId } } } },
+    });
+    if (alone) {
+      throw new ChampionsError(
+        `This member is playing in ${edition.title}. Delete the account after the final, or cancel the league first.`
+      );
+    }
+  }
   const captained = await tx.championsEntry.findMany({
     where: { userId, name: { not: null } },
     include: { members: { where: { userId: { not: userId } }, orderBy: { createdAt: "asc" }, take: 1 } },

@@ -9,6 +9,8 @@ export type TeamDuelRulesKey = Exclude<DuelRulesKey, "FREESTYLE">;
 export const TEAM_COUNTS = [2, 3, 4, 5, 6] as const;
 export const TEAM_SIZES = [2, 3, 4, 5, 6] as const;
 export const MAX_PROBLEMS = 10;
+/** How long a posted duel waits for somebody to take it. After that its host is no longer sitting there ready. */
+export const LOBBY_HOURS = 6;
 export const DUEL_MINUTES = { min: 5, max: 300 } as const;
 export const SPRINT_MINUTES = [3, 5, 10, 15, 20, 30] as const;
 

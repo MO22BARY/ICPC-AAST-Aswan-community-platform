@@ -9,7 +9,11 @@
 // Security rules:
 //   - Requires a verified Codeforces handle; missing or unverified accounts return
 //     the same generic fallback response on `start` to avoid username enumeration.
+//   - Only the browser that started a reset can finish it: `start` hands out a secret key
+//     and `confirm` needs it back. The username alone would let anybody who knows it set
+//     the password while its owner is busy proving the handle.
 //   - Rate-limited per IP and per username.
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -39,8 +43,11 @@ const startSchema = z.object({
 const confirmSchema = z.object({
   action: z.literal("confirm"),
   username: z.string().trim().min(3).max(30),
+  resetKey: z.string().max(100),
   newPassword: z.string().min(8, "Password must be at least 8 characters.").max(100),
 });
+
+const hashKey = (key: string) => crypto.createHash("sha256").update(key).digest("hex");
 
 const GENERIC_FALLBACK_MESSAGE =
   "Self-service password reset is available for accounts with a verified Codeforces handle. If your handle isn't verified yet, ask an Admin on Discord or in the lab to generate a temporary password.";
@@ -107,9 +114,10 @@ export async function POST(request: NextRequest) {
         "PWV1"
       );
 
+      const resetKey = crypto.randomBytes(24).toString("base64url");
       await prisma.user.update({
         where: { id: user.id },
-        data: { verificationCode: encoded },
+        data: { verificationCode: `${encoded}#${hashKey(resetKey)}` },
       });
 
       const problemCode = `${problem.contestId}${problem.index}`;
@@ -118,6 +126,7 @@ export async function POST(request: NextRequest) {
         canSelfReset: true,
         username: user.username,
         cfHandle: user.cfHandle,
+        resetKey,
         problem: {
           contestId: problem.contestId,
           index: problem.index,
@@ -144,7 +153,7 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const { username, newPassword } = parsed.data;
+      const { username, resetKey, newPassword } = parsed.data;
       const userLimit = checkRateLimit(
         `forgot-confirm:${username.toLowerCase()}`,
         15,
@@ -175,8 +184,9 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const challenge = decodeVerificationChallenge(user.verificationCode, "PWV1");
-      if (!challenge) {
+      const [stored, keyHash] = (user.verificationCode ?? "").split("#");
+      const challenge = decodeVerificationChallenge(stored, "PWV1");
+      if (!challenge || keyHash !== hashKey(resetKey)) {
         return NextResponse.json(
           { error: "No active password reset challenge found. Start a new reset request first." },
           { status: 400 }

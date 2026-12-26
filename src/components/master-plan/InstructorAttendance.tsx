@@ -44,7 +44,6 @@ interface DisplayTrainee {
   name: string;
   cfHandle: string;
   group: string;
-  email?: string;
 }
 
 // Filter key for trainees whose squad is missing or outside the created squads.
@@ -65,7 +64,7 @@ export function InstructorAttendance({
   // Fetch real squads and users from API
   useEffect(() => {
     // The server page hands this component the whole roster, so re-fetching every
-    // trainee (emails included) from the client would be a second full request per
+    // trainee from the client would be a second full request per
     // page view. The API path only runs when no roster came down.
     if (initialTrainees.length > 0) return;
     let isMounted = true;
@@ -93,7 +92,6 @@ export function InstructorAttendance({
             name: u.name || "Trainee",
             cfHandle: u.cfHandle || "",
             group: u.squad?.name || "Unassigned",
-            email: u.email,
           }));
           setDbTrainees(formatted);
         } else if (initialTrainees.length > 0) {
@@ -102,7 +100,6 @@ export function InstructorAttendance({
             name: t.name,
             cfHandle: t.cfHandle || "",
             group: t.group || "Unassigned",
-            email: t.email,
           }));
           setDbTrainees(formatted);
         }
@@ -128,7 +125,6 @@ export function InstructorAttendance({
         name: t.name,
         cfHandle: t.cfHandle || "",
         group: t.group || "Unassigned",
-        email: t.email,
       }));
     }
     return [];
@@ -235,23 +231,26 @@ export function InstructorAttendance({
     setPresentMap((prev) => ({ ...prev, [traineeId]: !prev[traineeId] }));
   };
 
-  // Filtered trainees list (group + search)
-  const filteredTrainees = useMemo(() => {
-    let list = activeTraineesList;
+  // Everybody in the chosen group. The search only narrows what is shown of it: whoever was
+  // ticked under an earlier search is still part of the save.
+  const groupTrainees = useMemo(() => {
+    if (selectedGroupKey === "all") return activeTraineesList;
     if (selectedGroupKey === UNASSIGNED_GROUP_KEY) {
-      list = list.filter((t) => !dbSquads.some((s) => s.name === t.group));
-    } else if (selectedGroupKey !== "all") {
-      list = list.filter((t) => t.group === selectedGroupKey);
+      return activeTraineesList.filter((t) => !dbSquads.some((s) => s.name === t.group));
     }
+    return activeTraineesList.filter((t) => t.group === selectedGroupKey);
+  }, [activeTraineesList, selectedGroupKey, dbSquads]);
+
+  const filteredTrainees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
+    if (!q) return groupTrainees;
+    return groupTrainees.filter(
       (t) =>
         t.name.toLowerCase().includes(q) ||
         t.cfHandle.toLowerCase().includes(q) ||
         t.group.toLowerCase().includes(q)
     );
-  }, [activeTraineesList, selectedGroupKey, dbSquads, searchQuery]);
+  }, [groupTrainees, searchQuery]);
 
   const setAllFiltered = (present: boolean) => {
     setPresentMap((prev) => {
@@ -264,8 +263,8 @@ export function InstructorAttendance({
   };
 
   // Metrics
-  const presentCount = filteredTrainees.filter((t) => presentMap[t.id]).length;
-  const absentCount = filteredTrainees.length - presentCount;
+  const presentCount = groupTrainees.filter((t) => presentMap[t.id]).length;
+  const absentCount = groupTrainees.length - presentCount;
 
   // Save attendance
   const [isSaving, setIsSaving] = useState(false);
@@ -288,7 +287,7 @@ export function InstructorAttendance({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           sessionId,
-          records: filteredTrainees.map((t) => ({
+          records: groupTrainees.map((t) => ({
             userId: t.id,
             present: presentMap[t.id] === true,
           })),
@@ -410,7 +409,7 @@ export function InstructorAttendance({
               </div>
             )}
             <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
-              {presentCount} / {filteredTrainees.length} present
+              {presentCount} / {groupTrainees.length} present
             </span>
           </div>
         </div>

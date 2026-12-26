@@ -25,6 +25,8 @@ npx prisma migrate deploy   # never `migrate reset` against a shared database
   the route guard in `src/middleware.ts` — never an inline role check inside a single route.
 - **XP has one home.** Every award is written by `src/lib/xp-engine.ts` together with its
   `XpTransaction` ledger row, and UI copy only promises what that file actually pays.
+- **The boards are kept, not recounted.** `src/lib/standings-cache.ts` holds the scoreboard and the
+  duel standings; a route that changes XP, names, groups or duel results calls `refreshStandings()`.
 - **Level scoping** for anything a trainee can see comes from `src/lib/squad-level.ts`.
 - **Lab time is Cairo civil time** — UTC+2 in winter, UTC+3 while Egypt's daylight saving is on —
   formatted by `src/lib/server-time.ts`, never the viewer's browser timezone and never a hard-coded

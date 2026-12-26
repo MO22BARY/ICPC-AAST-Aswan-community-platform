@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isStaff } from "@/lib/roles";
 import { holdPlayers, moveDuelRatings } from "@/lib/duel-store";
+import { refreshStandings } from "@/lib/standings-cache";
 import { awardDuelXp } from "@/lib/xp-engine";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +100,7 @@ export async function POST(
     });
   }
 
+  if (winnerId) refreshStandings();
   return NextResponse.json({
     ok: true,
     id: duelId,

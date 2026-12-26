@@ -8,7 +8,8 @@ import type {
   ChampionsRound,
 } from "@prisma/client";
 import type { LeagueSettings } from "@/lib/champions-league";
-import { cfProblemKey, type CfDuelSubmission } from "@/lib/duels";
+import type { CFProblem, CFSubmission } from "@/lib/codeforces";
+import { cfProblemKey } from "@/lib/duels";
 
 interface PeriodRules {
   problems: number;
@@ -50,6 +51,11 @@ const VERDICT_WAIT_MS = 10 * 60_000;
 const PENDING = new Set<string | undefined>([undefined, "TESTING", "SUBMITTED"]);
 const NOT_A_FOUL = new Set(["OK", "COMPILATION_ERROR", "SKIPPED"]);
 
+/** What the judge needs of a submission. */
+type Sent = Pick<CFSubmission, "id" | "contestId" | "creationTimeSeconds" | "verdict"> & {
+  problem: Pick<CFProblem, "contestId" | "index">;
+};
+
 export interface PeriodGoal {
   id: string;
   scorer: "home" | "away" | null;
@@ -65,8 +71,8 @@ export function judgePeriod(input: {
   problems: { id: string; problemId: string }[];
   startedAt: Date;
   endsAt: Date;
-  homeSubs: CfDuelSubmission[];
-  awaySubs: CfDuelSubmission[];
+  homeSubs: Sent[];
+  awaySubs: Sent[];
   now: Date;
 }): { goals: PeriodGoal[]; homeCards: number; awayCards: number; over: boolean } {
   const from = Math.floor(input.startedAt.getTime() / 1000);

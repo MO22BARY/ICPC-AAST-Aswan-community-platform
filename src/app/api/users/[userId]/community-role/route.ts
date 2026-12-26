@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
@@ -74,6 +75,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   if (!user) return NextResponse.json({ error: "User not found." }, { status: 404 });
 
   revalidatePath("/", "layout");
+  refreshStandings();
   revalidatePath(`/profile/${user.username}`);
   return NextResponse.json({ success: true, user });
 }

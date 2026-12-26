@@ -20,6 +20,8 @@ import {
   buildProblemIdFromUrl,
   buildSignedCfUrl,
   fetchContestStatus,
+  fetchProfiles,
+  fetchRecentUserStatus,
   CF_REQUEST_SPACING_MS,
 } from "../src/lib/codeforces";
 import {
@@ -28,8 +30,9 @@ import {
   SWEEP_BUDGET_MS,
   parseLimit,
   planBatch,
-  projectRoster,
+  sweepOrder,
 } from "../src/lib/sync-budget";
+import { LONGEST_SPACING_MS, turnSpacing } from "../src/lib/codeforces-turns";
 import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
 import { activeMention, applyMention, mentionedNames } from "../src/lib/mentions";
 import {
@@ -39,6 +42,8 @@ import {
   encodeVerificationChallenge,
   matchVerificationSubmission,
 } from "../src/lib/handle-verification";
+import { authOptions } from "../src/lib/auth";
+import { sameSitePath } from "../src/lib/safe-url";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardSheetCompletionBonusTx,
@@ -345,6 +350,130 @@ async function runLogicSuites() {
     }
   }
 
+  // 2d-bis. What Codeforces answers after a rename, for a name it does not know, and when asked too fast.
+  console.log("\nSuite 2d-bis: Codeforces Names & Turns");
+  {
+    const realSetTimeout = global.setTimeout;
+    const realFetch = global.fetch;
+    global.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout;
+    const refused = (comment: string) => ({ ok: false, status: 400, json: async () => ({ status: "FAILED", comment }) });
+    const answered = (result: unknown) => ({ ok: true, status: 200, json: async () => ({ status: "OK", result }) });
+    const members = ["anna", "NewName", "boris"];
+    try {
+      // The behaviour of codeforces.com itself: user.info follows a rename, user.status does not,
+      // and one unknown name refuses the whole list.
+      global.fetch = (async (input: string) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("user.info")) {
+          const asked = (url.searchParams.get("handles") ?? "").split(";");
+          const current = asked.map((h) => (h === "OldName" ? "NewName" : h));
+          const unknown = current.find((h) => !members.includes(h));
+          return unknown
+            ? refused(`handles: User with handle ${unknown} not found`)
+            : answered(current.map((handle) => ({ handle, rating: 1200 })));
+        }
+        const handle = url.searchParams.get("handle") ?? "";
+        return members.includes(handle)
+          ? answered([{ id: 7, creationTimeSeconds: 1, problem: { index: "A", name: "P", tags: [] }, author: { handle } }])
+          : refused(`handle: User with handle ${handle} not found`);
+      }) as typeof fetch;
+
+      const renamed = await fetchRecentUserStatus("OldName", 5);
+      assert(renamed.length === 1, "CF Names", "A member who renamed on Codeforces is still read, under the new name");
+      const nobody = await fetchRecentUserStatus("gone", 5).catch((err: Error) => err.message);
+      assert(/gone not found/.test(String(nobody)), "CF Names", "A name Codeforces does not know stays an error");
+
+      const profiles = await fetchProfiles(["anna", "gone", "OldName", "boris"]);
+      assert(
+        profiles.size === 3 && !profiles.has("gone"),
+        "CF Names",
+        "One unknown name does not cost the rest of the list its ratings"
+      );
+      assert(profiles.get("OldName")?.handle === "NewName", "CF Names", "A profile answers to the name it was asked by");
+
+      let requests = 0;
+      const tooFast = refused("Call limit exceeded");
+      global.fetch = (async () => (++requests < 4 ? tooFast : answered([]))) as unknown as typeof fetch;
+      await fetchRecentUserStatus("anna", 5);
+      assert(requests === 4, "CF Turns", "A request that came too soon waits for its turn instead of failing");
+
+      requests = 0;
+      global.fetch = (async () => {
+        requests++;
+        return { ok: false, status: 503, json: async () => null };
+      }) as unknown as typeof fetch;
+      const down = await fetchRecentUserStatus("anna", 5).then(() => false, () => true);
+      assert(down && requests === 2, "CF Turns", "A Codeforces that is down is asked once more and then reported");
+    } finally {
+      global.setTimeout = realSetTimeout;
+      global.fetch = realFetch;
+    }
+  }
+
+  // 2d-ii. Who gets in, and what leaves the server.
+  console.log("\nSuite 2d-ii: Sessions, Redirects & Secrets");
+  {
+    const home = "https://site.test";
+    const elsewhere = ["/\t/evil.com", "/\n/evil.com", "//evil.com", "/\\evil.com", "/.//evil.com", "https://evil.com", "javascript:alert(1)", null];
+    assert(
+      elsewhere.every((value) => sameSitePath(value, home) === null),
+      "Login",
+      "A login link can never send a member to another site"
+    );
+    assert(
+      sameSitePath("/admin?tab=xp#top", home) === "/admin?tab=xp#top",
+      "Login",
+      "A login link still leads back to the page that asked for it"
+    );
+
+    // The row is stubbed: `hash` stands for whatever password the account has now.
+    const users = prisma.user as unknown as { findUnique: unknown };
+    const realFindUnique = users.findUnique;
+    let hash = "first";
+    let reachable = true;
+    const read = async () => {
+      if (!reachable) throw new Error("no database");
+      return { username: "omar", role: Role.TRAINEE, squadId: null, titleColor: null, passwordHash: hash };
+    };
+    Object.defineProperty(prisma, "user", { value: { findUnique: read }, configurable: true, writable: true });
+    try {
+      const jwt = authOptions.callbacks!.jwt as unknown as (input: { token: Record<string, unknown> }) => Promise<Record<string, unknown>>;
+      const session = async (token: Record<string, unknown>) => jwt({ token: { ...token } }).then((next) => next, () => null);
+      const open = await session({ id: "stamp-test" });
+      assert(Boolean(open?.passwordStamp), "Sessions", "A session from before password stamps stays signed in and gets one");
+      hash = "second";
+      reachable = false;
+      assert((await session({ ...open!, passwordStamp: "other" })) !== null, "Sessions", "A database that does not answer signs nobody out");
+      reachable = true;
+      const renewed = await session({ id: "stamp-test-2" });
+      assert((await session(renewed!)) !== null, "Sessions", "A session opened with the current password goes on");
+      hash = "third";
+      assert(
+        (await session({ ...renewed!, id: "stamp-test-3" })) === null,
+        "Sessions",
+        "A new password ends the sessions opened with the old one"
+      );
+    } finally {
+      Object.defineProperty(prisma, "user", { value: { ...users, findUnique: realFindUnique }, configurable: true, writable: true });
+    }
+
+    const routes = readdirSync(join(process.cwd(), "src/app/api"), { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith("route.ts"))
+      .map((file) => ({ file, source: readFileSync(join(process.cwd(), "src/app/api", file), "utf8") }));
+    const leaking = routes.filter(({ source }) => /error: \(?error\??\.message|error instanceof Error \? error\.message/.test(source));
+    assert(leaking.length === 0, "API Errors", `No route answers with the text of an unexpected error (${leaking.map((r) => r.file).join(", ") || "none"})`);
+    const handles = routes.find(({ file }) => file === join("handles", "route.ts"))!.source;
+    assert(!/function POST/.test(handles), "CF Names", "A Codeforces name is linked only by proving it");
+    const paidByHand = [join("users", "[userId]", "xp", "route.ts"), join("tasks", "[taskId]", "progress", "route.ts")];
+    assert(
+      paidByHand.every((name) =>
+        /=== session\.user\.id\) \{\s*return NextResponse\.json\([^;]*status: 403/.test(routes.find(({ file }) => file === name)!.source)
+      ),
+      "Staff XP",
+      "Nobody adjusts their own XP or ticks their own sheet"
+    );
+  }
+
   // 2e. Attendance chunking — prisma.$transaction stubbed, nothing is written.
   console.log("\nSuite 2e: Attendance Chunking & Conflict Retry");
   {
@@ -487,7 +616,7 @@ async function runLogicSuites() {
       assert(
         partial.failed.length === 25 &&
           partial.saved.length === 1 &&
-          partial.failed.every((record) => record.error.includes("conflict")),
+          partial.failed.every((record) => record.error === "Please save again."),
         "Attendance Chunks",
         "A conflict costs one chunk, not the whole class"
       );
@@ -505,6 +634,71 @@ async function runLogicSuites() {
     }
   }
 
+  // 2e-bis. Taking an attendance back from a trainee who has less XP than it paid.
+  {
+    const realTransaction = prisma.$transaction;
+    let balance = 10;
+    const ledger: number[] = [];
+    const tx = {
+      attendance: {
+        findMany: async () => [{ userId: "u1", present: true }],
+        updateMany: async () => ({ count: 1 }),
+      },
+      user: {
+        update: async ({ data }: any) => {
+          balance = typeof data.totalXp === "number" ? data.totalXp : balance + data.totalXp.increment;
+          return { id: "u1", totalXp: balance };
+        },
+      },
+      xpTransaction: {
+        create: async ({ data }: any) => {
+          ledger.push(data.amount);
+          return data;
+        },
+      },
+    };
+    prisma.$transaction = (async (fn: any) => fn(tx)) as unknown as typeof prisma.$transaction;
+    try {
+      const { saved } = await processSessionAttendanceBatch({
+        sessionId: "sess_stub",
+        sessionTitle: "Stub session",
+        records: [{ userId: "u1", present: false }],
+        isBootcamp: false,
+      });
+      assert(
+        balance === 0 && ledger.length === 1 && ledger[0] === -10 && saved[0].delta === -10,
+        "Attendance Ledger",
+        `A reversal records what it really took, so the ledger still sums to the balance (got ${ledger} for a balance of 10)`
+      );
+    } finally {
+      prisma.$transaction = realTransaction;
+    }
+  }
+
+  // 2e-ter. The author of an announcement is matched by text, and only a username is unique.
+  {
+    const { GET } = await import("../src/app/api/announcements/route");
+    const realAnnouncements = prisma.announcement.findMany;
+    const realUsers = prisma.user.findMany;
+    const profile = { communityTitle: null, titleColor: null, cfRating: null };
+    prisma.announcement.findMany = (async () => [{ id: "a1", author: "boss", content: "hi" }]) as never;
+    prisma.user.findMany = (async () => [
+      { ...profile, username: "boss", name: "The Boss" },
+      { ...profile, username: "newcomer", name: "Boss" },
+    ]) as never;
+    try {
+      const { announcements } = await (await GET()).json();
+      assert(
+        announcements[0].authorProfile.username === "boss",
+        "Announcements",
+        "Nobody becomes the author of a post by taking the author's username as a display name"
+      );
+    } finally {
+      prisma.announcement.findMany = realAnnouncements;
+      prisma.user.findMany = realUsers;
+    }
+  }
+
   // 2f. The 200-handle dry run: walk the sync budget on paper, no requests, no rows.
   console.log("\nSuite 2f: Solve-Sync Budget at 200 Handles");
   {
@@ -519,14 +713,17 @@ async function runLogicSuites() {
       `The route's literal ceiling and the budget module agree (route ${declaredCeiling}, module ${FUNCTION_CEILING_S})`
     );
     assert(
-      MAX_HANDLES_PER_RUN === 120,
+      MAX_HANDLES_PER_RUN === 96,
       "Sync Budget",
       `One run claims ${MAX_HANDLES_PER_RUN} handles inside the ${SWEEP_BUDGET_MS / 1000}s sweep window`
     );
+    const nightlyRuns = (
+      JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8")) as { crons: { path: string }[] }
+    ).crons.filter((c) => c.path === "/api/cron/fetch-solves").length;
     assert(
-      200 * (CF_REQUEST_SPACING_MS + 500) > FUNCTION_CEILING_S * 1000,
+      250 * (CF_REQUEST_SPACING_MS + 500) <= nightlyRuns * SWEEP_BUDGET_MS,
       "Sync Budget",
-      "A 200-handle sweep cannot fit in one function, so batching is load-bearing"
+      `${nightlyRuns} runs a night reach 250 handles even when each one costs a Codeforces request`
     );
 
     assert(parseLimit(null) === MAX_HANDLES_PER_RUN, "Sync Limit", "No limit means the full batch");
@@ -540,9 +737,9 @@ async function runLogicSuites() {
 
     const full = planBatch(MAX_HANDLES_PER_RUN);
     assert(
-      full.freshShare === 90 && full.staleShare === 30,
+      full.freshShare === 72 && full.staleShare === 24,
       "Sync Split",
-      "A full batch keeps 90 fresh / 30 reserved for already-synced handles"
+      "A full batch keeps 72 fresh / 24 reserved for already-synced handles"
     );
     assert(
       planBatch(8).staleShare > 0,
@@ -550,18 +747,36 @@ async function runLogicSuites() {
       "Even the smallest manual batch reserves room for existing handles"
     );
 
-    const launchDay = projectRoster(200, 0);
-    assert(
-      launchDay.freshWaitDays === 3 && launchDay.passesForFullCoverage === 2,
-      "Sync Split",
-      "A 200-handle launch backlog clears in 3 days, not 20"
+    const queue = sweepOrder(
+      Array.from({ length: 200 }, (_, i) => `new${i}`),
+      Array.from({ length: 200 }, (_, i) => `old${i}`)
     );
-    const settled = projectRoster(0, 200);
     assert(
-      settled.staleWaitDays === 7,
+      queue.length === 400 && queue.slice(0, 80).filter((h) => h.startsWith("old")).length === 20,
       "Sync Split",
-      `At 200 synced handles the reserved quarter gives each one a solve pass every ${settled.staleWaitDays} days`
+      "A run the clock cuts short has still served both cohorts, one old handle for every three new"
     );
+    assert(
+      sweepOrder(["a", "b"], []).join() === "a,b" && sweepOrder([], ["c", "d"]).join() === "c,d",
+      "Sync Split",
+      "One cohort alone keeps its own order"
+    );
+
+    // Live matches share one Codeforces allowance.
+    const duelTurn = { least: 8_000, reads: 2, players: 2 };
+    assert(turnSpacing(duelTurn, 2) === 8_000, "Codeforces Turns", "A lone duel is read every 8 seconds");
+    assert(
+      [3, 5, 10, 20].every((duels) => (duels * 2) / (turnSpacing(duelTurn, duels * 2) / 1000) <= 0.5),
+      "Codeforces Turns",
+      "Up to 20 duels at once stay inside one request every two seconds"
+    );
+    assert(
+      turnSpacing({ least: 5_000, reads: 6, players: 30 }, 30) === 12_000 &&
+        turnSpacing({ least: 5_000, reads: 6, players: 6 }, 6) === 12_000,
+      "Codeforces Turns",
+      "A team duel spaces its readings by the handles it asks about"
+    );
+    assert(turnSpacing(duelTurn, 1000) === LONGEST_SPACING_MS, "Codeforces Turns", "No match waits without end");
 
     // Simulate the "Sync all" loop the admin button runs: it must terminate on a
     // roster of any size, including one bigger than the batch it asks for.
@@ -1478,7 +1693,7 @@ async function runLogicSuites() {
     for (const [file, needle] of [
       ["src/components/codeforces/CodeforcesFooter.tsx", "labOffsetLabel"],
       ["src/components/master-plan/DailyPuzzleCard.tsx", "getTimeUntilLabMidnight"],
-      ["src/app/api/attendance/route.ts", "labDayRangeUtc"],
+      ["src/lib/attendance-day.ts", "labDayRangeUtc"],
     ] as const) {
       const source = readFileSync(join(process.cwd(), file), "utf8");
       assert(

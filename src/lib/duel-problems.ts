@@ -1,14 +1,11 @@
 // src/lib/duel-problems.ts
 // Which problems a duel is played on, and who has already solved them. Server only.
-import { submissionsSince } from "@/lib/codeforces";
+import { fetchContestStarts, fetchProblemset, fetchRecentUserStatus, submissionsSince } from "@/lib/codeforces";
 import type { ProblemChoice } from "@/lib/duel-settings";
 import { VERDICT_WAIT_MS } from "@/lib/duel-rules";
 import {
   cfProblemKey,
   eligibleProblems,
-  fetchCfProblemset,
-  fetchContestsSince,
-  fetchUserSolvedProblemIds,
   inPlayingOrder,
   pickDuelProblems,
   type CfProblemCandidate,
@@ -25,15 +22,45 @@ export class DuelError extends Error {
   }
 }
 
+/** Keeps an answer for a while. Everybody who asks meanwhile shares one request, and a failed one is forgotten. */
+function kept<T>(ttlMs: number, read: () => Promise<T>): () => Promise<T> {
+  let last: { at: number; answer: Promise<T> } | null = null;
+  return () => {
+    if (!last || Date.now() - last.at > ttlMs) {
+      const mine = { at: Date.now(), answer: read() };
+      last = mine;
+      mine.answer.catch(() => {
+        if (last === mine) last = null;
+      });
+    }
+    return last.answer;
+  };
+}
+
+export const fetchCfProblemset = kept(30 * 60_000, async () => (await fetchProblemset()) as CfProblemCandidate[]);
+const contestStarts = kept(6 * 60 * 60_000, fetchContestStarts);
+
+/** The contests held since the start of a year. */
+async function contestsSince(year: number): Promise<Set<number>> {
+  const from = Date.UTC(year, 0, 1);
+  return new Set([...(await contestStarts())].filter(([, at]) => at >= from).map(([id]) => id));
+}
+
 /** Codeforces turns parallel callers away, so handles are read a few at a time. */
 const READ_TOGETHER = 3;
+/** How far back a handle's solves are read. */
+const RECENT_TRIES = 1500;
 const SOLVED_TTL_MS = 5 * 60_000;
 const solvedCache = new Map<string, { at: number; ids: Set<string> }>();
 
 async function solvedBy(handle: string, recentEnough: boolean): Promise<Set<string>> {
   const cached = solvedCache.get(handle);
   if (recentEnough && cached && Date.now() - cached.at < SOLVED_TTL_MS) return cached.ids;
-  const ids = await fetchUserSolvedProblemIds(handle);
+  const ids = new Set<string>();
+  for (const s of await fetchRecentUserStatus(handle, RECENT_TRIES)) {
+    const contestId = s.problem.contestId ?? s.contestId;
+    if (s.verdict === "OK" && contestId) ids.add(cfProblemKey(contestId, s.problem.index));
+  }
   if (solvedCache.size > 200) solvedCache.clear();
   solvedCache.set(handle, { at: Date.now(), ids });
   return ids;
@@ -55,7 +82,7 @@ export async function loadProblems(
   try {
     const [pool, contests] = await Promise.all([
       fetchCfProblemset(),
-      sinceYear ? fetchContestsSince(sinceYear) : null,
+      sinceYear ? contestsSince(sinceYear) : null,
     ]);
     const solved: Set<string>[] = [];
     for (let i = 0; i < handles.length; i += READ_TOGETHER) {

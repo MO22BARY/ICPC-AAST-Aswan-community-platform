@@ -53,28 +53,19 @@ export function parseLimit(raw: string | null): number | null {
   return value;
 }
 
-export interface SweepProjection {
-  /** Runs needed before every handle has been swept once. */
-  passesForFullCoverage: number;
-  /** Days a handle waiting on its FIRST sync waits, at one run per day. */
-  freshWaitDays: number;
-  /** Days an already-synced handle waits for its next pass. */
-  staleWaitDays: number;
-}
+/** What a nightly run claims: everybody. It stops on the clock, not on a count. */
+export const NIGHTLY_CLAIM = 1000;
+
+/** The night has several runs; the later ones only take who the earlier ones did not reach. */
+export const NIGHT_MS = 12 * 60 * 60_000;
 
 /**
- * Project the waits a roster actually faces. Ratings are not part of this: the
- * `user.info` pass reads the whole roster every run, so a rating is never more
- * than one day stale no matter how deep the solve backlog is.
+ * Mixes the two cohorts in the batch's own proportion, so a run that the clock cuts short
+ * has still served both.
  */
-export function projectRoster(
-  neverSynced: number,
-  alreadySynced: number,
-  plan: BatchPlan = planBatch(MAX_HANDLES_PER_RUN)
-): SweepProjection {
-  return {
-    passesForFullCoverage: Math.ceil((neverSynced + alreadySynced) / plan.limit),
-    freshWaitDays: Math.ceil(neverSynced / Math.max(1, plan.freshShare)),
-    staleWaitDays: Math.ceil(alreadySynced / Math.max(1, plan.staleShare)),
-  };
+export function sweepOrder<T>(neverSynced: T[], stalest: T[]): T[] {
+  const place = (list: T[], share: number) => list.map((item, i) => ({ item, at: (i + 1) / share }));
+  return [...place(neverSynced, FRESH_SHARE_RATIO), ...place(stalest, 1 - FRESH_SHARE_RATIO)]
+    .sort((a, b) => a.at - b.at)
+    .map(({ item }) => item);
 }

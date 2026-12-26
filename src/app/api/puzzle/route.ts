@@ -7,6 +7,7 @@
 // is idempotent per (user, puzzle, day).
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
@@ -208,7 +209,7 @@ export async function POST(req: NextRequest) {
     if ((result as { alreadyAwarded?: boolean }).alreadyAwarded) {
       revalidatePath("/", "layout");
       revalidatePath("/trainee");
-      revalidatePath("/scoreboard");
+      refreshStandings();
       return NextResponse.json({
         success: true,
         isCorrect: true,
@@ -222,7 +223,7 @@ export async function POST(req: NextRequest) {
 
     revalidatePath("/", "layout");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
     return NextResponse.json({
       success: true,
       isCorrect: true,
@@ -232,10 +233,10 @@ export async function POST(req: NextRequest) {
       explanation: puzzle.explanation,
       data: result,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Daily Puzzle API Error:", error);
     return NextResponse.json(
-      { error: error?.message || "Failed to process puzzle submission." },
+      { error: "Your answer could not be saved. Please try again." },
       { status: 500 }
     );
   }

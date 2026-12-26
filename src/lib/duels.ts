@@ -1,5 +1,6 @@
 // src/lib/duels.ts
-// Problem picker and Codeforces reads for duels. How a duel is judged is in duel-rules.ts.
+// Problem picker for duels. How a duel is judged is in duel-rules.ts, what Codeforces is
+// asked in duel-problems.ts.
 import { MAX_PROBLEMS, type DuelRulesKey } from "@/lib/duel-rules";
 
 export interface DuelBracket {
@@ -87,17 +88,6 @@ export interface PickedDuelProblem {
   name: string;
   rating: number | null;
   problemUrl: string;
-}
-
-export interface CfDuelSubmission {
-  id: number;
-  contestId?: number;
-  creationTimeSeconds: number;
-  verdict?: string;
-  problem: {
-    contestId?: number;
-    index: string;
-  };
 }
 
 export function cfProblemKey(contestId: number, index: string): string {
@@ -188,93 +178,4 @@ export function pickDuelProblems(
   }
 
   return inPlayingOrder(chosen);
-}
-
-// =========================================================================
-// Codeforces reads. The problemset is kept for half an hour, contest dates for longer.
-// =========================================================================
-
-const CF_BASE = process.env.CODEFORCES_API_BASE ?? "https://codeforces.com/api";
-
-let cachedProblemset: { fetchedAt: number; problems: CfProblemCandidate[] } | null = null;
-const PROBLEMSET_TTL_MS = 30 * 60 * 1000;
-
-export async function fetchCfProblemset(): Promise<CfProblemCandidate[]> {
-  if (cachedProblemset && Date.now() - cachedProblemset.fetchedAt < PROBLEMSET_TTL_MS) {
-    return cachedProblemset.problems;
-  }
-  const res = await fetch(`${CF_BASE}/problemset.problems`, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
-  });
-  if (!res.ok) {
-    throw new Error(`Codeforces problemset API returned HTTP ${res.status}`);
-  }
-  const data = (await res.json()) as {
-    status: string;
-    result?: { problems?: CfProblemCandidate[] };
-    comment?: string;
-  };
-  if (data.status !== "OK" || !Array.isArray(data.result?.problems)) {
-    throw new Error(data.comment || "Codeforces problemset API returned an unexpected payload.");
-  }
-  cachedProblemset = { fetchedAt: Date.now(), problems: data.result.problems };
-  return data.result.problems;
-}
-
-let cachedContests: { fetchedAt: number; startedAt: Map<number, number> } | null = null;
-const CONTESTS_TTL_MS = 6 * 60 * 60 * 1000;
-
-/** The contests held since the start of a year. */
-export async function fetchContestsSince(year: number): Promise<Set<number>> {
-  if (!cachedContests || Date.now() - cachedContests.fetchedAt > CONTESTS_TTL_MS) {
-    const res = await fetch(`${CF_BASE}/contest.list`, { cache: "no-store", signal: AbortSignal.timeout(12_000) });
-    const data = (await res.json().catch(() => null)) as {
-      status?: string;
-      result?: { id: number; startTimeSeconds?: number }[];
-    } | null;
-    if (data?.status !== "OK" || !data.result) throw new Error("Codeforces contest.list did not answer.");
-    cachedContests = {
-      fetchedAt: Date.now(),
-      startedAt: new Map(data.result.map((c) => [c.id, (c.startTimeSeconds ?? 0) * 1000])),
-    };
-  }
-  const from = Date.UTC(year, 0, 1);
-  return new Set([...cachedContests.startedAt].filter(([, at]) => at >= from).map(([id]) => id));
-}
-
-export async function fetchRecentUserSubmissions(
-  handle: string,
-  count = 50
-): Promise<CfDuelSubmission[]> {
-  const url = `${CF_BASE}/user.status?handle=${encodeURIComponent(
-    handle
-  )}&from=1&count=${count}`;
-  const res = await fetch(url, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) {
-    throw new Error(`Codeforces user.status failed for @${handle} (HTTP ${res.status})`);
-  }
-  const data = (await res.json()) as {
-    status: string;
-    result?: CfDuelSubmission[];
-    comment?: string;
-  };
-  if (data.status !== "OK" || !Array.isArray(data.result)) {
-    throw new Error(data.comment || `Codeforces user.status failed for @${handle}`);
-  }
-  return data.result;
-}
-
-export async function fetchUserSolvedProblemIds(handle: string): Promise<Set<string>> {
-  const subs = await fetchRecentUserSubmissions(handle, 1500);
-  const solved = new Set<string>();
-  for (const s of subs) {
-    if (s.verdict !== "OK") continue;
-    const cid = s.problem.contestId ?? s.contestId;
-    if (cid) solved.add(cfProblemKey(cid, s.problem.index));
-  }
-  return solved;
 }
