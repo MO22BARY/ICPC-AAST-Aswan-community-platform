@@ -10,7 +10,7 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter } from "next/navigation";
-import { CommunityAnnouncement, useRealtimeAnnouncements } from "@/lib/announcements-store";
+import { CommunityAnnouncement, useAnnouncements } from "@/lib/announcements-store";
 import {
   Megaphone,
   Plus,
@@ -28,6 +28,7 @@ import { ChoiceInput } from "@/components/forms/choice-input";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
@@ -59,7 +60,7 @@ interface AdminAnnouncementsManagerProps {
 
 export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManagerProps) {
   const router = useRouter();
-  const { announcements, isSyncing, refetch } = useRealtimeAnnouncements();
+  const { announcements, failed, refetch } = useAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -151,6 +152,10 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim() || isSaving) return;
+    if (actionLabel.trim() && !actionTab) {
+      showFeedback("Choose what the button opens, or clear its label.", false);
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -159,8 +164,11 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         category,
         content: content.trim(),
         isPinned,
-        // Sent even when empty, so choosing "No button" on an edit really removes it.
-        actionLabel: actionTab ? actionLabel.trim() : "",
+        // Sent even when empty, so choosing "No button" on an edit really removes it. A button
+        // nobody named carries the name of the page it opens.
+        actionLabel: actionTab
+          ? actionLabel.trim() || ACTION_TABS.find((tab) => tab.value === actionTab)?.label
+          : "",
         actionTab,
       };
 
@@ -411,11 +419,15 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         </EditorPanel>
       )}
 
-      {announcements.length === 0 ? (
+      {failed ? (
+        <LoadFailed what="The announcements" onRetry={refetch} />
+      ) : !announcements ? (
+        <EmptyState icon={Megaphone} title="Loading announcements" />
+      ) : announcements.length === 0 ? (
         <EmptyState
           icon={Megaphone}
-          title={isSyncing ? "Loading announcements" : "No announcements"}
-          hint={isSyncing ? undefined : "Post the first one with New announcement."}
+          title="No announcements"
+          hint="Post the first one with New announcement."
         />
       ) : (
         <SettingsList>

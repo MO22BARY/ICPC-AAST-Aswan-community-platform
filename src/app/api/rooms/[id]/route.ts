@@ -2,30 +2,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
-import { refreshStandings } from "@/lib/standings-cache";
-import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
-import { isHttpUrl } from "@/lib/safe-url";
-
-// Same caps as the create schema: a PATCH must not be the way around a limit.
-const roomUpdateSchema = z.object({
-  name: z.string().trim().min(2).max(100).optional(),
-  roomNumber: z.string().max(60).optional(),
-  building: z.string().trim().min(2).max(120).optional(),
-  days: z.string().trim().min(2).max(100).optional(),
-  hours: z.string().trim().min(2).max(100).optional(),
-  assignedGroupId: z.string().max(100).optional(),
-  assignedGroupName: z.string().max(100).optional(),
-  coachName: z.string().max(100).optional(),
-  capacity: z.number().int().positive().max(500).optional(),
-  notes: z.string().max(1000).optional(),
-  isOnline: z.boolean().optional(),
-  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").nullish(),
-  meetingPlatform: z.string().max(60).nullish(),
-});
+import { roomSchema } from "@/lib/validations/room";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +21,8 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const parsed = roomUpdateSchema.safeParse(await request.json().catch(() => null));
+  // Same rules as a new room: a change must not be the way around a limit or a required field.
+  const parsed = roomSchema.partial().safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
@@ -60,7 +42,6 @@ export async function PATCH(
   }
 
   revalidatePath("/", "layout");
-  refreshStandings();
   revalidatePath("/admin");
   revalidatePath("/trainee");
 
@@ -90,7 +71,6 @@ export async function DELETE(
   }
 
   revalidatePath("/", "layout");
-  refreshStandings();
   revalidatePath("/admin");
   revalidatePath("/trainee");
 

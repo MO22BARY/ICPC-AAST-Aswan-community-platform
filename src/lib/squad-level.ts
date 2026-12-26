@@ -71,3 +71,9 @@ export function levelGroupLabel(level: AuthorableLevel): string {
 export function levelSortValue(level: SquadLevel | null): number {
   return level === null ? Number.POSITIVE_INFINITY : level;
 }
+
+/** What a room for everybody is assigned to, instead of a group or a level. */
+export const OPEN_LAB = "General Open Lab";
+
+/** Held in place of a group's id by a room that is for a whole level or an open lab. */
+export const NO_GROUP_ID = "unassigned";

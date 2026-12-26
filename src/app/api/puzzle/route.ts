@@ -147,7 +147,13 @@ export async function POST(req: NextRequest) {
     const session = await getServerSession(authOptions);
 
     if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Sign in to answer the puzzle." }, { status: 401 });
+    }
+    if (canManage(session.user.role, "puzzle")) {
+      return NextResponse.json(
+        { error: "Whoever runs the puzzle can read its answer, so it pays them no XP." },
+        { status: 403 }
+      );
     }
 
     const body = await req.json().catch(() => null);
@@ -168,7 +174,7 @@ export async function POST(req: NextRequest) {
       where: { id: puzzleId, date: todayKey() },
     });
     if (!puzzle) {
-      return NextResponse.json({ error: "Unknown puzzle." }, { status: 404 });
+      return NextResponse.json({ error: "That puzzle is over. Answer today's one." }, { status: 404 });
     }
 
     const isCorrect =

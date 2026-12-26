@@ -5,7 +5,7 @@ import React, { Fragment, useState, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
-import { type AnnouncementAuthor, useRealtimeAnnouncements } from "@/lib/announcements-store";
+import { type AnnouncementAuthor, useAnnouncements } from "@/lib/announcements-store";
 import { type NavTab } from "@/types";
 import { canTakeAttendance } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -13,9 +13,11 @@ import { communityTitleFor, displayNameClass } from "@/lib/community-title";
 import { MENTION_SPLIT } from "@/lib/mentions";
 import { MasterScoreboard, type StandingsPeriod } from "@/components/master-plan/MasterScoreboard";
 import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
-import { Trophy, Calendar } from "lucide-react";
+import { Calendar, Megaphone, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { COMMUNITY } from "@/config/community";
 
 interface CodeforcesMainStreamProps {
@@ -90,7 +92,6 @@ export function CodeforcesMainStream({
   onTabChange,
 }: CodeforcesMainStreamProps) {
   const { data: session } = useSession();
-  // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
   // The period somebody pressed; until then the server answers with the season being played.
   const [askedSeason, setAskedSeason] = useState<StandingsPeriod | null>(null);
@@ -99,84 +100,30 @@ export function CodeforcesMainStream({
   const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
   const [isLoadingSeason, setIsLoadingSeason] = useState(true);
   const [standingsFailed, setStandingsFailed] = useState(false);
-  const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
   // `people` is every account the feed may turn into a name: an author or an @mention.
-  const { announcements, people } = useRealtimeAnnouncements();
+  const { announcements, people, failed: feedFailed, refetch: retryFeed } = useAnnouncements();
 
-  // Synchronize real trainees from database for the selected scoreboard season
   useEffect(() => {
-    let cancelled = false;
-    async function loadRealData() {
-      setIsLoadingSeason(true);
-      try {
-        const usersRes = await fetch(askedSeason ? `/api/scoreboard?season=${askedSeason}` : "/api/scoreboard")
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null);
-        if (cancelled) return;
+    let current = true;
+    setIsLoadingSeason(true);
+    fetch(askedSeason ? `/api/scoreboard?season=${askedSeason}` : "/api/scoreboard")
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null)
+      .then((board) => {
+        if (!current) return;
+        setStandingsFailed(!board);
         // The names of another period must not stay under this one's title.
-        setStandingsFailed(!usersRes);
-        if (!usersRes) {
-          setTrainees([]);
-          return;
+        setTrainees(board?.trainees ?? []);
+        if (board) {
+          setWinterCampStartDate(board.winterCampStartDate);
+          if (!askedSeason) setCurrentSeason(board.season);
         }
-        setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
-        if (!askedSeason) setCurrentSeason(usersRes.season ?? "winter");
-        if (Array.isArray(usersRes.trainees)) {
-          const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
-            // /api/scoreboard already flattens the squad to its name in `group`.
-            const squadName = u.group || u.squad?.name || "Unassigned";
-            return {
-              id: u.id,
-              username: u.username,
-              name: u.name || "Trainee",
-              email: u.email,
-              image: u.image ?? null,
-              // Staff put in a training group is in the standings too; keep his
-              // real role so the tools that filter by it stay honest.
-              role: u.role || "TRAINEE",
-              squad: squadName,
-              group: squadName,
-              room: u.room || "Unassigned",
-              level: u.level ?? null,
-              cfHandle: u.cfHandle || "",
-              cfAvatar: u.cfAvatar || "",
-              cfRating: u.cfRating ?? null,
-              cfRank: u.cfRank || "Unrated",
-              titleColor: u.titleColor ?? null,
-              isVerified: Boolean(u.isVerified),
-              attendanceXp: u.attendanceXp || 0,
-              sheetsXp: u.sheetsXp || 0,
-              contestsXp: u.contestsXp || 0,
-              dailyPuzzleXp: u.dailyPuzzleXp || 0,
-              learningHubXp: u.learningHubXp || 0,
-              totalXp: u.totalXp || 0,
-              sessionsAttended: u.sessionsAttended || 0,
-              sheetsCompleted: u.sheetsCompleted || 0,
-              contestsJoined: u.contestsJoined || 0,
-              puzzlesSolved: u.puzzlesSolved || 0,
-              materialsChecked: u.materialsChecked || 0,
-            };
-          });
-          setTrainees(mapped);
-        }
-      } catch (e) {
-        console.error("Failed to load real trainees in MainStream", e);
-      } finally {
-        if (!cancelled) setIsLoadingSeason(false);
-      }
-    }
-    loadRealData();
+        setIsLoadingSeason(false);
+      });
     return () => {
-      cancelled = true;
+      current = false;
     };
   }, [askedSeason]);
-
-  // Marks today's puzzle answered in this browser session. The server grades
-  // the answer and owns XP idempotency; this only drives the local UI state.
-  const handleSolvePuzzle = (puzzleId: string) => {
-    if (solvedPuzzleIds.includes(puzzleId)) return;
-    setSolvedPuzzleIds((prev) => [...prev, puzzleId]);
-  };
 
   return (
     <div className="w-full space-y-5 font-sans">
@@ -196,7 +143,22 @@ export function CodeforcesMainStream({
               </span>
             </div>
 
-            {announcements.map((ann) => {
+            {feedFailed && !announcements && (
+              <LoadFailed
+                what="The announcements"
+                onRetry={retryFeed}
+                className="rounded border border-gray-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            )}
+            {announcements?.length === 0 && (
+              <EmptyState
+                icon={Megaphone}
+                title="No announcements yet."
+                className="rounded border border-gray-300 bg-white dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            )}
+
+            {announcements?.map((ann) => {
               const tag = ann.authorProfile;
               const tagTitle = tag ? communityTitleFor(tag.username, tag.communityTitle) : "";
               return (
@@ -314,7 +276,7 @@ export function CodeforcesMainStream({
             Attendance is taken in the admin dashboard
           </h3>
           <p className="text-xs text-gray-500 max-w-md mx-auto">
-            Mark presence, activity and bootcamp tiers against the saved training sessions — XP is written to the ledger from there.
+            Choose the day and the group there, and mark who was present. Saving pays the XP.
           </p>
           <Button asChild size="sm" variant="outline">
             <Link href="/admin/attendance" className="flex items-center gap-1.5">
@@ -341,32 +303,9 @@ export function CodeforcesMainStream({
       )}
 
       {/* ========================================================
-       * 4. TAB: DAILY PUZZLE (لغز اليوم - Trainee Only)
+       * 4. TAB: DAILY PUZZLE (لغز اليوم — whoever runs it sees the answer instead of playing)
        * ======================================================== */}
-      {activeTab === "DAILY_PUZZLE" && (
-        canTakeAttendance(session?.user?.role) ? (
-          <div className="rounded-xl border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
-            <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
-              Daily Puzzle is for Trainees Only
-            </h3>
-            <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-md mx-auto">
-              The daily puzzle is for trainees. Publish it from Community settings &rarr; Daily puzzle.
-            </p>
-            <div className="pt-1">
-              <Button asChild variant="primaryBlue" size="sm" className="text-xs font-bold">
-                <Link href="/admin?tab=puzzle" className="cf-nav-tab">
-                  Manage Daily Puzzles
-                </Link>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <DailyPuzzleCard
-            onSolvePuzzle={handleSolvePuzzle}
-            solvedPuzzleIds={solvedPuzzleIds}
-          />
-        )
-      )}
+      {activeTab === "DAILY_PUZZLE" && <DailyPuzzleCard />}
     </div>
   );
 }

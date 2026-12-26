@@ -1,14 +1,12 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  TrainingRoomRecord,
-  useRealtimeTrainingRooms,
-} from "@/lib/rooms-store";
+import { TrainingRoomRecord, useTrainingRooms } from "@/lib/rooms-store";
 import { TraineeMasterRecord } from "@/lib/master-plan-data";
 import { cairoDateString } from "@/lib/server-time";
-import { AUTHORABLE_LEVELS, deriveSquadLevel, levelGroupLabel } from "@/lib/squad-level";
+import { AUTHORABLE_LEVELS, levelGroupLabel, NO_GROUP_ID, OPEN_LAB } from "@/lib/squad-level";
 import { apiErrorMessage } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import {
   Building2,
   Plus,
@@ -19,6 +17,8 @@ import {
   Edit2,
   Check,
   Globe,
+  GraduationCap,
+  Users,
   Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,21 @@ import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
+
+const FIELD_LABELS: Record<string, string> = {
+  name: "Room name",
+  building: "Place",
+  days: "Days",
+  hours: "Hours",
+  coachName: "Coach",
+  notes: "Notes",
+  meetingUrl: "Meeting link",
+};
 
 // Older rows stored the location with a leading globe/building emoji.
 function stripLocationGlyph(value: string) {
@@ -49,7 +60,7 @@ export function AdminTrainingRoomsManager({
   squads,
   trainees,
 }: AdminTrainingRoomsManagerProps) {
-  const { rooms, isSyncing, refetch } = useRealtimeTrainingRooms();
+  const { rooms, failed: roomsFailed, refetch } = useTrainingRooms();
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [editingRoomId, setEditingRoomId] = useState<string | null>(null);
 
@@ -61,7 +72,6 @@ export function AdminTrainingRoomsManager({
   const [hours, setHours] = useState("");
   const [assignedGroupName, setAssignedGroupName] = useState("");
   const [coachName, setCoachName] = useState("");
-  const [capacity, setCapacity] = useState(35);
   const [notes, setNotes] = useState("");
   const [isOnline, setIsOnline] = useState(false);
   const [meetingUrl, setMeetingUrl] = useState("");
@@ -82,6 +92,13 @@ export function AdminTrainingRoomsManager({
   const [isSavingRoom, setIsSavingRoom] = useState(false);
   const [deletingRoomId, setDeletingRoomId] = useState<string | null>(null);
 
+  // A room is for one group, for a whole level, or for everybody.
+  const groupNames = squads.map((s) => s.name);
+  const audiences = [
+    ...groupNames,
+    ...[...AUTHORABLE_LEVELS.map(levelGroupLabel), OPEN_LAB].filter((name) => !groupNames.includes(name)),
+  ];
+
   // Set default group when opening create form
   const handleOpenCreate = () => {
     setEditingRoomId(null);
@@ -89,9 +106,8 @@ export function AdminTrainingRoomsManager({
     setBuilding("");
     setDays("");
     setHours("");
-    setAssignedGroupName(squads[0]?.name || "");
+    setAssignedGroupName(audiences[0]);
     setCoachName("");
-    setCapacity(35);
     setNotes("");
     setIsOnline(false);
     setMeetingUrl("");
@@ -107,7 +123,6 @@ export function AdminTrainingRoomsManager({
     setHours(room.hours);
     setAssignedGroupName(room.assignedGroupName);
     setCoachName(room.coachName);
-    setCapacity(room.capacity);
     setNotes(room.notes || "");
     setIsOnline(Boolean(room.isOnline));
     setMeetingUrl(room.meetingUrl || "");
@@ -122,6 +137,10 @@ export function AdminTrainingRoomsManager({
       setFeedback("Fill in the name, days, hours, coach and place.", "error");
       return;
     }
+    if (!audiences.includes(assignedGroupName)) {
+      setFeedback("Choose who this room is for.", "error");
+      return;
+    }
 
     // Never invent a room number: use the digits the admin typed, otherwise the
     // name itself. "Online" rooms have no physical number by definition.
@@ -134,10 +153,9 @@ export function AdminTrainingRoomsManager({
       building: isOnline ? `Virtual Online (${meetingPlatform})` : building.trim(),
       days: days.trim(),
       hours: hours.trim(),
-      assignedGroupId: assignedSquad?.id || "unassigned",
-      assignedGroupName: assignedGroupName.trim() || "Unassigned",
+      assignedGroupId: assignedSquad?.id ?? NO_GROUP_ID,
+      assignedGroupName,
       coachName: coachName.trim(),
-      capacity: Number(capacity) || 35,
       notes: notes.trim(),
       isOnline,
       // null and not "nothing sent": a room that is no longer online drops its old link.
@@ -171,7 +189,8 @@ export function AdminTrainingRoomsManager({
             await response.json().catch(() => ({})),
             editingRoomId
               ? "Room update failed. The database was not changed."
-              : "Room creation failed. The database was not changed."
+              : "Room creation failed. The database was not changed.",
+            FIELD_LABELS
           ),
           "error"
         );
@@ -217,14 +236,14 @@ export function AdminTrainingRoomsManager({
     }
   };
 
-  // The trainees of a room: its group, a whole level, or everybody for an open lab.
+  // The trainees of a room: its group, a whole level, or everybody for an open lab. A room whose
+  // group was deleted is for nobody until it gets a new one.
   const rosterForRoom = (room: TrainingRoomRecord) => {
     const group = squads.find((s) => s.id === room.assignedGroupId)?.name;
-    const level = deriveSquadLevel(room.assignedGroupName);
-    const roster = trainees.filter((t) =>
-      group ? t.group === group : level === null || t.level === level
-    );
-    return roster.length > 0 ? roster : trainees;
+    if (group) return trainees.filter((t) => t.group === group);
+    if (room.assignedGroupName === OPEN_LAB) return trainees;
+    const level = AUTHORABLE_LEVELS.find((l) => levelGroupLabel(l) === room.assignedGroupName);
+    return level === undefined ? [] : trainees.filter((t) => t.level === level);
   };
 
   // Launch "Take Session" on a specific room
@@ -246,10 +265,9 @@ export function AdminTrainingRoomsManager({
     setAttendeeMap({});
     fetch(`/api/attendance?date=${sessionDate}`)
       .then(async (response) => {
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const { present }: { present: string[] } = await response.json();
         if (!current) return;
-        const present: string[] = data.present;
         setSavedPresent(new Set(present));
         setAttendeeMap(Object.fromEntries(present.map((id) => [id, true])));
       })
@@ -306,7 +324,8 @@ export function AdminTrainingRoomsManager({
       });
       const responseBody = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(responseBody.error || "Attendance request failed.");
+        setFeedback(apiErrorMessage(responseBody, "Attendance could not be saved. Please try again."), "error");
+        return;
       }
 
       const results: Array<{ delta: number }> = responseBody.data || [];
@@ -326,12 +345,8 @@ export function AdminTrainingRoomsManager({
         `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, ${xpAwarded < 0 ? xpAwarded : `+${xpAwarded}`} XP.`
       );
       setActiveSessionRoom(null);
-    } catch (err) {
-      console.error("Room session attendance error:", err);
-      setFeedback(
-        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`,
-        "error"
-      );
+    } catch {
+      setFeedback("Network error. The attendance was not saved.", "error");
     } finally {
       setIsCommitting(false);
     }
@@ -462,17 +477,11 @@ export function AdminTrainingRoomsManager({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {squads.map((s) => (
-                      <SelectItem key={s.id} value={s.name}>
-                        {s.name}
+                    {audiences.map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
                       </SelectItem>
                     ))}
-                    {AUTHORABLE_LEVELS.map((level) => (
-                      <SelectItem key={level} value={levelGroupLabel(level)}>
-                        {levelGroupLabel(level)}
-                      </SelectItem>
-                    ))}
-                    <SelectItem value="General Open Lab">General Open Lab</SelectItem>
                   </SelectContent>
                 </Select>
               </FormField>
@@ -560,6 +569,7 @@ export function AdminTrainingRoomsManager({
               <Input
                 type="date"
                 value={sessionDate}
+                max={cairoDateString()}
                 onChange={(e) => setSessionDate(e.target.value)}
                 className="font-mono text-xs"
               />
@@ -567,77 +577,82 @@ export function AdminTrainingRoomsManager({
           </div>
 
           {/* Trainees Attendance Checklist */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-gray-700 dark:text-gray-300">
-                Trainees
-              </span>
-              <Button
-                type="button"
-                variant="link"
-                onClick={markAllPresent}
-                className="h-auto cursor-pointer px-0 py-0 text-[11px] font-bold text-sky-600 underline-offset-0 hover:underline dark:text-sky-400"
-              >
-                Mark all present
-              </Button>
-            </div>
+          {displayTrainees.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Nobody trains in this room yet"
+              hint="Edit the room and choose its group, or put trainees in that group first."
+            />
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-gray-700 dark:text-gray-300">
+                  Trainees
+                </span>
+                <Button
+                  type="button"
+                  variant="link"
+                  onClick={markAllPresent}
+                  className="h-auto cursor-pointer px-0 py-0 text-[11px] font-bold text-sky-600 underline-offset-0 hover:underline dark:text-sky-400"
+                >
+                  Mark all present
+                </Button>
+              </div>
 
-            <div className="max-h-80 divide-y divide-gray-200 overflow-y-auto dark:divide-zinc-800">
-              {displayTrainees.map((trainee) => {
-                const isPresent = attendeeMap[trainee.id] === true;
+              <div className="max-h-80 divide-y divide-gray-200 overflow-y-auto dark:divide-zinc-800">
+                {displayTrainees.map((trainee) => {
+                  const isPresent = attendeeMap[trainee.id] === true;
 
-                return (
-                  <div
-                    key={trainee.id}
-                    className={`p-2.5 flex items-center justify-between text-xs transition-colors ${
-                      isPresent
-                        ? "bg-emerald-500/10"
-                        : ""
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => togglePresent(trainee.id)}
-                        aria-label={`Mark ${trainee.name} ${isPresent ? "absent" : "present"}`}
-                        aria-pressed={isPresent}
-                        className={`h-4 w-4 cursor-pointer rounded border transition-colors hover:text-white ${
-                          isPresent
-                            ? "bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-600"
-                            : "border-gray-300 hover:bg-transparent dark:border-zinc-700"
-                        }`}
-                      >
-                        {isPresent && <Check className="w-3 h-3" />}
-                      </Button>
-
-                      <div className="truncate">
-                        <span className="font-bold text-gray-900 dark:text-gray-100">
-                          {trainee.name}
-                        </span>
-                        {trainee.cfHandle && (
-                          <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 ml-1.5">
-                            @{trainee.cfHandle}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <span
-                      className={`font-mono text-[11px] font-bold ${
-                        isPresent
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-gray-500 dark:text-gray-400"
-                      }`}
+                  // The whole row ticks, so a coach can do it with a thumb.
+                  return (
+                    <button
+                      key={trainee.id}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isPresent}
+                      onClick={() => togglePresent(trainee.id)}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 p-2.5 text-left text-xs transition-colors",
+                        isPresent && "bg-emerald-500/10"
+                      )}
                     >
-                      {isPresent ? "Present" : "Absent"}
-                    </span>
-                  </div>
-                );
-              })}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors",
+                            isPresent
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-gray-300 dark:border-zinc-700"
+                          )}
+                        >
+                          {isPresent && <Check className="h-3 w-3" />}
+                        </span>
+
+                        <span className="truncate">
+                          <span className="font-bold text-gray-900 dark:text-gray-100">{trainee.name}</span>
+                          {trainee.cfHandle && (
+                            <span className="ml-1.5 font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                              @{trainee.cfHandle}
+                            </span>
+                          )}
+                        </span>
+                      </span>
+
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] font-bold",
+                          isPresent ? "text-emerald-600 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400"
+                        )}
+                      >
+                        {isPresent ? "Present" : "Absent"}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Commit Session Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -659,7 +674,7 @@ export function AdminTrainingRoomsManager({
                 type="button"
                 variant="primaryBlue"
                 size="sm"
-                disabled={isCommitting || !savedPresent}
+                disabled={isCommitting || !savedPresent || displayTrainees.length === 0}
                 onClick={handleCommitSession}
               >
                 <span>{isCommitting ? "Saving..." : "Save session"}</span>
@@ -669,11 +684,15 @@ export function AdminTrainingRoomsManager({
         </EditorPanel>
       )}
 
-      {rooms.length === 0 ? (
+      {roomsFailed ? (
+        <LoadFailed what="The rooms" onRetry={refetch} />
+      ) : !rooms ? (
+        <EmptyState icon={Building2} title="Loading rooms" />
+      ) : rooms.length === 0 ? (
         <EmptyState
           icon={Building2}
-          title={isSyncing ? "Loading rooms" : "No rooms yet"}
-          hint={isSyncing ? undefined : "Add a lab room or an online session with Add room."}
+          title="No rooms yet"
+          hint="Add a lab room or an online session with Add room."
         />
       ) : (
         <SettingsList>
@@ -696,6 +715,10 @@ export function AdminTrainingRoomsManager({
                   <span className="inline-flex items-center gap-1">
                     <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {room.days} · {room.hours}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <GraduationCap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {room.coachName}
                   </span>
                   <span className="inline-flex items-center gap-1">
                     {room.isOnline ? (

@@ -7,9 +7,7 @@ import {
   MasterDailyPuzzle,
   PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
-import {
-  useRealtimeDailyPuzzle,
-} from "@/lib/daily-puzzle-store";
+import { useDailyPuzzle } from "@/lib/daily-puzzle-store";
 import {
   Sparkles,
   Edit2,
@@ -24,6 +22,7 @@ import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { Spinner } from "@/components/feedback/spinner";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
@@ -32,7 +31,7 @@ import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 
 export function AdminDailyPuzzleManager() {
   const router = useRouter();
-  const { puzzle, isRealtimeSyncing, savePuzzle } = useRealtimeDailyPuzzle();
+  const { puzzle, failed, refetch, savePuzzle } = useDailyPuzzle();
   const [isEditing, setIsEditing] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -131,7 +130,8 @@ export function AdminDailyPuzzleManager() {
         title="Daily puzzle"
         subtitle="The question trainees answer today for XP."
         actions={
-          !isEditing && (
+          // Saving replaces today's puzzle, so the editor waits until it is known whether there is one.
+          !isEditing && puzzle !== undefined && (
             <Button variant="primaryBlue" size="sm" onClick={handleOpenEdit}>
               <Edit2 className="h-3.5 w-3.5" />
               {puzzle ? "Edit puzzle" : "Publish puzzle"}
@@ -150,7 +150,9 @@ export function AdminDailyPuzzleManager() {
 
       {!puzzle &&
         !isEditing &&
-        (isRealtimeSyncing ? (
+        (failed ? (
+          <LoadFailed what="Today's puzzle" onRetry={refetch} />
+        ) : puzzle === undefined ? (
           <Spinner label="Loading today's puzzle..." />
         ) : (
           <EmptyState icon={HelpCircle} title="No puzzle published for today" />
@@ -306,7 +308,7 @@ export function AdminDailyPuzzleManager() {
               <StatusPill color="emerald">+{puzzle.xpReward} XP</StatusPill>
             </div>
 
-            <p dir="auto" className="text-sm leading-relaxed text-gray-800 dark:text-gray-200">
+            <p dir="auto" className="whitespace-pre-line text-sm leading-relaxed text-gray-800 dark:text-gray-200">
               {puzzle.question}
             </p>
 
@@ -329,7 +331,7 @@ export function AdminDailyPuzzleManager() {
                     }`}
                   >
                     <span className="font-mono font-bold opacity-70">{String.fromCharCode(65 + idx)}</span>
-                    <span className="min-w-0 flex-1 break-words">{opt}</span>
+                    <span dir="auto" className="min-w-0 flex-1 break-words">{opt}</span>
                     {isCorrect && (
                       <>
                         <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -341,7 +343,7 @@ export function AdminDailyPuzzleManager() {
               })}
             </ul>
 
-            <p dir="auto" className="text-xs leading-relaxed text-gray-600 dark:text-gray-400">
+            <p dir="auto" className="whitespace-pre-line text-xs leading-relaxed text-gray-600 dark:text-gray-400">
               <strong className="text-gray-800 dark:text-gray-200">Explanation:</strong> {puzzle.explanation}
             </p>
           </div>

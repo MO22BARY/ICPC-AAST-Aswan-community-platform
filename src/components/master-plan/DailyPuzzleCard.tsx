@@ -1,18 +1,18 @@
 // src/components/master-plan/DailyPuzzleCard.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   MasterDailyPuzzle,
   PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
-import {
-  useRealtimeDailyPuzzle,
-} from "@/lib/daily-puzzle-store";
+import { useDailyPuzzle } from "@/lib/daily-puzzle-store";
+import { apiErrorMessage } from "@/lib/api-error";
 import { getTimeUntilLabMidnight, labOffsetLabel } from "@/lib/server-time";
 import { canManage } from "@/lib/roles";
+import { cn } from "@/lib/utils";
 import {
   Sparkles,
   Clock,
@@ -26,11 +26,7 @@ import { Button } from "@/components/ui/button";
 import { StatusPill, type PillColor } from "@/components/data-display/status-pill";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { EmptyState } from "@/components/feedback/empty-state";
-
-interface DailyPuzzleCardProps {
-  onSolvePuzzle?: (puzzleId: string, xpAmount: number, puzzleTitle: string) => void;
-  solvedPuzzleIds?: string[];
-}
+import { LoadFailed } from "@/components/feedback/load-failed";
 
 const CATEGORY_COLORS: Record<MasterDailyPuzzle["category"], PillColor> = {
   BUG_HUNT: "red",
@@ -39,58 +35,54 @@ const CATEGORY_COLORS: Record<MasterDailyPuzzle["category"], PillColor> = {
   ALGORITHM_RIDDLE: "teal",
 };
 
-export function DailyPuzzleCard({
-  onSolvePuzzle,
-  solvedPuzzleIds = [],
-}: DailyPuzzleCardProps) {
+const PANEL = "rounded-xl border border-gray-200 bg-white text-sm dark:border-zinc-800 dark:bg-zinc-900";
+
+/** Counts down to the next lab midnight; the label follows DST like the clock does. */
+function ResetCountdown() {
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <div className="winter-puzzle-timer flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+      <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+      <span>{now ? `Resets in (${labOffsetLabel(now)}):` : "Resets in:"}</span>
+      <strong className="text-gray-800 dark:text-gray-200">{now && getTimeUntilLabMidnight(now).formatted}</strong>
+    </div>
+  );
+}
+
+export function DailyPuzzleCard() {
+  const { puzzle, failed, refetch } = useDailyPuzzle();
+
+  // Keyed by the puzzle: the next day's starts with nothing picked and nothing answered.
+  if (puzzle) return <TodaysPuzzle key={puzzle.id} puzzle={puzzle} onEnded={refetch} />;
+  if (failed) return <LoadFailed what="Today's puzzle" onRetry={refetch} className={PANEL} />;
+  if (puzzle === undefined) {
+    return <div className={cn(PANEL, "p-5 text-muted-foreground")}>Loading today&apos;s puzzle...</div>;
+  }
+  return <EmptyState icon={Sparkles} title="No puzzle has been published for today yet." className={PANEL} />;
+}
+
+function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded: () => void }) {
   const { data: session } = useSession();
   // Whoever runs the challenge gets the answer-key preview and never a solve —
   // the same rule the API applies when it decides to ship the answer.
   const previewAnswerKey = canManage(session?.user?.role, "puzzle");
+  const optionsLabelId = useId();
 
-  const { puzzle, isRealtimeSyncing } = useRealtimeDailyPuzzle();
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<"none" | "correct" | "incorrect" | "failed">("none");
-  const [resetCountdown, setResetCountdown] = useState<string>("");
-  const [labOffset, setLabOffset] = useState("");
-
-  // Countdown to the next lab midnight; the label follows DST like the clock does.
-  useEffect(() => {
-    const calculateCountdown = () => {
-      const now = new Date();
-      setResetCountdown(getTimeUntilLabMidnight(now).formatted);
-      setLabOffset(labOffsetLabel(now));
-    };
-
-    calculateCountdown();
-    const interval = setInterval(calculateCountdown, 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [apiFeedback, setApiFeedback] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   // The GET no longer ships the answer key to trainees; it is revealed by the
   // graded POST (or by GET once the user has already solved today's puzzle).
   const [reveal, setReveal] = useState<{ correctAnswer?: string; explanation?: string }>({});
 
-  if (!puzzle) {
-    if (isRealtimeSyncing) {
-      return (
-        <div className="rounded-xl border border-gray-200 bg-white p-5 text-sm text-muted-foreground dark:border-zinc-800 dark:bg-zinc-900">
-          {"Loading today's puzzle..."}
-        </div>
-      );
-    }
-    return (
-      <EmptyState
-        icon={Sparkles}
-        title="No daily puzzle has been published yet."
-        className="rounded-xl border border-gray-200 bg-white text-sm dark:border-zinc-800 dark:bg-zinc-900"
-      />
-    );
-  }
-
-  const isAlreadySolved = solvedPuzzleIds.includes(puzzle.id) || Boolean(puzzle.solvedByMe);
+  const isAlreadySolved = Boolean(puzzle.solvedByMe);
 
   const handleSubmitAnswer = async () => {
     if (!selectedOption || isSubmitting) return;
@@ -114,13 +106,12 @@ export function DailyPuzzleCard({
         setFeedback("correct");
         setReveal({ correctAnswer: data.correctAnswer, explanation: data.explanation });
         setApiFeedback(data.message || `Correct answer! +${puzzle.xpReward} XP awarded!`);
-        if (!isAlreadySolved) {
-          onSolvePuzzle?.(puzzle.id, puzzle.xpReward, puzzle.title);
-        }
       } else {
         // An error means the answer was never graded, so it must not read as a wrong one.
         setFeedback(res.ok ? "incorrect" : "failed");
-        setApiFeedback(data.error || data.message || "Incorrect option. Try again!");
+        setApiFeedback(res.ok ? data.message : apiErrorMessage(data, "Your answer could not be checked. Try again."));
+        // 404: the day turned while this page was open, and today has a puzzle of its own.
+        if (res.status === 404) onEnded();
       }
     } catch {
       setFeedback("failed");
@@ -192,12 +183,7 @@ export function DailyPuzzleCard({
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
-            {/* Countdown to the next lab midnight */}
-            <div className="winter-puzzle-timer flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-              <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-              <span>{labOffset ? `Resets in (${labOffset}):` : "Resets in:"}</span>
-              <strong className="text-gray-800 dark:text-gray-200">{resetCountdown}</strong>
-            </div>
+            <ResetCountdown />
 
             <StatusPill tone="translucent" color="emerald" className="rounded px-2 py-0.5 text-xs font-extrabold">
               +{puzzle.xpReward} XP
@@ -216,13 +202,13 @@ export function DailyPuzzleCard({
             >
               {PUZZLE_CATEGORY_LABELS[puzzle.category]}
             </StatusPill>
-            <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+            <h4 dir="auto" className="min-w-0 break-words font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
             </h4>
           </div>
 
           {/* Question Text */}
-          <p className="text-gray-800 dark:text-gray-200 text-xs sm:text-[13px] leading-relaxed">
+          <p dir="auto" className="whitespace-pre-line break-words text-gray-800 dark:text-gray-200 text-xs sm:text-[13px] leading-relaxed">
             {puzzle.question}
           </p>
 
@@ -234,10 +220,13 @@ export function DailyPuzzleCard({
           )}
 
           {/* Multiple Choice Options */}
-          <div className="space-y-2 pt-1">
-            <label className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider">
+          <div role="group" aria-labelledby={optionsLabelId} className="space-y-2 pt-1">
+            <p
+              id={optionsLabelId}
+              className="block text-[11px] font-bold text-gray-700 dark:text-gray-300 uppercase tracking-wider"
+            >
               {previewAnswerKey ? "Options & Answer Key (Preview):" : "Select Your Answer:"}
-            </label>
+            </p>
             {puzzle.options.map((opt, idx) => {
               const isSelected = selectedOption === opt;
               const isCorrectOpt = opt === (reveal.correctAnswer ?? puzzle.correctAnswer);
@@ -274,7 +263,7 @@ export function DailyPuzzleCard({
                   <span className="font-mono font-bold text-gray-500 dark:text-gray-400 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
-                  <span className="flex-1 leading-normal">{opt}</span>
+                  <span dir="auto" className="min-w-0 flex-1 break-words leading-normal">{opt}</span>
                   {previewAnswerKey && isCorrectOpt && (
                     <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-600 text-white shrink-0">
                       Correct Key
@@ -294,7 +283,7 @@ export function DailyPuzzleCard({
               <div className="font-bold text-sm">
                 {apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}
               </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
+              <p dir="auto" className="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
                 <strong>Explanation:</strong> {reveal.explanation ?? puzzle.explanation}
               </p>
             </AlertBanner>
@@ -323,15 +312,18 @@ export function DailyPuzzleCard({
             </div>
           )}
           {isAlreadySolved && feedback === "none" && puzzle.explanation && (
-            <p className="text-xs leading-relaxed text-gray-600 dark:text-gray-300">
+            <p dir="auto" className="whitespace-pre-line text-xs leading-relaxed text-gray-600 dark:text-gray-300">
               <strong>Explanation:</strong> {puzzle.explanation}
             </p>
           )}
 
           {/* Explanation in Admin Preview */}
           {previewAnswerKey && (
-            <div className="p-3 bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 rounded text-xs text-sky-900 dark:text-sky-300">
-              <strong>Admin Note / Explanation:</strong> {puzzle.explanation}
+            <div
+              dir="auto"
+              className="whitespace-pre-line p-3 bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-900/60 rounded text-xs text-sky-900 dark:text-sky-300"
+            >
+              <strong>Explanation:</strong> {puzzle.explanation}
             </div>
           )}
 
@@ -339,8 +331,8 @@ export function DailyPuzzleCard({
           <div className="pt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-[11px] text-gray-500">
               {previewAnswerKey
-                ? "Trainee game mode • Admins manage challenges in Community Settings"
-                : "Rules: Solved once per trainee • Refreshes daily at 12:00 AM Cairo Time."}
+                ? "Trainees answer it here • Staff edit it in Community Settings"
+                : "XP is paid once per puzzle • A new day starts at 12:00 AM Cairo time."}
             </span>
 
             {previewAnswerKey ? (
