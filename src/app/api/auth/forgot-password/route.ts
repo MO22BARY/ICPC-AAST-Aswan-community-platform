@@ -17,7 +17,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { fetchRecentUserStatus } from "@/lib/codeforces";
 import {
   VERIFICATION_WINDOW_SECONDS,
@@ -29,7 +29,7 @@ import {
   matchVerificationSubmission,
   pickVerificationProblem,
 } from "@/lib/handle-verification";
-import { checkRateLimit, clearRateLimit, clientKey } from "@/lib/rate-limit";
+import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { COMMUNITY } from "@/config/community";
 
 const SAMPLE_RESET_SNIPPET = `// ${COMMUNITY.name} — password reset verification
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
       }
 
       const user = await prisma.user.findFirst({
-        where: { username: { equals: cleanUsername, mode: "insensitive" } },
+        where: { username: sameText(cleanUsername) },
         select: {
           id: true,
           username: true,
@@ -168,7 +168,7 @@ export async function POST(request: NextRequest) {
       }
 
       const user = await prisma.user.findFirst({
-        where: { username: { equals: username, mode: "insensitive" } },
+        where: { username: sameText(username) },
         select: {
           id: true,
           username: true,
@@ -248,7 +248,6 @@ export async function POST(request: NextRequest) {
           verificationCode: null,
         },
       });
-      clearRateLimit(`login:user:${user.username.toLowerCase()}`);
 
       return NextResponse.json({
         success: true,

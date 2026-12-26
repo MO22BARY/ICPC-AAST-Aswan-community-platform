@@ -90,6 +90,15 @@ function createClient(): PrismaClient {
 
 export const prisma: PrismaClient = globalForPrisma.prismaClient ?? createClient();
 
+/**
+ * The same name whatever its capitals. Prisma compares with ILIKE, where `_` stands for any
+ * letter: unescaped, "omar_ali" would also find "omarXali", and so would a guess like "adm_n".
+ */
+export const sameText = (value: string) => ({
+  equals: value.replace(/[\\%_]/g, "\\$&"),
+  mode: "insensitive" as const,
+});
+
 // One client across hot reloads, so dev does not exhaust the connection pool.
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prismaClient = prisma;

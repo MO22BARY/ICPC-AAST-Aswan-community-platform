@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { CfPage } from "@/components/layout/cf-page";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
 import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
@@ -29,7 +29,7 @@ interface PublicProfilePageProps {
 
 export async function generateMetadata({ params }: PublicProfilePageProps): Promise<Metadata> {
   const user = await prisma.user.findFirst({
-    where: { username: { equals: params.username, mode: "insensitive" } },
+    where: { username: sameText(params.username) },
     select: { name: true, username: true },
   });
   if (!user) return { title: "Profile not found" };
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
 
 export default async function PublicProfilePage({ params }: PublicProfilePageProps) {
   const account = await prisma.user.findFirst({
-    where: { username: { equals: params.username, mode: "insensitive" } },
+    where: { username: sameText(params.username) },
     select: { id: true },
   });
   if (!account) notFound();

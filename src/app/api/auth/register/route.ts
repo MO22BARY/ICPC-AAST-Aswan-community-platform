@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { refreshStandings } from "@/lib/standings-cache";
 import { COMMUNITY } from "@/config/community";
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     const username = parsed.data.username.trim();
     // Sign-in ignores case, so "Omar" and "omar" would share one door.
     const taken = await prisma.user.findFirst({
-      where: { username: { equals: username, mode: "insensitive" } },
+      where: { username: sameText(username) },
       select: { id: true },
     });
     // The founder's name carries staff powers, so only `db:seed` ever creates it.
