@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma, Role } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -110,7 +111,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
 
   return NextResponse.json({ user });
 }
@@ -177,7 +178,7 @@ export async function DELETE(
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
   revalidatePath(`/profile/${target.username}`);
 
   return NextResponse.json({

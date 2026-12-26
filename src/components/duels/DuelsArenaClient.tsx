@@ -75,12 +75,20 @@ interface DuelsPayload {
   incomingChallenges: DuelRow[];
   openLobby: DuelRow[];
   liveArena: DuelRow[];
-  recentDuels: DuelRow[];
-  record: { wins: number; losses: number; draws: number };
-  opponents: VerifiedDuelPlayer[];
-  verifiedPlayers: VerifiedDuelPlayer[];
-  rankings: VerifiedDuelPlayer[];
+  lastFinished: number | null;
 }
+
+/** What only changes when a duel ends, so it is not asked for every few seconds. */
+interface DuelStandings {
+  /** The latest result these standings include. */
+  lastFinished: number | null;
+  players: VerifiedDuelPlayer[];
+  record: { wins: number; losses: number; draws: number };
+  recentDuels: DuelRow[];
+}
+
+const byDuelRating = (a: VerifiedDuelPlayer, b: VerifiedDuelPlayer) =>
+  (b.duelRating ?? 0) - (a.duelRating ?? 0) || b.wins - a.wins || a.losses - b.losses;
 
 /** The last result this browser closed, so a refresh does not bring it back. */
 const CLOSED_RESULT_KEY = "duel-result-closed";
@@ -95,6 +103,7 @@ function readClosedResult(): string | null {
 
 export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | null }) {
   const [data, setData] = useState<DuelsPayload | null>(null);
+  const [standings, setStandings] = useState<DuelStandings | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean; quiet?: boolean } | null>(null);
@@ -140,13 +149,29 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       }
     } finally {
       inFlightRef.current = false;
-      setLoading(false);
+    }
+  }, []);
+
+  const loadStandings = useCallback(async () => {
+    try {
+      const res = await fetch("/api/duels/standings", { cache: "no-store" });
+      if (res.ok) setStandings(await res.json());
+    } catch {
+      // What is on show stays; coming back to the tab asks again.
     }
   }, []);
 
   useEffect(() => {
-    loadDuels();
-  }, [loadDuels]);
+    void Promise.all([loadDuels(), loadStandings()]).then(() => setLoading(false));
+  }, [loadDuels, loadStandings]);
+
+  // A duel ended since the standings were read.
+  const lastFinished = data?.lastFinished;
+  const standingsUpTo = standings?.lastFinished;
+  useEffect(() => {
+    if (lastFinished === undefined || standingsUpTo === undefined || lastFinished === standingsUpTo) return;
+    void loadStandings();
+  }, [lastFinished, standingsUpTo, loadStandings]);
 
   const teamDuels = useTeamDuels(liveEnabled, teamDuelId);
 
@@ -220,7 +245,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
   // Adaptive background polling for lobby, challenges, active duel, and live arena
   useEffect(() => {
     if (!liveEnabled) return;
-    const intervalMs = myDuelStatus === "WAITING" || myDuelStatus === "ACTIVE" ? 4_000 : 8_000;
+    const intervalMs = myDuelStatus === "WAITING" || myDuelStatus === "ACTIVE" ? 5_000 : 15_000;
 
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
@@ -232,6 +257,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
     const handleResume = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void loadDuels({ silent: true });
+      void loadStandings();
     };
 
     window.addEventListener("focus", handleResume);
@@ -241,7 +267,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       window.removeEventListener("focus", handleResume);
       document.removeEventListener("visibilitychange", handleResume);
     };
-  }, [liveEnabled, myDuelStatus, loadDuels]);
+  }, [liveEnabled, myDuelStatus, loadDuels, loadStandings]);
 
   const syncActiveDuelSilently = useCallback(
     async (duelId: string) => {
@@ -299,8 +325,16 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
     if (problemClosed) void loadDuels({ silent: true });
   }, [problemClosed, loadDuels]);
 
+  const myId = data?.currentUser.id;
+  const verifiedPlayers = useMemo(() => standings?.players ?? [], [standings]);
+  const opponents = useMemo(() => verifiedPlayers.filter((p) => p.id !== myId), [verifiedPlayers, myId]);
+  const rankings = useMemo(
+    () => verifiedPlayers.filter((p) => p.duelRating !== null).sort(byDuelRating),
+    [verifiedPlayers]
+  );
+
   const filteredDirectory = useMemo(() => {
-    const list = data?.verifiedPlayers ?? [];
+    const list = verifiedPlayers;
     const q = directoryQuery.trim().toLowerCase();
     return list.filter((u) => {
       if (onlyRatedPlayers && u.cfRating === null) return false;
@@ -312,7 +346,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
         (u.group && u.group.toLowerCase().includes(q))
       );
     });
-  }, [data?.verifiedPlayers, directoryQuery, onlyRatedPlayers]);
+  }, [verifiedPlayers, directoryQuery, onlyRatedPlayers]);
 
   const openLauncher = (next: WhoPlays) => {
     setWho(next);
@@ -452,7 +486,9 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
         });
       } else if (!json.completed) {
         setFeedback({
-          text: "Checked Codeforces — no new Accepted solves yet. Keep coding!",
+          text: json.checked
+            ? "Checked Codeforces — no new Accepted solves yet. Keep coding!"
+            : "Codeforces was asked moments ago. Your next check comes by itself.",
           ok: true,
         });
       }
@@ -475,13 +511,11 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
   const myDuel = data?.myDuel ?? null;
   const result =
     !myDuel && data?.myResult && data.myResult.duel.id !== closedResultId ? data.myResult : null;
-  const record = data?.record ?? { wins: 0, losses: 0, draws: 0 };
+  const record = standings?.record ?? { wins: 0, losses: 0, draws: 0 };
   const myTier = getDuelRankTier(data?.currentUser?.duelRating);
   const openLobby = data?.openLobby ?? [];
   const liveSpectateDuels = (data?.liveArena ?? []).filter((d) => d.id !== myDuel?.id);
-  const verifiedPlayers = data?.verifiedPlayers ?? [];
-  const rankings = data?.rankings ?? [];
-  const recentDuels = data?.recentDuels ?? [];
+  const recentDuels = standings?.recentDuels ?? [];
   const arenaBadgeCount = openLobby.length + liveSpectateDuels.length;
 
   return (
@@ -711,7 +745,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             who={who}
             onWhoChange={setWho}
             playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
-            opponents={data?.opponents ?? []}
+            opponents={opponents}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}
             busy={busyAction === "create"}
@@ -1165,7 +1199,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             who={who}
             onWhoChange={setWho}
             playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
-            opponents={data?.opponents ?? []}
+            opponents={opponents}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}
             busy={busyAction === "create"}

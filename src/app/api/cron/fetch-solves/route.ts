@@ -10,20 +10,14 @@
 //     solves made inside our community's PRIVATE group contests visible. Warming
 //     the cache here is deliberate: the paging is many requests per contest, and
 //     every trainee on a sheet needs the same answers.
-//   - The solve sweep is one request per handle, so it is rationed by the clock:
-//     user.status (anonymous) records accepted solves of public problems.
+//   - The solve sweep goes handle by handle until the clock runs out. A handle with
+//     public problems assigned costs one user.status request; the rest cost none.
 // Both solve passes live in `src/lib/syncSubmissions.ts` so the daily job and the
 // on-verification sync in `/api/handles/verify` run the same logic.
 //
-// Schedule is declared in vercel.json:
-//   { "crons": [{ "path": "/api/cron/fetch-solves", "schedule": "0 3 * * *" }] }
-//
-// NOTE: Vercel Hobby plan allows only ONE cron invocation per day, so this
-// runs once daily (03:00 UTC). If upgraded to Vercel Pro, this can be changed
-// to run more frequently (e.g. "0 */6 * * *" for every 6 hours) in vercel.json.
-// One daily invocation sweeps ~120 handles (see MAX_HANDLES_PER_RUN): a bigger
-// roster is covered over more than one day, three quarters of each batch going to
-// never-synced handles and the rest to the least-recently-synced ones.
+// Schedule is declared in vercel.json. Vercel Hobby runs each cron entry once a day but
+// allows many entries, so the night has three: a run stops on its clock, and the next one
+// takes only the handles nobody has reached yet. With nobody left it ends at once.
 // `?limit=N` (admin or CRON_SECRET only) claims N handles instead, which is how
 // the dashboard's "Sync all" loop walks a big roster in batches it can report
 // progress on. A limited batch rates only the handles it claims.
@@ -34,6 +28,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession, type Session } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -44,7 +39,15 @@ import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { canManage } from "@/lib/roles";
-import { MAX_HANDLES_PER_RUN, SWEEP_BUDGET_MS, parseLimit, planBatch } from "@/lib/sync-budget";
+import {
+  MAX_HANDLES_PER_RUN,
+  NIGHT_MS,
+  NIGHTLY_CLAIM,
+  SWEEP_BUDGET_MS,
+  parseLimit,
+  planBatch,
+  sweepOrder,
+} from "@/lib/sync-budget";
 import { Platform } from "@prisma/client";
 
 export const dynamic = "force-dynamic"; // never statically cache a cron endpoint
@@ -140,13 +143,14 @@ async function executeSolveSync(
     );
   }
   const isLimitedRun = limitParam !== null;
-  const { freshShare } = planBatch(limit);
+  const claim = isLimitedRun ? limit : NIGHTLY_CLAIM;
+  const { freshShare } = planBatch(claim);
 
   const summary = {
     handlesProcessed: 0,
     // The batch size this run was asked to claim, so a looping client knows
     // whether a short run means "nothing left" or "the clock ran out".
-    batchLimit: limit,
+    batchLimit: claim,
     // Claimed but left for the next run because the clock ran out.
     handlesDeferred: 0,
     newSubmissions: 0,
@@ -184,12 +188,17 @@ async function executeSolveSync(
       take: freshShare,
     });
     const stalest = await prisma.platformHandle.findMany({
-      where: { ...whereBase, lastSyncedAt: { not: null } },
+      where: {
+        ...whereBase,
+        lastSyncedAt: isLimitedRun ? { not: null } : { lt: new Date(startedAt - NIGHT_MS) },
+      },
       orderBy: { lastSyncedAt: "asc" },
       select: selectFields,
-      take: limit - neverSynced.length,
+      take: claim - neverSynced.length,
     });
-    const cfHandles = [...neverSynced, ...stalest];
+    const cfHandles = sweepOrder(neverSynced, stalest);
+    // An earlier run tonight already reached everybody.
+    if (!isLimitedRun && cfHandles.length === 0) return NextResponse.json({ ok: true, summary });
 
     // 2. Refresh ratings and cover photos. A full run reads the WHOLE roster
     //    because that pass costs one request per fifty handles and the standings
@@ -286,8 +295,8 @@ async function executeSolveSync(
       }
     }
 
-    // 4. Fetch + upsert submissions per handle (sequential + throttled -> respects
-    //    CF's rate limit) until the clock runs out. A claim is not a lease: whatever
+    // 4. Fetch + upsert submissions per handle, one after the other, until the clock
+    //    runs out. A claim is not a lease: whatever
     //    the budget cuts off keeps its old lastSyncedAt and is simply picked up again
     //    next run, so stopping early costs freshness, never data.
     for (const [index, handleRecord] of cfHandles.entries()) {
@@ -295,13 +304,9 @@ async function executeSolveSync(
         summary.handlesDeferred = cfHandles.length - index;
         break;
       }
-      // The spacing guards the NEXT Codeforces request, so it never runs after
-      // the final handle of the batch — but it does run before the first one,
-      // because the rating pass just used up part of the per-second allowance.
-      await sleep(CF_REQUEST_SPACING_MS);
       try {
         const { newSubmissions, ignoredSubmissions, xpAwarded, groupSolvesSynced } =
-          await syncHandleSubmissions(handleRecord);
+          await syncHandleSubmissions(handleRecord, () => sleep(CF_REQUEST_SPACING_MS));
         summary.newSubmissions += newSubmissions;
         summary.ignoredSubmissions += ignoredSubmissions;
         summary.groupSolvesSynced += groupSolvesSynced;
@@ -318,7 +323,7 @@ async function executeSolveSync(
     // layout marks every page in the app stale, which at a full roster means
     // regenerating pages that never read a rating or a sheet tick.
     revalidatePath("/");
-    revalidatePath("/scoreboard");
+    refreshStandings();
     revalidatePath("/trainee");
     revalidatePath("/trainee/roadmap");
     revalidatePath("/admin");

@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -72,7 +73,7 @@ export async function PUT(request: NextRequest) {
   }
 
   revalidatePath("/", "layout");
-  revalidatePath("/scoreboard");
+  refreshStandings();
   revalidatePath("/admin");
   revalidatePath("/trainee");
 

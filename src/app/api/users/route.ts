@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -85,7 +86,7 @@ export async function PATCH(request: NextRequest) {
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  revalidatePath("/scoreboard");
+  refreshStandings();
 
   return NextResponse.json({ count });
 }

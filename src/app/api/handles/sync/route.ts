@@ -2,6 +2,7 @@
 // On-demand sync of Codeforces rating and submissions for the current user.
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -81,7 +82,7 @@ export async function POST() {
     revalidatePath("/", "layout");
     revalidatePath("/settings");
     revalidatePath("/trainee");
-    revalidatePath("/scoreboard");
+    refreshStandings();
     return NextResponse.json({
       success: true,
       newSubmissions: newSubmissions + groupSolvesSynced,

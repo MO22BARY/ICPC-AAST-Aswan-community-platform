@@ -12,6 +12,7 @@
 import { prisma } from "@/lib/prisma";
 import {
   fetchUserStatus,
+  type CFSubmission,
   buildProblemId,
   buildProblemUrl,
   buildProblemIdFromUrl,
@@ -253,20 +254,28 @@ async function syncGroupSheetSolves(
  * Each newly recorded solve is routed through the XP engine
  * (SHEET_REGULAR/SHEET_CHALLENGE + one-time SHEET_COMPLETION bonus per sheet).
  */
-export async function syncHandleSubmissions(handleRecord: {
-  id: string;
-  userId: string;
-  handle: string;
-}): Promise<{
+export async function syncHandleSubmissions(
+  handleRecord: {
+    id: string;
+    userId: string;
+    handle: string;
+  },
+  /** Runs before the public solves are read, which a sweep uses to space its requests. */
+  beforeReading?: () => Promise<unknown>
+): Promise<{
   newSubmissions: number;
   ignoredSubmissions: number;
   xpAwarded: number;
   groupSolvesSynced: number;
 }> {
-  const [submissions, assigned] = await Promise.all([
-    fetchUserStatus(handleRecord.handle),
-    loadAssignedTasks(handleRecord.userId),
-  ]);
+  const assigned = await loadAssignedTasks(handleRecord.userId);
+  // Only solves of assigned public problems are kept. Without any, there is nothing to
+  // look for in the handle's history; group sheets are read from their contest below.
+  let submissions: CFSubmission[] = [];
+  if (assigned.byProblemId.size > 0) {
+    await beforeReading?.();
+    submissions = await fetchUserStatus(handleRecord.handle);
+  }
 
   const acSubmissions = submissions.filter((s) => s.verdict === "OK" && s.problem?.index);
 

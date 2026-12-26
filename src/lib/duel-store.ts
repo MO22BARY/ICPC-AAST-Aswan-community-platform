@@ -9,6 +9,7 @@ import {
   pickRandom,
   readTries,
 } from "@/lib/duel-problems";
+import { fairSpacing } from "@/lib/codeforces-turns";
 import { computeDuelElo } from "@/lib/duel-rank";
 import {
   everySolveCounts,
@@ -351,20 +352,26 @@ export async function acceptDuel(duelId: string, userId: string, pick: string | 
 const SYNC_SPACING_MS = 8_000;
 /** Once the time is up both players wait for the result, so the last readings come faster. */
 const LAST_SPACING_MS = 4_000;
+const PLAYERS = 2;
 
 /** Reads what both players sent and closes the duel once the judge says it is over. */
 export async function syncDuel(duelId: string, viewerId: string) {
   const before = await prisma.duel.findUnique({ where: { id: duelId }, include: DUEL_INCLUDE });
   if (!before) throw new DuelError("Duel not found.", 404);
   const { opponent, challenger, startedAt, endsAt } = before;
-  const unchanged = { duel: presentDuel(before, viewerId), newlySolvedCount: 0, completed: before.status === "COMPLETED" };
+  const unchanged = { duel: presentDuel(before, viewerId), newlySolvedCount: 0, completed: before.status === "COMPLETED", justEnded: false, checked: false };
   if (before.status !== "ACTIVE" || !opponent || !startedAt || !endsAt) return unchanged;
   if (!challenger.cfHandle || !opponent.cfHandle) {
     throw new DuelError("Both players must have linked Codeforces handles.", 400);
   }
 
   const now = new Date();
-  const spacing = now > endsAt ? LAST_SPACING_MS : SYNC_SPACING_MS;
+  const spacing = await fairSpacing({
+    least: now > endsAt ? LAST_SPACING_MS : SYNC_SPACING_MS,
+    reads: PLAYERS,
+    players: PLAYERS,
+    timeIsUp: now > endsAt,
+  });
   // Both players' pages ask; one of them gets through.
   const turn = await prisma.duel.updateMany({
     where: {
@@ -458,5 +465,7 @@ export async function syncDuel(duelId: string, viewerId: string) {
     duel: after,
     newlySolvedCount: Math.max(0, visible(after) - visible(unchanged.duel)),
     completed: done.duel.status === "COMPLETED",
+    justEnded: done.over,
+    checked: true,
   };
 }

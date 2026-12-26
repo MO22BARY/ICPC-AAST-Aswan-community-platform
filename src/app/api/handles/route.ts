@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -116,7 +117,7 @@ export async function POST(request: NextRequest) {
     revalidatePath("/settings");
     revalidatePath("/trainee");
     revalidatePath("/admin");
-    revalidatePath("/scoreboard");
+    refreshStandings();
 
     return NextResponse.json({ platformHandle, needsVerification: handleChanged }, { status: 201 });
   } catch (err) {
@@ -171,7 +172,7 @@ export async function DELETE(request: NextRequest) {
   revalidatePath("/settings");
   revalidatePath("/trainee");
   revalidatePath("/admin");
-  revalidatePath("/scoreboard");
+  refreshStandings();
 
   return NextResponse.json({ success: true });
 }

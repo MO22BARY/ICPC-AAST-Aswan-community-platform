@@ -17,6 +17,7 @@
 //   - The +20 XP verification bonus is awarded at most once per account.
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
+import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -422,7 +423,7 @@ export async function POST(req: NextRequest) {
       revalidatePath("/settings");
       revalidatePath("/trainee");
       revalidatePath("/admin");
-      revalidatePath("/scoreboard");
+      refreshStandings();
 
       return NextResponse.json({
         success: true,

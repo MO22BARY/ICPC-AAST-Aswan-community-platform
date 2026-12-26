@@ -57,14 +57,14 @@ export class CodeforcesApiError extends Error {
 const CF_TIMEOUT_MS = 10_000;
 const CF_RETRY_DELAY_MS = 800;
 
-/** Codeforces asks callers for at most one request per second; 1.5s keeps us safely under it. */
-export const CF_REQUEST_SPACING_MS = 1500;
+/** Codeforces allows one request every two seconds (codeforces.com/apiHelp). */
+export const CF_REQUEST_SPACING_MS = 2000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * GET a CF endpoint with a hard 10s timeout and one bounded retry when the
- * API is rate-limiting (429), erroring (5xx), or the request times out.
+ * API is rate-limiting (429 or "Call limit exceeded"), erroring (5xx), or the request times out.
  * Non-retryable HTTP failures and `status !== "OK"` payloads throw immediately.
  */
 async function cfFetchResult(url: string, handle?: string): Promise<unknown> {
@@ -82,9 +82,10 @@ async function cfFetchResult(url: string, handle?: string): Promise<unknown> {
           typeof reason === "string" ? reason : `Codeforces is not answering right now (HTTP ${res.status}). Try again in a minute.`,
           handle
         );
-        if (res.status === 429 || res.status >= 500) {
+        const tooSoon = /limit exceeded/i.test(error.message);
+        if (tooSoon || res.status === 429 || res.status >= 500) {
           lastError = error;
-          if (attempt === 0) await sleep(CF_RETRY_DELAY_MS * (attempt + 1));
+          if (attempt === 0) await sleep(tooSoon ? CF_REQUEST_SPACING_MS : CF_RETRY_DELAY_MS);
           continue;
         }
         throw error;
@@ -121,7 +122,7 @@ export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<
     )) as CFSubmission[];
     all.push(...page);
     if (page.length < PAGE_SIZE) break;
-    await sleep(CF_REQUEST_SPACING_MS); // next page is a second request: respect the 1/s courtesy limit
+    await sleep(CF_REQUEST_SPACING_MS); // next page is a second request: respect the call limit
   }
   return all;
 }

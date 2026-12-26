@@ -1,8 +1,7 @@
 {
   "crons": [
-    {
-      "path": "/api/cron/fetch-solves",
-      "schedule": "0 3 * * *"
-    }
+    { "path": "/api/cron/fetch-solves", "schedule": "0 1 * * *" },
+    { "path": "/api/cron/fetch-solves", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/fetch-solves", "schedule": "0 5 * * *" }
   ]
 }

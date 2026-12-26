@@ -28,8 +28,9 @@ import {
   SWEEP_BUDGET_MS,
   parseLimit,
   planBatch,
-  projectRoster,
+  sweepOrder,
 } from "../src/lib/sync-budget";
+import { LONGEST_SPACING_MS, turnSpacing } from "../src/lib/codeforces-turns";
 import { fetchGroupContestSolves } from "../src/lib/cf-group-sync";
 import { activeMention, applyMention, mentionedNames } from "../src/lib/mentions";
 import {
@@ -519,14 +520,17 @@ async function runLogicSuites() {
       `The route's literal ceiling and the budget module agree (route ${declaredCeiling}, module ${FUNCTION_CEILING_S})`
     );
     assert(
-      MAX_HANDLES_PER_RUN === 120,
+      MAX_HANDLES_PER_RUN === 96,
       "Sync Budget",
       `One run claims ${MAX_HANDLES_PER_RUN} handles inside the ${SWEEP_BUDGET_MS / 1000}s sweep window`
     );
+    const nightlyRuns = (
+      JSON.parse(readFileSync(join(process.cwd(), "vercel.json"), "utf8")) as { crons: { path: string }[] }
+    ).crons.filter((c) => c.path === "/api/cron/fetch-solves").length;
     assert(
-      200 * (CF_REQUEST_SPACING_MS + 500) > FUNCTION_CEILING_S * 1000,
+      250 * (CF_REQUEST_SPACING_MS + 500) <= nightlyRuns * SWEEP_BUDGET_MS,
       "Sync Budget",
-      "A 200-handle sweep cannot fit in one function, so batching is load-bearing"
+      `${nightlyRuns} runs a night reach 250 handles even when each one costs a Codeforces request`
     );
 
     assert(parseLimit(null) === MAX_HANDLES_PER_RUN, "Sync Limit", "No limit means the full batch");
@@ -540,9 +544,9 @@ async function runLogicSuites() {
 
     const full = planBatch(MAX_HANDLES_PER_RUN);
     assert(
-      full.freshShare === 90 && full.staleShare === 30,
+      full.freshShare === 72 && full.staleShare === 24,
       "Sync Split",
-      "A full batch keeps 90 fresh / 30 reserved for already-synced handles"
+      "A full batch keeps 72 fresh / 24 reserved for already-synced handles"
     );
     assert(
       planBatch(8).staleShare > 0,
@@ -550,18 +554,36 @@ async function runLogicSuites() {
       "Even the smallest manual batch reserves room for existing handles"
     );
 
-    const launchDay = projectRoster(200, 0);
-    assert(
-      launchDay.freshWaitDays === 3 && launchDay.passesForFullCoverage === 2,
-      "Sync Split",
-      "A 200-handle launch backlog clears in 3 days, not 20"
+    const queue = sweepOrder(
+      Array.from({ length: 200 }, (_, i) => `new${i}`),
+      Array.from({ length: 200 }, (_, i) => `old${i}`)
     );
-    const settled = projectRoster(0, 200);
     assert(
-      settled.staleWaitDays === 7,
+      queue.length === 400 && queue.slice(0, 80).filter((h) => h.startsWith("old")).length === 20,
       "Sync Split",
-      `At 200 synced handles the reserved quarter gives each one a solve pass every ${settled.staleWaitDays} days`
+      "A run the clock cuts short has still served both cohorts, one old handle for every three new"
     );
+    assert(
+      sweepOrder(["a", "b"], []).join() === "a,b" && sweepOrder([], ["c", "d"]).join() === "c,d",
+      "Sync Split",
+      "One cohort alone keeps its own order"
+    );
+
+    // Live matches share one Codeforces allowance.
+    const duelTurn = { least: 8_000, reads: 2, players: 2 };
+    assert(turnSpacing(duelTurn, 2) === 8_000, "Codeforces Turns", "A lone duel is read every 8 seconds");
+    assert(
+      [3, 5, 10, 20].every((duels) => (duels * 2) / (turnSpacing(duelTurn, duels * 2) / 1000) <= 0.5),
+      "Codeforces Turns",
+      "Up to 20 duels at once stay inside one request every two seconds"
+    );
+    assert(
+      turnSpacing({ least: 5_000, reads: 6, players: 30 }, 30) === 12_000 &&
+        turnSpacing({ least: 5_000, reads: 6, players: 6 }, 6) === 12_000,
+      "Codeforces Turns",
+      "A team duel spaces its readings by the handles it asks about"
+    );
+    assert(turnSpacing(duelTurn, 1000) === LONGEST_SPACING_MS, "Codeforces Turns", "No match waits without end");
 
     // Simulate the "Sync all" loop the admin button runs: it must terminate on a
     // roster of any size, including one bigger than the batch it asks for.

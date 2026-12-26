@@ -16,6 +16,7 @@ import {
 import { ChampionsError, currentEdition, deadlineIn, secureRandom } from "@/lib/champions-store";
 import { fetchUserStatus, submissionsSince, type CFSubmission } from "@/lib/codeforces";
 import { cfProblemKey, fetchCfProblemset, pickDuelProblems } from "@/lib/duels";
+import { fairSpacing } from "@/lib/codeforces-turns";
 import { prisma } from "@/lib/prisma";
 
 type Tx = Prisma.TransactionClient;
@@ -183,7 +184,8 @@ export async function syncLiveMatch() {
 
   const now = new Date();
   // Two whole teams take longer to read, and the next reader must not start on top of this one.
-  const spacing = Math.max(SYNC_SPACING_MS, edition.teamSize * 2 * 1_000);
+  const players = edition.teamSize * 2;
+  const spacing = await fairSpacing({ least: SYNC_SPACING_MS, reads: players, players, timeIsUp: now > match.endsAt });
   const turn = await prisma.championsEdition.updateMany({
     where: {
       id: edition.id,

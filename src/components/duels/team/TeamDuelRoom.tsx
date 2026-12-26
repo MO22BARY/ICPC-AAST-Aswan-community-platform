@@ -229,7 +229,7 @@ export function TeamDuelRoom({
             <>
               <span>{active ? "Submissions go to Codeforces" : "Unrated, no XP"}</span>
               {active && inside ? (
-                <span className="font-mono text-[11px]">verdicts in ~15s</span>
+                <span className="font-mono text-[11px]">verdicts come by themselves</span>
               ) : (
                 closeButton
               )}

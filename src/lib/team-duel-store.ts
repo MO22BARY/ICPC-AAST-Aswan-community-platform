@@ -12,6 +12,7 @@ import {
 } from "@/lib/duel-rules";
 import type { DuelSettings } from "@/lib/duel-settings";
 import { holdPlayers } from "@/lib/duel-store";
+import { fairSpacing } from "@/lib/codeforces-turns";
 import { prisma } from "@/lib/prisma";
 
 /** A lobby nobody started by then is over: it blocks no one and is listed nowhere. */
@@ -390,11 +391,22 @@ async function settle(tx: Prisma.TransactionClient, duelId: string) {
 /** Reads new submissions. Every viewer calls this; one gets through every few seconds. */
 export async function syncTeamDuel(duelId: string) {
   const now = new Date();
+  const running = await prisma.teamDuel.findFirst({
+    where: { id: duelId, status: "ACTIVE" },
+    select: { endsAt: true, _count: { select: { players: { where: { leftAt: null } } } } },
+  });
+  if (!running?.endsAt) return;
+  const spacing = await fairSpacing({
+    least: SYNC_SPACING_MS,
+    reads: Math.min(HANDLES_PER_SYNC, running._count.players),
+    players: running._count.players,
+    timeIsUp: now > running.endsAt,
+  });
   const turn = await prisma.teamDuel.updateMany({
     where: {
       id: duelId,
       status: "ACTIVE",
-      OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: new Date(now.getTime() - SYNC_SPACING_MS) } }],
+      OR: [{ lastSyncedAt: null }, { lastSyncedAt: { lt: new Date(now.getTime() - spacing) } }],
     },
     data: { lastSyncedAt: now },
   });
