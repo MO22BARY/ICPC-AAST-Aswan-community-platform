@@ -36,7 +36,7 @@ async function readDuelStandings(lastFinished: number | null) {
         titleColor: true,
         squad: { select: { name: true } },
       },
-      orderBy: [{ cfRating: "desc" }, { totalXp: "desc" }],
+      orderBy: [{ cfRating: { sort: "desc", nulls: "last" } }, { totalXp: "desc" }],
       take: 500,
     }),
     prisma.duel.findMany({

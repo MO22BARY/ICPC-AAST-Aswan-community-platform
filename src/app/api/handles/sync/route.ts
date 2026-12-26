@@ -8,11 +8,12 @@ import { authOptions } from "@/lib/auth";
 import { saveCfProfile } from "@/lib/cf-profile";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { CodeforcesApiError, fetchUserInfo } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 
-// On-demand solve sync pages the CF API at 1.5s spacing — one request per
-// 1000 submissions, plus a contest read per sheet before its cache warms.
+// Codeforces is asked at its own pace, one request at a time: one for every 1000
+// submissions, plus a contest read per sheet before its cache warms.
 export const maxDuration = 300;
 
 export async function POST() {
@@ -40,11 +41,13 @@ export async function POST() {
     return NextResponse.json({ error: "No Codeforces handle linked to your account." }, { status: 404 });
   }
 
-  // 10-second cooldown to respect Codeforces API limits
-  const now = new Date();
-  if (platformHandle.lastSyncedAt && now.getTime() - platformHandle.lastSyncedAt.getTime() < 10000) {
+  // `lastSyncedAt` is written when a sync ends, so it cannot see one that is still running:
+  // the presses are counted too.
+  const justSynced =
+    platformHandle.lastSyncedAt && Date.now() - platformHandle.lastSyncedAt.getTime() < 10_000;
+  if (justSynced || !checkRateLimit(`handle-sync:${session.user.id}`, 2, 60_000).ok) {
     return NextResponse.json(
-      { error: "Please wait a few seconds before syncing again." },
+      { error: "Your solves were read a moment ago. Try again in a minute." },
       { status: 429 }
     );
   }
