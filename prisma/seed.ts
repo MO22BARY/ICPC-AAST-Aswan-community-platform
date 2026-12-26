@@ -5,6 +5,7 @@
 
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { COMMUNITY } from "../src/config/community";
 
 const prisma = new PrismaClient();
 
@@ -28,7 +29,8 @@ async function main() {
       emailVerified: true,
     },
     create: {
-      username: adminEmail.split("@")[0].replace(/[^A-Za-z0-9_]/g, "_").slice(0, 30),
+      // Staff roles are handed out by this one username (src/lib/founder.ts).
+      username: COMMUNITY.founderUsername,
       name: adminName,
       email: adminEmail,
       passwordHash,
@@ -39,6 +41,12 @@ async function main() {
 
   console.log("Database seed complete (Clean Production State):");
   console.log(`  Admin Email:    ${admin.email}`);
+  console.log(`  Admin Username: ${admin.username}`);
+  if (admin.username !== COMMUNITY.founderUsername) {
+    console.warn(
+      `  WARNING: founderUsername in src/config/community.ts is "${COMMUNITY.founderUsername}". Set it to "${admin.username}", or this admin cannot hand out staff roles.`
+    );
+  }
   console.log(`  Admin Role:     ${admin.role}`);
   console.log(`  Demo Trainees:  None (0 created)`);
   console.log("  Curated Materials: 0 seeded");

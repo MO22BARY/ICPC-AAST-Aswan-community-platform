@@ -876,6 +876,29 @@ async function runLogicSuites() {
       "The standings colour names exactly the way the profile colours them"
     );
 
+    // Another community runs its own copy by editing one file, so no page, route or
+    // component may write this community's name, links or founder by hand.
+    const handWritten = readdirSync(join(process.cwd(), "src"), { recursive: true })
+      .map(String)
+      .filter((file) => /\.tsx?$/.test(file) && !file.endsWith("config/community.ts") && !file.endsWith("AswanEmblem.tsx"))
+      .filter((file) =>
+        /ICPC AAST|AASTMT|discord\.gg|"3bdelbary"/.test(
+          readFileSync(join(process.cwd(), "src", file), "utf8")
+        )
+      );
+    assert(
+      handWritten.length === 0,
+      "Community Config",
+      `The community's name and links live only in src/config/community.ts${handWritten.length ? ` (found in ${handWritten.join(", ")})` : ""}`
+    );
+    assert(
+      /founderUsername\.toLowerCase\(\)/.test(
+        readFileSync(join(process.cwd(), "src/app/api/auth/register/route.ts"), "utf8")
+      ),
+      "Community Config",
+      "Nobody can register the founder's username and pick up its powers"
+    );
+
     // One definition of "trains here", used by the standings, attendance, XP and
     // the group rosters alike.
     assert(

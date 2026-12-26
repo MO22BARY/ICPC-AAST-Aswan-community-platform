@@ -20,6 +20,7 @@ import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { LOGIN_PAUSED } from "@/lib/login-pause";
 import { sameSitePath } from "@/lib/safe-url";
+import { COMMUNITY } from "@/config/community";
 
 /** Where ?callbackUrl= asks to go, when that is a page of this site; otherwise home. */
 function requestedPage(): string {
@@ -129,7 +130,7 @@ export default function LoginPage() {
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         {/* Main Enter Form */}
         <section className="mx-auto w-full max-w-2xl flex-1">
-          <Roundbox title="Login to ICPC AAST Community" aside="ICPC AAST Aswan" bodyClassName="space-y-5">
+          <Roundbox title={`Login to ${COMMUNITY.shortName} Community`} aside={COMMUNITY.name} bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
             {success && (
     <AlertBanner variant="success" className="bg-green-50 text-green-700 border-green-200">

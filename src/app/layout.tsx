@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Cinzel, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
+import { COMMUNITY } from "@/config/community";
 
 // Served from this site, so no page waits for Google before it shows its first words.
 const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
@@ -10,23 +11,21 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", prelo
 const serif = Cinzel({ subsets: ["latin"], variable: "--font-serif", preload: false });
 
 export const metadata: Metadata = {
-  title: "ICPC AAST Aswan Community",
-  description:
-    "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
+  title: COMMUNITY.fullName,
+  description: COMMUNITY.description,
   // The community emblem the navbar and the footer already carry, now on the tab
   // too — on its own, without the dark plate, so it sits on the browser's own tab
   // colour. SVG for the browsers that render a vector favicon, the PNG for the ones
   // that only take a bitmap.
   icons: {
     icon: [
-      { url: "/images/221-icon.svg", type: "image/svg+xml" },
-      { url: "/images/221-icon.png", type: "image/png", sizes: "64x64" },
+      ...(COMMUNITY.iconSvg ? [{ url: COMMUNITY.iconSvg, type: "image/svg+xml" }] : []),
+      { url: COMMUNITY.iconPng, type: "image/png", sizes: "64x64" },
     ],
   },
   openGraph: {
-    title: "ICPC AAST Aswan Community Platform",
-    description:
-      "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
+    title: `${COMMUNITY.fullName} Platform`,
+    description: COMMUNITY.description,
   },
 };
 

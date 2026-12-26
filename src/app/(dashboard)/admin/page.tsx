@@ -16,11 +16,12 @@ import { getAllSquads } from "@/lib/services/squadService";
 import { getAllSheets } from "@/lib/services/sheetService";
 import { getXpBucketsByUser } from "@/lib/services/xpService";
 import { deriveSquadLevel } from "@/lib/squad-level";
+import { pageTitle } from "@/config/community";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Community Settings | ICPC AAST Aswan",
+  title: pageTitle("Community Settings"),
   description: "Simple, easy management for announcements, training rooms, groups, and sheets.",
 };
 

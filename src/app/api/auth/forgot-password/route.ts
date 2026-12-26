@@ -30,10 +30,11 @@ import {
   pickVerificationProblem,
 } from "@/lib/handle-verification";
 import { checkRateLimit, clearRateLimit, clientKey } from "@/lib/rate-limit";
+import { COMMUNITY } from "@/config/community";
 
-const SAMPLE_RESET_SNIPPET = `// ICPC AAST Aswan — password reset verification
+const SAMPLE_RESET_SNIPPET = `// ${COMMUNITY.name} — password reset verification
 // Submit this snippet to trigger an intentional Compilation Error (CE).
-AAST_ASWAN_RESET_COMPILE_ERROR;`;
+PASSWORD_RESET_COMPILE_ERROR;`;
 
 const startSchema = z.object({
   action: z.literal("start"),

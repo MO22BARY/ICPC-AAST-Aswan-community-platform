@@ -4,19 +4,21 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
-import { AswanEmblem } from "@/components/common/AswanEmblem";
+import { CommunityEmblem } from "@/components/common/CommunityEmblem";
 import { DiscordMark } from "@/components/common/DiscordMark";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { labOffsetLabel } from "@/lib/server-time";
+import { COMMUNITY } from "@/config/community";
 
+// Who built the platform — the same on every community's copy — is PROFILE_LINKS below.
 // Where the community itself lives, each one drawn with its own mark. The YouTube
 // share suffix is dropped — it carries nothing but tracking.
 const CHANNEL_LINKS = [
-  { label: "YouTube", href: "https://www.youtube.com/@icpcaastaswancommunity2027", icon: Youtube },
-  { label: "Codeforces", href: "https://codeforces.com", icon: Code2 },
-  { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61594029809277", icon: Facebook },
-  { label: "Discord", href: "https://discord.gg/bEAWbxTsQh", icon: DiscordMark },
-];
+  { label: "YouTube", href: COMMUNITY.channels.youtube, icon: Youtube },
+  { label: "Codeforces", href: COMMUNITY.channels.codeforces, icon: Code2 },
+  { label: "Facebook", href: COMMUNITY.channels.facebook, icon: Facebook },
+  { label: "Discord", href: COMMUNITY.channels.discord, icon: DiscordMark },
+].filter((link) => link.href);
 
 const PROFILE_LINKS = [
   { label: "Codeforces", href: "https://codeforces.com/profile/3bdelbary", icon: Code2 },
@@ -47,8 +49,8 @@ export function CodeforcesFooter() {
             <div className="relative shrink-0 rounded-xl overflow-hidden bg-[#faf6ec] border-2 border-[#9ecce2] shadow-[0_0_12px_rgba(126,188,218,0.4)] flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/images/winter-camp-logo.jpg"
-                alt="ICPC AAST Aswan Winter Camp Emblem"
+                src={COMMUNITY.winterLogo}
+                alt={`${COMMUNITY.name} Winter Camp Emblem`}
                 width={48}
                 height={48}
                 className="block h-12 w-12 object-cover"
@@ -56,16 +58,16 @@ export function CodeforcesFooter() {
             </div>
           ) : (
             <div className="relative shrink-0 rounded-lg overflow-hidden bg-black border border-amber-500/40 flex items-center justify-center">
-              <AswanEmblem size={48} />
+              <CommunityEmblem size={48} />
             </div>
           )}
 
           <div className="flex flex-col text-left justify-center leading-none">
             <span className="font-mono font-black tracking-tight text-base sm:text-lg text-sky-700 dark:text-sky-400 uppercase">
-              ICPC AAST ASWAN COMMUNITY
+              {COMMUNITY.fullName}
             </span>
             <span className="font-mono font-bold text-[10px] sm:text-[11px] text-red-600 dark:text-red-400 mt-0.5 tracking-tight">
-              Don&apos;t stop trying. Sometimes you will reach.
+              {COMMUNITY.motto}
             </span>
           </div>
         </Link>
@@ -89,10 +91,11 @@ export function CodeforcesFooter() {
         {/* Community Info */}
         <div className="text-[11px] space-y-1">
           <div className="text-gray-600 dark:text-gray-400 font-mono">
-            &copy; 2027 ICPC AASTMT Aswan Community &bull; Official Competitive Programming Platform
+            &copy; {COMMUNITY.copyright} &bull; Official Competitive Programming Platform
           </div>
           <div className="text-gray-500 dark:text-gray-400 text-[10px] font-mono">
-            Server time{labOffset ? ` (${labOffset})` : ""} &bull; Supported by AASTMT Aswan Campus &amp; Upper Egypt ICPC Hub
+            Server time{labOffset ? ` (${labOffset})` : ""}
+            {COMMUNITY.supportedBy && <> &bull; Supported by {COMMUNITY.supportedBy}</>}
           </div>
         </div>
         {/* Who built it, and where to find them */}

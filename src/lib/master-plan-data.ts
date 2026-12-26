@@ -1,5 +1,5 @@
 // src/lib/master-plan-data.ts
-// ICPC AAST Aswan Scoreboard Final Master Plan Data & Rules
+// Scoreboard Final Master Plan Data & Rules
 
 export interface TrainingGroup {
   id: string;

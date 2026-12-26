@@ -1,4 +1,10 @@
 import type { Config } from "tailwindcss";
+import palettes from "tailwindcss/colors";
+import { COMMUNITY } from "./src/config/community";
+
+// Pages are written in `sky`. Another brand colour takes its place across the whole
+// build, main buttons and focus rings included; plain sky keeps each theme's own shade.
+const brand = COMMUNITY.brandColor === "sky" ? null : palettes[COMMUNITY.brandColor];
 
 const config: Config = {
   darkMode: "class",
@@ -16,14 +22,15 @@ const config: Config = {
         serif: ["var(--font-serif)", "Playfair Display", "Georgia", "serif"],
       },
       colors: {
+        ...(brand && { sky: brand }),
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        ring: brand ? brand[500] : "hsl(var(--ring))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: brand ? brand[600] : "hsl(var(--primary))",
+          foreground: brand ? "#ffffff" : "hsl(var(--primary-foreground))",
         },
         secondary: {
           DEFAULT: "hsl(var(--secondary))",

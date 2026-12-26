@@ -3,8 +3,9 @@
 
 import React from "react";
 import Link from "next/link";
-import { AswanEmblem } from "@/components/common/AswanEmblem";
+import { CommunityEmblem } from "@/components/common/CommunityEmblem";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
+import { COMMUNITY } from "@/config/community";
 
 export function CodeforcesBarsLogo({
   size = "md",
@@ -43,8 +44,8 @@ export function CodeforcesBarsLogo({
         <div className="relative shrink-0 rounded-xl overflow-hidden border-2 border-[#9ecce2] bg-[#faf6ec] shadow-[0_0_14px_rgba(126,188,218,0.45),inset_0_1px_0_rgba(255,255,255,0.95)] flex items-center justify-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/images/winter-camp-logo.jpg"
-            alt="ICPC AAST Aswan Winter Camp Emblem"
+            src={COMMUNITY.winterLogo}
+            alt={`${COMMUNITY.name} Winter Camp Emblem`}
             width={emblemDimension}
             height={emblemDimension}
             className="block object-cover"
@@ -53,7 +54,7 @@ export function CodeforcesBarsLogo({
         </div>
       ) : (
         <div className="relative shrink-0 rounded-lg overflow-hidden border border-amber-500/40 flex items-center justify-center bg-black">
-          <AswanEmblem size={emblemDimension} />
+          <CommunityEmblem size={emblemDimension} />
         </div>
       )}
 
@@ -63,7 +64,7 @@ export function CodeforcesBarsLogo({
           <span
             className={`font-mono font-black tracking-tight text-sky-700 dark:text-sky-400 uppercase ${titleClasses}`}
           >
-            ICPC AAST ASWAN COMMUNITY
+            {COMMUNITY.fullName}
           </span>
         </div>
 
@@ -75,7 +76,7 @@ export function CodeforcesBarsLogo({
                 : `font-mono font-bold text-red-600 dark:text-red-400 mt-1 tracking-tight ${subtitleClasses}`
             }
           >
-            Don&apos;t stop trying. Sometimes you will reach.
+            {COMMUNITY.motto}
           </span>
         )}
       </div>

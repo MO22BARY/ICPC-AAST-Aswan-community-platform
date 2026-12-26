@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { mentionedNames } from "@/lib/mentions";
 import { canManage } from "@/lib/roles";
 import { Prisma } from "@prisma/client";
+import { COMMUNITY } from "@/config/community";
 
 export const dynamic = "force-dynamic";
 
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
   const announcement = await prisma.announcement.create({
     data: {
       ...parsed.data,
-      author: parsed.data.author || session.user.name || "ICPC AAST Training Team",
+      author: parsed.data.author || session.user.name || `${COMMUNITY.shortName} Training Team`,
     },
   });
   revalidatePath("/", "layout");

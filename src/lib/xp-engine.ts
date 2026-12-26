@@ -1,5 +1,5 @@
 // src/lib/xp-engine.ts
-// ICPC AAST Aswan Master Plan — XP Ledger Engine & Business Logic (Option A)
+// Master Plan — XP Ledger Engine & Business Logic (Option A)
 
 import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
 import { prisma } from "@/lib/prisma";

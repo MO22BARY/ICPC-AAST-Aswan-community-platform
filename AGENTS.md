@@ -31,6 +31,9 @@ npx prisma migrate deploy   # never `migrate reset` against a shared database
 - **Lab time is Cairo civil time** — UTC+2 in winter, UTC+3 while Egypt's daylight saving is on —
   formatted by `src/lib/server-time.ts`, never the viewer's browser timezone and never a hard-coded
   offset.
+- **One community file.** The name, logo, brand colour, links and founder username live in
+  `src/config/community.ts`, so another community can run its own copy (`SETUP.md`). Never write
+  them by hand in a page.
 - **Shared primitives.** `src/components/ui` (shadcn) and `src/components/data-display` hold the
   reusable pieces; pages compose them instead of re-styling tables, pills and banners.
 - **Two CSS traps.** `src/app/globals.css` repaints any bare `<a>` in Codeforces link blue unless it

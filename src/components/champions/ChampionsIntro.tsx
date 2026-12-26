@@ -10,6 +10,7 @@ import { playAnthem, stopAnthem } from "@/lib/champions-intro";
 import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { CHOIR_AT, drawIntro } from "./intro-scene";
+import { COMMUNITY } from "@/config/community";
 
 const END_AT = 8.7;
 const FADE_MS = 700;
@@ -163,7 +164,7 @@ export function ChampionsIntro({
             revealed || gate ? "opacity-100" : "opacity-0"
           )}
         >
-          ICPC AAST Aswan
+          {COMMUNITY.name}
         </p>
         {gate && (
           <div className="pointer-events-auto mt-8">

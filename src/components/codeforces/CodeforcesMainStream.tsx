@@ -16,6 +16,7 @@ import { DailyPuzzleCard } from "@/components/master-plan/DailyPuzzleCard";
 import { Trophy, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
+import { COMMUNITY } from "@/config/community";
 
 interface CodeforcesMainStreamProps {
   activeTab: NavTab;
@@ -189,7 +190,7 @@ export function CodeforcesMainStream({
                 Announcements &amp; Training Updates
               </h3>
               <span className="shrink-0 whitespace-nowrap text-[11px] font-mono text-gray-500 dark:text-zinc-400">
-                ICPC AAST Aswan
+                {COMMUNITY.name}
               </span>
             </div>
 

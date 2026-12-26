@@ -17,6 +17,7 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
+import { COMMUNITY } from "@/config/community";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -72,7 +73,7 @@ export default function RegisterPage() {
     <CfAuthShell activeTab="REGISTRATION" account="register" serverTime={serverTime}>
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         <section className="mx-auto w-full max-w-2xl flex-1">
-          <Roundbox title="Registration into ICPC AAST Aswan Community" bodyClassName="space-y-5">
+          <Roundbox title={`Registration into ${COMMUNITY.fullName}`} bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
             <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
@@ -104,7 +105,7 @@ export default function RegisterPage() {
               <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
                 <ChoiceInput
                   id="agreed"
-                  label="I agree to the ICPC AAST Aswan community rules, Codeforces terms of service, and anti-impersonation honor code."
+                  label={`I agree to the ${COMMUNITY.name} community rules, Codeforces terms of service, and anti-impersonation honor code.`}
                   wrapperClassName="gap-2 items-start sm:col-span-2 sm:col-start-2"
                   controlClassName="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-sky-600 focus:ring-0 sm:h-3.5 sm:w-3.5"
                   labelClassName="text-[11px] leading-tight text-gray-600 dark:text-gray-400"

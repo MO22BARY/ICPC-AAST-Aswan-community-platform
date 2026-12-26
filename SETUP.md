@@ -1,0 +1,68 @@
+# Run your own copy
+
+One copy is one community: your own site, your own database, your own admin. The free plans of
+Vercel and Neon are enough to start. You need a GitHub account, and somebody comfortable with a
+terminal for the first setup.
+
+## 1. Make it yours
+
+Fork the repository, then edit **`src/config/community.ts`**. That one file holds:
+
+| Setting | What it changes |
+| --- | --- |
+| `name`, `shortName`, `fullName`, `motto`, `description` | every title, heading and card |
+| `logo`, `winterLogo`, `iconPng`, `iconSvg` | your pictures — put square files in `public/images/` |
+| `brandColor` | links, buttons and highlights, for example `"violet"` or `"emerald"`, on the Classic and Dark themes; the winter themes keep their own colours |
+| `channels` | the footer links; leave one out and it is not shown |
+| `copyright`, `supportedBy` | the footer lines |
+| `founderUsername` | **the username of your own admin** |
+
+`founderUsername` matters most. That account alone hands out staff roles and resets other admins'
+passwords, so change it before step 4. Letters, digits and `_` only, 3 to 30 characters.
+
+Do not publish a copy with the Aswan emblem, and use the ICPC name only if your community may.
+
+## 2. Create the services
+
+1. **Database** — a project on [Neon](https://neon.tech). Copy the pooled and the direct address.
+2. **Codeforces key** — from [codeforces.com/settings/api](https://codeforces.com/settings/api).
+   To read problem sheets from a private group, use an account that is a member of that group.
+3. **Pictures** — a public Blob store in your Vercel project, for profile photos.
+
+## 3. Fill in the settings
+
+Copy `.env.example` to `.env` and fill in every value. Make a different `NEXTAUTH_SECRET` and
+`CRON_SECRET` for each community with `openssl rand -base64 32`, and never commit `.env`.
+
+## 4. Prepare the database
+
+```bash
+bun install
+npx prisma migrate deploy
+bun run db:seed        # creates your admin under founderUsername
+bun run dev            # http://localhost:3000
+```
+
+Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If the seed prints a WARNING about
+`founderUsername`, fix that before going further.
+
+## 5. Put it online
+
+Import your fork in Vercel, add the same variables from `.env` with `NEXTAUTH_URL` set to your
+site's address, and deploy. In `vercel.json`, set `regions` to the Vercel region nearest your
+database: `cle1` is for a Neon database in US East (Ohio).
+
+## 6. First day
+
+1. Members register at `/register` and link their Codeforces handle.
+2. The founder gives staff their roles in Community Settings.
+3. Staff add the first sheet and the first session.
+
+## What is still the same in every copy
+
+Clocks run on Cairo time (`src/lib/server-time.ts`), there are two training levels
+(`src/lib/squad-level.ts`), and the winter themes and the Champions League page keep their names.
+Changing those means changing code.
+
+`public/audio/champions-anthem.mp3` and the name "Champions League" belong to others. Replace them
+with your own before you open a public copy.

@@ -1,8 +1,9 @@
 // src/app/(dashboard)/champions-league/page.tsx
 import { ChampionsLeagueClient } from "@/components/champions/ChampionsLeagueClient";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Champions League | ICPC AAST Aswan",
+  title: pageTitle("Champions League"),
   description: "18 players, one league table and one cup, judged live by Codeforces.",
 };
 

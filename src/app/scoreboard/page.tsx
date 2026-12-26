@@ -1,8 +1,9 @@
 // src/app/scoreboard/page.tsx
 import { redirect } from "next/navigation";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Community Scoreboard & Standings | ICPC AAST Aswan",
+  title: pageTitle("Community Scoreboard & Standings"),
   description:
     "Live community leaderboard ranking trainees strictly by total XP earned across training sheets, lab attendance, contests, and puzzles.",
 };

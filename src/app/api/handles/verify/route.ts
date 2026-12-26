@@ -43,15 +43,16 @@ import {
 import { awardHandleVerifiedOnce } from "@/lib/xp-engine";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { COMMUNITY } from "@/config/community";
 
 // Confirming a handle checks recent CF submissions, fetches user.info, and then
 // syncs that handle's solves, so one request can chain several spaced Codeforces
 // calls and a multi-write transaction. Give it the same ceiling as the sync cron.
 export const maxDuration = 300;
 
-const SAMPLE_CE_SNIPPET = `// ICPC AAST Aswan — handle ownership verification
+const SAMPLE_CE_SNIPPET = `// ${COMMUNITY.name} — handle ownership verification
 // Submit this snippet to trigger an intentional Compilation Error (CE).
-AAST_ASWAN_VERIFY_COMPILE_ERROR;`;
+HANDLE_VERIFY_COMPILE_ERROR;`;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
