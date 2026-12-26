@@ -13,7 +13,7 @@ import { ROOT_AT, drawIntro } from "./intro-scene";
 import { CUP_NAME } from "@/lib/champions-league";
 import { COMMUNITY } from "@/config/community";
 
-const END_AT = 10;
+const END_AT = 8;
 const FADE_MS = 700;
 
 interface ChampionsIntroProps {
