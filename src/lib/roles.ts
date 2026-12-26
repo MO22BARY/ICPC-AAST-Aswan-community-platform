@@ -134,6 +134,23 @@ export function accountDeleteBlockReason(
   return null;
 }
 
+/**
+ * Why this account may not set that one a new password, or null when it may. Whoever knows the
+ * password holds the account, so an admin's is the founder's to reset and the founder's is nobody's.
+ */
+export function passwordResetBlockReason(
+  viewer: { id: string; username: string; role: string },
+  target: { id: string; username: string; role: string }
+): string | null {
+  if (!canManage(viewer.role, "staff")) return "Only an Admin resets a password.";
+  if (target.id === viewer.id) return "Change your own password in Settings.";
+  if (isFounder(target.username)) return `The ${FOUNDER_USERNAME} account is not reset from here.`;
+  if (target.role === "ADMIN" && !isFounder(viewer.username)) {
+    return `Only ${FOUNDER_USERNAME} resets another admin's password.`;
+  }
+  return null;
+}
+
 export function roleLabel(role?: string | null): string {
   if (role === "ADMIN") return "Admin";
   if (role === "OPERATION") return "Operation";

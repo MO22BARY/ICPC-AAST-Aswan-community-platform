@@ -269,7 +269,10 @@ export function AdminDashboardTabs({
           </>
         )}
         {tab === "accounts" && (
-          <AdminAccountsManager accounts={users} viewer={{ id: currentUserId, role }} />
+          <AdminAccountsManager
+            accounts={users}
+            viewer={{ id: currentUserId, role, username: users.find((u) => u.id === currentUserId)?.username ?? "" }}
+          />
         )}
         {tab === "staff" && (
           <AdminStaffRolesManager

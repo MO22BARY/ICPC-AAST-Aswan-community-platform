@@ -61,6 +61,7 @@ import {
   canTakeAttendance,
   isStaff,
   isTrainee,
+  passwordResetBlockReason,
   roleHome,
   settingsHome,
   STAFF_ROLES,
@@ -1372,6 +1373,30 @@ async function runLogicSuites() {
       "Account Deletion",
       "Only an Admin removes a staff account"
     );
+    {
+      const founder = { id: "founder-1", username: FOUNDER_USERNAME, role: "ADMIN" };
+      const admin = { id: "admin-1", username: "admin_one", role: "ADMIN" };
+      const operation = { id: "op-1", username: "op_one", role: "OPERATION" };
+      const trainee = { id: "t-1", username: "trainee_one", role: "TRAINEE" };
+      assert(
+        passwordResetBlockReason(admin, trainee) === null &&
+          passwordResetBlockReason(admin, operation) === null &&
+          passwordResetBlockReason(founder, admin) === null,
+        "Password Reset",
+        "An Admin lets a member back in, and the founder an Admin"
+      );
+      assert(
+        [
+          passwordResetBlockReason(operation, trainee),
+          passwordResetBlockReason(admin, { ...admin, id: "admin-2", username: "admin_two" }),
+          passwordResetBlockReason(admin, founder),
+          passwordResetBlockReason(admin, admin),
+          passwordResetBlockReason(founder, founder),
+        ].every((reason) => typeof reason === "string"),
+        "Password Reset",
+        "Nobody opens the founder's account or a fellow Admin's, and Operation resets nobody"
+      );
+    }
     assert(
       roleHome("ADMIN") === "/admin" &&
         roleHome("OPERATION") === "/admin/attendance" &&
