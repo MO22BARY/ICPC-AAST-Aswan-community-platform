@@ -1,20 +1,21 @@
 // Cuts public/audio/root-cup-theme.mp3 out of a recording. Needs ffmpeg.
-//   node scripts/make-root-cup-theme.mjs
+//   node scripts/make-root-cup-theme.mjs <the downloaded recording>
 //
-// The recording is "Generic Trailer Music" by Emma_MA, given to the public domain (CC0):
-//   https://opengameart.org/content/generic-trailer-music
+// The recording is "A Legend Will Rise" by CodeManu, given to the public domain (CC0):
+//   https://opengameart.org/content/a-legend-will-rise-orchestral
 // The pictures follow two moments: the tree reaches its root at 4.8 s and the cup is lifted
 // at 17.6 s (intro-scene.ts carries the same numbers). So one great entry of the piece is
 // laid on each, and the first seconds are its own opening chord played backwards.
 import { execFileSync } from "node:child_process";
 
-const SOURCE = "https://opengameart.org/sites/default/files/Generic%20Trailer%20Music_0.mp3";
+const SOURCE = process.argv[2];
+if (!SOURCE) throw new Error("Give the path of the recording.");
 /** Seconds into the recording of the two entries. */
-const FIRST_ENTRY = 3.18;
-const SECOND_ENTRY = 25.29;
+const FIRST_ENTRY = 0.04;
+const SECOND_ENTRY = 21.1;
 
 const RATE = 44100;
-const LENGTH = 28;
+const LENGTH = 35;
 const ROOT_AT = 4.8;
 const FINALE_AT = 17.6;
 /** Where the first part hands over to the second, and how long that takes. */
