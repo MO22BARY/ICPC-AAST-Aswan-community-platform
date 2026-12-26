@@ -464,6 +464,14 @@ async function runLogicSuites() {
     assert(leaking.length === 0, "API Errors", `No route answers with the text of an unexpected error (${leaking.map((r) => r.file).join(", ") || "none"})`);
     const handles = routes.find(({ file }) => file === join("handles", "route.ts"))!.source;
     assert(!/function POST/.test(handles), "CF Names", "A Codeforces name is linked only by proving it");
+    const paidByHand = [join("users", "[userId]", "xp", "route.ts"), join("tasks", "[taskId]", "progress", "route.ts")];
+    assert(
+      paidByHand.every((name) =>
+        /=== session\.user\.id\) \{\s*return NextResponse\.json\([^;]*status: 403/.test(routes.find(({ file }) => file === name)!.source)
+      ),
+      "Staff XP",
+      "Nobody adjusts their own XP or ticks their own sheet"
+    );
   }
 
   // 2e. Attendance chunking — prisma.$transaction stubbed, nothing is written.

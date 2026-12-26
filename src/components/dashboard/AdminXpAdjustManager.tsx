@@ -25,7 +25,8 @@ const MAX_ADJUSTMENT = 1000;
 /**
  * Manual XP correction for one trainee — the escape hatch for anything the
  * sync and the tick sheet cannot know (a paper solution, a reverted mis-tick).
- * The server writes it as a MANUAL_ADJUSTMENT ledger row, never onto totalXp.
+ * The server writes it as a MANUAL_ADJUSTMENT ledger row, never onto totalXp, and
+ * refuses the viewer's own account, so `trainees` comes without it.
  */
 export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[] }) {
   const router = useRouter();

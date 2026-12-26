@@ -37,6 +37,11 @@ export async function POST(request: NextRequest, { params }: { params: { userId:
     return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
   }
 
+  // Staff who train in a group are ranked with it, so somebody else decides their XP.
+  if (params.userId === session.user.id) {
+    return NextResponse.json({ error: "You cannot adjust your own XP." }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
