@@ -1,11 +1,11 @@
 // src/components/dashboard/AchievementShowcase.tsx
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Check, Copy, Download, Lock, Palette, Sparkles, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, Copy, Download, Lock, Palette, Sparkles } from "lucide-react";
 import { type AchievementBadge } from "@/lib/achievements";
 import { AchievementMedallion } from "@/components/dashboard/AchievementMedallion";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { COMMUNITY } from "@/config/community";
 
@@ -114,6 +114,8 @@ export function AchievementShowcase({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [finishIdx, setFinishIdx] = useState(0);
   const [copied, setCopied] = useState(false);
+  /** What went wrong with the last copy or download, in place of the finish's name. */
+  const [problem, setProblem] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
 
@@ -121,33 +123,27 @@ export function AchievementShowcase({
   const finish = CARD_FINISHES[finishIdx];
   const fullCatalog = catalog && catalog.length > 0 ? catalog : earnedBadges;
 
-  // Close modals on Escape
-  useEffect(() => {
-    if (!selectedBadge && !drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (selectedBadge) setSelectedBadge(null);
-        else setDrawerOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedBadge, drawerOpen]);
+  const openCard = (badge: AchievementBadge) => {
+    setProblem(null);
+    setSelectedBadge(badge);
+  };
 
-  const handleCopyLink = useCallback(async () => {
+  const handleCopyLink = async () => {
+    setProblem(null);
     try {
       const url = `${window.location.origin}/profile/${encodeURIComponent(username)}`;
       await navigator.clipboard.writeText(url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Clipboard unavailable
+      setProblem("This browser did not allow copying.");
     }
-  }, [username]);
+  };
 
-  const handleDownloadPng = useCallback(async () => {
+  const handleDownloadPng = async () => {
     if (!selectedBadge || !medallionContainerRef.current || exporting) return;
     setExporting(true);
+    setProblem(null);
     try {
       const svgEl = medallionContainerRef.current.querySelector("svg");
       if (!svgEl) return;
@@ -236,10 +232,9 @@ export function AchievementShowcase({
       // Footer time + signature
       ctx.fillStyle = finish.canvasTextSecondary;
       ctx.font = "600 22px ui-monospace, monospace";
-      const dateStr = selectedBadge.earnedOn
-        ? `Time: ${selectedBadge.earnedOn.replace(/-/g, "/")}`
-        : "Winter Camp 2027";
-      ctx.fillText(dateStr, 58, 906);
+      if (selectedBadge.earnedOn) {
+        ctx.fillText(`Time: ${selectedBadge.earnedOn.replace(/-/g, "/")}`, 58, 906);
+      }
 
       ctx.fillStyle = finish.canvasAccent;
       ctx.font = "italic 800 30px Georgia, serif";
@@ -257,10 +252,13 @@ export function AchievementShowcase({
       a.href = pngUrl;
       a.download = `achievement-${username}-${selectedBadge.id}.png`;
       a.click();
+    } catch (error) {
+      console.error("Achievement card export failed:", error);
+      setProblem("The card could not be saved. Try again.");
     } finally {
       setExporting(false);
     }
-  }, [selectedBadge, finish, username, exporting]);
+  };
 
   if (earnedBadges.length === 0 && !canEdit) {
     return null;
@@ -270,6 +268,7 @@ export function AchievementShowcase({
     <>
       {/* Floating Collectible Medallion Shelf */}
       <div
+        role="group"
         aria-label="Collectible achievements"
         className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-gray-200/70 pt-3 dark:border-zinc-800/80"
       >
@@ -277,7 +276,7 @@ export function AchievementShowcase({
           <button
             key={badge.id}
             type="button"
-            onClick={() => setSelectedBadge(badge)}
+            onClick={() => openCard(badge)}
             title={`${badge.label} — Click to inspect collectible card`}
             className="group relative flex items-center justify-center rounded-full p-0.5 transition-transform duration-200 hover:-translate-y-1 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer"
           >
@@ -293,7 +292,7 @@ export function AchievementShowcase({
           >
             <Sparkles className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" aria-hidden="true" />
             <span>Stickers</span>
-            <span className="rounded-full bg-gray-100 px-1.5 py-0.2 font-mono text-[10px] text-gray-600 dark:bg-zinc-700 dark:text-zinc-200">
+            <span className="rounded-full bg-gray-100 px-1.5 font-mono text-[10px] text-gray-600 dark:bg-zinc-700 dark:text-zinc-200">
               {earnedBadges.length}/{fullCatalog.length}
             </span>
           </button>
@@ -301,126 +300,88 @@ export function AchievementShowcase({
       </div>
 
       {/* Owner Trophy Drawer (Earned + Locked Silhouettes with Progress) */}
-      {drawerOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Achievement stickers collection"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
-            onClick={() => setDrawerOpen(false)}
-          >
-          <div
-            className="winter-popover relative max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 border-b border-gray-200 pb-3 dark:border-zinc-800">
-              <div>
-                <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">
-                  Collectible Stickers
-                </h2>
-                <p className="text-xs text-gray-500 dark:text-zinc-400">
-                  {earnedBadges.length} of {fullCatalog.length} unlocked — click any earned sticker to inspect or download its card.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close stickers collection"
-                className="rounded-full p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {fullCatalog.map((badge) => (
-                <button
-                  key={badge.id}
-                  type="button"
-                  disabled={!badge.earned}
-                  onClick={() => {
-                    if (!badge.earned) return;
-                    setDrawerOpen(false);
-                    setSelectedBadge(badge);
-                  }}
-                  className={cn(
-                    "flex items-center gap-3.5 rounded-xl border p-3 text-left transition-all",
-                    badge.earned
-                      ? "cursor-pointer border-gray-200 bg-white hover:-translate-y-0.5 hover:border-sky-400/70 hover:shadow-md dark:border-zinc-700/80 dark:bg-zinc-800/50 dark:hover:border-cyan-400/60"
-                      : "cursor-default border-dashed border-gray-200 bg-gray-50/70 opacity-75 dark:border-zinc-800 dark:bg-zinc-900/40"
-                  )}
-                >
-                  <div className="relative shrink-0">
-                    <AchievementMedallion badge={badge} size={58} locked={!badge.earned} />
-                    {!badge.earned && (
-                      <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
-                        <Lock className="h-2.5 w-2.5" />
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">
-                        {badge.label}
-                      </span>
-                      <span className="shrink-0 font-mono text-[10px] font-semibold text-sky-700 dark:text-cyan-300">
-                        {badge.milestone}
-                      </span>
-                    </div>
-                    <p className="line-clamp-2 text-[11px] leading-snug text-gray-500 dark:text-zinc-400">
-                      {badge.description}
-                    </p>
-                    {!badge.earned && badge.progress && (
-                      <div className="pt-1">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800">
-                          <div
-                            className="h-full rounded-full bg-sky-500"
-                            style={{
-                              width: `${Math.min(
-                                100,
-                                Math.round((badge.progress.current / badge.progress.target) * 100)
-                              )}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </button>
-              ))}
-            </div>
+      <Dialog open={drawerOpen} onOpenChange={setDrawerOpen}>
+        <DialogContent
+          overlayClassName="bg-slate-950/65 backdrop-blur-md"
+          className="winter-popover block max-h-[85vh] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border-gray-200 bg-white p-5 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900 sm:max-w-2xl sm:p-6"
+        >
+          <div className="border-b border-gray-200 pb-3 pr-8 dark:border-zinc-800">
+            <DialogTitle className="text-base font-bold text-gray-900 dark:text-gray-100">
+              Collectible Stickers
+            </DialogTitle>
+            <DialogDescription className="text-xs text-gray-500 dark:text-zinc-400">
+              {earnedBadges.length} of {fullCatalog.length} unlocked — click any earned sticker to inspect or download its card.
+            </DialogDescription>
           </div>
-        </div>,
-        document.body
-      )}
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {fullCatalog.map((badge) => (
+              <button
+                key={badge.id}
+                type="button"
+                disabled={!badge.earned}
+                onClick={() => {
+                  if (!badge.earned) return;
+                  setDrawerOpen(false);
+                  openCard(badge);
+                }}
+                className={cn(
+                  "flex items-center gap-3.5 rounded-xl border p-3 text-left transition-all",
+                  badge.earned
+                    ? "cursor-pointer border-gray-200 bg-white hover:-translate-y-0.5 hover:border-sky-400/70 hover:shadow-md dark:border-zinc-700/80 dark:bg-zinc-800/50 dark:hover:border-cyan-400/60"
+                    : "cursor-default border-dashed border-gray-200 bg-gray-50/70 opacity-75 dark:border-zinc-800 dark:bg-zinc-900/40"
+                )}
+              >
+                <div className="relative shrink-0">
+                  <AchievementMedallion badge={badge} size={58} locked={!badge.earned} />
+                  {!badge.earned && (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                      <Lock className="h-2.5 w-2.5" />
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-bold text-gray-900 dark:text-gray-100">
+                      {badge.label}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] font-semibold text-sky-700 dark:text-cyan-300">
+                      {badge.milestone}
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-[11px] leading-snug text-gray-500 dark:text-zinc-400">
+                    {badge.description}
+                  </p>
+                  {!badge.earned && badge.progress && (
+                    <div className="pt-1">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800">
+                        <div
+                          className="h-full rounded-full bg-sky-500"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.round((badge.progress.current / badge.progress.target) * 100)
+                            )}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Qoder-Style 3D Collectible Certificate Card Modal */}
-      {selectedBadge &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${selectedBadge.label} collectible card`}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-lg"
-            onClick={() => setSelectedBadge(null)}
+      {selectedBadge && (
+        <Dialog open onOpenChange={(open) => !open && setSelectedBadge(null)}>
+          <DialogContent
+            overlayClassName="bg-slate-950/70 backdrop-blur-lg"
+            className="winter-popover max-h-[90vh] max-w-[calc(100vw-2rem)] grid-cols-1 items-center gap-8 overflow-y-auto rounded-3xl border-white/25 bg-white/95 p-6 shadow-2xl backdrop-blur-xl dark:border-cyan-200/25 dark:bg-[#091a2d]/95 sm:p-10 md:max-w-3xl md:grid-cols-[290px_1fr]"
           >
-          <div
-            className="winter-popover relative grid w-full max-w-3xl grid-cols-1 items-center gap-8 rounded-3xl border border-white/25 bg-white/95 p-6 shadow-2xl backdrop-blur-xl dark:border-cyan-200/25 dark:bg-[#091a2d]/95 sm:p-10 md:grid-cols-[290px_1fr]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedBadge(null)}
-              aria-label="Close collectible card"
-              className="absolute right-4 top-4 rounded-full p-2 text-gray-500 dark:text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-white/10 dark:hover:text-white cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-
             {/* Left Column: Physical 3D Tilt Collectible Card */}
             <div className="mx-auto w-full max-w-[280px]" style={{ perspective: "900px" }}>
               <div
@@ -491,9 +452,7 @@ export function AchievementShowcase({
                   )}
                 >
                   <span className={cn("font-mono text-[10px]", finish.textSecondary)}>
-                    {selectedBadge.earnedOn
-                      ? `Time: ${selectedBadge.earnedOn.replace(/-/g, "/")}`
-                      : "Winter Camp '27"}
+                    {selectedBadge.earnedOn && `Time: ${selectedBadge.earnedOn.replace(/-/g, "/")}`}
                   </span>
                   <span className={cn("font-serif text-sm font-bold italic", finish.signatureClass)}>
                     {COMMUNITY.shortName}
@@ -508,23 +467,25 @@ export function AchievementShowcase({
                 <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-sky-600 dark:text-cyan-300">
                   {COMMUNITY.name} • Collectible
                 </p>
-                <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
+                <DialogTitle className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {selectedBadge.label}
-                </h2>
-                <p className="text-sm leading-relaxed text-gray-600 dark:text-zinc-300">
+                </DialogTitle>
+                <DialogDescription className="text-sm leading-relaxed text-gray-600 dark:text-zinc-300">
                   {selectedBadge.tagline}
-                </p>
+                </DialogDescription>
               </div>
 
               <div className="grid grid-cols-2 gap-4 border-y border-gray-200/80 py-3.5 dark:border-zinc-800">
-                <div>
-                  <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400">
-                    Earned on
-                  </p>
-                  <p className="mt-0.5 font-mono text-sm font-bold text-gray-900 dark:text-zinc-100">
-                    {selectedBadge.earnedOn ?? "Winter Camp '27"}
-                  </p>
-                </div>
+                {selectedBadge.earnedOn && (
+                  <div>
+                    <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400">
+                      Earned on
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-bold text-gray-900 dark:text-zinc-100">
+                      {selectedBadge.earnedOn}
+                    </p>
+                  </div>
+                )}
                 <div>
                   <p className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400">
                     Milestone
@@ -568,14 +529,19 @@ export function AchievementShowcase({
                   <Palette className="h-4 w-4" />
                 </button>
 
-                <span className="ml-1 font-mono text-[11px] font-semibold text-gray-500 dark:text-zinc-400">
-                  {copied ? "Link copied!" : `Finish: ${finish.label}`}
+                <span
+                  role="status"
+                  className={cn(
+                    "ml-1 font-mono text-[11px] font-semibold",
+                    problem ? "text-red-600 dark:text-red-400" : "text-gray-500 dark:text-zinc-400"
+                  )}
+                >
+                  {problem ?? (copied ? "Link copied!" : `Finish: ${finish.label}`)}
                 </span>
               </div>
             </div>
-          </div>
-        </div>,
-        document.body
+          </DialogContent>
+        </Dialog>
       )}
     </>
   );

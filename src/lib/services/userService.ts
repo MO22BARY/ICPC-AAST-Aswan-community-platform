@@ -94,8 +94,7 @@ export async function getTraineeDashboardData(userId: string) {
     firstSheetCompletedAt: sheetRows[0]?.createdAt ?? null,
     firstPuzzleSolvedAt: puzzleRows[0]?.createdAt ?? null,
     fourthAttendanceAt: presentAttendances[3]?.markedAt ?? null,
-    handleVerifiedAt: verifiedRow?.createdAt ?? handle?.lastSyncedAt ?? null,
-    accountCreatedAt: user?.createdAt ?? null,
+    handleVerifiedAt: verifiedRow?.createdAt ?? null,
     firstDuelWinAt: wonDuels[0]?.completedAt ?? wonDuels[0]?.updatedAt ?? null,
     fifthDuelWinAt: wonDuels[4]?.completedAt ?? wonDuels[4]?.updatedAt ?? null,
   };
