@@ -16,7 +16,7 @@ const ROLE_PREFIXES: Record<string, string[]> = {
   // staff member who trains in no group is allowed to open.
   "/trainee": ALL_ROLES,
   "/duels": ALL_ROLES,
-  "/champions-league": ALL_ROLES,
+  "/root-cup": ALL_ROLES,
   "/settings": ALL_ROLES, // account settings — every authenticated role
 };
 
@@ -52,5 +52,5 @@ export default withAuth(
 );
 
 export const config = {
-  matcher: ["/admin/:path*", "/trainee/:path*", "/duels/:path*", "/champions-league/:path*", "/settings/:path*"],
+  matcher: ["/admin/:path*", "/trainee/:path*", "/duels/:path*", "/root-cup/:path*", "/settings/:path*"],
 };

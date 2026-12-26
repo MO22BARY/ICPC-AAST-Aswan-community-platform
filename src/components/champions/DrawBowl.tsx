@@ -100,14 +100,19 @@ function pile(count: number): Ball[] {
   return balls;
 }
 
-function star(ctx: CanvasRenderingContext2D, size: number) {
+/** The mark on every ball: a root and its two children. */
+function mark(ctx: CanvasRenderingContext2D) {
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  for (let k = 0; k < 10; k++) {
-    const r = k % 2 ? size * 0.42 : size;
-    const a = (k * Math.PI) / 5 - Math.PI / 2;
-    ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  ctx.moveTo(-5, 4.5);
+  ctx.lineTo(0, -5);
+  ctx.lineTo(5, 4.5);
+  ctx.stroke();
+  for (const [x, y, r] of [[0, -5, 2.8], [-5, 4.5, 2.3], [5, 4.5, 2.3]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.closePath();
 }
 
 function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
@@ -115,9 +120,9 @@ function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
 
   // Foot
   const foot = ctx.createLinearGradient(CX - 34, 0, CX + 34, 0);
-  foot.addColorStop(0, "rgba(120,150,230,0.35)");
-  foot.addColorStop(0.35, "rgba(235,244,255,0.75)");
-  foot.addColorStop(1, "rgba(90,110,200,0.35)");
+  foot.addColorStop(0, "rgba(90,190,135,0.35)");
+  foot.addColorStop(0.35, "rgba(235,255,243,0.75)");
+  foot.addColorStop(1, "rgba(60,150,100,0.35)");
   ctx.fillStyle = foot;
   ctx.beginPath();
   ctx.moveTo(CX - 17, CY + R - 3);
@@ -139,14 +144,14 @@ function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
 
   // Back of the glass
   const glass = ctx.createRadialGradient(CX - 24, CY - 20, 8, CX, CY, R);
-  glass.addColorStop(0, active ? "rgba(150,205,255,0.26)" : "rgba(150,180,255,0.13)");
-  glass.addColorStop(0.78, active ? "rgba(110,170,255,0.2)" : "rgba(110,140,240,0.1)");
-  glass.addColorStop(1, active ? "rgba(190,230,255,0.55)" : "rgba(180,205,255,0.34)");
+  glass.addColorStop(0, active ? "rgba(130,255,185,0.26)" : "rgba(130,230,175,0.13)");
+  glass.addColorStop(0.78, active ? "rgba(80,220,140,0.2)" : "rgba(80,190,130,0.1)");
+  glass.addColorStop(1, active ? "rgba(190,255,215,0.55)" : "rgba(170,235,200,0.34)");
   body();
   ctx.fillStyle = glass;
   ctx.fill();
   ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "rgba(215,232,255,0.35)";
+  ctx.strokeStyle = "rgba(215,255,232,0.35)";
   ctx.beginPath();
   ctx.ellipse(CX, RIM_Y, RIM_X, 9, 0, Math.PI, Math.PI * 2);
   ctx.stroke();
@@ -156,16 +161,16 @@ function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
     ctx.translate(b.x, b.y);
     const skin = ctx.createRadialGradient(-5, -6, 1, 0, 0, BALL);
     skin.addColorStop(0, "#ffffff");
-    skin.addColorStop(0.55, "#d5e0ff");
-    skin.addColorStop(1, "#6d7fd0");
+    skin.addColorStop(0.55, "#cdf5dd");
+    skin.addColorStop(1, "#3f9a66");
     ctx.fillStyle = skin;
     ctx.beginPath();
     ctx.arc(0, 0, BALL, 0, Math.PI * 2);
     ctx.fill();
     ctx.rotate(b.angle);
-    ctx.fillStyle = "rgba(28,40,120,0.85)";
-    star(ctx, 6.6);
-    ctx.fill();
+    ctx.fillStyle = "rgba(11,58,34,0.9)";
+    ctx.strokeStyle = ctx.fillStyle;
+    mark(ctx);
     ctx.restore();
   }
 
@@ -174,8 +179,8 @@ function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
   body();
   ctx.clip();
   const shade = ctx.createLinearGradient(0, CY, 0, CY + R);
-  shade.addColorStop(0, "rgba(30,50,150,0)");
-  shade.addColorStop(1, "rgba(20,30,110,0.42)");
+  shade.addColorStop(0, "rgba(8,50,28,0)");
+  shade.addColorStop(1, "rgba(5,38,20,0.42)");
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, W, H);
   ctx.lineCap = "round";
@@ -191,13 +196,13 @@ function paint(ctx: CanvasRenderingContext2D, balls: Ball[], active: boolean) {
   ctx.stroke();
   ctx.restore();
 
-  ctx.strokeStyle = active ? "#8fdcff" : "rgba(210,228,255,0.6)";
+  ctx.strokeStyle = active ? "#7dffb2" : "rgba(200,245,220,0.6)";
   ctx.lineWidth = active ? 2.6 : 1.8;
   ctx.beginPath();
   ctx.arc(CX, CY, R, from, Math.PI - from);
   ctx.stroke();
   ctx.lineWidth = active ? 4 : 3;
-  ctx.strokeStyle = active ? "#c9efff" : "rgba(228,239,255,0.85)";
+  ctx.strokeStyle = active ? "#ccffe1" : "rgba(225,250,236,0.85)";
   ctx.beginPath();
   ctx.ellipse(CX, RIM_Y, RIM_X, 9, 0, 0, Math.PI);
   ctx.stroke();

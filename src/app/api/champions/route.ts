@@ -89,7 +89,7 @@ function failure(err: unknown) {
     return NextResponse.json({ error: err.message }, { status: err.status });
   }
   console.error("[/api/champions] error:", err);
-  return NextResponse.json({ error: "The Champions League could not be loaded." }, { status: 500 });
+  return NextResponse.json({ error: "The cup could not be loaded." }, { status: 500 });
 }
 
 export async function GET() {

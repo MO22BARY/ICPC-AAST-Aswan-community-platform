@@ -1,5 +1,5 @@
 // src/components/champions/ChampionsStage.tsx
-// The draw as UEFA stages it: a ball is taken from the bowl by hand, a button is
+// The draw: a ball is taken from the bowl by hand, a button is
 // pressed, and the big screen fills with that player's opponents.
 "use client";
 
@@ -80,15 +80,15 @@ function OpponentRow({
     <li
       className={cn(
         "flex h-11 items-center gap-2 rounded-md px-3 text-sm transition-colors duration-500 sm:h-10 sm:text-base",
-        spinning ? "bg-white/5 text-sky-200/70" : player ? "bg-white/15 text-white" : "bg-white/5"
+        spinning ? "bg-white/5 text-emerald-200/70" : player ? "bg-white/15 text-white" : "bg-white/5"
       )}
     >
-      {pot && <span className="shrink-0 text-xs font-bold text-sky-200">Pot {pot}</span>}
+      {pot && <span className="shrink-0 text-xs font-bold text-emerald-200">Pot {pot}</span>}
       <bdi aria-hidden={spinning} className="min-w-0 flex-1 truncate text-left font-semibold">
         {name}
       </bdi>
       {!spinning && player?.group && (
-        <span className="hidden max-w-[40%] truncate text-xs text-slate-300 sm:block">{player.group}</span>
+        <span className="hidden max-w-[40%] truncate text-xs text-zinc-300 sm:block">{player.group}</span>
       )}
     </li>
   );
@@ -129,19 +129,19 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
   return (
     <div className="w-full max-w-4xl">
       <div className={cn("text-center", awaitingOpponents && "motion-safe:animate-in motion-safe:zoom-in-50 motion-safe:fade-in motion-safe:duration-700")}>
-        {pots > 1 && <p className="text-sm font-semibold text-sky-200">Pot {current.pot}</p>}
+        {pots > 1 && <p className="text-sm font-semibold text-emerald-200">Pot {current.pot}</p>}
         <p aria-live="polite" className="mt-1 text-3xl font-extrabold leading-tight text-white sm:text-5xl">
           <bdi>{current.name}</bdi>
         </p>
-        <p className="mt-1 text-sm text-slate-300">
+        <p className="mt-1 text-sm text-zinc-300">
           {current.members.length > 0 ? (
             <bdi>{current.members.map((m) => m.name).join(", ")}</bdi>
           ) : (
-            <span className="font-mono text-sky-200">@{current.cfHandle}</span>
+            <span className="font-mono text-emerald-200">@{current.cfHandle}</span>
           )}
           {current.group && <span className="ml-3">{current.group}</span>}
         </p>
-        <p className="mt-2 text-sm font-semibold text-sky-100 sm:text-base">
+        <p className="mt-2 text-sm font-semibold text-emerald-100 sm:text-base">
           {awaitingOpponents
             ? `Who are the ${opponents} opponents?`
             : `${opponents} opponents, ${matchesEach} separate matches`}
@@ -153,11 +153,11 @@ function BigScreen({ edition, step }: { edition: ChampionsEditionView; step: num
             <h3
               className={cn(
                 "border-b-2 pb-2 text-base font-extrabold text-white sm:text-lg",
-                side === "home" ? "border-sky-300" : "border-violet-400"
+                side === "home" ? "border-emerald-300" : "border-zinc-200"
               )}
             >
               {side === "home" ? "Home" : "Away"}
-              <span className="block text-xs font-medium text-slate-300 sm:text-sm">
+              <span className="block text-xs font-medium text-zinc-300 sm:text-sm">
                 {side === "home" ? "This side picks the topic" : "The opponent picks the topic"}
               </span>
             </h3>
@@ -221,13 +221,13 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
       ref={root}
       tabIndex={-1}
       aria-label="Live draw"
-      className="fixed inset-0 z-[150] flex flex-col overflow-y-auto bg-[radial-gradient(ellipse_at_50%_35%,#2f3bb0_0%,#131c66_38%,#040822_80%)] font-sans text-white outline-none"
+      className="fixed inset-0 z-[150] flex flex-col overflow-y-auto bg-[radial-gradient(ellipse_at_50%_35%,#17492f_0%,#0a2015_38%,#040a07_80%)] font-sans text-white outline-none"
     >
       {/* Plain divs: the winter themes repaint every <header> and <footer>. */}
       <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-8 sm:py-5">
         <p className="truncate text-sm font-bold sm:text-base">{edition.title}</p>
         <div className="flex shrink-0 items-center gap-3">
-          <span className="font-mono text-sm text-sky-200">
+          <span className="font-mono text-sm text-emerald-200">
             {ballsOpen}/{edition.players}
           </span>
           <Button variant="ghost" className={quietButton} onClick={onLeave}>
@@ -240,7 +240,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
         {ball === "flying" ? (
           <FlyingBall bowl={() => root.current?.querySelector(`[data-bowl="${activePot}"]`) ?? null} />
         ) : ball === "stirring" ? (
-          <p className="text-4xl font-extrabold text-sky-100 motion-safe:animate-pulse sm:text-6xl">
+          <p className="text-4xl font-extrabold text-emerald-100 motion-safe:animate-pulse sm:text-6xl">
             {pots > 1 ? `Pot ${activePot + 1}` : "Who is next?"}
           </p>
         ) : ballsOpen > 0 ? (
@@ -261,12 +261,12 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
             <Button
               disabled={host.busy}
               onClick={host.onNext}
-              className="h-14 rounded-full bg-amber-300 px-10 text-lg font-extrabold text-[#0b1450] shadow-[0_0_40px_rgba(252,211,77,0.5)] hover:bg-amber-200"
+              className="h-14 rounded-full bg-amber-300 px-10 text-lg font-extrabold text-[#04150c] shadow-[0_0_40px_rgba(252,211,77,0.5)] hover:bg-amber-200"
             >
               Draw the opponents
             </Button>
           ) : (
-            <p className="text-base font-semibold text-sky-100">{prompt}</p>
+            <p className="text-base font-semibold text-emerald-100">{prompt}</p>
           )}
         </div>
         <div className="mx-auto mt-1 flex justify-center gap-3 sm:gap-10">
@@ -281,14 +281,14 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
                   data-bowl={p}
                   className={cn(
                     "block transition-[filter] duration-500",
-                    lit && "drop-shadow-[0_0_22px_rgba(125,205,255,0.65)]"
+                    lit && "drop-shadow-[0_0_22px_rgba(90,255,160,0.5)]"
                   )}
                 >
                   {/* The ball leaves the pile only when it is lifted out. */}
                   <DrawBowl count={Math.min(BOWL_HOLDS, potSize - out + (stirring ? 1 : 0))} stirring={stirring} active={lit} />
                 </span>
                 {pots > 1 && (
-                  <span className="block text-center text-xs font-bold text-sky-200 sm:text-sm">Pot {p + 1}</span>
+                  <span className="block text-center text-xs font-bold text-emerald-200 sm:text-sm">Pot {p + 1}</span>
                 )}
               </>
             );
@@ -316,7 +316,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
               variant="ghost"
               disabled={host.busy}
               onClick={host.onFinish}
-              className="h-8 text-xs text-slate-300 hover:bg-white/10 hover:text-white"
+              className="h-8 text-xs text-zinc-300 hover:bg-white/10 hover:text-white"
             >
               Reveal the rest now
             </Button>

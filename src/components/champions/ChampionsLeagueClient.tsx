@@ -15,10 +15,10 @@ import {
   markIntroSeen,
   requestIntro,
   setSoundOn,
-  stopAnthem,
+  stopTheme,
 } from "@/lib/champions-intro";
 import { apiErrorMessage } from "@/lib/api-error";
-import { defaultSettings } from "@/lib/champions-league";
+import { CUP_NAME, defaultSettings } from "@/lib/champions-league";
 import type { ChampionsState } from "@/lib/champions-store";
 import { canHostChampions } from "@/lib/roles";
 import { cn } from "@/lib/utils";
@@ -36,7 +36,7 @@ import { ChampionsRules } from "./ChampionsRules";
 import { ChampionsMatches } from "./ChampionsSeason";
 import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
 import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
-import { ChampionsStadium } from "./ChampionsStadium";
+import { RootTree } from "./RootTree";
 import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 
@@ -93,7 +93,7 @@ export function ChampionsLeagueClient() {
     window.addEventListener(INTRO_EVENT, open);
     return () => {
       window.removeEventListener(INTRO_EVENT, open);
-      stopAnthem();
+      stopTheme();
     };
   }, []);
 
@@ -102,7 +102,7 @@ export function ChampionsLeagueClient() {
   const [state, setState] = useState<ChampionsState | null>(null);
   const [actionError, setError] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const error = actionError ?? (loadFailed ? "The Champions League could not be loaded. Trying again." : null);
+  const error = actionError ?? (loadFailed ? "The cup could not be loaded. Trying again." : null);
   const [busy, setBusy] = useState(false);
   const [replaying, setReplaying] = useState(false);
   /** The edition whose stage this visitor walked away from. */
@@ -260,7 +260,7 @@ export function ChampionsLeagueClient() {
             : live
               ? "A match is being played now."
               : !edition.knockouts.length
-                ? "The league phase is on."
+                ? "The Leaves are on: everybody plays in the league."
                 : champion
                   ? `${champion.name} is the champion.`
                   : "The knockouts are on.";
@@ -319,22 +319,22 @@ export function ChampionsLeagueClient() {
         />
       )}
 
-      <div className="overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_75%_0%,#2a2f8f_0%,#101a55_42%,#050a26_85%)] text-white shadow-xl">
+      <div className="overflow-hidden rounded-2xl bg-[radial-gradient(ellipse_at_84%_0%,#123a26_0%,#0a1c13_42%,#050b08_85%)] text-white shadow-xl">
         <div className="relative isolate flex items-center justify-between gap-6 px-6 pb-7 pt-7 sm:px-10 sm:pb-9 sm:pt-9">
-          <ChampionsStadium centre={0.84} className="-z-10" />
-          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050a26] via-[#050a26]/75 to-transparent" />
+          <RootTree centre={0.84} top={0.08} className="-z-10" />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#050b08] via-[#050b08]/75 to-transparent" />
           <div className="min-w-0">
             <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-wide text-white sm:text-4xl">
-              {edition?.title ?? "Champions League"}
+              {edition?.title ?? CUP_NAME}
             </h1>
-            <p className="mt-2 min-h-6 text-base text-sky-100">
+            <p className="mt-2 min-h-6 text-base text-emerald-100">
               <bdi>{headline}</bdi>
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {champion && (
                 <Button
                   onClick={() => setLifting(true)}
-                  className="rounded-full bg-amber-300 px-5 font-bold text-[#0b1450] hover:bg-amber-200"
+                  className="rounded-full bg-amber-300 px-5 font-bold text-[#04150c] hover:bg-amber-200"
                 >
                   <Trophy className="h-4 w-4" /> Lift the cup
                 </Button>
@@ -354,11 +354,11 @@ export function ChampionsLeagueClient() {
               </Button>
             </div>
           </div>
-          <ChampionsTrophy className="h-32 shrink-0 drop-shadow-[0_0_28px_rgba(125,170,255,0.55)] sm:mr-8 sm:h-52" />
+          <ChampionsTrophy className="h-32 shrink-0 drop-shadow-[0_0_28px_rgba(255,205,90,0.45)] sm:mr-8 sm:h-52" />
         </div>
 
         {state && (
-          <nav aria-label="Champions League" className="relative overflow-x-auto [scrollbar-width:none] border-b border-white/15 px-4 sm:px-8">
+          <nav aria-label={CUP_NAME} className="relative overflow-x-auto [scrollbar-width:none] border-b border-white/15 px-4 sm:px-8">
             <ul ref={tabRow} className="flex min-w-max gap-1">
               {views.map((v) => (
                 <li key={v}>
@@ -368,11 +368,11 @@ export function ChampionsLeagueClient() {
                     onClick={() => openView(v)}
                     className={cn(
                       "relative h-12 whitespace-nowrap px-2.5 text-sm font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white sm:px-4",
-                      v === view ? "text-white" : "text-slate-300 hover:text-white"
+                      v === view ? "text-white" : "text-zinc-300 hover:text-white"
                     )}
                   >
                     {v === "settings" && !edition
-                      ? "New league"
+                      ? "New cup"
                       : v === "players" && edition && edition.teamSize > 1
                         ? "Teams"
                         : VIEW_LABEL[v]}
@@ -382,7 +382,7 @@ export function ChampionsLeagueClient() {
                       </span>
                     )}
                     {/* Not a border: the winter themes repaint every bordered button. */}
-                    {v === view && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-sky-300" />}
+                    {v === view && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 bg-emerald-300" />}
                   </button>
                 </li>
               ))}
@@ -471,7 +471,7 @@ export function ChampionsLeagueClient() {
                 )}
                 {edition && !champion && (
                   <ConfirmButton
-                    label="Cancel this league"
+                    label="Cancel this cup"
                     confirmLabel="Cancel it for everyone"
                     disabled={busy}
                     onConfirm={() => run({ action: "cancel", editionId: edition.id })}

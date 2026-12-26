@@ -39,7 +39,7 @@ async function withMatch<T>(
   return prisma.$transaction(
     async (tx) => {
       const edition = await currentEdition(tx);
-      if (!edition?.calendarAt) throw new ChampionsError("No Champions League match can be played right now.");
+      if (!edition?.calendarAt) throw new ChampionsError("No Root Cup match can be played right now.");
       await tx.$queryRaw`SELECT id FROM "ChampionsEdition" WHERE id = ${edition.id} FOR UPDATE`;
       const match = await tx.championsMatch.findFirst({
         where: { id: matchId, editionId: edition.id },

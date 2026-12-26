@@ -1,5 +1,5 @@
 // src/lib/champions-match.ts
-// How a Champions League match is judged, how the table is ranked and how the
+// How a Root Cup match is judged, how the table is ranked and how the
 // bracket is laid out. Pure functions only: Codeforces and the database stay outside.
 import type {
   ChampionsDecision,
@@ -7,7 +7,7 @@ import type {
   ChampionsPeriod,
   ChampionsRound,
 } from "@prisma/client";
-import type { LeagueSettings } from "@/lib/champions-league";
+import { BRACKET_ROUND, type LeagueSettings } from "@/lib/champions-league";
 import type { CFProblem, CFSubmission } from "@/lib/codeforces";
 import { cfProblemKey } from "@/lib/duels";
 
@@ -23,8 +23,8 @@ const TIEBREAK_RULES: Record<Exclude<ChampionsPeriod, "NORMAL">, PeriodRules> = 
 
 export const PERIOD_LABEL: Record<ChampionsPeriod, string> = {
   NORMAL: "Match",
-  EXTRA: "Extra time",
-  PENALTIES: "Penalties",
+  EXTRA: "One More Problem",
+  PENALTIES: "Sudden Solve",
 };
 
 /** The match itself is the host's choice; what follows a level knockout is fixed. */
@@ -261,12 +261,12 @@ const ROUND_ORDER: ChampionsRound[] = ["PLAYOFF", "R16", "QF", "SF", "FINAL"];
 const FIRST_ROUND: Record<number, ChampionsRound> = { 16: "R16", 8: "QF", 4: "SF", 2: "FINAL" };
 
 export const ROUND_LABEL: Record<ChampionsRound, string> = {
-  LEAGUE: "League phase",
-  PLAYOFF: "Knockout play-offs",
-  R16: "Round of 16",
-  QF: "Quarter-finals",
-  SF: "Semi-finals",
-  FINAL: "Final",
+  LEAGUE: "The Leaves (league)",
+  PLAYOFF: "Play-offs",
+  R16: BRACKET_ROUND[16],
+  QF: BRACKET_ROUND[8],
+  SF: BRACKET_ROUND[4],
+  FINAL: BRACKET_ROUND[2],
 };
 
 type Knockout = Pick<LeagueSettings, "bracket" | "playoffs">;

@@ -79,23 +79,23 @@ export function ChampionsMatchPanel({
       <bdi
         className={cn(
           "block break-words text-lg font-extrabold leading-tight sm:text-3xl",
-          entry.id === myEntryId ? "text-sky-200" : "text-white"
+          entry.id === myEntryId ? "text-emerald-200" : "text-white"
         )}
       >
         {entry.name}
       </bdi>
       {entry.members.length > 0 && (
-        <bdi className="mt-1 block break-words text-xs text-slate-300">
+        <bdi className="mt-1 block break-words text-xs text-zinc-300">
           {entry.members.map((m) => m.name).join(", ")}
         </bdi>
       )}
-      <span className={cn("text-sm font-bold", side === "Home" ? "text-sky-300" : "text-violet-300")}>{side}</span>
+      <span className={cn("text-sm font-bold", side === "Home" ? "text-emerald-300" : "text-zinc-200")}>{side}</span>
     </div>
   );
 
   return (
     <section aria-label={`${home.name} against ${away.name}`} className="rounded-2xl bg-white/[0.07] px-4 py-6 sm:px-8">
-      <p className="text-center text-sm text-slate-300">
+      <p className="text-center text-sm text-zinc-300">
         {match.round === "LEAGUE" ? `Matchday ${match.matchday}` : ROUND_LABEL[match.round]}
         {match.topic && <span>, topic: {match.topic}</span>}
       </p>
@@ -108,11 +108,11 @@ export function ChampionsMatchPanel({
               {match.homeGoals}–{match.awayGoals}
             </p>
           ) : (
-            <p className="font-mono text-2xl text-slate-300">v</p>
+            <p className="font-mono text-2xl text-zinc-300">v</p>
           )}
           {match.homePens + match.awayPens > 0 && (
-            <p className="mt-1 font-mono text-sm text-slate-200">
-              Penalties {match.homePens}–{match.awayPens}
+            <p className="mt-1 font-mono text-sm text-zinc-200">
+              {PERIOD_LABEL.PENALTIES} {match.homePens}–{match.awayPens}
             </p>
           )}
         </div>
@@ -134,12 +134,12 @@ export function ChampionsMatchPanel({
         </p>
       )}
       {live && now - heard > STALE_MS && (
-        <p className="mt-1 text-center text-sm text-slate-300">
+        <p className="mt-1 text-center text-sm text-zinc-300">
           Codeforces is slow to answer. Every solve still counts by its Codeforces time.
         </p>
       )}
       {match.status === "FINISHED" && (
-        <p className="mt-3 text-center text-sm text-slate-200">
+        <p className="mt-3 text-center text-sm text-zinc-200">
           {match.decidedBy === "PENALTIES" ? (
             <>
               <bdi>{(match.winnerId === home.id ? home : away).name}</bdi> wins on penalties
@@ -159,7 +159,7 @@ export function ChampionsMatchPanel({
               <span
                 className={cn(
                   "w-20 truncate text-xs font-bold sm:w-32",
-                  id === home.id ? "text-right text-sky-300" : "text-left text-violet-300"
+                  id === home.id ? "text-right text-emerald-300" : "text-left text-zinc-200"
                 )}
               >
                 {p.scorerId === id && (p.period === "PENALTIES" ? "Scored" : "Goal")}
@@ -177,9 +177,9 @@ export function ChampionsMatchPanel({
                   >
                     {p.name}
                   </a>
-                  <span className="block text-xs text-slate-300">
-                    {p.period === "EXTRA" && "Extra time, "}
-                    {p.period === "PENALTIES" && `Penalty ${no}, `}
+                  <span className="block text-xs text-zinc-300">
+                    {p.period === "EXTRA" && `${PERIOD_LABEL.EXTRA}, `}
+                    {p.period === "PENALTIES" && `${PERIOD_LABEL.PENALTIES} ${no}, `}
                     <span className="font-mono">{p.rating}</span>
                   </span>
                 </span>
@@ -191,13 +191,13 @@ export function ChampionsMatchPanel({
       )}
 
       {match.status === "SCHEDULED" && (
-        <div className="mt-5 text-center text-sm text-slate-200">
+        <div className="mt-5 text-center text-sm text-zinc-200">
           <p>
             {match.period === "NORMAL"
               ? match.playBy && `Play by ${deadlineLabel(match.playBy)}`
               : match.period === "EXTRA"
-                ? "All level. Extra time is next."
-                : "Still level. Next is a penalty: one easy problem, first to solve it wins."}
+                ? `All level. ${PERIOD_LABEL.EXTRA}: whoever solves it first wins.`
+                : `Still level. ${PERIOD_LABEL.PENALTIES} is next: one easy problem, first to solve it wins.`}
           </p>
           {mySide && (
             <div className="mt-4 flex flex-col items-center gap-3">
@@ -208,7 +208,7 @@ export function ChampionsMatchPanel({
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
                     // The winter themes repaint every select light, so this one is light everywhere.
-                    className="h-10 rounded-lg !bg-white px-3 font-semibold !text-[#0b1450] outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="h-10 rounded-lg !bg-white px-3 font-semibold !text-[#04150c] outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     <option value="" disabled>
                       Pick one
@@ -249,7 +249,7 @@ export function ChampionsMatchPanel({
                   >
                     {busy ? "One moment" : home.members.length ? "We're ready" : "I'm ready"}
                   </Button>
-                  <p className="text-slate-300">
+                  <p className="text-zinc-300">
                     {rivalReady ? (
                       <>
                         <bdi>{rival.name}</bdi> is ready. The clock starts when you press.
@@ -275,7 +275,7 @@ export function ChampionsMatchPanel({
       )}
 
       {canHost && (
-        <details className="mt-6 border-t border-white/10 pt-3 text-sm text-slate-200">
+        <details className="mt-6 border-t border-white/10 pt-3 text-sm text-zinc-200">
           <summary className="cursor-pointer py-1 outline-none focus-visible:ring-2 focus-visible:ring-white">
             Host tools
           </summary>

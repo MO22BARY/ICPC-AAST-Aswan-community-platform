@@ -76,7 +76,7 @@ async function withOpenEdition<T>(
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     const found = await currentEdition(tx);
-    if (!found) throw new ChampionsError("No Champions League is open right now.", 404);
+    if (!found) throw new ChampionsError("No Root Cup is open right now.", 404);
     await tx.$queryRaw`SELECT id FROM "ChampionsEdition" WHERE id = ${found.id} FOR UPDATE`;
     const edition = await tx.championsEdition.findUniqueOrThrow({ where: { id: found.id } });
     if (edition.status !== "REGISTRATION") {
@@ -370,7 +370,7 @@ export async function handOverTeams(tx: Prisma.TransactionClient, userId: string
     });
     if (alone) {
       throw new ChampionsError(
-        `This member is playing in ${edition.title}. Delete the account after the final, or cancel the league first.`
+        `This member is playing in ${edition.title}. Delete the account after the final, or cancel the cup first.`
       );
     }
   }
@@ -505,6 +505,6 @@ export async function publishCalendar() {
 /** Changes the problems of matches that have not started yet. */
 export async function setMatchLevel(ratingMin: number, ratingMax: number) {
   const edition = await currentEdition();
-  if (!edition) throw new ChampionsError("No Champions League is open right now.", 404);
+  if (!edition) throw new ChampionsError("No Root Cup is open right now.", 404);
   await prisma.championsEdition.update({ where: { id: edition.id }, data: { ratingMin, ratingMax } });
 }

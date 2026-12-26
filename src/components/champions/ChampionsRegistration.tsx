@@ -14,7 +14,7 @@ export type ChampionsAction = { action: string } & Record<string, unknown>;
 export type RunAction = (body: ChampionsAction) => Promise<void>;
 
 export const primaryButton =
-  "rounded-full bg-sky-300 px-5 font-bold text-[#0b1450] hover:bg-sky-200";
+  "rounded-full bg-emerald-300 px-5 font-bold text-[#04150c] hover:bg-emerald-200";
 export const quietButton =
   "rounded-full bg-white/10 px-4 text-white hover:bg-white/20 hover:text-white";
 
@@ -43,7 +43,7 @@ export function ConfirmButton({
   return (
     <span className="flex gap-2">
       <Button
-        className="rounded-full bg-amber-300 px-5 font-bold text-[#0b1450] hover:bg-amber-200"
+        className="rounded-full bg-amber-300 px-5 font-bold text-[#04150c] hover:bg-amber-200"
         disabled={disabled}
         onClick={() => {
           setAsking(false);
@@ -90,7 +90,7 @@ export function ChampionsRegistration(props: RegistrationProps) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-white">Registration</h2>
-          <p className="mt-1 text-sm text-slate-300">
+          <p className="mt-1 text-sm text-zinc-300">
             <span className="font-mono font-bold text-white">
               {entries.length}/{edition.players}
             </span>{" "}
@@ -131,7 +131,7 @@ export function ChampionsRegistration(props: RegistrationProps) {
           {pots.map((pot, p) => (
             <section key={p} aria-label={pots.length > 1 ? `Pot ${p + 1}` : `${side}s`}>
               {pots.length > 1 && (
-                <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-sky-200">Pot {p + 1}</h3>
+                <h3 className="border-b border-white/25 pb-2 text-sm font-bold text-emerald-200">Pot {p + 1}</h3>
               )}
               <ol>
                 {pot.map((entry, i) => {
@@ -141,7 +141,7 @@ export function ChampionsRegistration(props: RegistrationProps) {
                       key={entry.id}
                       className={cn(
                         "flex min-h-11 items-center gap-2 border-b border-white/10 py-1.5 text-sm",
-                        entry.id === myEntryId && "font-bold text-sky-200"
+                        entry.id === myEntryId && "font-bold text-emerald-200"
                       )}
                     >
                       <span className="min-w-0 flex-1 text-left">
@@ -149,7 +149,7 @@ export function ChampionsRegistration(props: RegistrationProps) {
                           {entry.name}
                         </bdi>
                         {teams && (
-                          <bdi className="block text-xs font-normal text-slate-300">
+                          <bdi className="block text-xs font-normal text-zinc-300">
                             {entry.members.map((m) => m.name).join(", ")}
                           </bdi>
                         )}
@@ -158,14 +158,14 @@ export function ChampionsRegistration(props: RegistrationProps) {
                         <span
                           className={cn(
                             "font-mono text-xs",
-                            entry.members.length < edition.teamSize ? "text-amber-200" : "text-slate-300"
+                            entry.members.length < edition.teamSize ? "text-amber-200" : "text-zinc-300"
                           )}
                           aria-label={`${entry.members.length} of ${edition.teamSize} members`}
                         >
                           {entry.members.length}/{edition.teamSize}
                         </span>
                       )}
-                      <span className="font-mono text-xs text-slate-300">{entry.xp} XP</span>
+                      <span className="font-mono text-xs text-zinc-300">{entry.xp} XP</span>
                       {canHost && (
                         <span className="flex">
                           {[

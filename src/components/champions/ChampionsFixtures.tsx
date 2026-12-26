@@ -47,7 +47,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
   return (
     <div>
       <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Matchday">
-        <span className="mr-2 w-full text-sm text-slate-300 sm:w-auto">Matchday</span>
+        <span className="mr-2 w-full text-sm text-zinc-300 sm:w-auto">Matchday</span>
         {Array.from({ length: days }, (_, i) => i + 1).map((n) => (
           <Button
             key={n}
@@ -59,7 +59,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
             {n}
           </Button>
         ))}
-        {deadline && <span className="ml-auto text-sm text-slate-300">Play by {deadlineLabel(deadline)}</span>}
+        {deadline && <span className="ml-auto text-sm text-zinc-300">Play by {deadlineLabel(deadline)}</span>}
       </div>
       <ul className="mt-4">
         {matches.map((m) => (
@@ -84,7 +84,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
                           ? "font-bold text-amber-300"
                           : m.status === "FINISHED"
                             ? "text-sm font-bold text-white"
-                            : "text-slate-400"
+                            : "text-zinc-400"
                       )}
                     >
                       {scoreOf(m)}
@@ -95,7 +95,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
                     className={cn(
                       "truncate font-medium",
                       side === 0 ? "text-right" : "text-left",
-                      id === myEntryId ? "font-bold text-sky-200" : "text-white"
+                      id === myEntryId ? "font-bold text-emerald-200" : "text-white"
                     )}
                   >
                     {byId.get(id)?.name}
@@ -131,12 +131,12 @@ export function MyMatches({ edition, myEntryId, selectedId, onSelect }: Fixtures
                 onClick={() => onSelect(m.id)}
                 className={cn(rowButton, "flex items-center gap-3", m.id === selectedId && "bg-white/15")}
               >
-                <span className="min-w-5 text-left font-mono text-slate-300" title={ROUND_LABEL[m.round]}>
+                <span className="min-w-5 text-left font-mono text-zinc-300" title={ROUND_LABEL[m.round]}>
                   {m.round === "LEAGUE" ? m.matchday : m.round === "PLAYOFF" ? "PO" : m.round === "FINAL" ? "F" : m.round}
                 </span>
                 <bdi className="min-w-0 flex-1 truncate text-left font-medium text-white">{rival?.name}</bdi>
                 {scoreOf(m) !== "v" && <span className="font-mono font-bold text-white">{scoreOf(m)}</span>}
-                <span className={cn("w-10 text-xs font-bold", atHome ? "text-sky-300" : "text-violet-300")}>
+                <span className={cn("w-10 text-xs font-bold", atHome ? "text-emerald-300" : "text-zinc-200")}>
                   {atHome ? "Home" : "Away"}
                 </span>
               </button>

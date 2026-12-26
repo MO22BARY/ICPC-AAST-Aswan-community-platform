@@ -55,7 +55,7 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
 };
 
 /**
- * Who opens a Champions League edition, seeds the pots and holds the draw. It is
+ * Who opens a Root Cup edition, seeds the pots and holds the draw. It is
  * run from its own page, so it is not a section of the /admin tabs above.
  */
 const CHAMPIONS_HOST_ROLES = ["ADMIN", "SCIENTIFIC"];

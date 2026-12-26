@@ -22,13 +22,13 @@ export function ChampionsTable({
   const table = useMemo(() => leagueTable(edition.entries, edition.matches), [edition]);
   const routeOf = (rank: number) =>
     rank <= directTo
-      ? { bar: "bg-sky-300", to: directRound }
+      ? { bar: "bg-emerald-300", to: directRound }
       : rank <= playoffTo
-        ? { bar: "bg-violet-400", to: "Knockout play-offs" }
-        : { bar: "bg-slate-600", to: "Eliminated" };
+        ? { bar: "bg-zinc-200", to: "Play-offs" }
+        : { bar: "bg-zinc-600", to: "Eliminated" };
 
-  const head = "py-2 text-right text-xs font-bold text-slate-300";
-  const cell = "py-2.5 text-right font-mono text-slate-200";
+  const head = "py-2 text-right text-xs font-bold text-zinc-300";
+  const cell = "py-2.5 text-right font-mono text-zinc-200";
   return (
     <div>
       <table className="w-full table-fixed border-collapse text-left text-sm">
@@ -69,12 +69,12 @@ export function ChampionsTable({
                 <td className="py-2.5 pr-3" title={route.to}>
                   <span className="flex items-center justify-between gap-2">
                     <span className={cn("h-5 w-1 shrink-0 rounded-full", route.bar)} aria-hidden="true" />
-                    <span className="font-mono text-slate-200">{row.rank}</span>
+                    <span className="font-mono text-zinc-200">{row.rank}</span>
                   </span>
                 </td>
                 <th
                   scope="row"
-                  className={cn("truncate py-2.5 font-semibold", row.id === myEntryId ? "text-sky-200" : "text-white")}
+                  className={cn("truncate py-2.5 font-semibold", row.id === myEntryId ? "text-emerald-200" : "text-white")}
                 >
                   <bdi>{names.get(row.id)}</bdi>
                 </th>

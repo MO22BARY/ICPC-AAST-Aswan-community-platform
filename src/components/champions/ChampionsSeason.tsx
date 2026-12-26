@@ -66,7 +66,7 @@ export function ChampionsMatches({ scope, ...props }: SeasonProps & { scope: "mi
         <>
           {edition.knockouts.length === 0 && (
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <p className="text-sm text-slate-200">
+              <p className="text-sm text-zinc-200">
                 {left
                   ? `The bracket is drawn after the last ${left === 1 ? "league match" : `${left} league matches`}.`
                   : "The league phase is over. The bracket is next."}

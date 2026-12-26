@@ -21,7 +21,7 @@ export function DashboardShell({
     if (pathname.startsWith("/admin")) return "COMMUNITY_SETTINGS";
     if (pathname.startsWith("/trainee")) return "MY_DASHBOARD";
     if (pathname.startsWith("/duels")) return "DUELS";
-    if (pathname.startsWith("/champions-league")) return "CHAMPIONS_LEAGUE";
+    if (pathname.startsWith("/root-cup")) return "CHAMPIONS_LEAGUE";
     if (pathname.startsWith("/settings")) return "SETTINGS";
     if (pathname.startsWith("/scoreboard")) return "SCOREBOARD";
     return "HOME";

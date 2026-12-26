@@ -24,7 +24,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
   if (mine) {
     const free = edition.teamSize - mine.members.length;
     const iAmCaptain = mine.userId === session?.user?.id;
-    const link = `${window.location.origin}/champions-league?team=${mine.id}`;
+    const link = `${window.location.origin}/root-cup?team=${mine.id}`;
     return (
       <section aria-label="Your team" className={box}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -32,7 +32,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
             <h3 className="break-words font-bold text-white">
               <bdi>{mine.name}</bdi>
             </h3>
-            <p className="mt-1 text-sm text-slate-300">
+            <p className="mt-1 text-sm text-zinc-300">
               {free ? `${free} ${free === 1 ? "place" : "places"} free. Send the link to your team mates.` : "Your team is complete."}
             </p>
           </div>
@@ -65,7 +65,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
           {mine.members.map((m) => (
             <li key={m.userId} className="flex min-h-9 items-center gap-2 rounded-full bg-white/10 px-4 text-sm text-white">
               <bdi>{m.name}</bdi>
-              {m.captain && <span className="text-xs text-sky-200">Captain</span>}
+              {m.captain && <span className="text-xs text-emerald-200">Captain</span>}
               {iAmCaptain && !m.captain && (
                 <Button
                   variant="ghost"
@@ -98,7 +98,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
                 <h3 className="break-words font-bold text-white">
                   You are invited to <bdi>{invitation.name}</bdi>
                 </h3>
-                <p className="mt-1 text-sm text-slate-300">
+                <p className="mt-1 text-sm text-zinc-300">
                   <bdi>{invitation.members.map((m) => m.name).join(", ")}</bdi>
                 </p>
               </div>
@@ -111,7 +111,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-slate-200">
+            <p className="text-sm text-zinc-200">
               {invitation ? (
                 <>
                   <bdi>{invitation.name}</bdi> is full already.
@@ -134,7 +134,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
           <label htmlFor="champions-team" className="font-bold text-white">
             Create a team
           </label>
-          <p className="mt-1 text-sm text-slate-300">Teams of {edition.teamSize}. You get a link for your team mates.</p>
+          <p className="mt-1 text-sm text-zinc-300">Teams of {edition.teamSize}. You get a link for your team mates.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Input
               id="champions-team"
@@ -145,7 +145,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
               placeholder="Team name"
               onChange={(e) => setName(e.target.value)}
               // The winter themes repaint every field light, so this one is light everywhere.
-              className="w-full max-w-xs !bg-white font-semibold !text-[#0b1450]"
+              className="w-full max-w-xs !bg-white font-semibold !text-[#04150c]"
             />
             <Button type="submit" className={primaryButton} disabled={busy || name.trim().length < 2}>
               Create team

@@ -8,6 +8,8 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["@prisma/client", "bcryptjs"],
   },
+  // The cup used to live at this address, and team invitations carry it.
+  redirects: async () => [{ source: "/champions-league", destination: "/root-cup", permanent: true }],
   headers: async () => [
     {
       source: "/:path*",

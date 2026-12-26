@@ -17,6 +17,7 @@ import {
   TEAM_SIZE_OPTIONS,
   type ChampionsFormat,
   type LeagueSettings,
+  CUP_NAME,
 } from "@/lib/champions-league";
 import type { EditionSettings } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,7 @@ export const LEVELS = [
 
 const fieldClass =
   // The winter themes repaint every field light, so ours are light everywhere.
-  "!bg-white font-semibold !text-[#0b1450]";
+  "!bg-white font-semibold !text-[#04150c]";
 
 export function Choice<T>({
   legend,
@@ -69,7 +70,7 @@ export function Choice<T>({
           </Button>
         ))}
       </div>
-      {hint && <p className="mt-2 text-sm text-slate-300">{hint}</p>}
+      {hint && <p className="mt-2 text-sm text-zinc-300">{hint}</p>}
     </fieldset>
   );
 }
@@ -89,9 +90,9 @@ export function howOpponentsAreFound(f: ChampionsFormat): string {
 export function LeagueShape({ settings }: { settings: LeagueSettings }) {
   const f = championsFormat(settings);
   const routes = [
-    { from: 1, to: f.directTo, name: f.directRound, bar: "bg-sky-300" },
-    { from: f.directTo + 1, to: f.playoffTo, name: "Knockout play-offs", bar: "bg-violet-400" },
-    { from: f.playoffTo + 1, to: f.players, name: "Eliminated", bar: "bg-slate-600" },
+    { from: 1, to: f.directTo, name: f.directRound, bar: "bg-emerald-300" },
+    { from: f.directTo + 1, to: f.playoffTo, name: "Play-offs", bar: "bg-zinc-200" },
+    { from: f.playoffTo + 1, to: f.players, name: "Eliminated", bar: "bg-zinc-600" },
   ].filter((r) => r.to >= r.from);
   return (
     <div>
@@ -110,7 +111,7 @@ export function LeagueShape({ settings }: { settings: LeagueSettings }) {
             <span className={cn("h-8 w-1 rounded-full", r.bar)} aria-hidden="true" />
             <div>
               <dt className="font-mono text-sm font-bold text-white">{span(r.from, r.to)}</dt>
-              <dd className="text-sm text-slate-300">{r.name}</dd>
+              <dd className="text-sm text-zinc-300">{r.name}</dd>
             </div>
           </div>
         ))}
@@ -120,7 +121,7 @@ export function LeagueShape({ settings }: { settings: LeagueSettings }) {
 }
 
 const FRESH: Omit<EditionSettings, keyof LeagueSettings> = {
-  title: "Champions League 2027",
+  title: `${CUP_NAME} 2027`,
   teamSize: 1,
   matchProblems: 3,
   matchMinutes: 45,
@@ -244,7 +245,7 @@ export function ChampionsSettingsForm({
               </Button>
             )}
           </div>
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-2 text-sm text-zinc-300">
             From {least} to {MAX_PLAYERS}.
           </p>
         </div>
@@ -300,7 +301,7 @@ export function ChampionsSettingsForm({
 
       <div className="self-start rounded-2xl bg-white/[0.07] p-6 lg:sticky lg:top-6">
         <h3 className="font-bold text-white">Your league</h3>
-        <p className="mb-5 mt-1 text-sm text-slate-300" aria-live="polite">
+        <p className="mb-5 mt-1 text-sm text-zinc-300" aria-live="polite">
           {form.players} {side}s, {format.totalMatches} league matches.
         </p>
         <LeagueShape settings={form} />

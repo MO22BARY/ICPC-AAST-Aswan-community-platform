@@ -6,13 +6,14 @@ import { createPortal } from "react-dom";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { playAnthem, stopAnthem } from "@/lib/champions-intro";
-import { ChampionsStadium } from "./ChampionsStadium";
+import { playTheme, stopTheme } from "@/lib/champions-intro";
+import { RootTree } from "./RootTree";
 import { ChampionsTrophy } from "./ChampionsTrophy";
-import { CHOIR_AT, drawIntro } from "./intro-scene";
+import { ROOT_AT, drawIntro } from "./intro-scene";
+import { CUP_NAME } from "@/lib/champions-league";
 import { COMMUNITY } from "@/config/community";
 
-const END_AT = 8.7;
+const END_AT = 10;
 const FADE_MS = 700;
 
 interface ChampionsIntroProps {
@@ -67,7 +68,7 @@ export function ChampionsIntro({
     const tick = (now: number) => {
       const t = (now - (startedAt ?? now)) / 1000;
       drawIntro(ctx, window.innerWidth, window.innerHeight, t);
-      if (t >= CHOIR_AT) setRevealed(true);
+      if (t >= ROOT_AT) setRevealed(true);
       if (t >= END_AT) setLeaving(true);
       if (t < END_AT + FADE_MS / 1000) frame = requestAnimationFrame(tick);
     };
@@ -79,7 +80,7 @@ export function ChampionsIntro({
 
     let slowNetwork: number | undefined;
     if (!gate) {
-      playAnthem().then(start, (err: unknown) => {
+      playTheme().then(start, (err: unknown) => {
         if (cancelled) return;
         if (err instanceof DOMException && err.name === "NotAllowedError") {
           callbacks.current.onNeedsClick();
@@ -99,8 +100,8 @@ export function ChampionsIntro({
 
   useEffect(() => {
     if (!leaving) return;
-    // The choir's first phrase closes here, and a visitor who skips wants quiet.
-    stopAnthem(FADE_MS);
+    // The theme's first phrase closes here, and a visitor who skips wants quiet.
+    stopTheme(FADE_MS);
     const timer = window.setTimeout(() => callbacks.current.onDone(), FADE_MS);
     return () => window.clearTimeout(timer);
   }, [leaving]);
@@ -124,21 +125,18 @@ export function ChampionsIntro({
 
   return createPortal(
     <section
-      aria-label="Champions League opening"
+      aria-label={`${CUP_NAME} opening`}
       className={cn(
-        "fixed inset-0 z-[200] overflow-hidden bg-[#020412] font-sans text-white transition-opacity duration-700",
+        "fixed inset-0 z-[200] overflow-hidden bg-[#030705] font-sans text-white transition-opacity duration-700",
         leaving && "pointer-events-none opacity-0"
       )}
     >
-      {/* The lights come up on the ground when the choir enters; the stars play over it. */}
-      <ChampionsStadium
-        className={cn("transition-opacity duration-1000", revealed || gate ? "opacity-100" : "opacity-0")}
-      />
-      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full mix-blend-screen" aria-hidden="true" />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
+      {gate && <RootTree className="opacity-40" />}
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#020412] via-[#020412]/70 to-transparent transition-opacity duration-1000",
+          "absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030705] via-[#030705]/70 to-transparent transition-opacity duration-1000",
           revealed || gate ? "opacity-100" : "opacity-0"
         )}
       />
@@ -146,21 +144,21 @@ export function ChampionsIntro({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
         <ChampionsTrophy
           className={cn(
-            "h-[44vh] max-h-[420px] drop-shadow-[0_0_45px_rgba(125,170,255,0.75)] transition-all duration-1000 ease-out",
+            "h-[44vh] max-h-[420px] drop-shadow-[0_0_45px_rgba(255,205,90,0.6)] transition-all duration-1000 ease-out",
             revealed || gate ? "translate-y-0 scale-100 opacity-100" : "translate-y-10 scale-50 opacity-0"
           )}
         />
         <p
           className={cn(
-            "mt-6 bg-gradient-to-b from-white via-slate-100 to-slate-400 bg-clip-text text-3xl font-extrabold uppercase leading-none text-transparent drop-shadow-[0_3px_14px_rgba(2,6,30,0.9)] transition-all duration-1000 ease-out sm:text-6xl",
+            "mt-6 bg-gradient-to-b from-white via-emerald-50 to-emerald-300 bg-clip-text text-3xl font-extrabold uppercase leading-none text-transparent drop-shadow-[0_3px_14px_rgba(3,7,5,0.9)] transition-all duration-1000 ease-out sm:text-6xl",
             revealed || gate ? "tracking-[0.06em] opacity-100" : "tracking-[0.45em] opacity-0"
           )}
         >
-          Champions League
+          {CUP_NAME}
         </p>
         <p
           className={cn(
-            "mt-3 text-sm font-medium text-sky-200 transition-opacity delay-300 duration-1000 sm:text-lg",
+            "mt-3 text-sm font-medium text-emerald-200 transition-opacity delay-300 duration-1000 sm:text-lg",
             revealed || gate ? "opacity-100" : "opacity-0"
           )}
         >
@@ -171,9 +169,9 @@ export function ChampionsIntro({
             <Button
               ref={skipRef}
               onClick={onEnter}
-              className="h-12 rounded-full bg-sky-300 px-8 text-base font-bold text-[#0b1450] hover:bg-sky-200"
+              className="h-12 rounded-full bg-emerald-300 px-8 text-base font-bold text-[#04150c] hover:bg-emerald-200"
             >
-              Enter the stadium
+              Start the climb
             </Button>
           </div>
         )}

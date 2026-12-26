@@ -46,11 +46,11 @@ export function ChampionsOpponents({
         {/* Not a <thead>: the winter themes repaint it. The scopes carry the meaning. */}
         <tbody>
           <tr>
-            <th rowSpan={2} scope="col" className="sticky left-0 z-10 bg-[#0c1445] py-2 pr-3 font-bold text-white">
+            <th rowSpan={2} scope="col" className="sticky left-0 z-10 bg-[#08140d] py-2 pr-3 font-bold text-white">
               {edition.teamSize > 1 ? "Team" : "Player"}
             </th>
             {Array.from({ length: pots }, (_, p) => (
-              <th key={p} colSpan={2} scope="colgroup" className="px-2 pt-2 font-bold text-sky-200">
+              <th key={p} colSpan={2} scope="colgroup" className="px-2 pt-2 font-bold text-emerald-200">
                 {pots > 1 ? `Pot ${p + 1}` : "Opponents"}
               </th>
             ))}
@@ -60,7 +60,7 @@ export function ChampionsOpponents({
               <th
                 key={`${pot}${side}`}
                 scope="col"
-                className={cn("px-2 pb-2 text-xs font-bold", side === "Home" ? "text-sky-300" : "text-violet-300")}
+                className={cn("px-2 pb-2 text-xs font-bold", side === "Home" ? "text-emerald-300" : "text-zinc-200")}
               >
                 {side}
               </th>
@@ -73,14 +73,14 @@ export function ChampionsOpponents({
               <th
                 scope="row"
                 className={cn(
-                  "sticky left-0 z-10 max-w-40 truncate bg-[#0c1445] py-2.5 pr-3 font-semibold",
-                  entry.id === myEntryId ? "text-sky-200" : "text-white"
+                  "sticky left-0 z-10 max-w-40 truncate bg-[#08140d] py-2.5 pr-3 font-semibold",
+                  entry.id === myEntryId ? "text-emerald-200" : "text-white"
                 )}
               >
                 <bdi>{entry.name}</bdi>
               </th>
               {columns.map(({ pot, side }) => (
-                <td key={`${pot}${side}`} className={cn("px-2 py-2.5 text-slate-200", pots > 1 && "max-w-36 truncate")}>
+                <td key={`${pot}${side}`} className={cn("px-2 py-2.5 text-zinc-200", pots > 1 && "max-w-36 truncate")}>
                   <bdi>{opponent.get(`${entry.id}:${pot}:${side}`)}</bdi>
                 </td>
               ))}
