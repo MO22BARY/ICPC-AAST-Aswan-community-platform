@@ -2,17 +2,16 @@
 import Link from "next/link";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { podiumFrameClass } from "@/lib/podium-frame";
 import { displayNameClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { Crown } from "lucide-react";
 
 export interface XpPodiumCardProps {
-  /** The place, which two people share when their XP is equal. */
+  /** The place, which two cards share when their XP is equal. */
   rank: 1 | 2 | 3;
-  /** Where it stands, left to right 2, 1, 3. */
+  /** Which of the three steps the card stands on, left to right 2, 1, 3. */
   step: 1 | 2 | 3;
-  /** How many others hold this place without a step of their own. */
+  /** How many others hold this place without a card of their own. */
   alsoTied?: number;
   name: string;
   username: string;
@@ -27,19 +26,57 @@ export interface XpPodiumCardProps {
   xp: number;
 }
 
-const METAL: Record<1 | 2 | 3, string> = {
-  1: "from-amber-300 to-amber-400 text-amber-950 dark:from-amber-400 dark:to-amber-600",
-  2: "from-slate-200 to-slate-300 text-slate-800 dark:from-slate-300 dark:to-slate-500 dark:text-slate-950",
-  3: "from-orange-300 to-orange-400 text-orange-950 dark:from-orange-400 dark:to-orange-600",
-};
-/** Equal XP is the same height. */
-const STEP: Record<1 | 2 | 3, string> = {
-  1: "h-28 sm:h-36",
-  2: "h-20 sm:h-28",
-  3: "h-[4.5rem] sm:h-24",
+/** Written out whole: the CSS build drops a class name it cannot find in the source. */
+const METAL: Record<1 | 2 | 3, string> = { 1: "podium-1", 2: "podium-2", 3: "podium-3" };
+const LABEL: Record<1 | 2 | 3, string> = { 1: "Champion", 2: "Runner-up", 3: "Third place" };
+/** Words cut into the metal, and the XP in the metal's own colour on the card. */
+const ON_METAL: Record<1 | 2 | 3, string> = { 1: "text-amber-950", 2: "text-slate-900", 3: "text-orange-950" };
+const INK: Record<1 | 2 | 3, string> = {
+  1: "text-amber-800 dark:text-amber-300",
+  2: "text-slate-700 dark:text-slate-200",
+  3: "text-orange-800 dark:text-orange-300",
 };
 
-/** One of the three steps under the best of the board: the person, and the block they stand on. */
+/** The inner line of the frame with its four corners. */
+function InnerFrame() {
+  const corner = "absolute h-4 w-4 border-[color:var(--podium-line)]";
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-1.5 rounded-[10px]">
+      <span className="absolute inset-0 rounded-[10px] border border-[color:var(--podium-line)] opacity-30" />
+      <span className={cn(corner, "left-0 top-0 rounded-tl-[10px] border-l-2 border-t-2")} />
+      <span className={cn(corner, "right-0 top-0 rounded-tr-[10px] border-r-2 border-t-2")} />
+      <span className={cn(corner, "bottom-0 left-0 rounded-bl-[10px] border-b-2 border-l-2")} />
+      <span className={cn(corner, "bottom-0 right-0 rounded-br-[10px] border-b-2 border-r-2")} />
+    </span>
+  );
+}
+
+// One leaf every 17 degrees, from the foot of the photo to just past its shoulder.
+const LEAVES = Array.from({ length: 8 }, (_, i) => 14 + i * 17);
+
+/** The champion's laurel, one branch either side of the photo. */
+function Laurel() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="-70 -70 140 140"
+      className="pointer-events-none absolute left-1/2 top-1/2 hidden h-[136px] w-[136px] -translate-x-1/2 -translate-y-1/2 fill-[color:var(--podium-line)] sm:block"
+    >
+      {[1, -1].map((side) => (
+        <g key={side} transform={`scale(${side} 1)`}>
+          {LEAVES.map((angle, i) => (
+            <g key={angle} transform={`rotate(${-angle}) translate(0 55)`}>
+              <path d="M0 0C5-5 13-6 18-2 12 3 5 4 0 0Z" transform={`rotate(-28) scale(${1 - i * 0.05})`} />
+              <path d="M0 0C5-5 13-6 18-2 12 3 5 4 0 0Z" transform={`rotate(32) scale(${0.85 - i * 0.05})`} opacity="0.65" />
+            </g>
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** One of the first three, in a gold, silver or bronze frame. */
 export function XpPodiumCard({
   rank,
   step,
@@ -55,60 +92,92 @@ export function XpPodiumCard({
   xp,
 }: XpPodiumCardProps) {
   const profile = `/profile/${encodeURIComponent(username)}`;
+  const first = rank === 1;
   return (
-    <li className={cn("flex min-w-0 flex-col items-center justify-end text-center", step === 1 ? "order-2" : step === 2 ? "order-1" : "order-3")}>
-      <Link
-        href={profile}
-        title={`${name}'s profile`}
-        className="relative rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
-      >
-        {rank === 1 && (
-          <Crown
-            aria-hidden="true"
-            className="absolute -top-6 left-1/2 h-6 w-6 -translate-x-1/2 fill-amber-400 text-amber-500"
-          />
+    <div
+      className={cn(
+        "podium-card relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 py-3.5 transition-transform duration-200 hover:-translate-y-1 sm:flex-col sm:justify-between sm:gap-3 sm:px-5 sm:pb-5 sm:pt-5 sm:text-center",
+        METAL[rank],
+        // Same grid row, so every card shares a bottom edge; the top margin only
+        // lowers the top, which is what makes 1st read as the tallest step.
+        step === 1 ? "order-1 sm:order-2" : step === 2 ? "order-2 sm:order-1" : "order-3",
+        rank === 2 && "sm:mt-7",
+        rank === 3 && "sm:mt-12"
+      )}
+    >
+      <InnerFrame />
+
+      <span
+        className={cn(
+          "podium-plate relative hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-sm sm:inline-flex",
+          ON_METAL[rank]
         )}
-        <Avatar
+      >
+        {first && <Crown className="h-3.5 w-3.5" aria-hidden="true" />}
+        {LABEL[rank]}
+      </span>
+
+      <div className={cn("relative shrink-0", first && "sm:my-3")}>
+        {first && <Laurel />}
+        <Link
+          href={profile}
+          title={`${name}'s profile`}
+          className="podium-metal relative block rounded-full p-[3px] shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+        >
+          <Avatar
+            className={cn(
+              first ? "h-14 w-14 sm:h-[5.5rem] sm:w-[5.5rem]" : "h-12 w-12 sm:h-[4.5rem] sm:w-[4.5rem]",
+              "border-2 border-[color:var(--podium-face)] bg-gray-100 dark:bg-zinc-800"
+            )}
+          >
+            {/* A dead Codeforces userpic URL falls back to the initials. */}
+            <AvatarImage src={image || cfAvatar || undefined} alt={`${name}'s profile photo`} />
+            <AvatarFallback className="bg-gray-200 font-mono text-lg font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
+              {(name || cfHandle).slice(0, 2).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+        </Link>
+        <span
           className={cn(
-            rank === 1 ? "h-16 w-16 sm:h-20 sm:w-20" : "h-12 w-12 sm:h-16 sm:w-16",
-            "bg-gray-100 ring-offset-2 ring-offset-white dark:bg-zinc-800 dark:ring-offset-zinc-900",
-            podiumFrameClass(rank)
+            "podium-plate absolute -bottom-2 left-1/2 inline-flex h-6 min-w-6 -translate-x-1/2 items-center justify-center rounded-full border-2 border-[color:var(--podium-face)] font-mono text-xs font-extrabold",
+            ON_METAL[rank]
           )}
         >
-          {/* A dead Codeforces userpic URL falls back to the initials. */}
-          <AvatarImage src={image || cfAvatar || undefined} alt={`${name}'s profile photo`} />
-          <AvatarFallback className="bg-gray-200 font-mono text-lg font-bold text-gray-700 dark:bg-zinc-800 dark:text-zinc-200">
-            {(name || cfHandle).slice(0, 2).toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-      </Link>
-      <Link
-        href={profile}
-        className={cn(
-          "cf-nav-tab mt-2.5 line-clamp-2 max-w-full break-words px-1 text-sm font-bold leading-tight hover:underline sm:text-base",
-          displayNameClass(username, cfRating, titleColor)
-        )}
-      >
-        <bdi>{name}</bdi>
-      </Link>
-      {cfHandle && (
-        <CfHandleLink handle={cfHandle} className="mt-0.5 px-1 text-[11px] text-sky-600 dark:text-sky-400 sm:text-xs" />
-      )}
-      <span className="mt-0.5 hidden max-w-full truncate px-1 text-xs text-gray-600 dark:text-zinc-400 sm:block">{group}</span>
-      <div
-        className={cn(
-          "mt-2.5 flex w-full flex-col items-center justify-center rounded-t-xl bg-gradient-to-b shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]",
-          STEP[rank],
-          METAL[rank]
-        )}
-      >
-        <span className="text-2xl font-extrabold leading-none sm:text-4xl">
           <span className="sr-only">Place </span>
           {rank}
         </span>
-        <span className="mt-1.5 font-mono text-xs font-bold sm:text-sm">{xp.toLocaleString()} XP</span>
-        {alsoTied > 0 && <span className="text-[10px] font-semibold">and {alsoTied} more</span>}
       </div>
-    </li>
+
+      <div className="relative min-w-0 flex-1 sm:mt-1 sm:w-full sm:flex-none">
+        <Link
+          href={profile}
+          className={cn(
+            "cf-nav-tab block truncate font-bold leading-snug hover:underline",
+            first ? "text-base sm:text-xl" : "text-sm sm:text-base",
+            displayNameClass(username, cfRating, titleColor)
+          )}
+        >
+          <bdi>{name}</bdi>
+        </Link>
+        {cfHandle && <CfHandleLink handle={cfHandle} className="text-xs text-sky-600 dark:text-sky-400" />}
+        <span className="mt-0.5 hidden truncate text-xs text-gray-600 dark:text-zinc-400 sm:block">{group}</span>
+        {alsoTied > 0 && (
+          <p className="text-[11px] font-semibold text-gray-600 dark:text-zinc-300">Tied with {alsoTied} more</p>
+        )}
+      </div>
+
+      <div className="relative shrink-0 sm:w-full">
+        <span
+          aria-hidden="true"
+          className="mx-auto mb-2.5 hidden h-px w-4/5 bg-gradient-to-r from-transparent via-[color:var(--podium-line)] to-transparent sm:block"
+        />
+        <span className={cn("font-mono font-extrabold tabular-nums", first ? "text-lg sm:text-2xl" : "text-base sm:text-xl", INK[rank])}>
+          {xp.toLocaleString()}
+          <span className="ml-1 text-xs font-bold">XP</span>
+        </span>
+      </div>
+
+      <span aria-hidden="true" className="podium-shine pointer-events-none absolute inset-0" />
+    </div>
   );
 }

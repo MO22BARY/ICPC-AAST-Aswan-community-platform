@@ -275,7 +275,7 @@ export function MasterScoreboard({
        * 2. TOP 3 PODIUM (ONLY ESSENTIALS: NAME, HANDLE, GROUP, XP)
        * ======================================================== */}
       {podium.length === 3 && (
-        <ol className="grid grid-cols-3 items-end gap-2 overflow-hidden rounded-xl border border-gray-200 bg-white px-3 pt-10 dark:border-zinc-800 dark:bg-zinc-900 sm:gap-4 sm:px-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.12fr_1fr]">
           {podium.map((t, i) => (
             <XpPodiumCard
               key={t.id}
@@ -293,7 +293,7 @@ export function MasterScoreboard({
               xp={t.totalXp}
             />
           ))}
-        </ol>
+        </div>
       )}
 
       {/* ========================================================
