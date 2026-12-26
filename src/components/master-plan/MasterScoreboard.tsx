@@ -34,6 +34,7 @@ import { XpPodiumCard } from "@/components/data-display/podium-card";
 import { podiumFrameClass } from "@/lib/podium-frame";
 import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { cn } from "@/lib/utils";
+import { COMMUNITY } from "@/config/community";
 
 /** "winter" is the running season, or all time while no season start is set. */
 export type StandingsPeriod = "week" | "winter" | "previous";
@@ -171,8 +172,8 @@ export function MasterScoreboard({
     { id: "week", label: "This week", when: "Since Saturday", icon: CalendarDays },
     ...(winterCampStartDate
       ? [
-          { id: "winter" as const, label: "Winter Camp", when: `From ${shortDay(winterCampStartDate)}`, icon: Snowflake },
-          { id: "previous" as const, label: "Season 2026", when: `Before ${shortDay(winterCampStartDate)}`, icon: History },
+          { id: "winter" as const, label: COMMUNITY.season.name, when: `From ${shortDay(winterCampStartDate)}`, icon: Snowflake },
+          { id: "previous" as const, label: COMMUNITY.season.previous, when: `Before ${shortDay(winterCampStartDate)}`, icon: History },
         ]
       : [{ id: "winter" as const, label: "All time", when: "Since the start", icon: Trophy }]),
   ];
@@ -199,11 +200,11 @@ export function MasterScoreboard({
         <div className="flex items-baseline justify-between gap-3">
           <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100">
             {season === "previous"
-              ? "Season 2026 Standings"
+              ? `${COMMUNITY.season.previous} Standings`
               : season === "week"
                 ? "This Week's Standings"
                 : winterCampStartDate
-                  ? "Winter Camp 2027 Standings"
+                  ? `${COMMUNITY.season.fullName} Standings`
                   : "Community Standings"}
           </h1>
           <span className="shrink-0 text-xs font-medium text-gray-600 dark:text-zinc-300">
@@ -241,17 +242,18 @@ export function MasterScoreboard({
         )}
       </div>
 
-      {/* Winter Camp Kickoff Banner when the new season hasn't recorded XP yet */}
+      {/* Kickoff banner while the new season has no XP yet */}
       {isWinterEmpty && onSeasonChange && (
         <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-cyan-300/80 bg-gradient-to-r from-sky-50/95 via-cyan-50/85 to-white/90 p-4 text-xs dark:border-cyan-400/40 dark:from-cyan-950/60 dark:via-sky-950/50 dark:to-slate-900/70 sm:flex-row sm:items-center">
           <div className="flex items-start gap-2.5">
             <Snowflake className="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-cyan-300" />
             <div className="space-y-0.5">
               <p className="font-bold text-sky-950 dark:text-cyan-100">
-                Winter Camp 2027 starts {winterCampStartDate} (Cairo midnight)
+                {COMMUNITY.season.fullName} starts {winterCampStartDate} (Cairo midnight)
               </p>
               <p className="text-sky-800/85 dark:text-cyan-200/80">
-                Everyone starts fresh at 0 XP for Winter Camp — all earlier points remain safely preserved in Season 2026.
+                Everyone starts fresh at 0 XP for {COMMUNITY.season.name} — all earlier points remain safely preserved in{" "}
+                {COMMUNITY.season.previous}.
               </p>
             </div>
           </div>
@@ -266,7 +268,7 @@ export function MasterScoreboard({
             className="shrink-0 gap-1.5 text-xs font-bold"
           >
             <History className="h-3.5 w-3.5" />
-            View Season 2026
+            View {COMMUNITY.season.previous}
           </Button>
         </div>
       )}
@@ -527,7 +529,7 @@ export function MasterScoreboard({
                       )}
                     >
                       <Zap className="h-3.5 w-3.5 shrink-0 fill-current" />
-                      <span>{trainee.totalXp.toLocaleString()} XP</span>
+                      <span>{trainee.totalXp.toLocaleString("en")} XP</span>
                     </span>
                   </TableCell>
                 </TableRow>

@@ -94,7 +94,7 @@ export function cfProblemKey(contestId: number, index: string): string {
   return `${contestId}${index.toUpperCase()}`;
 }
 
-export function cfProblemUrl(contestId: number, index: string): string {
+function cfProblemUrl(contestId: number, index: string): string {
   return `https://codeforces.com/problemset/problem/${contestId}/${encodeURIComponent(index)}`;
 }
 

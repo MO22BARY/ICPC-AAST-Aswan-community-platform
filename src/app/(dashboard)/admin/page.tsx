@@ -12,7 +12,6 @@ import {
 } from "@/lib/master-plan-data";
 
 import { getAllUsers } from "@/lib/services/userService";
-import { getAllSquads } from "@/lib/services/squadService";
 import { getAllSheets } from "@/lib/services/sheetService";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { pageTitle } from "@/config/community";
@@ -30,7 +29,10 @@ export default async function AdminCommunitySettingsPage() {
 
   const [accounts, squads, sheets, viewer] = await Promise.all([
     getAllUsers(),
-    getAllSquads(),
+    prisma.squad.findMany({
+      select: { id: true, name: true, description: true },
+      orderBy: { createdAt: "asc" },
+    }),
     getAllSheets(),
     // Community roles hang on the founder's username and the tabs on the viewer's
     // role, neither of which the session token is trusted for here.
@@ -48,13 +50,6 @@ export default async function AdminCommunitySettingsPage() {
   const canManageRoles = isFounder(viewer.username);
   // Contact details stay with admins, as in /api/users: what a page is given reaches the browser.
   const users = canManage(role, "staff") ? accounts : accounts.map((account) => ({ ...account, email: "" }));
-
-  const squadOptions = squads.map((s) => ({
-    id: s.id,
-    name: s.name,
-    description: s.description,
-    memberCount: s.memberCount,
-  }));
 
   // Everyone who trains here: the TRAINEE role plus staff the owner put in a
   // training group, so the rosters below match the standings and attendance.
@@ -88,7 +83,7 @@ export default async function AdminCommunitySettingsPage() {
         role={role}
         currentUserId={session.user.id}
         users={users}
-        squadOptions={squadOptions}
+        squadOptions={squads}
         trainees={dbTrainees}
         sheets={sheets}
         // Only staff hold a community role; a trainee's word is "Trainee".

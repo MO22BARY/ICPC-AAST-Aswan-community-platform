@@ -19,7 +19,7 @@ async function loadUserLevel(userId: string): Promise<number | null> {
 }
 
 /** Map of sheet level -> every CF problem id assigned at that level. */
-export async function loadProblemIdsByLevel(): Promise<Map<number, Set<string>>> {
+async function loadProblemIdsByLevel(): Promise<Map<number, Set<string>>> {
   const sheets = await prisma.sheet.findMany({
     where: { tasks: { some: { platform: Platform.CODEFORCES } } },
     select: { level: true, tasks: { where: { platform: Platform.CODEFORCES }, select: { problemUrl: true } } },

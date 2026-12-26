@@ -67,11 +67,6 @@ export function levelGroupLabel(level: AuthorableLevel): string {
   return LEVEL_GROUP_LABELS[level];
 }
 
-/** Cohort sort order for level-grouped lists; unknown levels sort last. */
-export function levelSortValue(level: SquadLevel | null): number {
-  return level === null ? Number.POSITIVE_INFINITY : level;
-}
-
 /** What a room for everybody is assigned to, instead of a group or a level. */
 export const OPEN_LAB = "General Open Lab";
 

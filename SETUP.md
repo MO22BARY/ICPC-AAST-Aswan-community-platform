@@ -13,6 +13,7 @@ Fork the repository, then edit **`src/config/community.ts`**. That one file hold
 | `name`, `shortName`, `fullName`, `motto`, `description` | every title, heading and card |
 | `logo`, `winterLogo`, `iconPng`, `iconSvg` | your pictures — put square files in `public/images/` |
 | `brandColor` | links, buttons and highlights, for example `"violet"` or `"emerald"`, on the Classic and Dark themes; the winter themes keep their own colours |
+| `season` | what the scoreboard calls this season and the one before it; pick the day between them in Settings |
 | `channels` | the footer links; leave one out and it is not shown |
 | `copyright`, `supportedBy` | the footer lines |
 | `founderUsername` | **the username of your own admin** |
