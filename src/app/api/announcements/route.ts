@@ -76,10 +76,11 @@ export async function GET() {
   // text, so it also answers to the display name older notices were posted under.
   const people: Record<string, (typeof accounts)[number]> = {};
   const byAuthorText = new Map<string, (typeof accounts)[number]>();
+  // Usernames last: they are unique, so nobody takes an author's place by picking the same display name.
+  for (const account of accounts) byAuthorText.set(account.name.toLowerCase(), account);
   for (const account of accounts) {
     people[account.username.toLowerCase()] = account;
     byAuthorText.set(account.username.toLowerCase(), account);
-    byAuthorText.set(account.name.toLowerCase(), account);
   }
 
   return NextResponse.json({

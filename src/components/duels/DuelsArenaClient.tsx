@@ -21,7 +21,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { StatusPill, type PillColor } from "@/components/data-display/status-pill";
 import { SearchInput } from "@/components/forms/search-input";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
-import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
+import { DUEL_RULES, LOBBY_HOURS, type DuelRulesKey } from "@/lib/duel-rules";
 import { DUEL_RANK_TIERS, getDuelRankTier } from "@/lib/duel-rank";
 import { apiErrorMessage } from "@/lib/api-error";
 import { displayNameClass } from "@/lib/community-title";
@@ -384,8 +384,8 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       setFeedback({
         text:
           !("opponentId" in payload) || payload.opponentId === null
-            ? "Open lobby duel posted! Waiting for an opponent to accept."
-            : "Challenge sent! Waiting for your opponent to accept.",
+            ? `Open lobby duel posted! It stays open for ${LOBBY_HOURS} hours.`
+            : `Challenge sent! It stays open for ${LOBBY_HOURS} hours.`,
         ok: true,
       });
       await loadDuels();

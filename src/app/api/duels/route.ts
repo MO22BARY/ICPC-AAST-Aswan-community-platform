@@ -8,7 +8,7 @@ import { duelFailure } from "@/lib/duel-http";
 import { DUEL_RULES } from "@/lib/duel-rules";
 import { duelSettingsFields, settleDuelSettings } from "@/lib/duel-settings";
 import { lastFinishedDuel } from "@/lib/duel-standings";
-import { createDuel, DUEL_INCLUDE, presentDuel } from "@/lib/duel-store";
+import { createDuel, DUEL_INCLUDE, lobbyOpenSince, presentDuel } from "@/lib/duel-store";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export async function GET() {
         select: { cfHandle: true, isVerified: true, duelRating: true, duelMaxRating: true },
       }),
       prisma.duel.findMany({
-        where: { status: { in: ["WAITING", "ACTIVE"] } },
+        where: { OR: [{ status: "ACTIVE" }, { status: "WAITING", createdAt: { gte: lobbyOpenSince() } }] },
         orderBy: { createdAt: "desc" },
         include: DUEL_INCLUDE,
       }),
@@ -77,6 +77,7 @@ export async function GET() {
       null;
     const waiting = openDuels.filter((d) => d.status === "WAITING");
 
+    const forgotten = new Date(Date.now() - 60 * 60_000);
     const show = (duel: (typeof openDuels)[number]) => presentDuel(duel, userId);
     return NextResponse.json({
       currentUser: {
@@ -91,7 +92,8 @@ export async function GET() {
       myResult: lastDuel ? { duel: show(lastDuel), xp: lastDuelXp?.amount ?? null } : null,
       incomingChallenges: waiting.filter((d) => d.opponentId === userId).map(show),
       openLobby: waiting.filter((d) => d.opponentId === null && d.challengerId !== userId).map(show),
-      liveArena: openDuels.filter((d) => d.status === "ACTIVE").map(show),
+      // One that both players left is over; the night run writes its result.
+      liveArena: openDuels.filter((d) => d.status === "ACTIVE" && d.endsAt && d.endsAt > forgotten).map(show),
       // Changes when any duel ends, which is when the page reads the standings again.
       lastFinished,
     });

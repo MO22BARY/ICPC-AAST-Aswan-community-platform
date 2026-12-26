@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { saveCfProfile } from "@/lib/cf-profile";
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
 import { fetchUserInfo } from "@/lib/codeforces";
@@ -48,37 +49,18 @@ export async function POST() {
     );
   }
 
-  // Refresh rating info on both PlatformHandle and User profile
+  // The profile first: after a rename on Codeforces the solves are under the new name.
+  let handle = platformHandle.handle;
   try {
-    const [info] = await fetchUserInfo([platformHandle.handle]);
-    if (info) {
-      await Promise.all([
-        prisma.platformHandle.update({
-          where: { id: platformHandle.id },
-          data: {
-            currentRating: info.rating ?? null,
-            maxRating: info.maxRating ?? null,
-          },
-        }),
-        prisma.user.update({
-          where: { id: session.user.id },
-          data: {
-            cfRating: info.rating ?? null,
-            cfRank: info.rank ?? null,
-            ...(info.avatar || info.titlePhoto
-              ? { cfAvatar: info.avatar || info.titlePhoto }
-              : {}),
-          },
-        }),
-      ]);
-    }
+    const [info] = await fetchUserInfo([handle]);
+    if (info) handle = await saveCfProfile(platformHandle, info);
   } catch (ratingErr) {
     console.warn("[SYNC_RATING_WARN]", ratingErr);
   }
 
   // Sync accepted submissions
   try {
-    const { newSubmissions, groupSolvesSynced } = await syncHandleSubmissions(platformHandle);
+    const { newSubmissions, groupSolvesSynced } = await syncHandleSubmissions({ ...platformHandle, handle });
     revalidatePath("/", "layout");
     revalidatePath("/settings");
     revalidatePath("/trainee");
@@ -86,7 +68,7 @@ export async function POST() {
     return NextResponse.json({
       success: true,
       newSubmissions: newSubmissions + groupSolvesSynced,
-      handle: platformHandle.handle,
+      handle,
     });
   } catch (syncErr) {
     console.error("[SYNC_SUBMISSIONS_ERROR]", syncErr);

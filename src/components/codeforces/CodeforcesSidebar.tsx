@@ -51,6 +51,8 @@ interface TrainingRoomRow {
   days: string;
   hours: string;
   assignedGroupName: string;
+  isOnline: boolean;
+  meetingUrl: string | null;
 }
 
 interface AttentionRow {
@@ -324,6 +326,16 @@ export function CodeforcesSidebar({
                   {room.days} · {room.hours}
                 </p>
                 <p className="text-[11px] text-gray-500 dark:text-zinc-400">{room.building}</p>
+                {room.isOnline && room.meetingUrl && (
+                  <a
+                    href={room.meetingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cf-nav-tab mt-1 inline-block text-xs font-bold text-sky-700 hover:underline dark:text-sky-400"
+                  >
+                    Join the meeting »
+                  </a>
+                )}
               </div>
             );
           })}

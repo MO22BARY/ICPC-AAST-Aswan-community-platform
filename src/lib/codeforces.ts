@@ -54,57 +54,75 @@ export class CodeforcesApiError extends Error {
   }
 }
 
-const CF_TIMEOUT_MS = 10_000;
+const CF_TIMEOUT_MS = 12_000;
 const CF_RETRY_DELAY_MS = 800;
+/** A request that broke is asked once more; one that came too soon only has to wait for its turn. */
+const CF_TRIES = 2;
+const CF_TURNS = 4;
 
 /** Codeforces allows one request every two seconds (codeforces.com/apiHelp). */
 export const CF_REQUEST_SPACING_MS = 2000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Requests refused together must not come back together. */
+const nextTurn = () => sleep(CF_REQUEST_SPACING_MS * (1 + Math.random()));
 
 /**
- * GET a CF endpoint with a hard 10s timeout and one bounded retry when the
- * API is rate-limiting (429 or "Call limit exceeded"), erroring (5xx), or the request times out.
- * Non-retryable HTTP failures and `status !== "OK"` payloads throw immediately.
+ * GET a CF endpoint with a hard timeout. It waits for its turn when the API is
+ * rate-limiting (429 or "Call limit exceeded") and asks once more after a 5xx or a timeout.
+ * Every other refusal throws immediately.
  */
 async function cfFetchResult(url: string, handle?: string): Promise<unknown> {
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 1; ; attempt++) {
+    let res: Response;
     try {
-      const res = await fetch(url, {
-        cache: "no-store",
-        signal: AbortSignal.timeout(CF_TIMEOUT_MS),
-      });
-      if (!res.ok) {
-        // A refusal such as "handles: User with handle x not found" is a 400 whose body says why.
-        const reason = await res.json().then((body) => body?.comment, () => null);
-        const error = new CodeforcesApiError(
-          typeof reason === "string" ? reason : `Codeforces is not answering right now (HTTP ${res.status}). Try again in a minute.`,
-          handle
-        );
-        const tooSoon = /limit exceeded/i.test(error.message);
-        if (tooSoon || res.status === 429 || res.status >= 500) {
-          lastError = error;
-          if (attempt === 0) await sleep(tooSoon ? CF_REQUEST_SPACING_MS : CF_RETRY_DELAY_MS);
-          continue;
-        }
-        throw error;
-      }
-      const json = await res.json();
-      if (json.status !== "OK") {
-        throw new CodeforcesApiError(json.comment ?? "Unknown CF error", handle);
-      }
-      return json.result;
+      res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(CF_TIMEOUT_MS) });
     } catch (err) {
-      if (err instanceof CodeforcesApiError) throw err;
-      // Timeout / network failure: retry once, then surface.
-      lastError = err;
-      if (attempt === 0) await sleep(CF_RETRY_DELAY_MS * (attempt + 1));
+      if (attempt >= CF_TRIES) throw err;
+      await sleep(CF_RETRY_DELAY_MS);
+      continue;
     }
+    // A refusal such as "handles: User with handle x not found" is a 400 whose body says why.
+    const body = await res.json().catch(() => null);
+    if (res.ok && body?.status === "OK") return body.result;
+
+    const error = new CodeforcesApiError(
+      typeof body?.comment === "string"
+        ? body.comment
+        : `Codeforces is not answering right now (HTTP ${res.status}). Try again in a minute.`,
+      handle
+    );
+    const tooSoon = res.status === 429 || /limit exceeded/i.test(error.message);
+    if (attempt >= (tooSoon ? CF_TURNS : res.status >= 500 ? CF_TRIES : 1)) throw error;
+    await (tooSoon ? nextTurn() : sleep(CF_RETRY_DELAY_MS));
   }
-  throw lastError instanceof Error
-    ? lastError
-    : new CodeforcesApiError("Codeforces request failed", handle);
+}
+
+/** The name in "User with handle x not found", or null for any other failure. */
+function unknownHandle(err: unknown): string | null {
+  return err instanceof CodeforcesApiError
+    ? err.message.match(/User with handle (\S+) not found/i)?.[1] ?? null
+    : null;
+}
+
+/**
+ * One page of a handle's submissions. After a rename user.status no longer knows the old
+ * name while user.info still does, so a member who renamed is found under the new one.
+ */
+async function userStatus(handle: string, from: number, count: number): Promise<CFSubmission[]> {
+  const read = (name: string) =>
+    cfFetchResult(
+      `${CF_BASE}/user.status?handle=${encodeURIComponent(name)}&from=${from}&count=${count}`,
+      handle
+    ) as Promise<CFSubmission[]>;
+  try {
+    return await read(handle);
+  } catch (err) {
+    if (!unknownHandle(err)) throw err;
+    const [info] = await fetchUserInfo([handle]);
+    if (!info || info.handle.toLowerCase() === handle.toLowerCase()) throw err;
+    return read(info.handle);
+  }
 }
 
 /**
@@ -116,10 +134,7 @@ export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<
   const PAGE_SIZE = 1000;
   const all: CFSubmission[] = [];
   for (let from = 1; from <= maxCount; from += PAGE_SIZE) {
-    const page = (await cfFetchResult(
-      `${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=${from}&count=${PAGE_SIZE}`,
-      handle
-    )) as CFSubmission[];
+    const page = await userStatus(handle, from, PAGE_SIZE);
     all.push(...page);
     if (page.length < PAGE_SIZE) break;
     await sleep(CF_REQUEST_SPACING_MS); // next page is a second request: respect the call limit
@@ -129,10 +144,7 @@ export async function fetchUserStatus(handle: string, maxCount = 5000): Promise<
 
 /** Fetch only the most recent `count` submissions for a handle (single CF API request). */
 export async function fetchRecentUserStatus(handle: string, count = 20): Promise<CFSubmission[]> {
-  return (await cfFetchResult(
-    `${CF_BASE}/user.status?handle=${encodeURIComponent(handle)}&from=1&count=${count}`,
-    handle
-  )) as CFSubmission[];
+  return userStatus(handle, 1, count);
 }
 
 const RECENT = 100;
@@ -154,14 +166,48 @@ export async function fetchUserInfo(handles: string[]): Promise<CFUserInfo[]> {
   )) as CFUserInfo[];
 }
 
-/** Verify a handle actually exists before letting a trainee link it (used by /api/handles). */
-export async function verifyHandleExists(handle: string): Promise<boolean> {
-  try {
-    const infos = await fetchUserInfo([handle]);
-    return infos.length > 0;
-  } catch {
-    return false;
+/**
+ * Profiles by the name we asked for, which after a rename is not the profile's own. Codeforces
+ * refuses a whole list over one name it does not know, so that name is dropped and the rest
+ * asked again; the caller sees it as missing.
+ */
+export async function fetchProfiles(handles: string[]): Promise<Map<string, CFUserInfo>> {
+  const found = new Map<string, CFUserInfo>();
+  let asking = handles;
+  let infos: CFUserInfo[] | null = null;
+  while (asking.length > 0 && !infos) {
+    try {
+      infos = await fetchUserInfo(asking);
+    } catch (err) {
+      const unknown = unknownHandle(err)?.toLowerCase();
+      const rest = asking.filter((h) => h.toLowerCase() !== unknown);
+      if (rest.length === asking.length) throw err;
+      asking = rest;
+      await sleep(CF_REQUEST_SPACING_MS);
+    }
   }
+  const byName = new Map(infos?.map((info) => [info.handle.toLowerCase(), info]));
+  for (const handle of asking) {
+    let info = byName.get(handle.toLowerCase());
+    if (!info) {
+      await sleep(CF_REQUEST_SPACING_MS);
+      [info] = await fetchUserInfo([handle]);
+    }
+    if (info) found.set(handle, info);
+  }
+  return found;
+}
+
+/** Every problem in the public archive. */
+export async function fetchProblemset(): Promise<CFProblem[]> {
+  const result = (await cfFetchResult(`${CF_BASE}/problemset.problems`)) as { problems: CFProblem[] };
+  return result.problems;
+}
+
+/** When every contest started, by contest id. */
+export async function fetchContestStarts(): Promise<Map<number, number>> {
+  const contests = (await cfFetchResult(`${CF_BASE}/contest.list`)) as { id: number; startTimeSeconds?: number }[];
+  return new Map(contests.map((c) => [c.id, (c.startTimeSeconds ?? 0) * 1000]));
 }
 
 /** Build the canonical CF problemset URL for a given problem. */

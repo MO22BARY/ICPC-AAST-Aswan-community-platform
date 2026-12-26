@@ -6,6 +6,7 @@ import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { handleLockedBy } from "@/lib/playing";
 import { prisma } from "@/lib/prisma";
 import { fetchUserInfo } from "@/lib/codeforces";
 
@@ -38,6 +39,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const locked = await handleLockedBy(session.user.id);
+  if (locked) return NextResponse.json({ error: locked }, { status: 409 });
 
   const requestedHandle = parsed.data.handle.trim();
 
@@ -147,6 +151,9 @@ export async function DELETE(request: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   }
+
+  const locked = await handleLockedBy(session.user.id);
+  if (locked) return NextResponse.json({ error: locked }, { status: 409 });
 
   // Delete the platform handle and clear the denormalized profile fields
   // atomically so the account can immediately verify a different handle.

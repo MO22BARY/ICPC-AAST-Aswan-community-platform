@@ -23,8 +23,8 @@ const roomUpdateSchema = z.object({
   capacity: z.number().int().positive().max(500).optional(),
   notes: z.string().max(1000).optional(),
   isOnline: z.boolean().optional(),
-  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").optional(),
-  meetingPlatform: z.string().max(60).optional(),
+  meetingUrl: z.string().max(500).refine(isHttpUrl, "Use a full http(s) link.").nullish(),
+  meetingPlatform: z.string().max(60).nullish(),
 });
 
 export const dynamic = "force-dynamic";

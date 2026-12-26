@@ -11,13 +11,9 @@ import {
   type TeamDuelRulesKey,
 } from "@/lib/duel-rules";
 import type { DuelSettings } from "@/lib/duel-settings";
-import { holdPlayers } from "@/lib/duel-store";
+import { holdPlayers, lobbyOpenSince } from "@/lib/duel-store";
 import { fairSpacing } from "@/lib/codeforces-turns";
 import { prisma } from "@/lib/prisma";
-
-/** A lobby nobody started by then is over: it blocks no one and is listed nowhere. */
-const LOBBY_MS = 6 * 60 * 60_000;
-const lobbyOpenSince = () => new Date(Date.now() - LOBBY_MS);
 
 const PLAYER_INCLUDE = {
   user: {

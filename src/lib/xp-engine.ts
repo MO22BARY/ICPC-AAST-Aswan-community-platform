@@ -247,34 +247,24 @@ async function saveAttendanceChunk(
           const toCreate: Prisma.AttendanceCreateManyInput[] = [];
           const toMark: string[] = [];
           const toUnmark: string[] = [];
-          const awards: Prisma.XpTransactionCreateManyInput[] = [];
-          const usersByDelta = new Map<number, string[]>();
+          const awarded: string[] = [];
+          const takenBack: string[] = [];
           const deltaByUser = new Map<string, number>();
 
           for (const userId of userIds) {
-            // The last record for a trainee wins, and the delta is still derived
+            // The last record for a trainee wins, and the change is still derived
             // from the stored row, so a repeat save pays nothing twice.
             const present = lastRecordByUser.get(userId)!.present;
-            const hadRow = priorPresent.has(userId);
             const wasPresent = priorPresent.get(userId) === true;
-            const delta = (present ? baseAmount : 0) - (wasPresent ? baseAmount : 0);
-            deltaByUser.set(userId, delta);
-
-            if (!hadRow) toCreate.push({ sessionId, userId, present });
+            if (!priorPresent.has(userId)) toCreate.push({ sessionId, userId, present });
             else if (present !== wasPresent) (present ? toMark : toUnmark).push(userId);
-
-            if (delta !== 0) {
-              awards.push({
-                userId,
-                amount: delta,
-                type: isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION",
-                reason: `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${
-                  delta > 0 ? "+" : ""
-                }${delta} XP)`,
-              });
-              usersByDelta.set(delta, [...(usersByDelta.get(delta) ?? []), userId]);
-            }
+            if (present !== wasPresent) (present ? awarded : takenBack).push(userId);
           }
+          const type = isBootcamp ? "ATTENDANCE_BOOTCAMP" : "ATTENDANCE_SESSION";
+          const reasonFor = (delta: number) =>
+            `${delta > 0 ? "Awarded" : "Reversed"} attendance for ${sessionTitle} [${sessionId}] (${
+              delta > 0 ? "+" : ""
+            }${delta} XP)`;
 
           // No skipDuplicates: losing a race to a concurrent insert must raise
           // P2002 so this chunk re-derives its deltas instead of awarding twice.
@@ -290,25 +280,27 @@ async function saveAttendanceChunk(
               data: { present: false },
             });
 
-          if (awards.length) {
-            await tx.xpTransaction.createMany({ data: awards });
-            // One increment per distinct delta covers the whole chunk — the
-            // SQL-level `increment` never reads the row first, so concurrent
-            // awards for the same trainee cannot clobber each other.
-            for (const [delta, affected] of usersByDelta) {
-              await tx.user.updateMany({
-                where: { id: { in: affected } },
-                data: { totalXp: { increment: delta } },
-              });
-            }
-            const takenBack = [...usersByDelta.entries()]
-              .filter(([delta]) => delta < 0)
-              .flatMap(([, affected]) => affected);
-            if (takenBack.length)
-              await tx.user.updateMany({
-                where: { id: { in: takenBack }, totalXp: { lt: 0 } },
-                data: { totalXp: 0 },
-              });
+          if (awarded.length) {
+            await tx.xpTransaction.createMany({
+              data: awarded.map((userId) => ({ userId, amount: baseAmount, type, reason: reasonFor(baseAmount) })),
+            });
+            // One increment covers the whole chunk — the SQL-level `increment` never
+            // reads the row first, so concurrent awards cannot clobber each other.
+            await tx.user.updateMany({
+              where: { id: { in: awarded } },
+              data: { totalXp: { increment: baseAmount } },
+            });
+            for (const userId of awarded) deltaByUser.set(userId, baseAmount);
+          }
+          // One by one: a balance stops at zero, and the ledger has to say what really moved.
+          for (const userId of takenBack) {
+            const { transaction } = await executeXpTransactionTx(tx, {
+              userId,
+              amount: -baseAmount,
+              type,
+              reason: reasonFor(-baseAmount),
+            });
+            deltaByUser.set(userId, transaction.amount);
           }
 
           return records.map((record, index) => ({

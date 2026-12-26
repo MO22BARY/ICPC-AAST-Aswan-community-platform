@@ -33,9 +33,11 @@ import crypto from "crypto";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { fetchUserInfo, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
+import { saveCfProfile } from "@/lib/cf-profile";
+import { fetchProfiles, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
+import { closeForgottenDuels } from "@/lib/duel-cleanup";
 import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { canManage } from "@/lib/roles";
@@ -197,6 +199,7 @@ async function executeSolveSync(
       take: claim - neverSynced.length,
     });
     const cfHandles = sweepOrder(neverSynced, stalest);
+    if (!isLimitedRun && (await closeForgottenDuels()) > 0) refreshStandings();
     // An earlier run tonight already reached everybody.
     if (!isLimitedRun && cfHandles.length === 0) return NextResponse.json({ ok: true, summary });
 
@@ -211,39 +214,24 @@ async function executeSolveSync(
       ? cfHandles
       : await prisma.platformHandle.findMany({ where: whereBase, select: selectFields });
     const ratingErrors: string[] = [];
+    // The name on file after this pass, which is new for a member who renamed on Codeforces.
+    const names = new Map<string, string>();
     for (const [groupIndex, group] of chunk(ratingScope, USER_INFO_CHUNK).entries()) {
       if (groupIndex > 0) await sleep(CF_REQUEST_SPACING_MS);
       try {
-        const infos = await fetchUserInfo(group.map((h) => h.handle));
-        const updates: (() => Promise<unknown>)[] = [];
-        for (const info of infos) {
-          const match = group.find((h) => h.handle.toLowerCase() === info.handle.toLowerCase());
-          if (!match) continue;
-          summary.ratingsUpdated++;
-          updates.push(() =>
-            Promise.all([
-              prisma.platformHandle.update({
-                where: { id: match.id },
-                data: {
-                  currentRating: info.rating ?? null,
-                  maxRating: info.maxRating ?? null,
-                },
-              }),
-              prisma.user.update({
-                where: { id: match.userId },
-                data: {
-                  cfRating: info.rating ?? null,
-                  cfRank: info.rank ?? null,
-                  ...(info.avatar || info.titlePhoto
-                    ? { cfAvatar: info.avatar || info.titlePhoto }
-                    : {}),
-                },
-              }),
-            ])
+        const profiles = await fetchProfiles(group.map((h) => h.handle));
+        for (const writeGroup of chunk(group, DB_WRITE_CHUNK)) {
+          await Promise.all(
+            writeGroup.map(async (link) => {
+              const info = profiles.get(link.handle);
+              if (!info) {
+                summary.failures.push({ handle: link.handle, error: "Codeforces does not know this handle." });
+                return;
+              }
+              names.set(link.id, await saveCfProfile(link, info));
+              summary.ratingsUpdated++;
+            })
           );
-        }
-        for (const writeGroup of chunk(updates, DB_WRITE_CHUNK)) {
-          await Promise.all(writeGroup.map((run) => run()));
         }
       } catch (err) {
         ratingErrors.push((err as Error).message);
@@ -306,7 +294,10 @@ async function executeSolveSync(
       }
       try {
         const { newSubmissions, ignoredSubmissions, xpAwarded, groupSolvesSynced } =
-          await syncHandleSubmissions(handleRecord, () => sleep(CF_REQUEST_SPACING_MS));
+          await syncHandleSubmissions(
+            { ...handleRecord, handle: names.get(handleRecord.id) ?? handleRecord.handle },
+            () => sleep(CF_REQUEST_SPACING_MS)
+          );
         summary.newSubmissions += newSubmissions;
         summary.ignoredSubmissions += ignoredSubmissions;
         summary.groupSolvesSynced += groupSolvesSynced;

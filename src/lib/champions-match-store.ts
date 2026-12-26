@@ -15,7 +15,8 @@ import {
 } from "@/lib/champions-match";
 import { ChampionsError, currentEdition, deadlineIn, secureRandom } from "@/lib/champions-store";
 import { fetchUserStatus, submissionsSince, type CFSubmission } from "@/lib/codeforces";
-import { cfProblemKey, fetchCfProblemset, pickDuelProblems } from "@/lib/duels";
+import { fetchCfProblemset } from "@/lib/duel-problems";
+import { cfProblemKey, pickDuelProblems } from "@/lib/duels";
 import { fairSpacing } from "@/lib/codeforces-turns";
 import { prisma } from "@/lib/prisma";
 

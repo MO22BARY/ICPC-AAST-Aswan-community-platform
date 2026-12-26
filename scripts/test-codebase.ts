@@ -20,6 +20,8 @@ import {
   buildProblemIdFromUrl,
   buildSignedCfUrl,
   fetchContestStatus,
+  fetchProfiles,
+  fetchRecentUserStatus,
   CF_REQUEST_SPACING_MS,
 } from "../src/lib/codeforces";
 import {
@@ -346,6 +348,66 @@ async function runLogicSuites() {
     }
   }
 
+  // 2d-bis. What Codeforces answers after a rename, for a name it does not know, and when asked too fast.
+  console.log("\nSuite 2d-bis: Codeforces Names & Turns");
+  {
+    const realSetTimeout = global.setTimeout;
+    const realFetch = global.fetch;
+    global.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout;
+    const refused = (comment: string) => ({ ok: false, status: 400, json: async () => ({ status: "FAILED", comment }) });
+    const answered = (result: unknown) => ({ ok: true, status: 200, json: async () => ({ status: "OK", result }) });
+    const members = ["anna", "NewName", "boris"];
+    try {
+      // The behaviour of codeforces.com itself: user.info follows a rename, user.status does not,
+      // and one unknown name refuses the whole list.
+      global.fetch = (async (input: string) => {
+        const url = new URL(String(input));
+        if (url.pathname.endsWith("user.info")) {
+          const asked = (url.searchParams.get("handles") ?? "").split(";");
+          const current = asked.map((h) => (h === "OldName" ? "NewName" : h));
+          const unknown = current.find((h) => !members.includes(h));
+          return unknown
+            ? refused(`handles: User with handle ${unknown} not found`)
+            : answered(current.map((handle) => ({ handle, rating: 1200 })));
+        }
+        const handle = url.searchParams.get("handle") ?? "";
+        return members.includes(handle)
+          ? answered([{ id: 7, creationTimeSeconds: 1, problem: { index: "A", name: "P", tags: [] }, author: { handle } }])
+          : refused(`handle: User with handle ${handle} not found`);
+      }) as typeof fetch;
+
+      const renamed = await fetchRecentUserStatus("OldName", 5);
+      assert(renamed.length === 1, "CF Names", "A member who renamed on Codeforces is still read, under the new name");
+      const nobody = await fetchRecentUserStatus("gone", 5).catch((err: Error) => err.message);
+      assert(/gone not found/.test(String(nobody)), "CF Names", "A name Codeforces does not know stays an error");
+
+      const profiles = await fetchProfiles(["anna", "gone", "OldName", "boris"]);
+      assert(
+        profiles.size === 3 && !profiles.has("gone"),
+        "CF Names",
+        "One unknown name does not cost the rest of the list its ratings"
+      );
+      assert(profiles.get("OldName")?.handle === "NewName", "CF Names", "A profile answers to the name it was asked by");
+
+      let requests = 0;
+      const tooFast = refused("Call limit exceeded");
+      global.fetch = (async () => (++requests < 4 ? tooFast : answered([]))) as unknown as typeof fetch;
+      await fetchRecentUserStatus("anna", 5);
+      assert(requests === 4, "CF Turns", "A request that came too soon waits for its turn instead of failing");
+
+      requests = 0;
+      global.fetch = (async () => {
+        requests++;
+        return { ok: false, status: 503, json: async () => null };
+      }) as unknown as typeof fetch;
+      const down = await fetchRecentUserStatus("anna", 5).then(() => false, () => true);
+      assert(down && requests === 2, "CF Turns", "A Codeforces that is down is asked once more and then reported");
+    } finally {
+      global.setTimeout = realSetTimeout;
+      global.fetch = realFetch;
+    }
+  }
+
   // 2e. Attendance chunking — prisma.$transaction stubbed, nothing is written.
   console.log("\nSuite 2e: Attendance Chunking & Conflict Retry");
   {
@@ -503,6 +565,71 @@ async function runLogicSuites() {
       );
     } finally {
       prisma.$transaction = realTransaction;
+    }
+  }
+
+  // 2e-bis. Taking an attendance back from a trainee who has less XP than it paid.
+  {
+    const realTransaction = prisma.$transaction;
+    let balance = 10;
+    const ledger: number[] = [];
+    const tx = {
+      attendance: {
+        findMany: async () => [{ userId: "u1", present: true }],
+        updateMany: async () => ({ count: 1 }),
+      },
+      user: {
+        update: async ({ data }: any) => {
+          balance = typeof data.totalXp === "number" ? data.totalXp : balance + data.totalXp.increment;
+          return { id: "u1", totalXp: balance };
+        },
+      },
+      xpTransaction: {
+        create: async ({ data }: any) => {
+          ledger.push(data.amount);
+          return data;
+        },
+      },
+    };
+    prisma.$transaction = (async (fn: any) => fn(tx)) as unknown as typeof prisma.$transaction;
+    try {
+      const { saved } = await processSessionAttendanceBatch({
+        sessionId: "sess_stub",
+        sessionTitle: "Stub session",
+        records: [{ userId: "u1", present: false }],
+        isBootcamp: false,
+      });
+      assert(
+        balance === 0 && ledger.length === 1 && ledger[0] === -10 && saved[0].delta === -10,
+        "Attendance Ledger",
+        `A reversal records what it really took, so the ledger still sums to the balance (got ${ledger} for a balance of 10)`
+      );
+    } finally {
+      prisma.$transaction = realTransaction;
+    }
+  }
+
+  // 2e-ter. The author of an announcement is matched by text, and only a username is unique.
+  {
+    const { GET } = await import("../src/app/api/announcements/route");
+    const realAnnouncements = prisma.announcement.findMany;
+    const realUsers = prisma.user.findMany;
+    const profile = { communityTitle: null, titleColor: null, cfRating: null };
+    prisma.announcement.findMany = (async () => [{ id: "a1", author: "boss", content: "hi" }]) as never;
+    prisma.user.findMany = (async () => [
+      { ...profile, username: "boss", name: "The Boss" },
+      { ...profile, username: "newcomer", name: "Boss" },
+    ]) as never;
+    try {
+      const { announcements } = await (await GET()).json();
+      assert(
+        announcements[0].authorProfile.username === "boss",
+        "Announcements",
+        "Nobody becomes the author of a post by taking the author's username as a display name"
+      );
+    } finally {
+      prisma.announcement.findMany = realAnnouncements;
+      prisma.user.findMany = realUsers;
     }
   }
 
@@ -1500,7 +1627,7 @@ async function runLogicSuites() {
     for (const [file, needle] of [
       ["src/components/codeforces/CodeforcesFooter.tsx", "labOffsetLabel"],
       ["src/components/master-plan/DailyPuzzleCard.tsx", "getTimeUntilLabMidnight"],
-      ["src/app/api/attendance/route.ts", "labDayRangeUtc"],
+      ["src/lib/attendance-day.ts", "labDayRangeUtc"],
     ] as const) {
       const source = readFileSync(join(process.cwd(), file), "utf8");
       assert(
