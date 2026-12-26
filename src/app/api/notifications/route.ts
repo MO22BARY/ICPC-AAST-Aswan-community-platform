@@ -1,7 +1,7 @@
 // src/app/api/notifications/route.ts
 // The top-bar bell's feed: every sheet, daily puzzle and learning material of the
-// last week. Read-only and open to any signed-in account — it writes nothing,
-// because which of these rows a member has read lives in his browser.
+// last week, and which of them this account has already dismissed. Open to anybody
+// signed in.
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import {
   MAX_NOTIFICATIONS,
+  MAX_STORED_READS,
   feedWindowStart,
   mergeNotifications,
   notificationHref,
@@ -66,7 +67,7 @@ export async function GET() {
         where: { userId: session.user.id },
         select: { key: true },
         orderBy: { readAt: "desc" },
-        take: 100,
+        take: MAX_STORED_READS,
       })
       .catch(() => [] as { key: string }[]),
   ]);

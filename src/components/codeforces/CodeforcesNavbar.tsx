@@ -28,7 +28,7 @@ export function CodeforcesNavbar({
   activeTab,
   onTabChange,
 }: CodeforcesNavbarProps) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const { theme } = useCFTheme();
   const serverTime = useServerClock();
   const { open: openPanel, hasSidebar, toggle: togglePanel, close: closePanels } = useMobilePanels();
@@ -302,7 +302,10 @@ export function CodeforcesNavbar({
 
           {/* Auth Pill: User | Logout or Enter | Register */}
           <div className="winter-pill flex items-center gap-2 rounded-full border border-gray-200/80 bg-white/70 px-3 py-1 dark:border-zinc-700/80 dark:bg-zinc-800/70">
-            {session?.user ? (
+            {status === "loading" ? (
+              // Not a guest and not a member until the session answers.
+              <span className="h-4 w-24 animate-pulse rounded bg-gray-200 dark:bg-zinc-700" aria-hidden="true" />
+            ) : session?.user ? (
               <div className="flex items-center gap-2.5">
                 {/* The account names itself with its username and opens his own
                  *  profile — the dashboard has its own tab for every role now. */}

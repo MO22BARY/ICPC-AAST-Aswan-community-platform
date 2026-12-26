@@ -2,11 +2,10 @@
 // The whole model behind the top-bar bell: "what has landed this week, and which
 // of those rows have I not read yet?"
 //
-// Nothing new is stored for it. A sheet, a material and a daily puzzle are each
-// dated the moment they are created, so the feed is a date-window query, and a row
-// counts as read exactly when the member says so. His marks live in this browser's
-// localStorage — one read state shared across an account's devices would need a
-// table, and the community runs none for this.
+// The feed itself is not stored. A sheet, a material and a daily puzzle are each
+// dated the moment they are created, so it is a date-window query, and a row counts
+// as read exactly when the member says so. His marks are kept with his account
+// (`NotificationRead`), with a copy in the browser so the bell is right at once.
 
 export type NotificationKind = "sheet" | "puzzle" | "material";
 
@@ -28,9 +27,13 @@ const DAY_MS = 24 * HOUR_MS;
 export const FEED_WINDOW_DAYS = 7;
 /** The panel scrolls, so both the query and the reply stay bounded. */
 export const MAX_NOTIFICATIONS = 12;
-/** Kept "read" rows are remembered per device, but only the most recent ones, so
- *  the stored list cannot grow with every sheet the community ever publishes. */
+/** Marks copied in this browser: only the most recent ones, so the list cannot grow
+ *  with every sheet the community ever publishes. */
 export const MAX_READ_KEYS = 300;
+/** Marks kept per account. A week never brings this many rows, and only a week is shown. */
+export const MAX_STORED_READS = 100;
+/** `kind:id`, the only thing a mark can be. */
+export const NOTIFICATION_KEY = /^(sheet|material|puzzle):[\w-]{1,60}$/;
 
 // Where each kind opens. Sheets and materials are tabs of the trainee's own
 // dashboard; the puzzle is a tab of the feed — all three routes every signed-in
@@ -73,8 +76,7 @@ export function withReadKey(
 }
 
 /**
- * The oldest row the feed may return. Read state lives in the browser, so the
- * server's only bound is this date: one week of content, never a walk through the
+ * The oldest row the feed may return: one week of content, never a walk through the
  * whole archive however old an account is.
  */
 export function feedWindowStart(now: number = Date.now()): Date {

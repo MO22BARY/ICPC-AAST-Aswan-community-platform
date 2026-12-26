@@ -1,55 +1,10 @@
 // src/components/dashboard/SettingsAppearanceCard.tsx
 "use client";
 
-import { Check, CloudSnow, Keyboard, Moon, Snowflake, Sun } from "lucide-react";
-import {
-  isWinterTheme,
-  useCFTheme,
-  type CFTheme,
-} from "@/context/CodeforcesThemeContext";
+import { Check, Keyboard, Snowflake } from "lucide-react";
+import { THEME_OPTIONS } from "@/components/codeforces/theme-options";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
-
-const THEME_CARDS: {
-  id: CFTheme;
-  label: string;
-  subtitle: string;
-  Icon: typeof Snowflake;
-  swatchBg: string;
-  swatchAccent: string;
-}[] = [
-  {
-    id: "winter",
-    label: "Winter Camp",
-    subtitle: "The standard look",
-    Icon: Snowflake,
-    swatchBg: "#faf6ec",
-    swatchAccent: "#4b84a6",
-  },
-  {
-    id: "arctic",
-    label: "Arctic Night",
-    subtitle: "Frosted ice glass",
-    Icon: CloudSnow,
-    swatchBg: "#0b1929",
-    swatchAccent: "#38bdf8",
-  },
-  {
-    id: "dark",
-    label: "Dark",
-    subtitle: "Codeforces dark",
-    Icon: Sun,
-    swatchBg: "#121214",
-    swatchAccent: "#0ea5e9",
-  },
-  {
-    id: "classic",
-    label: "Classic",
-    subtitle: "Codeforces light",
-    Icon: Moon,
-    swatchBg: "#f7f7f7",
-    swatchAccent: "#0000ee",
-  },
-];
 
 export function SettingsAppearanceCard() {
   const { theme, setTheme, snowEnabled, toggleSnow } = useCFTheme();
@@ -57,7 +12,7 @@ export function SettingsAppearanceCard() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {THEME_CARDS.map((option) => {
+        {THEME_OPTIONS.map((option) => {
           const Icon = option.Icon;
           const selected = theme === option.id;
           return (
