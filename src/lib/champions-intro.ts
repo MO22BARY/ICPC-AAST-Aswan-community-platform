@@ -12,7 +12,7 @@ let fadeTimer: number | undefined;
 
 function getTheme(): HTMLAudioElement {
   if (!theme) {
-    theme = new Audio("/audio/root-cup-theme.mp3");
+    theme = new Audio("/audio/a-legend-will-rise.mp3");
     theme.preload = "auto";
     theme.muted = !isSoundOn();
   }

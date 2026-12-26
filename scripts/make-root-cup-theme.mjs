@@ -1,5 +1,6 @@
-// Cuts public/audio/root-cup-theme.mp3 out of a recording. Needs ffmpeg.
+// Cuts public/audio/a-legend-will-rise.mp3 out of a recording. Needs ffmpeg.
 //   node scripts/make-root-cup-theme.mjs <the downloaded recording>
+// Browsers keep audio for a week: another piece needs another file name to be heard at once.
 //
 // The recording is "A Legend Will Rise" by CodeManu, given to the public domain (CC0):
 //   https://opengameart.org/content/a-legend-will-rise-orchestral
@@ -65,6 +66,6 @@ for (let i = 0; i < RATE * LENGTH; i++) {
 }
 execFileSync(
   "ffmpeg",
-  ["-y", "-v", "error", "-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", "-", "-af", "alimiter=limit=0.84:level=disabled", "-b:a", "128k", "-metadata", "title=Root Cup theme", "public/audio/root-cup-theme.mp3"],
+  ["-y", "-v", "error", "-f", "f32le", "-ar", String(RATE), "-ac", "2", "-i", "-", "-af", "alimiter=limit=0.84:level=disabled", "-b:a", "128k", "-metadata", "title=Root Cup theme", "public/audio/a-legend-will-rise.mp3"],
   { input: Buffer.from(out.buffer) }
 );
