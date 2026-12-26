@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { championsFormat, drawSteps, stageAt } from "@/lib/champions-league";
 import type { ChampionsEditionView, ChampionsEntryView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
-import { ConfirmButton, quietButton } from "./ChampionsRegistration";
+import { ConfirmButton, quietButton } from "./ui";
 import { DrawBowl } from "./DrawBowl";
 import { FLY_AND_OPEN_MS, FlyingBall } from "./FlyingBall";
 

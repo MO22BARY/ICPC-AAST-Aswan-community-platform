@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { championsFormat } from "@/lib/champions-league";
 import type { ChampionsEditionView, ChampionsEntryView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
-import { quietButton } from "./ChampionsRegistration";
+import { quietButton } from "./ui";
 
 /** The whole replay takes about this long, whatever the size of the field. */
 const REPLAY_MS = 14_000;
@@ -72,7 +72,7 @@ export function ChampionsDraw({
               {turn + 1}/{order.length}
             </span>
           ) : (
-            `Pick a ${noun} to see who they play.`
+            `Pick any ${noun}`
           )}
         </p>
         <Button variant="ghost" className={quietButton} onClick={() => setTurn(playing ? null : 0)}>

@@ -2,21 +2,23 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PERIOD_LABEL, periodRules, ROUND_LABEL, walkoverGoals } from "@/lib/champions-match";
 import type { ChampionsEditionView, ChampionsEntryView, ChampionsMatchView } from "@/lib/champions-store";
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 import { cn } from "@/lib/utils";
 import { deadlineLabel } from "./ChampionsFixtures";
-import { ConfirmButton, primaryButton, quietButton, type RunAction } from "./ChampionsRegistration";
+import { ConfirmButton, panel, primaryButton, quietButton, Tag, type RunAction } from "./ui";
 
 const time = (at: Date | string) => new Date(at).getTime();
 
 /** How a result was reached, when it was not simply played out. */
 const DECISION: Partial<Record<NonNullable<ChampionsMatchView["decidedBy"]>, string>> = {
-  EXTRA: "After extra time",
-  RANK: "No penalty was solved. The better league place goes through.",
-  WALKOVER: "Walkover",
+  EXTRA: `Won in the ${PERIOD_LABEL.EXTRA.toLowerCase()}`,
+  PENALTIES: `Won in ${PERIOD_LABEL.PENALTIES.toLowerCase()}`,
+  RANK: "Still level. The better league place goes through.",
+  WALKOVER: "No-show",
   VOID: "Nobody played. A loss for both.",
 };
 
@@ -56,6 +58,7 @@ export function ChampionsMatchPanel({
   run: RunAction;
 }) {
   const live = match.status === "LIVE";
+  const finished = match.status === "FINISHED";
   const now = useClock(clockOffset, live);
   const [topic, setTopic] = useState(match.topic ?? "");
   useEffect(() => setTopic(match.topic ?? ""), [match.id, match.topic]);
@@ -72,14 +75,21 @@ export function ChampionsMatchPanel({
   const begun = match.status !== "SCHEDULED" || match.period !== "NORMAL";
   const left = live && match.endsAt ? Math.max(0, Math.ceil((time(match.endsAt) - now) / 1000)) : 0;
   const heard = Math.max(match.checkedAt ? time(match.checkedAt) : 0, match.startedAt ? time(match.startedAt) : 0);
-  const kickOffs = new Map(match.problems.map((p) => [p.period, 0]));
+  // The last whistle waits a moment for Codeforces, even when nothing is left to solve.
+  const allSolved = live && match.problems.length > 0 && match.problems.every((p) => p.scorerId);
+  const picksTopic = mySide === "home" && !iAmReady && match.period === "NORMAL";
+  const walkover = `${walkoverGoals(edition.matchProblems)}–0`;
 
   const player = (entry: ChampionsEntryView, side: "Home" | "Away") => (
     <div className={cn("min-w-0", side === "Home" ? "text-right" : "text-left")}>
       <bdi
         className={cn(
           "block break-words text-lg font-extrabold leading-tight sm:text-3xl",
-          entry.id === myEntryId ? "text-emerald-200" : "text-white"
+          finished && match.winnerId && match.winnerId !== entry.id
+            ? "text-zinc-400"
+            : entry.id === myEntryId
+              ? "text-emerald-200"
+              : "text-white"
         )}
       >
         {entry.name}
@@ -89,30 +99,39 @@ export function ChampionsMatchPanel({
           {entry.members.map((m) => m.name).join(", ")}
         </bdi>
       )}
-      <span className={cn("text-sm font-bold", side === "Home" ? "text-emerald-300" : "text-zinc-200")}>{side}</span>
+      <span className={cn("mt-1 block text-xs font-bold", side === "Home" ? "text-emerald-300" : "text-zinc-300")}>
+        {side}
+      </span>
     </div>
   );
 
   return (
-    <section aria-label={`${home.name} against ${away.name}`} className="rounded-2xl bg-white/[0.07] px-4 py-6 sm:px-8">
-      <p className="text-center text-sm text-zinc-300">
-        {match.round === "LEAGUE" ? `Matchday ${match.matchday}` : ROUND_LABEL[match.round]}
-        {match.topic && <span>, topic: {match.topic}</span>}
-      </p>
+    <section
+      aria-label={`${home.name} against ${away.name}`}
+      className={cn(
+        panel,
+        "bg-[radial-gradient(ellipse_at_50%_0%,rgba(110,231,183,0.14),rgba(255,255,255,0.045)_62%)] px-4 py-6 sm:px-8 sm:py-8"
+      )}
+    >
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {live && <Tag tone="live">Live</Tag>}
+        <Tag>{match.round === "LEAGUE" ? `Matchday ${match.matchday}` : ROUND_LABEL[match.round]}</Tag>
+        {match.topic && <Tag>{match.topic}</Tag>}
+      </div>
 
-      <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-8">
+      <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-10">
         {player(home, "Home")}
         <div className="text-center" aria-live="polite">
           {begun ? (
-            <p className="whitespace-nowrap font-mono text-4xl font-bold text-white sm:text-6xl">
+            <p className="whitespace-nowrap font-mono text-4xl font-bold tabular-nums text-white sm:text-6xl">
               {match.homeGoals}–{match.awayGoals}
             </p>
           ) : (
-            <p className="font-mono text-2xl text-zinc-300">v</p>
+            <p className="font-mono text-2xl text-zinc-400">vs</p>
           )}
           {match.homePens + match.awayPens > 0 && (
-            <p className="mt-1 font-mono text-sm text-zinc-200">
-              {PERIOD_LABEL.PENALTIES} {match.homePens}–{match.awayPens}
+            <p className="mt-1 whitespace-nowrap font-mono text-sm text-zinc-200">
+              ({match.homePens}–{match.awayPens})
             </p>
           )}
         </div>
@@ -120,54 +139,56 @@ export function ChampionsMatchPanel({
       </div>
 
       {live && (
-        <p className="mt-4 text-center text-sm text-amber-200">
-          {left > 0 ? (
+        <p className="mt-5 text-center text-sm text-amber-200">
+          {allSolved ? (
+            "All solved. Confirming the result."
+          ) : left > 0 ? (
             <>
-              {PERIOD_LABEL[match.period]}{" "}
-              <span className="ml-1 font-mono text-xl font-bold tabular-nums">
+              {match.period !== "NORMAL" && <span className="mb-1 block font-bold">{PERIOD_LABEL[match.period]}</span>}
+              <span className="font-mono text-3xl font-bold tabular-nums">
                 {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
               </span>
             </>
           ) : (
-            "Time is up. Waiting for the last verdicts."
+            "Time is up. Checking the last submissions."
           )}
         </p>
       )}
       {live && now - heard > STALE_MS && (
-        <p className="mt-1 text-center text-sm text-zinc-300">
-          Codeforces is slow to answer. Every solve still counts by its Codeforces time.
-        </p>
+        <p className="mt-1 text-center text-sm text-zinc-300">Codeforces is slow. Every solve still counts.</p>
       )}
-      {match.status === "FINISHED" && (
-        <p className="mt-3 text-center text-sm text-zinc-200">
-          {match.decidedBy === "PENALTIES" ? (
-            <>
-              <bdi>{(match.winnerId === home.id ? home : away).name}</bdi> wins on penalties
-            </>
-          ) : (
-            (match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"
-          )}
+      {finished && (
+        <p className="mt-4 text-center text-sm text-zinc-200">
+          {(match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"}
         </p>
       )}
 
       {match.problems.length > 0 && (
-        <ol className="mx-auto mt-6 max-w-2xl">
+        <ol className="mx-auto mt-6 max-w-2xl space-y-2">
           {match.problems.map((p) => {
-            const no = (kickOffs.get(p.period) ?? 0) + 1;
-            kickOffs.set(p.period, no);
-            const goal = (id: string) => (
+            const solved = (id: string) => (
               <span
                 className={cn(
-                  "w-20 truncate text-xs font-bold sm:w-32",
-                  id === home.id ? "text-right text-emerald-300" : "text-left text-zinc-200"
+                  "flex w-16 items-center gap-1 text-xs font-bold sm:w-24",
+                  id === home.id ? "justify-end text-emerald-300" : "justify-start text-white"
                 )}
               >
-                {p.scorerId === id && (p.period === "PENALTIES" ? "Scored" : "Goal")}
+                {p.scorerId === id && (
+                  <>
+                    <Check aria-hidden="true" className="h-4 w-4" /> Solved
+                  </>
+                )}
               </span>
             );
             return (
-              <li key={p.id} className="flex min-h-12 items-center gap-3 border-t border-white/10 py-2 text-sm">
-                {goal(home.id)}
+              <li
+                key={p.id}
+                className={cn(
+                  "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 text-sm",
+                  p.scorerId === home.id ? "bg-emerald-300/10" : p.scorerId ? "bg-white/10" : "bg-white/[0.04]"
+                )}
+              >
+                {solved(home.id)}
                 <span className="min-w-0 flex-1 text-center">
                   <a
                     href={p.url}
@@ -177,13 +198,12 @@ export function ChampionsMatchPanel({
                   >
                     {p.name}
                   </a>
-                  <span className="block text-xs text-zinc-300">
-                    {p.period === "EXTRA" && `${PERIOD_LABEL.EXTRA}, `}
-                    {p.period === "PENALTIES" && `${PERIOD_LABEL.PENALTIES} ${no}, `}
+                  <span className="mt-0.5 block text-xs text-zinc-300">
+                    {p.period !== "NORMAL" && `${PERIOD_LABEL[p.period]} `}
                     <span className="font-mono">{p.rating}</span>
                   </span>
                 </span>
-                {goal(away.id)}
+                {solved(away.id)}
               </li>
             );
           })}
@@ -196,33 +216,42 @@ export function ChampionsMatchPanel({
             {match.period === "NORMAL"
               ? match.playBy && `Play by ${deadlineLabel(match.playBy)}`
               : match.period === "EXTRA"
-                ? `All level. ${PERIOD_LABEL.EXTRA}: whoever solves it first wins.`
-                : `Still level. ${PERIOD_LABEL.PENALTIES} is next: one easy problem, first to solve it wins.`}
+                ? "Level. One extra problem: first to solve it wins."
+                : "Still level. One easy problem: first to solve it wins."}
           </p>
           {mySide && (
-            <div className="mt-4 flex flex-col items-center gap-3">
-              {mySide === "home" && !iAmReady && match.period === "NORMAL" && (
-                <label className="flex items-center gap-3">
-                  {home.members.length ? "Your team's topic" : "Your topic"}
-                  <select
-                    value={topic}
-                    onChange={(e) => setTopic(e.target.value)}
-                    // The winter themes repaint every select light, so this one is light everywhere.
-                    className="h-10 rounded-lg !bg-white px-3 font-semibold !text-[#04150c] outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <option value="" disabled>
-                      Pick one
-                    </option>
+            <div className="mt-5 flex flex-col items-center gap-4">
+              {picksTopic && (
+                <fieldset className="max-w-xl">
+                  <legend className="mx-auto mb-3 font-bold text-white">
+                    {home.members.length ? "Pick your team's topic" : "Pick your topic"}
+                  </legend>
+                  <div className="flex flex-wrap justify-center gap-2">
                     {DUEL_TOPIC_TAGS.map((tag) => (
-                      <option key={tag}>{tag}</option>
+                      <Button
+                        key={tag}
+                        type="button"
+                        variant="ghost"
+                        aria-pressed={topic === tag}
+                        onClick={() => setTopic(tag)}
+                        className={topic === tag ? primaryButton : quietButton}
+                      >
+                        {tag}
+                      </Button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </fieldset>
               )}
               {iAmReady ? (
                 <>
-                  <p>
-                    {rivalReady ? "Both ready. Picking the problems." : <>Waiting for <bdi>{rival.name}</bdi> to press ready.</>}
+                  <p className="font-semibold text-emerald-200">
+                    {rivalReady ? (
+                      "Both ready. Picking the problems."
+                    ) : (
+                      <>
+                        You are ready. Waiting for <bdi>{rival.name}</bdi>.
+                      </>
+                    )}
                   </p>
                   <Button
                     variant="ghost"
@@ -236,7 +265,7 @@ export function ChampionsMatchPanel({
               ) : (
                 <>
                   <Button
-                    className={cn(primaryButton, "h-11 px-8")}
+                    className={cn(primaryButton, "h-12 px-10 text-base")}
                     disabled={busy || (mySide === "home" && !topic)}
                     onClick={() =>
                       run({
@@ -247,15 +276,15 @@ export function ChampionsMatchPanel({
                       })
                     }
                   >
-                    {busy ? "One moment" : home.members.length ? "We're ready" : "I'm ready"}
+                    {busy ? "One moment" : "Ready"}
                   </Button>
                   <p className="text-zinc-300">
                     {rivalReady ? (
                       <>
-                        <bdi>{rival.name}</bdi> is ready. The clock starts when you press.
+                        <bdi>{rival.name}</bdi> is ready. Your press starts the clock.
                       </>
                     ) : (
-                      `${rules.problems === 1 ? "1 problem" : `${rules.problems} problems`}, ${rules.minutes} minutes. The clock starts when both press ready.`
+                      `${rules.problems} problem${rules.problems === 1 ? "" : "s"}, ${rules.minutes} minutes. Starts when both are ready.`
                     )}
                   </p>
                 </>
@@ -275,26 +304,27 @@ export function ChampionsMatchPanel({
       )}
 
       {canHost && (
-        <details className="mt-6 border-t border-white/10 pt-3 text-sm text-zinc-200">
-          <summary className="cursor-pointer py-1 outline-none focus-visible:ring-2 focus-visible:ring-white">
+        <details className="group mt-6 text-sm text-zinc-200">
+          <summary className="mx-auto flex h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full px-3 font-semibold text-zinc-300 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white [&::-webkit-details-marker]:hidden">
             Host tools
+            <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
           </summary>
-          <div key={match.id} className="mt-2 flex flex-wrap gap-2">
-            {match.status !== "FINISHED" && (
+          <div key={match.id} className="mt-3 flex flex-wrap justify-center gap-2">
+            {!finished && (
               <>
                 {[home, away].map((winner) => (
                   <ConfirmButton
                     key={winner.id}
-                    label={`${walkoverGoals(edition.matchProblems)}–0 to ${winner.name}`}
-                    confirmLabel="Record the walkover"
+                    label={`${winner.name} wins ${walkover}`}
+                    confirmLabel={`Confirm ${walkover}`}
                     disabled={busy}
                     onConfirm={() => run({ action: "award", matchId: match.id, winnerId: winner.id })}
                   />
                 ))}
                 {match.round === "LEAGUE" && (
                   <ConfirmButton
-                    label="Neither showed up"
-                    confirmLabel="Record a loss for both"
+                    label="Neither played"
+                    confirmLabel="Loss for both"
                     disabled={busy}
                     onConfirm={() => run({ action: "award", matchId: match.id, winnerId: null })}
                   />
@@ -303,7 +333,7 @@ export function ChampionsMatchPanel({
             )}
             {begun && (
               <ConfirmButton
-                label="Replay the match"
+                label="Replay"
                 confirmLabel="Erase this result"
                 disabled={busy}
                 onConfirm={() => run({ action: "replay", matchId: match.id })}

@@ -989,7 +989,7 @@ async function runLogicSuites() {
         [3, 37, 4.5].every((n) => !validSettings({ ...defaultSettings(4), players: n })) &&
         !validSettings({ ...defaultSettings(4), bracket: 8 }) &&
         four.totalMatches === 6 &&
-        four.directRound === "The Root (final)",
+        four.directRound === "Final",
       "Root Cup",
       "Every size has a sound default; four players all meet and the top two play the final"
     );

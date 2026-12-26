@@ -23,8 +23,8 @@ const TIEBREAK_RULES: Record<Exclude<ChampionsPeriod, "NORMAL">, PeriodRules> = 
 
 export const PERIOD_LABEL: Record<ChampionsPeriod, string> = {
   NORMAL: "Match",
-  EXTRA: "One More Problem",
-  PENALTIES: "Sudden Solve",
+  EXTRA: "Extra problem",
+  PENALTIES: "Sudden death",
 };
 
 /** The match itself is the host's choice; what follows a level knockout is fixed. */
@@ -261,7 +261,7 @@ const ROUND_ORDER: ChampionsRound[] = ["PLAYOFF", "R16", "QF", "SF", "FINAL"];
 const FIRST_ROUND: Record<number, ChampionsRound> = { 16: "R16", 8: "QF", 4: "SF", 2: "FINAL" };
 
 export const ROUND_LABEL: Record<ChampionsRound, string> = {
-  LEAGUE: "The Leaves (league)",
+  LEAGUE: "League",
   PLAYOFF: "Play-offs",
   R16: BRACKET_ROUND[16],
   QF: BRACKET_ROUND[8],

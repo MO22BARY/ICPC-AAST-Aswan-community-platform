@@ -19,19 +19,14 @@ import {
 } from "@/lib/champions-intro";
 import { apiErrorMessage } from "@/lib/api-error";
 import { CUP_NAME, defaultSettings } from "@/lib/champions-league";
+import { knockoutRounds, tiesIn } from "@/lib/champions-match";
 import type { ChampionsState } from "@/lib/champions-store";
 import { canHostChampions } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { ChampionsCelebration } from "./ChampionsCelebration";
 import { ChampionsIntro } from "./ChampionsIntro";
 import { ChampionsDraw } from "./ChampionsDraw";
-import {
-  ChampionsRegistration,
-  ConfirmButton,
-  primaryButton,
-  quietButton,
-  type RunAction,
-} from "./ChampionsRegistration";
+import { ChampionsRegistration } from "./ChampionsRegistration";
 import { ChampionsRules } from "./ChampionsRules";
 import { ChampionsMatches } from "./ChampionsSeason";
 import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
@@ -39,6 +34,17 @@ import { ChampionsStage } from "./ChampionsStage";
 import { RootTree } from "./RootTree";
 import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
+import {
+  ConfirmButton,
+  goldButton,
+  iconButton,
+  panel,
+  primaryButton,
+  quietButton,
+  SectionHead,
+  Tag,
+  type RunAction,
+} from "./ui";
 
 type Phase = "gate" | "playing" | "done";
 
@@ -246,23 +252,25 @@ export function ChampionsLeagueClient() {
   }, [drawing, edition?.id]);
   const onStage = (drawing || (drawn && watched === edition.id)) && leftStage !== edition.id;
 
+  const shownMatches = edition?.knockouts.length ? edition.knockouts : (edition?.matches ?? []);
+  // Later rounds have no matches yet, but they are still to be played.
+  const total = edition?.knockouts.length
+    ? knockoutRounds(edition).reduce((sum, round) => sum + tiesIn(round, edition), 0)
+    : shownMatches.length;
+  const done = shownMatches.filter((m) => m.status === "FINISHED").length;
   const headline = !state
     ? null
     : !edition
-      ? "No edition is open right now."
+      ? "No cup is open"
       : drawing
-        ? "The draw is live."
+        ? "The draw is live"
         : !drawn
-          ? "Registration is open."
+          ? "Registration is open"
           : !edition.calendarPublished
-            ? "The draw is complete. The calendar follows."
-            : live
-              ? "A match is being played now."
-              : !edition.knockouts.length
-                ? "The Leaves are on: everybody plays in the league."
-                : champion
-                  ? `${champion.name} is the champion.`
-                  : "The knockouts are on.";
+            ? "The draw is done. Fixtures are next."
+            : champion
+              ? `${champion.name} won the cup`
+              : `${edition.knockouts.length ? "Knockouts" : "League"}: ${done} of ${total} played`;
 
   const changeSound = (on: boolean) => {
     setSoundOn(on);
@@ -324,20 +332,21 @@ export function ChampionsLeagueClient() {
             <h1 className="text-2xl font-extrabold uppercase leading-tight tracking-wide text-white sm:text-4xl">
               {edition?.title ?? CUP_NAME}
             </h1>
-            <p className="mt-2 min-h-6 text-base text-emerald-100">
+            <p className="mt-2 flex min-h-6 flex-wrap items-center gap-2 text-base text-emerald-100">
               <bdi>{headline}</bdi>
+              {(live || drawing) && <Tag tone="live">Live</Tag>}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {champion && (
                 <Button
                   onClick={() => setLifting(true)}
-                  className="rounded-full bg-amber-300 px-5 font-bold text-[#04150c] hover:bg-amber-200"
+                  className={goldButton}
                 >
                   <Trophy className="h-4 w-4" /> Lift the cup
                 </Button>
               )}
               <Button onClick={requestIntro} variant="ghost" className={quietButton}>
-                <Play className="h-4 w-4" /> Play opening
+                <Play className="h-4 w-4" /> Opening
               </Button>
               <Button
                 variant="ghost"
@@ -345,7 +354,7 @@ export function ChampionsLeagueClient() {
                 onClick={() => changeSound(!soundOn)}
                 aria-pressed={soundOn}
                 aria-label={soundOn ? "Turn sound off" : "Turn sound on"}
-                className="rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                className={cn(iconButton, "bg-white/10")}
               >
                 {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
               </Button>
@@ -396,12 +405,11 @@ export function ChampionsLeagueClient() {
         {state && (
           <div className="min-h-80 px-4 py-7 sm:px-10 sm:py-9">
             {edition && drawing && view === "draw" && (
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <h2 className="text-lg font-bold text-white">The draw is on now</h2>
+              <SectionHead title="The draw is live">
                 <Button className={primaryButton} onClick={() => setLeftStage(null)}>
-                  {canHost ? "Back to the stage" : "Watch it live"}
+                  {canHost ? "Back to the draw" : "Watch"}
                 </Button>
-              </div>
+              </SectionHead>
             )}
             {edition && view === "players" && (
               <ChampionsRegistration
@@ -430,16 +438,24 @@ export function ChampionsLeagueClient() {
             {edition && drawn && view === "draw" && (
               <>
                 {canHost && !edition.calendarPublished && (
-                  <Button className={cn("mb-6", primaryButton)} disabled={busy} onClick={() => run({ action: "publishCalendar" })}>
-                    Publish the calendar
-                  </Button>
+                  <div className={cn(panel, "mb-7 p-5")}>
+                    <SectionHead title="Start the league" note="Opens the matches and sets the deadlines.">
+                      <ConfirmButton
+                        label="Start"
+                        confirmLabel="Start for everyone"
+                        disabled={busy}
+                        className={primaryButton}
+                        onConfirm={() => run({ action: "publishCalendar" })}
+                      />
+                    </SectionHead>
+                  </div>
                 )}
                 <ChampionsDraw edition={edition} myEntryId={myEntryId} />
               </>
             )}
             {view === "rules" && <ChampionsRules settings={edition ?? EXAMPLE} />}
             {view === "settings" && canHost && (
-              <div className="space-y-10">
+              <div className="space-y-6">
                 {!edition || champion ? (
                   <ChampionsSettingsForm key="new" busy={busy} run={run} />
                 ) : edition.status === "REGISTRATION" ? (
@@ -451,23 +467,29 @@ export function ChampionsLeagueClient() {
                     run={run}
                   />
                 ) : (
-                  <Choice
-                    legend="Problem rating"
-                    hint="For the matches still to start. The rest was fixed by the draw."
-                    options={LEVELS}
-                    chosen={([min, max]) => min === edition.ratingMin && max === edition.ratingMax}
-                    label={([min, max]) => `${min}–${max}`}
-                    disabled={busy}
-                    onPick={([ratingMin, ratingMax]) => run({ action: "setLevel", ratingMin, ratingMax })}
-                  />
+                  <section className={cn(panel, "p-5 sm:p-6")}>
+                    <Choice
+                      legend="Problem rating"
+                      hint="Applies to matches that have not started."
+                      options={LEVELS}
+                      chosen={([min, max]) => min === edition.ratingMin && max === edition.ratingMax}
+                      label={([min, max]) => `${min}–${max}`}
+                      disabled={busy}
+                      onPick={([ratingMin, ratingMax]) => run({ action: "setLevel", ratingMin, ratingMax })}
+                    />
+                  </section>
                 )}
                 {edition && !champion && (
-                  <ConfirmButton
-                    label="Cancel this cup"
-                    confirmLabel="Cancel it for everyone"
-                    disabled={busy}
-                    onConfirm={() => run({ action: "cancel", editionId: edition.id })}
-                  />
+                  <section className={cn(panel, "p-5 sm:p-6")}>
+                    <SectionHead title="Cancel the cup" note="Closes it for everyone.">
+                      <ConfirmButton
+                        label="Cancel cup"
+                        confirmLabel="Cancel for everyone"
+                        disabled={busy}
+                        onConfirm={() => run({ action: "cancel", editionId: edition.id })}
+                      />
+                    </SectionHead>
+                  </section>
                 )}
               </div>
             )}

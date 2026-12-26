@@ -39,7 +39,7 @@ async function withMatch<T>(
   return prisma.$transaction(
     async (tx) => {
       const edition = await currentEdition(tx);
-      if (!edition?.calendarAt) throw new ChampionsError("No Root Cup match can be played right now.");
+      if (!edition?.calendarAt) throw new ChampionsError("No match can be played right now.");
       await tx.$queryRaw`SELECT id FROM "ChampionsEdition" WHERE id = ${edition.id} FOR UPDATE`;
       const match = await tx.championsMatch.findFirst({
         where: { id: matchId, editionId: edition.id },
@@ -57,7 +57,7 @@ export async function setReady(userId: string, matchId: string, ready: boolean, 
   const both = await withMatch(matchId, async (tx, match) => {
     const playsFor = (entry: Side) => squadOf(entry).some((p) => p.id === userId);
     const side = playsFor(match.home) ? "home" : playsFor(match.away) ? "away" : null;
-    if (!side) throw new ChampionsError("Only the two sides can start this match.", 403);
+    if (!side) throw new ChampionsError("Only the two sides can start it.", 403);
     if (match.status === "LIVE") return false;
     if (match.status === "FINISHED") throw new ChampionsError("This match is already finished.");
     const mine = side === "home" ? "homeReadyAt" : "awayReadyAt";
@@ -114,21 +114,24 @@ async function kickOff(matchId: string) {
   });
   for (const { problemId } of used) seen.add(problemId);
 
-  const pick = (tags: string[]) =>
+  // A sudden-death problem is an easy one, whatever the topic.
+  const top = period === "PENALTIES" ? edition.ratingMin : edition.ratingMax;
+  const pick = (tags: string[], ratingMax: number) =>
     pickDuelProblems(pool, seen, {
       problemCount: rules.problems,
       ratingMin: edition.ratingMin,
-      // A penalty is an easy one, whatever the topic.
-      ratingMax: period === "PENALTIES" ? edition.ratingMin : edition.ratingMax,
+      ratingMax,
       tags,
       rng: secureRandom,
     });
-  let picked = pick(period === "PENALTIES" || !match.topic ? [] : [match.topic]);
-  // The topic is fixed once the match has begun, so a used-up one must not block extra time.
-  if (!picked.length && period === "EXTRA") picked = pick([]);
+  let picked = pick(period === "PENALTIES" || !match.topic ? [] : [match.topic], top);
+  // Nobody can change the topic once the match has begun, so a used-up one must not block a tie-break.
+  if (!picked.length && period !== "NORMAL") picked = pick([], edition.ratingMax);
   if (!picked.length) {
     throw new ChampionsError(
-      `Not enough new "${match.topic}" problems rated ${edition.ratingMin}–${edition.ratingMax}. The home side has to pick another topic.`
+      period === "NORMAL"
+        ? `Not enough new "${match.topic}" problems. Pick another topic.`
+        : "No new problems are left at this rating. Ask the host to change it."
     );
   }
 
@@ -138,7 +141,7 @@ async function kickOff(matchId: string) {
     const busy = await tx.championsMatch.count({
       where: { status: "LIVE", OR: [{ homeId: { in: players } }, { awayId: { in: players } }] },
     });
-    if (busy) throw new ChampionsError("One of you is still playing another match.");
+    if (busy) throw new ChampionsError("One of you is still in another match.");
     const startedAt = new Date();
     const taken = await tx.championsProblem.count({ where: { matchId } });
     await tx.championsProblem.createMany({
@@ -382,7 +385,7 @@ export async function startKnockouts() {
   await prisma.$transaction(
     async (tx) => {
       const edition = await currentEdition(tx);
-      if (!edition?.calendarAt) throw new ChampionsError("The league phase has not started.");
+      if (!edition?.calendarAt) throw new ChampionsError("The league has not started.");
       await tx.$queryRaw`SELECT id FROM "ChampionsEdition" WHERE id = ${edition.id} FOR UPDATE`;
       const [entries, matches] = await Promise.all([
         tx.championsEntry.findMany({ where: { editionId: edition.id }, select: { id: true, seed: true } }),
@@ -390,7 +393,7 @@ export async function startKnockouts() {
       ]);
       if (matches.some((m) => m.round !== "LEAGUE")) return;
       const left = matches.filter((m) => m.status !== "FINISHED").length;
-      if (left) throw new ChampionsError(`${left} league matches are still to be played.`);
+      if (left) throw new ChampionsError(`${left} league ${left === 1 ? "match is" : "matches are"} still to be played.`);
 
       const table = leagueTable(entries, matches);
       for (const { id, rank } of table) await tx.championsEntry.update({ where: { id }, data: { rank } });

@@ -76,11 +76,11 @@ async function withOpenEdition<T>(
 ): Promise<T> {
   return prisma.$transaction(async (tx) => {
     const found = await currentEdition(tx);
-    if (!found) throw new ChampionsError("No Root Cup is open right now.", 404);
+    if (!found) throw new ChampionsError("No cup is open.", 404);
     await tx.$queryRaw`SELECT id FROM "ChampionsEdition" WHERE id = ${found.id} FOR UPDATE`;
     const edition = await tx.championsEdition.findUniqueOrThrow({ where: { id: found.id } });
     if (edition.status !== "REGISTRATION") {
-      throw new ChampionsError("Registration is closed: the draw has already been held.");
+      throw new ChampionsError("Registration is closed.");
     }
     return work(tx, edition);
   }, { timeout: 15_000 });
@@ -209,10 +209,10 @@ export interface EditionSettings extends LeagueSettings {
 
 function checkSettings(settings: EditionSettings) {
   if (!validSettings(settings)) {
-    throw new ChampionsError(`${settings.players} ${sideNoun(settings.teamSize)}s cannot play that league. Pick one of the options shown.`, 400);
+    throw new ChampionsError(`That league does not work for ${settings.players} ${sideNoun(settings.teamSize)}s.`, 400);
   }
   if (settings.ratingMin > settings.ratingMax) {
-    throw new ChampionsError("The rating range is upside down.", 400);
+    throw new ChampionsError("The lowest rating is above the highest.", 400);
   }
 }
 
@@ -222,7 +222,7 @@ export async function openEdition(hostId: string, settings: EditionSettings) {
     // One edition at a time, even when two hosts press the button together.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('champions-edition'))`;
     const current = await currentEdition(tx);
-    if (current && !(await finalPlayed(tx, current.id))) throw new ChampionsError("An edition is already open. Cancel it before opening another.");
+    if (current && !(await finalPlayed(tx, current.id))) throw new ChampionsError("A cup is already open.");
     await tx.championsEdition.create({ data: { ...settings, createdById: hostId } });
   });
 }
@@ -237,12 +237,12 @@ export async function configureEdition(settings: EditionSettings) {
     });
     if (settings.players < entries.length) {
       throw new ChampionsError(
-        `${entries.length} ${sideNoun(edition.teamSize)}s have joined already. Remove some first.`
+        `${entries.length} ${sideNoun(edition.teamSize)}s have joined already.`
       );
     }
     if (settings.teamSize !== edition.teamSize && entries.length) {
       if (settings.teamSize === 1 || edition.teamSize === 1) {
-        throw new ChampionsError("People have joined already, so players cannot become teams now. Cancel and open a new league.");
+        throw new ChampionsError("Players and teams cannot be swapped after people joined.");
       }
       if (entries.some((e) => e._count.members > settings.teamSize)) {
         throw new ChampionsError(`A team already has more than ${settings.teamSize} members.`);
@@ -258,7 +258,7 @@ export async function cancelEdition(editionId: string) {
     where: { id: editionId, status: { not: "CANCELLED" } },
     data: { status: "CANCELLED" },
   });
-  if (!count) throw new ChampionsError("That edition is not open.", 404);
+  if (!count) throw new ChampionsError("That cup is not open.", 404);
 }
 
 async function requireHandle(userId: string) {
@@ -267,7 +267,7 @@ async function requireHandle(userId: string) {
     select: { isVerified: true, cfHandle: true },
   });
   if (!me?.isVerified || !me.cfHandle) {
-    throw new ChampionsError("Verify your Codeforces handle in Settings first.", 403);
+    throw new ChampionsError("Verify your Codeforces handle first.", 403);
   }
 }
 
@@ -283,9 +283,9 @@ export async function joinEdition(userId: string, teamName?: string) {
       throw new ChampionsError(`All ${edition.players} places are taken.`);
     }
     const name = edition.teamSize > 1 ? teamName : undefined;
-    if (edition.teamSize > 1 && !name) throw new ChampionsError("Give your team a name.", 400);
+    if (edition.teamSize > 1 && !name) throw new ChampionsError("Name your team.", 400);
     if (name && entries.some((e) => e.name?.toLowerCase() === name.toLowerCase())) {
-      throw new ChampionsError("Another team has that name.");
+      throw new ChampionsError("That name is taken.");
     }
     await tx.championsEntry.create({
       data: { editionId, userId, name, members: { create: { editionId, userId } } },
@@ -300,12 +300,12 @@ export async function joinTeam(userId: string, entryId: string) {
     const editionId = edition.id;
     const mine = await tx.championsMember.findUnique({ where: { editionId_userId: { editionId, userId } } });
     if (mine?.entryId === entryId) return;
-    if (mine) throw new ChampionsError("You are in another team. Leave it first.");
+    if (mine) throw new ChampionsError("Leave your team first.");
     const team = await tx.championsEntry.findFirst({
       where: { id: entryId, editionId, name: { not: null } },
       select: { _count: { select: { members: true } } },
     });
-    if (!team) throw new ChampionsError("That team is not in this league any more.", 404);
+    if (!team) throw new ChampionsError("That team no longer exists.", 404);
     if (team._count.members >= edition.teamSize) throw new ChampionsError("That team is full.");
     await tx.championsMember.create({ data: { editionId, entryId, userId } });
   });
@@ -396,7 +396,7 @@ export async function saveSeeding(order: string[] | null) {
     });
     const known = new Set(entries.map((e) => e.id));
     if (order.length !== known.size || new Set(order).size !== order.length || order.some((id) => !known.has(id))) {
-      throw new ChampionsError("The player list changed while you were seeding. Try again.");
+      throw new ChampionsError("The list has just changed. Try again.");
     }
     for (const [seed, id] of order.entries()) {
       await tx.championsEntry.update({ where: { id }, data: { seed } });
@@ -412,11 +412,11 @@ export async function startDraw() {
       include: ENTRY_INCLUDE,
     });
     if (rows.length !== edition.players) {
-      throw new ChampionsError(`The draw needs ${edition.players} ${sideNoun(edition.teamSize)}s; ${rows.length} registered.`);
+      throw new ChampionsError(`The draw needs ${edition.players} ${sideNoun(edition.teamSize)}s, and ${rows.length} joined.`);
     }
     const short = edition.teamSize > 1 ? rows.filter((r) => r.members.length < edition.teamSize) : [];
     if (short.length) {
-      throw new ChampionsError(`Every team needs ${edition.teamSize} members. Still short: ${short.map((r) => r.name).join(", ")}.`);
+      throw new ChampionsError(`Not full yet: ${short.map((r) => r.name).join(", ")}.`);
     }
     const seeded = seedEntries(rows.map((r) => ({ id: r.id, seed: r.seed, ...describe(r) })));
     const groups = new Map(seeded.map((e) => [e.id, e.group]));
@@ -505,6 +505,6 @@ export async function publishCalendar() {
 /** Changes the problems of matches that have not started yet. */
 export async function setMatchLevel(ratingMin: number, ratingMax: number) {
   const edition = await currentEdition();
-  if (!edition) throw new ChampionsError("No Root Cup is open right now.", 404);
+  if (!edition) throw new ChampionsError("No cup is open.", 404);
   await prisma.championsEdition.update({ where: { id: edition.id }, data: { ratingMin, ratingMax } });
 }

@@ -20,7 +20,7 @@ const THEME_CARDS: {
   {
     id: "winter",
     label: "Winter Camp",
-    subtitle: "Ukiyo-e parchment",
+    subtitle: "The standard look",
     Icon: Snowflake,
     swatchBg: "#faf6ec",
     swatchAccent: "#4b84a6",

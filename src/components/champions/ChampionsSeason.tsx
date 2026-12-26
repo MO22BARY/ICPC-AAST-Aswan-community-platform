@@ -6,7 +6,7 @@ import type { ChampionsEditionView } from "@/lib/champions-store";
 import { ChampionsBracket } from "./ChampionsBracket";
 import { ChampionsFixtures, MyMatches } from "./ChampionsFixtures";
 import { ChampionsMatchPanel } from "./ChampionsMatchPanel";
-import { ConfirmButton, primaryButton, type RunAction } from "./ChampionsRegistration";
+import { ConfirmButton, primaryButton, SectionHead, type RunAction } from "./ui";
 
 export interface SeasonProps {
   edition: ChampionsEditionView;
@@ -65,22 +65,20 @@ export function ChampionsMatches({ scope, ...props }: SeasonProps & { scope: "mi
       {scope === "knockouts" && (
         <>
           {edition.knockouts.length === 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <p className="text-sm text-zinc-200">
-                {left
-                  ? `The bracket is drawn after the last ${left === 1 ? "league match" : `${left} league matches`}.`
-                  : "The league phase is over. The bracket is next."}
-              </p>
+            <SectionHead
+              title="Knockouts"
+              note={left ? `${left} league match${left === 1 ? "" : "es"} to go` : "The league is over"}
+            >
               {canHost && left === 0 && (
                 <ConfirmButton
                   label="Draw the bracket"
-                  confirmLabel="Close the table and draw"
+                  confirmLabel="Close the league"
                   disabled={busy}
                   className={primaryButton}
                   onConfirm={() => run({ action: "startKnockouts" })}
                 />
               )}
-            </div>
+            </SectionHead>
           )}
           <ChampionsBracket {...list} />
         </>

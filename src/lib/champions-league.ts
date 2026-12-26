@@ -37,12 +37,12 @@ export const sideNoun = (teamSize: number) => (teamSize > 1 ? "team" : "player")
 
 export const MIN_PLAYERS = 4;
 export const MAX_PLAYERS = 36;
-/** A knockout round by the players left in it. Depth counts the steps still to go to the root. */
+/** A knockout round by the players left in it. */
 export const BRACKET_ROUND: Record<number, string> = {
-  2: "The Root (final)",
-  4: "Depth 1 (semi-finals)",
-  8: "Depth 2 (quarter-finals)",
-  16: "Depth 3 (last 16)",
+  2: "Final",
+  4: "Semi-finals",
+  8: "Quarter-finals",
+  16: "Last 16",
 };
 
 /** Two opponents from every pot is the real system; it needs even pots of three or more. */

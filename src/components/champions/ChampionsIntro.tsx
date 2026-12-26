@@ -171,7 +171,7 @@ export function ChampionsIntro({
               onClick={onEnter}
               className="h-12 rounded-full bg-emerald-300 px-8 text-base font-bold text-[#04150c] hover:bg-emerald-200"
             >
-              Start the climb
+              Enter
             </Button>
           </div>
         )}

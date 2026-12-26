@@ -10,7 +10,7 @@ import { playTheme, stopTheme } from "@/lib/champions-intro";
 import { cn } from "@/lib/utils";
 import { RootTree } from "./RootTree";
 import { ChampionsTrophy } from "./ChampionsTrophy";
-import { primaryButton } from "./ChampionsRegistration";
+import { primaryButton } from "./ui";
 import { FINALE_AT } from "./intro-scene";
 
 /** The cup starts to rise this long before the theme's finale. */

@@ -95,7 +95,7 @@ export function ChampionsBracket({
                               : match?.winnerId && "text-zinc-400"
                           )}
                         >
-                          {id ? names.get(id) : "To be decided"}
+                          {id ? names.get(id) : <span className="text-zinc-500">TBD</span>}
                         </bdi>
                         {started && (
                           <span className="font-mono font-bold">
@@ -110,7 +110,8 @@ export function ChampionsBracket({
                   };
                   const crowned = round === "FINAL" && Boolean(match?.winnerId);
                   const box = cn(
-                    "block w-full rounded-lg bg-white/[0.07] py-1 text-sm text-white",
+                    "block w-full rounded-xl py-1.5 text-sm text-white",
+                    match ? "bg-white/[0.08]" : "bg-white/[0.035]",
                     crowned && "bg-amber-300/10 shadow-[0_0_24px_rgba(252,211,77,0.35)] ring-2 ring-amber-300"
                   );
                   /** Somebody has already climbed here from the round below. */

@@ -3,46 +3,58 @@
 
 import React from "react";
 import { championsFormat, sideNoun } from "@/lib/champions-league";
-import { MAX_PENALTIES, PERIOD_LABEL, periodRules, walkoverGoals } from "@/lib/champions-match";
+import { MAX_PENALTIES, periodRules, walkoverGoals } from "@/lib/champions-match";
 import type { EditionSettings } from "@/lib/champions-store";
+import { cn } from "@/lib/utils";
 import { howOpponentsAreFound, LeagueShape } from "./ChampionsSettings";
+import { panel, SectionHead } from "./ui";
+
+function RuleList({ title, rules }: { title: string; rules: string[][] }) {
+  return (
+    <section className={cn(panel, "p-5 sm:p-6")}>
+      <h3 className="font-bold text-emerald-200">{title}</h3>
+      <dl className="mt-3 divide-y divide-white/10 text-sm">
+        {rules.map(([name, rule]) => (
+          <div key={name} className="flex justify-between gap-6 py-3">
+            <dt className="shrink-0 text-zinc-300">{name}</dt>
+            <dd className="text-right font-semibold text-white">{rule}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 export function ChampionsRules({ settings }: { settings: EditionSettings }) {
   const f = championsFormat(settings);
-  const problems = settings.matchProblems === 1 ? "1 Codeforces problem" : `${settings.matchProblems} Codeforces problems`;
   const side = sideNoun(settings.teamSize);
-  const rules = [
-    ...(settings.teamSize > 1
-      ? [["Teams", `${settings.teamSize} players. A solve by any member counts for the team`]]
-      : []),
-    ["Match", `${problems}, ${settings.matchMinutes} minutes`],
-    ["Goal", "Solve a problem before your opponent"],
-    ["Points", "Win 3, draw 1, loss 0"],
-    ["Home side", "Picks the topic"],
-    ["Knockouts", "One match, winner goes through"],
-    ["No-show", `${walkoverGoals(settings.matchProblems)}–0 to the other ${side}`],
-    ["Knockout ends level", `${PERIOD_LABEL.EXTRA}: one problem, ${periodRules("EXTRA", settings).minutes} minutes`],
-    [PERIOD_LABEL.PENALTIES, `One easy problem at a time, first to solve wins, up to ${MAX_PENALTIES}`],
+  const match = [
+    ...(settings.teamSize > 1 ? [["Team", `${settings.teamSize} players, any solve counts`]] : []),
+    ["Problems", `${settings.matchProblems} from Codeforces`],
+    ["Time", `${settings.matchMinutes} minutes`],
+    ["Goal", "Solve a problem first"],
+    ["Topic", `The home ${side} picks`],
+    ["No-show", `Lose ${walkoverGoals(settings.matchProblems)}–0`],
+  ];
+  const knockouts = [
+    ["Each round", "One match, winner goes on"],
+    ["Level", `One extra problem, ${periodRules("EXTRA", settings).minutes} minutes`],
+    ["Still level", `Up to ${MAX_PENALTIES} easy problems, first solve wins`],
+    ["Nobody solves", "Better league place goes on"],
   ];
   return (
-    <div className="space-y-10">
-      <div>
-        <h2 className="text-lg font-bold text-white">The league</h2>
-        <p className="mb-5 mt-1 text-sm text-zinc-300">
-          {f.players} {side}s, {f.matchesEach} matches each, {f.totalMatches} in total. {howOpponentsAreFound(f)}
+    <div className="space-y-6">
+      <SectionHead title="How it works" note={`${f.players} ${side}s, ${f.totalMatches} league matches, then knockouts.`} />
+      <section className={cn(panel, "p-5 sm:p-6")}>
+        <h3 className="font-bold text-emerald-200">League</h3>
+        <p className="mb-6 mt-1 text-sm text-zinc-200">
+          {f.matchesEach} matches each. {howOpponentsAreFound(f)} Win 3 points, draw 1.
         </p>
         <LeagueShape settings={settings} />
-      </div>
-      <div>
-        <h2 className="text-lg font-bold text-white">The match</h2>
-        <dl className="mt-3 grid gap-x-10 sm:grid-cols-2">
-          {rules.map(([name, rule]) => (
-            <div key={name} className="flex justify-between gap-4 border-b border-white/10 py-2.5 text-sm">
-              <dt className="text-zinc-300">{name}</dt>
-              <dd className="text-right font-medium text-white">{rule}</dd>
-            </div>
-          ))}
-        </dl>
+      </section>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <RuleList title="Match" rules={match} />
+        <RuleList title="Knockouts" rules={knockouts} />
       </div>
     </div>
   );
