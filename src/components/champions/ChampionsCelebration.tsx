@@ -158,20 +158,11 @@ export function ChampionsCelebration({
       className="cup-night fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#17492f_0%,#0a2015_40%,#030705_82%)] px-6 text-center font-sans text-white"
     >
       <RootTree
+        focus={0.13}
         className={cn("transition-opacity [transition-duration:1500ms]", lifted ? "opacity-100" : "opacity-40")}
       />
       <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030705] via-[#030705]/75 to-transparent" />
 
-      {/* Rays turning behind the cup */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          "absolute left-1/2 top-[36%] h-[180vmax] w-[180vmax] -translate-x-1/2 -translate-y-1/2 transition-opacity duration-1000",
-          lifted ? "opacity-100" : "opacity-0"
-        )}
-      >
-        <div className="h-full w-full bg-[repeating-conic-gradient(rgba(255,220,130,0.12)_0deg_7deg,transparent_7deg_20deg)] [mask-image:radial-gradient(circle,black_0%,transparent_58%)] motion-safe:animate-[spin_70s_linear_infinite]" />
-      </div>
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" />
 
       {/* The champion's name stands where the root is, above the cup. */}

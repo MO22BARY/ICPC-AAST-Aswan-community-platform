@@ -7,14 +7,15 @@ import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { playTheme, stopTheme } from "@/lib/champions-intro";
-import { RootTree } from "./RootTree";
 import { ChampionsTrophy } from "./ChampionsTrophy";
-import { ROOT_AT, drawIntro } from "./intro-scene";
+import { CAPTIONS, ROOT_AT, SETTLED, drawIntro } from "./intro-scene";
 import { CUP_NAME } from "@/lib/champions-league";
 import { COMMUNITY } from "@/config/community";
 
 const END_AT = 8;
 const FADE_MS = 700;
+/** The gem's middle, as a share of the trophy's height. The root lands behind it. */
+const GEM = 0.24;
 
 interface ChampionsIntroProps {
   /** True when the browser needs a click before it will allow sound. */
@@ -38,8 +39,10 @@ export function ChampionsIntro({
   onDone,
 }: ChampionsIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const trophyRef = useRef<HTMLDivElement>(null);
   const skipRef = useRef<HTMLButtonElement>(null);
   const [revealed, setRevealed] = useState(false);
+  const [caption, setCaption] = useState(-1);
   const [leaving, setLeaving] = useState(false);
   const leave = useCallback(() => setLeaving(true), []);
 
@@ -54,20 +57,38 @@ export function ChampionsIntro({
     let frame = 0;
     let startedAt: number | null = null;
     let cancelled = false;
+    /** Lowered while playing on a computer that cannot keep up; soft light hides it well. */
+    let quality = 1;
+    let slow = 0;
+    let last = 0;
 
+    const draw = (t: number) => {
+      const trophy = trophyRef.current;
+      const focus = trophy ? (trophy.offsetTop + trophy.offsetHeight * GEM) / window.innerHeight : undefined;
+      drawIntro(ctx, window.innerWidth, window.innerHeight, t, focus);
+    };
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(window.devicePixelRatio || 1, Math.max(1, 1920 / window.innerWidth), 2) * quality;
       canvas.width = window.innerWidth * ratio;
       canvas.height = window.innerHeight * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (startedAt === null) drawIntro(ctx, window.innerWidth, window.innerHeight, 0);
+      // Behind the Enter button the tree already stands; otherwise the floor is still dark.
+      if (startedAt === null) draw(gate ? SETTLED : 0);
     };
     resize();
     window.addEventListener("resize", resize);
 
     const tick = (now: number) => {
       const t = (now - (startedAt ?? now)) / 1000;
-      drawIntro(ctx, window.innerWidth, window.innerHeight, t);
+      slow = now - last > 24 ? slow + 1 : Math.max(0, slow - 1);
+      last = now;
+      if (slow > 8 && quality > 0.5) {
+        quality -= 0.25;
+        slow = 0;
+        resize();
+      }
+      draw(t);
+      setCaption(t >= ROOT_AT - 0.15 ? -1 : CAPTIONS.filter(([at]) => t >= at).length - 1);
       if (t >= ROOT_AT) setRevealed(true);
       if (t >= END_AT) setLeaving(true);
       if (t < END_AT + FADE_MS / 1000) frame = requestAnimationFrame(tick);
@@ -123,6 +144,7 @@ export function ChampionsIntro({
     skipRef.current?.focus({ preventScroll: true });
   }, [gate]);
 
+  const shown = revealed || gate;
   return createPortal(
     <section
       aria-label={`${CUP_NAME} opening`}
@@ -132,34 +154,51 @@ export function ChampionsIntro({
       )}
     >
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden="true" />
-      {gate && <RootTree className="opacity-40" />}
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030705] via-[#030705]/70 to-transparent transition-opacity duration-1000",
-          revealed || gate ? "opacity-100" : "opacity-0"
+          "absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#030705] via-[#030705]/60 to-transparent transition-opacity duration-1000",
+          shown ? "opacity-100" : "opacity-0"
         )}
       />
 
+      {/* What the climbing light has reached */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[13%] text-center">
+        {CAPTIONS.map(([, text], i) => (
+          <p
+            key={text}
+            className={cn(
+              "absolute inset-x-0 top-0 text-3xl font-extrabold transition-all duration-300 ease-out sm:text-5xl",
+              i === caption ? "translate-y-0 opacity-100" : "opacity-0",
+              i < caption || caption < 0 ? "-translate-y-4" : i > caption && "translate-y-4"
+            )}
+          >
+            {text}
+          </p>
+        ))}
+      </div>
+
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
-        <ChampionsTrophy
-          className={cn(
-            "h-[44vh] max-h-[420px] drop-shadow-[0_0_45px_rgba(255,205,90,0.6)] transition-all duration-1000 ease-out",
-            revealed || gate ? "translate-y-0 scale-100 opacity-100" : "translate-y-10 scale-50 opacity-0"
-          )}
-        />
+        <div ref={trophyRef}>
+          <ChampionsTrophy
+            className={cn(
+              "h-[46vh] max-h-[460px] origin-[50%_24%] transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.2,1.3,0.4,1)]",
+              shown ? "scale-100 opacity-100" : "scale-[0.15] opacity-0"
+            )}
+          />
+        </div>
         <p
           className={cn(
-            "mt-6 bg-gradient-to-b from-white via-emerald-50 to-emerald-300 bg-clip-text text-3xl font-extrabold uppercase leading-none text-transparent drop-shadow-[0_3px_14px_rgba(3,7,5,0.9)] transition-all duration-1000 ease-out sm:text-6xl",
-            revealed || gate ? "tracking-[0.06em] opacity-100" : "tracking-[0.45em] opacity-0"
+            "mt-6 bg-[linear-gradient(100deg,#fff_0%,#d9ffe8_38%,#ffd75e_50%,#d9ffe8_62%,#fff_100%)] bg-[length:300%_100%] bg-clip-text text-4xl font-extrabold uppercase leading-none tracking-[0.06em] text-transparent delay-200 ease-out [transition-duration:900ms,900ms,2400ms] [transition-property:opacity,transform,background-position] sm:text-7xl",
+            shown ? "translate-y-0 opacity-100 [background-position:0%_0]" : "translate-y-6 opacity-0 [background-position:100%_0]"
           )}
         >
           {CUP_NAME}
         </p>
         <p
           className={cn(
-            "mt-3 text-sm font-medium text-emerald-200 transition-opacity delay-300 duration-1000 sm:text-lg",
-            revealed || gate ? "opacity-100" : "opacity-0"
+            "mt-3 text-sm font-medium text-emerald-100 transition-opacity delay-500 duration-1000 sm:text-lg",
+            shown ? "opacity-100" : "opacity-0"
           )}
         >
           {COMMUNITY.name}
