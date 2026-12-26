@@ -1,8 +1,8 @@
 // Writes public/audio/root-cup-theme.mp3: an original piece for the Root Cup, made from
 // plain oscillators so nobody else has a claim on it. Needs ffmpeg.
 //   node scripts/make-root-cup-theme.mjs
-// D minor at 150 bpm: a bar is 1.6 s and a sixteenth 0.1 s. The tree reaches its root at
-// 4.8 s and the finale lands at 17.6 s; intro-scene.ts carries the same two numbers.
+// Hijaz on D over a maqsum beat, at 150 bpm: a bar is 1.6 s and a sixteenth 0.1 s. The tree
+// reaches its root at 4.8 s and the finale lands at 17.6 s; intro-scene.ts carries the same two numbers.
 import { execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -133,45 +133,99 @@ const impact = (at, gain) => {
 // ---- The score ----
 
 // Every chord: its bass, then three notes in the middle.
-const Dm = [38, 62, 65, 69], Bb = [34, 62, 65, 70], F = [41, 60, 65, 69], C = [36, 60, 64, 67];
-const Gm = [43, 62, 67, 70], A = [33, 61, 64, 69], D = [38, 62, 66, 69];
+const D = [38, 62, 66, 69], Eb = [39, 63, 67, 70], Cm = [36, 60, 63, 67], Gm = [43, 62, 67, 70];
+const INTRO = [Gm, Cm, D], FIRST = [D, Eb, Cm, D], RISE = [Gm, Eb, Cm, D], LAST = [Gm, Cm, D, D];
 
-const GALLOP = [0, 3, 6, 8, 11, 14];
+// Hijaz on D (D, E flat, F sharp, G, A, B flat, C): the sound of the south.
+const HOOK = [
+  [69, 1], [70, 0.5], [69, 0.25], [67, 0.25], [66, 1], [69, 1],
+  [70, 1], [72, 0.5], [70, 0.25], [69, 0.25], [67, 2],
+  [75, 1], [74, 0.5], [72, 0.25], [70, 0.25], [72, 1], [67, 1],
+  [69, 0.5], [70, 0.5], [69, 0.5], [67, 0.5], [66, 0.5], [63, 0.5], [62, 1],
+];
+const ANSWER = [
+  [74, 1.5], [75, 0.5], [74, 0.5], [72, 0.5], [70, 1],
+  [79, 1], [75, 1], [74, 0.5], [72, 0.5], [70, 1],
+  [72, 1], [75, 1], [79, 1.5], [75, 0.5],
+  [78, 1.5], [75, 0.5], [74, 1], [74, 0.7],
+];
+const SUMMIT = [
+  [79, 1], [82, 0.5], [81, 0.25], [79, 0.25], [82, 2],
+  [84, 1], [82, 0.5], [81, 0.25], [79, 0.25], [79, 2],
+  [81, 1], [82, 0.5], [81, 0.25], [79, 0.25], [78, 1], [81, 1],
+  [86, 3.9],
+];
+const VOICE = (midi) => (midi < 76 ? midi + 12 : midi - 12);
+
+/** A plucked string, as an oud or a qanun: a burst of noise that rings at its own length. */
+const pluck = (at, midi, gain, pan) => {
+  const line = Float32Array.from({ length: Math.floor(RATE / hz(midi)) }, rand);
+  // The string is a whole number of samples long, so it is read a little slower or faster to be in tune.
+  const speed = ((line.length - 0.5) * hz(midi)) / RATE;
+  let [k, place, before, after] = [0, 1, 0, 0];
+  add(at, 0.9, pan, 0.4, (t) => {
+    for (place += speed; place >= 1; place--) {
+      const next = (k + 1) % line.length;
+      before = after;
+      after = line[k];
+      line[k] = (after + line[next]) * 0.498;
+      k = next;
+    }
+    return gain * (before + (after - before) * place) * Math.min(1, (0.9 - t) * 8);
+  });
+};
+/** The dry edge of a darbuka. */
+const tek = (at, gain, pan) => {
+  hiss(at, 0.07, gain, (t) => Math.exp(-t * 60), pan, 0.35);
+  add(at, 0.09, pan, 0.35, (t) => gain * 0.9 * Math.exp(-t * 48) * Math.sin(TAU * 620 * t));
+};
+
+// Maqsum: dum tek, tek dum, tek.
+const ACCENTS = [0, 2, 6, 8, 12];
+const HITS = [[0, 0.18], [6, 0.18], [8, 0.3], [12, 0.18]];
+function beat(at, power) {
+  for (const i of [0, 8]) for (const pan of [-0.35, 0.35]) taiko(at + i / 10, 0.4 * power, 48, pan);
+  for (const i of [2, 6, 12]) {
+    tek(at + i / 10, 0.3 * power, 0.35);
+    snare(at + i / 10, 0.09 * power);
+  }
+  for (const i of [3, 4, 10, 11, 14, 15]) tek(at + i / 10, 0.11 * power, -0.45);
+  for (const i of [4, 14]) taiko(at + i / 10, 0.18 * power, 78, 0.5);
+}
 function band(at, chord, power, { drums = true, high = false } = {}) {
   const [root, ...mid] = chord;
   strings(at, BAR, [...mid, mid[0] + 12], 0.021 * power);
   sub(at, BAR, root, 0.17 * power);
   for (let i = 0; i < 16; i++) {
-    const accent = GALLOP.includes(i);
+    const accent = ACCENTS.includes(i);
     const note = mid[[0, 1, 2, 1][i % 4]] + (high ? 12 : 0);
-    stroke(at + i / 10, note, (accent ? 0.075 : 0.042) * power, i % 2 ? 0.45 : -0.45);
-    stroke(at + i / 10, root + 12, (accent ? 0.085 : 0.03) * power, 0);
-    if (!drums) continue;
-    if (accent) taiko(at + i / 10, (i ? 0.33 : 0.48) * power, 50);
-    else taiko(at + i / 10, 0.1 * power, 92, i % 2 ? 0.6 : -0.6);
+    stroke(at + i / 10, note, (accent ? 0.07 : 0.036) * power, i % 2 ? 0.45 : -0.45);
+    stroke(at + i / 10, root + 12, (accent ? 0.085 : 0.028) * power, 0);
   }
-  // Low brass hits with the gallop.
-  for (const [i, long] of [[0, 0.26], [6, 0.16], [8, 0.26], [14, 0.16]]) {
+  // Low brass hits with the accents.
+  for (const [i, long] of HITS) {
     brass(at + i / 10, long, root + 12, 0.05 * power, -0.25);
-    brass(at + i / 10, long, root + 19, 0.036 * power, 0.25);
+    brass(at + i / 10, long, root + 19, 0.034 * power, 0.25);
   }
-  if (drums) for (const beat of [1, 3]) snare(at + beat * BEAT, 0.14 * power);
+  if (drums) beat(at, power);
 }
-/** Horns: the tune, with the octave under it and, when asked, a third voice. */
+/** Horns: the tune, with the octave under it and, when asked, another voice above or below. */
 function tune(at, notes, gain, { low = true, harmony } = {}) {
   let t = at;
   notes.forEach(([midi, beats], i) => {
-    const long = beats * BEAT - 0.04;
+    const long = Math.max(0.07, beats * BEAT - 0.04);
     brass(t, long, midi, gain, 0.12, 0.55);
     if (low) brass(t, long, midi - 12, gain * 0.8, -0.12, 0.5);
-    if (harmony?.[i]) brass(t, long, harmony[i], gain * 0.55, 0.4, 0.5);
+    if (harmony) brass(t, long, harmony(midi, i), gain * 0.5, 0.4, 0.5);
+    // Plucked strings run with the horns, two strokes to a beat.
+    for (let s = 0; s < Math.max(1, Math.round(beats * 4)); s++) pluck(t + s / 10, midi, s ? 0.09 : 0.17, 0.5);
     t += beats * BEAT;
   });
 }
 
 // The leaves: twice as many each bar, over a heartbeat.
 sub(0, ROOT_AT - 0.12, 38, 0.06);
-[[Dm, 4], [Bb, 8], [A, 16]].forEach(([chord, count], bar) => {
+[[INTRO[0], 4], [INTRO[1], 8], [INTRO[2], 16]].forEach(([chord, count], bar) => {
   const at = bar * BAR;
   strings(at, bar === 2 ? BAR - 0.45 : BAR - 0.2, chord.slice(1), 0.012 + bar * 0.009, 0.4);
   for (let i = 0; i < count; i++) {
@@ -187,25 +241,23 @@ for (let i = 0; i < 14; i++) taiko(2 * BAR + i / 10, 0.09 + i * 0.021, 60 + i * 
 hiss(1.8, ROOT_AT - 0.1 - 1.8, 0.13, (t) => (t / 2.9) ** 3);
 // One breath of silence, and then the root.
 
-const climb = [[69, 1.5], [74, 0.5], [77, 2], [76, 1], [74, 1], [70, 2], [69, 1.5], [72, 0.5], [77, 1], [81, 1], [79, 3], [76, 1]];
-const under = [65, 69, 74, 70, 70, 65, 65, 69, 72, 77, 76, 72];
 impact(ROOT_AT, 1);
-[Dm, Bb, F, C].forEach((chord, i) => band(ROOT_AT + i * BAR, chord, 1));
-tune(ROOT_AT, climb, 0.062);
+FIRST.forEach((chord, i) => band(ROOT_AT + i * BAR, chord, 1));
+tune(ROOT_AT, HOOK, 0.064);
 
 // The drums thin out, and the strings climb.
-[Gm, Dm, Bb, A].forEach((chord, i) => band(BUILD_AT + i * BAR, chord, 0.6 + i * 0.1, { drums: i > 1, high: i > 1 }));
+RISE.forEach((chord, i) => band(BUILD_AT + i * BAR, chord, 0.6 + i * 0.1, { drums: i > 1, high: i > 1 }));
 for (const i of [0, 1]) for (const step of [0, 6, 12]) taiko(BUILD_AT + i * BAR + step / 10, 0.34, 48);
-tune(BUILD_AT, [[70, 1], [74, 1], [79, 2], [77, 1], [76, 1], [74, 2], [74, 1], [77, 1], [82, 2], [81, 1], [79, 1], [76, 1], [73, 0.7]], 0.052);
+tune(BUILD_AT, ANSWER, 0.054);
 for (let i = 0; i < 15; i++) snare(FINALE_AT - BAR + i / 10, 0.03 + i * 0.011);
 hiss(FINALE_AT - 3, 2.92, 0.15, (t) => (t / 2.92) ** 3);
 
-// The finale: the same climb with everybody in, then up into the major.
+// The finale: the same tune with everybody in, then higher still.
 impact(FINALE_AT, 1.15);
-[Dm, Bb, F, C, Bb, C, D, D].forEach((chord, i) => band(FINALE_AT + i * BAR, chord, 1.12, { high: true }));
-tune(FINALE_AT, climb, 0.066, { harmony: under });
+[...FIRST, ...LAST].forEach((chord, i) => band(FINALE_AT + i * BAR, chord, 1.12, { high: true }));
+tune(FINALE_AT, HOOK, 0.066, { harmony: VOICE });
 crash(FINALE_AT + 4 * BAR, 0.2);
-tune(FINALE_AT + 4 * BAR, [[74, 1], [77, 1], [82, 2], [79, 1], [76, 1], [84, 2], [81, 1.5], [78, 0.5], [86, 6]], 0.07, { harmony: [70, 74, 77, 76, 72, 79, 78, 74, 81] });
+tune(FINALE_AT + 4 * BAR, SUMMIT, 0.07, { harmony: VOICE });
 crash(FINALE_AT + 6 * BAR, 0.2);
 for (let i = 0; i < 15; i++) taiko(LAST_AT - BAR + i / 10, 0.1 + i * 0.014, 70, i % 2 ? 0.6 : -0.6);
 impact(LAST_AT, 1.3);
@@ -244,7 +296,7 @@ for (let i = 0; i < dry[0].length; i++) {
   const end = Math.min(1, (dry[0].length - i) / RATE / 1.5);
   for (const side of [0, 1]) {
     const v = Math.tanh((dry[side][i] + 0.62 * wet[side][i]) * 1.2) * end;
-    pcm.writeInt16LE(Math.round(v * 29500), i * 4 + side * 2);
+    pcm.writeInt16LE(Math.round(v * 27500), i * 4 + side * 2);
   }
 }
 const raw = join(tmpdir(), `root-cup-${process.pid}.pcm`);
