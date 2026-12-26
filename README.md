@@ -1,96 +1,113 @@
 # ICPC AAST Aswan Community Platform
 
+One website for a competitive-programming community. Coaches run the training on it, and members
+follow their own progress.
+
+**[Open the website](https://icpc-aast-aswan-community.vercel.app)** ·
+**[Watch the video](https://icpc-aast-aswan-community.vercel.app/videos/platform-tour-en.mp4)** ·
+**[Run your own copy](SETUP.md)**
+
 <p align="center">
-  <img src="public/images/221.png" alt="ICPC AAST Aswan emblem" width="120" />
+  <a href="https://icpc-aast-aswan-community.vercel.app/videos/platform-tour-en.mp4">
+    <img src="public/images/platform-tour-poster.jpg" alt="Watch the platform tour: 1 minute 38 seconds, in English" width="800" />
+  </a>
 </p>
 
-Open training platform for a competitive-programming community: staff run the training side
-(problem sheets, lab attendance, materials, daily puzzle, announcements) and members track their
-progress on a shared XP scoreboard. **Codeforces is the judge** — every solve and rating displayed
-here is read from Codeforces' own API. The platform never executes code and never invents a result:
-an account with no Codeforces rating shows no rating.
+<p align="center">Click the picture to watch the tour (1:38, English). The members and scores in it are samples.</p>
 
-## What it does
+## How it works
 
-- **Accounts and five roles** — `ADMIN`, `SCIENTIFIC`, `TRAINING`, `OPERATION`, `TRAINEE`. Staff
-  powers come from one capability map (`src/lib/roles.ts`), so each role only sees its own tools.
-- **Codeforces handle linking with verification**, then automatic tracking of accepted submissions
-  for the problems on the sheets. A nightly job refreshes solves; a member can also sync on demand.
-- **Problem sheets** per level, created from a Codeforces problem-list link (including the
-  community's private group contests through the signed Codeforces API).
-- **Lab attendance** with XP for sessions and bootcamps.
-- **XP scoreboard** with podium, level filters, search and pagination — ranked purely on earned XP.
-- **Daily puzzle**, learning materials with MCQ practice, announcements with `@mentions`, and a
-  notification bell for new sheets, puzzles and materials.
-- **Public member profiles** with a cropable photo and cover, community title and name colour.
+1. **A coach posts a sheet.** A sheet is a list of problems that fits your level.
+2. **You solve the problems on [Codeforces](https://codeforces.com)**, as you normally would.
+3. **The platform finds your solves** and ticks them off. It checks every night, and you can press
+   **Sync solved problems** in Settings at any time.
+4. **You earn points (XP)** and move up the scoreboard.
 
-## Stack
+Codeforces is the only judge. Every solve and rating shown here comes from Codeforces, and nothing
+is made up: if you have no rating there, you see no rating here.
 
-| | |
+## What you can do
+
+| As a member | As a coach |
 | --- | --- |
-| Framework | Next.js 14 (App Router), TypeScript |
-| Data | PostgreSQL + Prisma |
-| Auth | NextAuth v4, credentials provider, JWT sessions |
-| Styling | Tailwind CSS + shadcn/ui primitives |
-| Uploads | Vercel Blob (profile images) |
-| External API | Codeforces API (`user.status`, `user.info`, signed `contest.status`) |
-| Scheduled work | one Vercel cron: `/api/cron/fetch-solves` |
+| Solve the sheets for your level | Make a sheet by pasting a Codeforces link |
+| See your rank on the scoreboard | Take attendance |
+| Follow your progress and collect badges | See everyone's progress in one place |
+| Read the weekly materials and watch the recordings | Share materials and recordings |
+| Solve the daily puzzle | Write the daily puzzle |
+| Challenge a teammate to a duel | Post announcements |
+| Play in the Root Cup, the community tournament | Run the Root Cup |
 
-## Use it for your own community
+Staff have four roles: Admin, Scientific, Training and Operation. Each role sees only its own tools.
 
-Every community runs its own copy, with its own name, logo, colour and database.
-[SETUP.md](SETUP.md) goes through it step by step; the branding is one file,
-`src/config/community.ts`.
+## Join as a member
 
-## Quick start
+1. Register at [/register](https://icpc-aast-aswan-community.vercel.app/register).
+2. Link your Codeforces account. You prove it is yours by sending one small test submission.
+3. Wait for a coach to add you to a training group. Your sheets appear then, and you can start
+   solving.
 
-Requires Node.js 18.17 or newer and a Postgres database.
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 18.17 or newer, [Bun](https://bun.sh) and a PostgreSQL
+database.
+
+**1. Get the code**
 
 ```bash
 git clone https://github.com/MO22BARY/ICPC-AAST-Aswan-community-platform.git
 cd ICPC-AAST-Aswan-community-platform
-npm install               # or `bun install` — bun.lock is the committed lockfile
-cp .env.example .env        # fill in database, auth secret, Codeforces key + secret
-npx prisma migrate deploy
-npm run db:seed             # creates the one admin from ADMIN_EMAIL / ADMIN_PASSWORD
-npm run dev                 # http://localhost:3000
+bun install
 ```
 
-`.env.example` documents every variable. Trainees simply register at `/register`; no email delivery
-is involved.
+**2. Add your settings**
 
-## Scripts
+```bash
+cp .env.example .env
+```
+
+Open `.env` and fill it in. The file explains every value. Never commit it.
+
+**3. Prepare the database and start**
+
+```bash
+npx prisma migrate deploy   # creates the tables
+bun run db:seed             # creates the first admin
+bun run dev
+```
+
+Open <http://localhost:3000> and sign in with the `ADMIN_EMAIL` and `ADMIN_PASSWORD` you put in
+`.env`.
+
+Want this for your own community, with your name, logo and colours? Follow [SETUP.md](SETUP.md).
+
+## For developers
+
+Built with Next.js 14, TypeScript, PostgreSQL with Prisma, NextAuth and Tailwind CSS. It runs on
+Vercel.
 
 | Command | What it does |
 | --- | --- |
-| `npm run dev` / `build` / `start` | Next.js development, production build, serve the build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | `next lint` |
-| `npm test` | `scripts/test-codebase.ts` — logic suites: Codeforces client and signing, auth checks, role capabilities, squad-level scoping, sync budget and paging, attendance chunks, standings pager, mentions and notifications |
-| `RUN_DB_INTEGRATION=1 npm test` | adds the suites that write to the database (and clean up after) |
-| `npm run db:validate` / `db:studio` | Prisma schema check / browse data |
-| `npm run db:migrate:deploy` | apply committed migrations |
+| `bun run dev` | Starts the site on your computer |
+| `bun run typecheck` | Checks the types |
+| `bun run lint` | Checks the code style |
+| `bun run test` | Runs the tests |
+| `bun run build` | Builds the site for production |
+| `bun run db:studio` | Opens the database in your browser |
 
-`.github/workflows/ci.yml` installs with Bun and runs `prisma validate`, typecheck, lint, test and
-build on every push to `main` and on every pull request.
+| Folder | What is inside |
+| --- | --- |
+| `src/app` | Pages and API routes |
+| `src/components` | The parts the pages are made of |
+| `src/lib` | The rules: XP, roles, duels, Codeforces |
+| `src/config/community.ts` | The community's name, logo, colour and links |
+| `prisma` | The database tables and their history |
+| `public` | Pictures, sounds and the video |
 
-## Layout
-
-```text
-prisma/            schema, migrations, seed
-public/images/     emblem assets
-scripts/           test suite and database helpers
-src/app/           App Router pages and API route handlers
-src/components/    ui primitives, data-display, dashboard cards, scoreboard, Codeforces layout
-src/lib/           Codeforces client, XP engine, roles, squad level, server time
-src/types/         shared types
-```
-
-Deployed on Vercel (`vercel.json` holds the single nightly cron). User-visible clocks are the
-training-lab clock — Cairo civil time, UTC+2 in winter and UTC+3 while Egypt's daylight saving is
-on. Contribution conventions are listed in `AGENTS.md`.
+Before you change the code, read [AGENTS.md](AGENTS.md). It lists the rules this project follows.
+GitHub runs all the checks on every pull request.
 
 ## License
 
-[MIT](LICENSE) — use it, fork it, build on it. The ICPC name and this community's emblem belong to
-their respective owners, so keep them out of any fork you publish.
+[MIT](LICENSE): use it, change it, build on it. The ICPC name and this community's emblem belong to
+their owners, so keep them, and the tour video that shows them, out of any copy you publish.
