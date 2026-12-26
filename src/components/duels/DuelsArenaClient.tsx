@@ -135,7 +135,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       if (!res.ok) {
         if (!opts?.silent) {
           setFeedback({
-            text: typeof json.error === "string" ? json.error : "Could not load duels.",
+            text: apiErrorMessage(json, "Could not load duels."),
             ok: false,
           });
         }
@@ -243,6 +243,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
   }, [myDuelStatus, hasLiveArena]);
 
   // Adaptive background polling for lobby, challenges, active duel, and live arena
+  const standingsMissing = standings === null;
   useEffect(() => {
     if (!liveEnabled) return;
     const intervalMs = myDuelStatus === "WAITING" || myDuelStatus === "ACTIVE" ? 5_000 : 15_000;
@@ -250,6 +251,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
     const tick = () => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void loadDuels({ silent: true });
+      if (standingsMissing) void loadStandings();
     };
 
     const id = setInterval(tick, intervalMs);
@@ -267,7 +269,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       window.removeEventListener("focus", handleResume);
       document.removeEventListener("visibilitychange", handleResume);
     };
-  }, [liveEnabled, myDuelStatus, loadDuels, loadStandings]);
+  }, [liveEnabled, myDuelStatus, standingsMissing, loadDuels, loadStandings]);
 
   const syncActiveDuelSilently = useCallback(
     async (duelId: string) => {
@@ -361,39 +363,61 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
     openLauncher("Individual");
   };
 
-  const handleCreate = async ({ kind, ...payload }: DuelLaunchPayload) => {
-    setBusyAction("create");
+  /** One press: its button waits, and a refusal or a lost connection is said out loud. */
+  const press = async (
+    action: string,
+    url: string,
+    body: object,
+    failed: string,
+    then: (json: any) => void | Promise<void>
+  ) => {
+    setBusyAction(action);
     setFeedback(null);
     try {
-      const res = await fetch(kind === "Teams" ? "/api/team-duels" : "/api/duels", {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(body),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setFeedback({ text: apiErrorMessage(json, "Could not create duel."), ok: false });
-        return;
+      if (res.ok) {
+        await then(json);
+      } else {
+        setFeedback({ text: apiErrorMessage(json, failed), ok: false });
+        // Somebody else may have been quicker, so what is true now goes on show.
+        await loadDuels({ silent: true });
       }
-      setMobileLauncherOpen(false);
-      if (kind === "Teams") {
-        teamDuels.open(json.id);
-        return;
-      }
-      setOpponentId("_open");
-      setFeedback({
-        text:
-          !("opponentId" in payload) || payload.opponentId === null
-            ? `Open lobby duel posted! It stays open for ${LOBBY_HOURS} hours.`
-            : `Challenge sent! It stays open for ${LOBBY_HOURS} hours.`,
-        ok: true,
-      });
-      await loadDuels();
-      setPostedDuelId(json.duel?.id ?? null);
+    } catch {
+      setFeedback({ text: `${failed} Check your connection and try again.`, ok: false });
     } finally {
       setBusyAction(null);
     }
   };
+
+  const handleCreate = ({ kind, ...payload }: DuelLaunchPayload) =>
+    press(
+      "create",
+      kind === "Teams" ? "/api/team-duels" : "/api/duels",
+      payload,
+      "Could not create duel.",
+      async (json) => {
+        setMobileLauncherOpen(false);
+        if (kind === "Teams") {
+          teamDuels.open(json.id);
+          return;
+        }
+        setOpponentId("_open");
+        setFeedback({
+          text:
+            !("opponentId" in payload) || payload.opponentId === null
+              ? `Open lobby duel posted! It stays open for ${LOBBY_HOURS} hours.`
+              : `Challenge sent! It stays open for ${LOBBY_HOURS} hours.`,
+          ok: true,
+        });
+        await loadDuels();
+        setPostedDuelId(json.duel?.id ?? null);
+      }
+    );
 
   const handleRematch = (d: DuelRow) =>
     handleCreate({
@@ -414,46 +438,14 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       opponentId: d.challengerId === data?.currentUser.id ? d.opponentId : d.challengerId,
     });
 
-  const handleAccept = async (duelId: string, pick?: string) => {
-    setBusyAction(`accept:${duelId}`);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/duels/${duelId}/accept`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pick }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setFeedback({ text: json.error || "Could not accept duel.", ok: false });
-        await loadDuels({ silent: true });
-        return;
-      }
-      setFeedback({
-        text: "Duel started. The clock is running!",
-        ok: true,
-      });
+  const handleAccept = (duelId: string, pick?: string) =>
+    press(`accept:${duelId}`, `/api/duels/${duelId}/accept`, { pick }, "Could not accept duel.", async () => {
+      setFeedback({ text: "Duel started. The clock is running!", ok: true });
       await loadDuels();
-    } finally {
-      setBusyAction(null);
-    }
-  };
+    });
 
-  const handleCancel = async (duelId: string, forfeit = false) => {
-    setBusyAction(`cancel:${duelId}`);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/duels/${duelId}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forfeit }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setFeedback({ text: json.error || "Could not cancel duel.", ok: false });
-        await loadDuels({ silent: true });
-        return;
-      }
+  const handleCancel = (duelId: string, forfeit = false) =>
+    press(`cancel:${duelId}`, `/api/duels/${duelId}/cancel`, { forfeit }, "Could not cancel duel.", async (json) => {
       setFeedback({
         text: json.forfeited ? "You gave up. This duel counts as a loss." : "Duel cancelled.",
         ok: true,
@@ -461,42 +453,24 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
         quiet: json.forfeited,
       });
       await loadDuels();
-    } finally {
-      setBusyAction(null);
-    }
-  };
+    });
 
-  const handleSync = async (duelId: string) => {
-    setBusyAction(`sync:${duelId}`);
-    setFeedback(null);
-    try {
-      const res = await fetch(`/api/duels/${duelId}/sync`, { method: "POST" });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setFeedback({ text: json.error || "Could not check Codeforces solves.", ok: false });
-        return;
-      }
+  const handleSync = (duelId: string) =>
+    press(`sync:${duelId}`, `/api/duels/${duelId}/sync`, {}, "Could not check Codeforces solves.", async (json) => {
       // A finished duel needs no message: its result takes the place of the match.
-      if (!json.completed && json.newlySolvedCount > 0) {
+      if (!json.completed) {
         setFeedback({
-          text: `${json.newlySolvedCount} new Accepted ${
-            json.newlySolvedCount === 1 ? "solve" : "solves"
-          }!`,
-          ok: true,
-        });
-      } else if (!json.completed) {
-        setFeedback({
-          text: json.checked
-            ? "Checked Codeforces — no new Accepted solves yet. Keep coding!"
-            : "Codeforces was asked moments ago. Your next check comes by itself.",
+          text:
+            json.newlySolvedCount > 0
+              ? `${json.newlySolvedCount} new Accepted ${json.newlySolvedCount === 1 ? "solve" : "solves"}!`
+              : json.checked
+                ? "Checked Codeforces — no new Accepted solves yet. Keep coding!"
+                : "Codeforces was asked moments ago. Your next check comes by itself.",
           ok: true,
         });
       }
       await loadDuels();
-    } finally {
-      setBusyAction(null);
-    }
-  };
+    });
 
   if (loading) {
     return (
@@ -507,14 +481,34 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
     );
   }
 
-  const verified = Boolean(data?.currentUser?.isVerified);
-  const myDuel = data?.myDuel ?? null;
-  const result =
-    !myDuel && data?.myResult && data.myResult.duel.id !== closedResultId ? data.myResult : null;
-  const record = standings?.record ?? { wins: 0, losses: 0, draws: 0 };
-  const myTier = getDuelRankTier(data?.currentUser?.duelRating);
-  const openLobby = data?.openLobby ?? [];
-  const liveSpectateDuels = (data?.liveArena ?? []).filter((d) => d.id !== myDuel?.id);
+  // Without an answer nothing below is known, not even whether the visitor may play.
+  if (!data) {
+    return (
+      <EmptyState
+        icon={Swords}
+        title="The duels could not be loaded."
+        hint="It tries again by itself every few seconds."
+        className="rounded-2xl border border-gray-200/90 bg-white/95 p-14 dark:border-zinc-800 dark:bg-zinc-900/90"
+      >
+        <Button type="button" variant="outline" size="sm" onClick={() => void Promise.all([loadDuels(), loadStandings()])}>
+          Try again
+        </Button>
+      </EmptyState>
+    );
+  }
+
+  const verified = data.currentUser.isVerified;
+  const myDuel = data.myDuel;
+  const result = !myDuel && data.myResult && data.myResult.duel.id !== closedResultId ? data.myResult : null;
+  const record = standings?.record;
+  /** An empty list says why; a list that never arrived does not pretend to be empty. */
+  const nothing = (title: string, hint: string) =>
+    standings
+      ? { title, hint }
+      : { title: "This list could not be loaded.", hint: "It tries again by itself every few seconds." };
+  const myTier = getDuelRankTier(data.currentUser.duelRating);
+  const { openLobby, incomingChallenges, liveArena } = data;
+  const liveSpectateDuels = liveArena.filter((d) => d.id !== myDuel?.id);
   const recentDuels = standings?.recentDuels ?? [];
   const arenaBadgeCount = openLobby.length + liveSpectateDuels.length;
 
@@ -541,6 +535,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             <button
               type="button"
               onClick={() => setLiveEnabled((v) => !v)}
+              aria-pressed={liveEnabled}
               title={
                 liveEnabled
                   ? "Live auto-updates active on this page — click to pause"
@@ -589,7 +584,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
               Duel Rank
             </p>
             <div className="mt-1">
-              <DuelRankCard rating={data?.currentUser?.duelRating} />
+              <DuelRankCard rating={data.currentUser.duelRating} />
             </div>
           </div>
           <div className="px-4 py-2.5 sm:px-5">
@@ -597,14 +592,20 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
               Your Record
             </p>
             <p className="mt-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
-              <span className="text-emerald-600 dark:text-emerald-400">{record.wins}W</span>
-              <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
-              <span className="text-rose-600 dark:text-rose-400">{record.losses}L</span>
-              {record.draws > 0 && (
+              {record ? (
                 <>
+                  <span className="text-emerald-600 dark:text-emerald-400">{record.wins}W</span>
                   <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
-                  <span className="text-gray-600 dark:text-zinc-300">{record.draws}D</span>
+                  <span className="text-rose-600 dark:text-rose-400">{record.losses}L</span>
+                  {record.draws > 0 && (
+                    <>
+                      <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
+                      <span className="text-gray-600 dark:text-zinc-300">{record.draws}D</span>
+                    </>
+                  )}
                 </>
+              ) : (
+                "—"
               )}
             </p>
           </div>
@@ -613,7 +614,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
               Live Matches
             </p>
             <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-gray-900 dark:text-gray-100 sm:text-sm">
-              {(data?.liveArena ?? []).length}
+              {liveArena.length}
             </p>
           </div>
           <div className="px-4 py-2.5 sm:px-5">
@@ -621,7 +622,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
               Verified Players
             </p>
             <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-gray-900 dark:text-gray-100 sm:text-sm">
-              {verifiedPlayers.length}
+              {standings ? verifiedPlayers.length : "—"}
             </p>
           </div>
         </div>
@@ -653,16 +654,16 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
       )}
 
       {/* Pinned Priority Zone: Incoming Direct Challenges */}
-      {(data?.incomingChallenges?.length ?? 0) > 0 && (
+      {incomingChallenges.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-amber-300/90 bg-white/95 shadow-sm dark:border-amber-500/45 dark:bg-zinc-900/90">
           <div className="flex items-center justify-between border-b border-amber-200/80 bg-amber-50/80 px-4 py-2.5 dark:border-amber-500/25 dark:bg-amber-950/35 sm:px-5">
             <h2 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-900 dark:text-amber-200">
               <Swords className="h-3.5 w-3.5 text-amber-600 dark:text-amber-300" />
-              Incoming Challenges ({data!.incomingChallenges.length})
+              Incoming Challenges ({incomingChallenges.length})
             </h2>
           </div>
           <div className="divide-y divide-gray-100 dark:divide-zinc-800">
-            {data!.incomingChallenges.map((d) => (
+            {incomingChallenges.map((d) => (
               <div
                 key={d.id}
                 className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
@@ -722,7 +723,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             nowMs={nowMs}
             isParticipant
             result={{
-              viewerId: data!.currentUser.id,
+              viewerId: data.currentUser.id,
               xp: result.xp,
               rematching: busyAction === "create",
               onRematch: result.duel.rated ? () => handleRematch(result.duel) : undefined,
@@ -932,14 +933,16 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                   {rankings.length === 0 ? (
                     <EmptyState
                       icon={Award}
-                      title="No ranked duelists yet"
-                      hint="Complete your first 1v1 duel to receive your starting Arena Elo rating."
+                      {...nothing(
+                        "No ranked duelists yet",
+                        "Complete your first 1v1 duel to receive your starting Arena Elo rating."
+                      )}
                     />
                   ) : (
                     <div className="divide-y divide-gray-100 dark:divide-zinc-800">
                       {rankings.map((player, idx) => {
                         const tier = getDuelRankTier(player.duelRating);
-                        const isMe = player.id === data?.currentUser?.id;
+                        const isMe = player.id === myId;
                         return (
                           <div
                             key={player.id}
@@ -1048,13 +1051,15 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                 {filteredDirectory.length === 0 ? (
                   <EmptyState
                     icon={Users}
-                    title="No verified players match"
-                    hint="Try clearing the search or turning off the Rated filter."
+                    {...nothing(
+                      "No verified players match",
+                      "Try clearing the search or turning off the Rated filter."
+                    )}
                   />
                 ) : (
                   <div className="grid max-h-[540px] grid-cols-1 gap-2.5 overflow-y-auto pr-0.5 sm:grid-cols-2">
                     {filteredDirectory.map((player) => {
-                      const isMe = player.id === data?.currentUser?.id;
+                      const isMe = player.id === myId;
                       const isSelected = opponentId === player.id;
                       return (
                         <div
@@ -1139,8 +1144,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                 {recentDuels.length === 0 ? (
                   <EmptyState
                     icon={Trophy}
-                    title="No completed duels yet"
-                    hint="Finish your first match to appear on the arena log."
+                    {...nothing("No completed duels yet", "Finish your first match to appear on the arena log.")}
                   />
                 ) : (
                   <div className="divide-y divide-gray-100 dark:divide-zinc-800">
