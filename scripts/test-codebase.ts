@@ -110,6 +110,7 @@ import { settleDuelSettings } from "../src/lib/duel-settings";
 import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
+import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -2575,6 +2576,39 @@ async function runDatabaseSuites() {
     } finally {
       await prisma.attendance.deleteMany({ where: { sessionId: session.id } });
       await prisma.communitySession.delete({ where: { id: session.id } });
+    }
+
+    // A day long before the community existed, so no real session can be on it.
+    const day = "2001-02-03";
+    const onThatDay = { date: { gte: labDayRangeUtc(day).start, lt: labDayRangeUtc(day).end } };
+    try {
+      const looked = await readAttendanceDay(day);
+      assert(
+        looked.present.length === 0 && (await prisma.communitySession.count({ where: onThatDay })) === 0,
+        "Attendance day",
+        "Looking at a day opens no training session"
+      );
+
+      const [first, second] = await Promise.all([
+        openSessionOfDay(day, attUser.id, "First save"),
+        openSessionOfDay(day, attUser.id, "Second save"),
+      ]);
+      assert(
+        first.id === second.id && (await prisma.communitySession.count({ where: onThatDay })) === 1,
+        "Attendance day",
+        "Two first saves at the same moment share one session"
+      );
+
+      await prisma.attendance.create({ data: { sessionId: first.id, userId: attUser.id, present: true } });
+      const reread = await readAttendanceDay(day);
+      assert(
+        reread.present.length === 1 && reread.present[0] === attUser.id,
+        "Attendance day",
+        "A saved day comes back with who was there"
+      );
+    } finally {
+      // The attendance on it goes with it.
+      await prisma.communitySession.deleteMany({ where: { ...onThatDay, instructorId: attUser.id } });
     }
   }
 }

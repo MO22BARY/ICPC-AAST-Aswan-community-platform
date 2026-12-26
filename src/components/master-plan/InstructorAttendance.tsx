@@ -1,11 +1,10 @@
 // src/components/master-plan/InstructorAttendance.tsx
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MasterPlanSession } from "@/lib/master-plan-data";
-import { Save, Check, Loader2, CalendarX } from "lucide-react";
-import { cairoDateString } from "@/lib/server-time";
+import { Save, Check, Loader2 } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,256 +27,123 @@ import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
 import { Toast } from "@/components/feedback/toast";
-import { EmptyState, TableEmptyRow } from "@/components/feedback/empty-state";
+import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee } from "@/types";
 
 interface InstructorAttendanceProps {
-  sessions?: MasterPlanSession[];
-  trainees?: AttendanceTrainee[];
-  selectedDate?: string;
-  /** Only admins may flip the bootcamp tier (it changes the XP of a session). */
-  canEditSession?: boolean;
+  /** The Cairo day on screen, and the last one that may be asked for, as YYYY-MM-DD. */
+  date: string;
+  today: string;
+  trainees: AttendanceTrainee[];
+  /** Group names, in the order they were created. */
+  groups: string[];
+  /** Who the day already has as present. */
+  present: string[];
+  isBootcamp: boolean;
+  /** Only admins may flip the bootcamp tier (it changes the XP of a day). */
+  canEditSession: boolean;
 }
 
-interface DisplayTrainee {
-  id: string;
-  name: string;
-  cfHandle: string;
-  group: string;
-}
+// The years a date box passes through while one is typed: 0002, 0020, 0202, then 2026.
+const OLDEST_DAY = "2020-01-01";
 
-// Filter key for trainees whose squad is missing or outside the created squads.
-// Not a real squad name, so it can never collide with one in the picker.
-const UNASSIGNED_GROUP_KEY = "__unassigned__";
-
+/** One day of attendance. The page gives it the day as its key, so another day starts clean. */
 export function InstructorAttendance({
-  sessions = [],
-  trainees: initialTrainees = [],
-  selectedDate,
-  canEditSession = false,
+  date,
+  today,
+  trainees,
+  groups,
+  present,
+  isBootcamp: savedBootcamp,
+  canEditSession,
 }: InstructorAttendanceProps) {
-  // 1. Live database groups & trainees state
-  const [dbSquads, setDbSquads] = useState<{ id: string; name: string }[]>([]);
-  const [dbTrainees, setDbTrainees] = useState<DisplayTrainee[]>([]);
-  const [isLoadingData, setIsLoadingData] = useState(false);
-
-  // Fetch real squads and users from API
-  useEffect(() => {
-    // The server page hands this component the whole roster, so re-fetching every
-    // trainee from the client would be a second full request per
-    // page view. The API path only runs when no roster came down.
-    if (initialTrainees.length > 0) return;
-    let isMounted = true;
-    async function fetchRealData() {
-      setIsLoadingData(true);
-      try {
-        const [squadsRes, usersRes] = await Promise.all([
-          fetch("/api/squads").then((r) => r.json()).catch(() => ({ squads: [] })),
-          fetch("/api/users?role=TRAINEE").then((r) => r.json()).catch(() => ({ users: [] })),
-        ]);
-
-        if (!isMounted) return;
-
-        const squadsList: { id: string; name: string }[] = squadsRes.squads || [];
-        if (squadsList.length > 0) {
-          setDbSquads(squadsList);
-        }
-
-        // /api/users?role=TRAINEE already answers with everyone who trains here,
-        // including staff the owner put in a group, so no filtering happens here.
-        const usersList = (usersRes.users || []) as any[];
-        if (usersList.length > 0) {
-          const formatted: DisplayTrainee[] = usersList.map((u) => ({
-            id: u.id,
-            name: u.name || "Trainee",
-            cfHandle: u.cfHandle || "",
-            group: u.squad?.name || "Unassigned",
-          }));
-          setDbTrainees(formatted);
-        } else if (initialTrainees.length > 0) {
-          const formatted: DisplayTrainee[] = initialTrainees.map((t) => ({
-            id: t.id,
-            name: t.name,
-            cfHandle: t.cfHandle || "",
-            group: t.group || "Unassigned",
-          }));
-          setDbTrainees(formatted);
-        }
-      } catch (err) {
-        console.error("Error loading squads/users for attendance:", err);
-      } finally {
-        if (isMounted) setIsLoadingData(false);
-      }
-    }
-
-    fetchRealData();
-    return () => {
-      isMounted = false;
-    };
-  }, [initialTrainees]);
-
-  // Combine available trainees list
-  const activeTraineesList: DisplayTrainee[] = useMemo(() => {
-    if (dbTrainees.length > 0) return dbTrainees;
-    if (initialTrainees.length > 0) {
-      return initialTrainees.map((t) => ({
-        id: t.id,
-        name: t.name,
-        cfHandle: t.cfHandle || "",
-        group: t.group || "Unassigned",
-      }));
-    }
-    return [];
-  }, [dbTrainees, initialTrainees]);
-
-  // Dynamic available groups: strictly the real created squads
-  const availableGroups = useMemo(() => {
-    const list: { key: string; name: string; count: number }[] = [];
-    if (dbSquads.length > 0) {
-      dbSquads.forEach((s) => {
-        const count = activeTraineesList.filter((t) => t.group === s.name).length;
-        list.push({ key: s.name, name: s.name, count });
-      });
-      // Trainees with unassigned or other group
-      const otherCount = activeTraineesList.filter(
-        (t) => !dbSquads.some((s) => s.name === t.group)
-      ).length;
-      if (otherCount > 0) {
-        list.push({ key: UNASSIGNED_GROUP_KEY, name: "Other", count: otherCount });
-      }
-    } else {
-      // Derive distinct groups from active trainees
-      const set = new Set<string>();
-      activeTraineesList.forEach((t) => set.add(t.group));
-      set.forEach((g) => {
-        const count = activeTraineesList.filter((t) => t.group === g).length;
-        list.push({ key: g, name: g, count });
-      });
-    }
-    return list;
-  }, [dbSquads, activeTraineesList]);
-
-  // 2. Filter & Search State
-  const [selectedGroupKey, setSelectedGroupKey] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-
-  // 3. Session info state (defaults to today on the Cairo lab clock)
-  const todayLabDate = useMemo(() => cairoDateString(), []);
-
-  const sessionDate = selectedDate || sessions[0]?.date || todayLabDate;
   const router = useRouter();
+  const [day, setDay] = useState(date);
+  const [selectedGroup, setSelectedGroup] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [notification, setNotification] = useState<{ text: string; ok: boolean } | null>(null);
+  const showNotification = (text: string, ok = true) => setNotification({ text, ok });
 
-  const sessionId = useMemo(() => {
-    return sessions[0]?.id || "";
-  }, [sessions]);
+  // Groups that have trainees; whoever has no group is listed last, under his own heading.
+  const availableGroups = useMemo(() => {
+    const counts = new Map<string, number>(groups.map((name) => [name, 0]));
+    trainees.forEach((t) => counts.set(t.group, (counts.get(t.group) ?? 0) + 1));
+    return [...counts].filter(([, count]) => count > 0);
+  }, [groups, trainees]);
 
-  // Bootcamp tier is persisted server-side on the session record
-  const [isBootcamp, setIsBootcamp] = useState(sessions[0]?.isBootcamp === true);
-  useEffect(() => {
-    setIsBootcamp(sessions[0]?.isBootcamp === true);
-  }, [sessions]);
+  // The bootcamp tier is kept by the server, on the day's session.
+  const [isBootcamp, setIsBootcamp] = useState(savedBootcamp);
+  useEffect(() => setIsBootcamp(savedBootcamp), [savedBootcamp]);
 
   const handleToggleBootcamp = async () => {
     const next = !isBootcamp;
+    setIsBootcamp(next);
+    const refuse = (text: string) => {
+      setIsBootcamp(!next);
+      showNotification(text, false);
+    };
     try {
       const response = await fetch("/api/attendance", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sessionId, isBootcamp: next }),
+        body: JSON.stringify({ date, isBootcamp: next }),
       });
-      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(data.error || "Failed to update the session.");
+        refuse(apiErrorMessage(await response.json().catch(() => null), "The day could not be updated."));
+        return;
       }
-      setIsBootcamp(next);
       showNotification(
         next
-          ? "Session marked as Bootcamp — present trainees earn +50 XP."
-          : "Session is a regular training session again — present trainees earn +30 XP."
+          ? "This day is a bootcamp: present trainees earn +50 XP."
+          : "This day is a regular session again: present trainees earn +30 XP."
       );
       router.refresh();
-    } catch (err) {
-      showNotification(
-        err instanceof Error ? err.message : "The session could not be updated.",
-        false
-      );
+    } catch {
+      refuse("Network error. The day was not changed.");
     }
   };
 
-  // 4. Who is present, keyed by trainee id
-  const [presentMap, setPresentMap] = useState<Record<string, boolean>>({});
-
-  // Persisted ticks for this session. Assign unconditionally: an empty day must
-  // clear the previous day's ticks, not keep them on screen.
+  // What the database has, and on top of it only the ticks changed here: saving one group must
+  // not wipe what was ticked in the groups that are not saved yet.
+  const [saved, setSaved] = useState(() => new Set(present));
+  useEffect(() => setSaved(new Set(present)), [present]);
+  const [edits, setEdits] = useState<Record<string, boolean>>({});
   useEffect(() => {
-    const persisted = sessions[0]?.attendees ?? [];
-    setPresentMap(
-      Object.fromEntries(persisted.map((attendee) => [attendee.traineeId, attendee.present]))
+    setEdits((current) =>
+      Object.fromEntries(Object.entries(current).filter(([id, value]) => value !== saved.has(id)))
     );
-  }, [sessions]);
-
-  // Make sure every known trainee has an entry before the first toggle.
-  useEffect(() => {
-    setPresentMap((prev) => {
-      const next = { ...prev };
-      activeTraineesList.forEach((t) => {
-        if (next[t.id] === undefined) next[t.id] = false;
-      });
-      return next;
-    });
-  }, [activeTraineesList]);
-
-  const togglePresent = (traineeId: string) => {
-    setPresentMap((prev) => ({ ...prev, [traineeId]: !prev[traineeId] }));
-  };
+  }, [saved]);
+  const isPresent = (id: string) => edits[id] ?? saved.has(id);
 
   // Everybody in the chosen group. The search only narrows what is shown of it: whoever was
   // ticked under an earlier search is still part of the save.
-  const groupTrainees = useMemo(() => {
-    if (selectedGroupKey === "all") return activeTraineesList;
-    if (selectedGroupKey === UNASSIGNED_GROUP_KEY) {
-      return activeTraineesList.filter((t) => !dbSquads.some((s) => s.name === t.group));
-    }
-    return activeTraineesList.filter((t) => t.group === selectedGroupKey);
-  }, [activeTraineesList, selectedGroupKey, dbSquads]);
+  const groupTrainees = useMemo(
+    () => (selectedGroup === "all" ? trainees : trainees.filter((t) => t.group === selectedGroup)),
+    [trainees, selectedGroup]
+  );
 
   const filteredTrainees = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return groupTrainees;
-    return groupTrainees.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.cfHandle.toLowerCase().includes(q) ||
-        t.group.toLowerCase().includes(q)
+    return groupTrainees.filter((t) =>
+      [t.name, t.cfHandle, t.group].some((text) => text.toLowerCase().includes(q))
     );
   }, [groupTrainees, searchQuery]);
 
-  const setAllFiltered = (present: boolean) => {
-    setPresentMap((prev) => {
-      const next = { ...prev };
-      filteredTrainees.forEach((t) => {
-        next[t.id] = present;
-      });
-      return next;
-    });
-  };
+  const setAllFiltered = (value: boolean) =>
+    setEdits((current) => ({ ...current, ...Object.fromEntries(filteredTrainees.map((t) => [t.id, value])) }));
 
   // Metrics
-  const presentCount = groupTrainees.filter((t) => presentMap[t.id]).length;
+  const presentCount = groupTrainees.filter((t) => isPresent(t.id)).length;
   const absentCount = groupTrainees.length - presentCount;
+  // The date box runs ahead of the ticks while the page of the picked day is being read.
+  const dayAllowed = day >= OLDEST_DAY && day <= today;
+  const waiting = trainees.filter((t) => isPresent(t.id) !== saved.has(t.id)).length;
 
   // Save attendance
   const [isSaving, setIsSaving] = useState(false);
-  const [notification, setNotification] = useState<{ text: string; ok: boolean } | null>(
-    null
-  );
-  const showNotification = (text: string, ok = true) => setNotification({ text, ok });
 
   const handleSaveAttendance = async () => {
-    if (selectedGroupKey === "all") {
-      showNotification("Select a group before saving attendance.", false);
-      return;
-    }
     setIsSaving(true);
     setNotification(null);
 
@@ -286,48 +152,33 @@ export function InstructorAttendance({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          sessionId,
-          records: groupTrainees.map((t) => ({
-            userId: t.id,
-            present: presentMap[t.id] === true,
-          })),
+          date,
+          records: groupTrainees.map((t) => ({ userId: t.id, present: isPresent(t.id) })),
         }),
       });
-      const responseBody = await response.json().catch(() => ({}));
+      const body = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(responseBody.error || "Attendance request failed.");
+        showNotification(apiErrorMessage(body, "Attendance could not be saved. Please try again."), false);
+        return;
       }
 
       router.refresh();
       // A chunked save can be partly applied, so report the server's counts
       // rather than the tick counts still on screen.
-      if (responseBody.failed?.length) {
-        showNotification(responseBody.message, false);
-      } else {
-        showNotification(`Attendance saved for this group. ${presentCount} present.`);
+      if (body?.failed?.length) {
+        showNotification(body.message, false);
+        return;
       }
-    } catch (err) {
-      console.error("Save attendance error:", err);
-      showNotification(
-        `Attendance could not be saved: ${err instanceof Error ? err.message : "Unknown error"}`,
-        false
-      );
+      const group = new Set(groupTrainees.map((t) => t.id));
+      const here = groupTrainees.filter((t) => isPresent(t.id)).map((t) => t.id);
+      setSaved((before) => new Set([...[...before].filter((id) => !group.has(id)), ...here]));
+      showNotification(`Attendance saved for this group. ${presentCount} present.`);
+    } catch {
+      showNotification("Network error. The attendance was not saved.", false);
     } finally {
       setIsSaving(false);
     }
   };
-
-  if (!sessionId) {
-    return (
-      <div className="rounded-xl border border-gray-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-        <EmptyState
-          icon={CalendarX}
-          title="No community sessions are available for attendance."
-          hint="Create a training session in Community Settings to start recording attendance."
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-4 font-sans text-xs">
@@ -338,25 +189,29 @@ export function InstructorAttendance({
             <FormField label="Day" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
               <Input
                 type="date"
-                value={sessionDate}
-                max={todayLabDate}
+                value={day}
+                max={today}
                 title="Attendance is recorded for a day that has already been held."
                 onChange={(event) => {
-                  if (event.target.value) router.push(`/admin/attendance?date=${event.target.value}`);
+                  const picked = event.target.value;
+                  setDay(picked);
+                  if (picked >= OLDEST_DAY && picked <= today && picked !== date) {
+                    router.push(`/admin/attendance?date=${picked}`);
+                  }
                 }}
                 className="w-auto rounded-lg border-gray-300 bg-white py-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-800"
               />
             </FormField>
             <FormField label="Group" labelClassName="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-              <Select value={selectedGroupKey} onValueChange={(value) => setSelectedGroupKey(value)}>
+              <Select value={selectedGroup} onValueChange={setSelectedGroup}>
                 <SelectTrigger className="h-9 w-48 text-xs font-semibold">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Choose a group</SelectItem>
-                  {availableGroups.map((group) => (
-                    <SelectItem key={group.key} value={group.key}>
-                      {group.name} ({group.count})
+                  {availableGroups.map(([name, count]) => (
+                    <SelectItem key={name} value={name}>
+                      {name} ({count})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -444,19 +299,17 @@ export function InstructorAttendance({
           <TableBody className="divide-gray-100 dark:divide-zinc-800">
             {filteredTrainees.length === 0 ? (
               <TableEmptyRow colSpan={3} className="py-12 text-gray-500 dark:text-gray-500">
-                {isLoadingData
-                  ? "Loading trainees list..."
-                  : "No trainees found matching the search or selected group filter."}
+                No trainee matches this group and search.
               </TableEmptyRow>
             ) : (
               filteredTrainees.map((trainee, idx) => {
-                const isPresent = presentMap[trainee.id] === true;
+                const here = isPresent(trainee.id);
                 return (
                   <TableRow
                     key={trainee.id}
                     className={cn(
                       "border-b-0 hover:bg-gray-50/80 dark:hover:bg-zinc-800/40",
-                      isPresent && "bg-emerald-50/20 dark:bg-emerald-950/10"
+                      here && "bg-emerald-50/20 dark:bg-emerald-950/10"
                     )}
                   >
                     {/* # Index */}
@@ -485,17 +338,19 @@ export function InstructorAttendance({
                       <Button
                         type="button"
                         variant="ghost"
-                        onClick={() => togglePresent(trainee.id)}
+                        aria-pressed={here}
+                        aria-label={`${here ? "Present" : "Attend"}: ${trainee.name}`}
+                        onClick={() => setEdits((current) => ({ ...current, [trainee.id]: !here }))}
                         className={cn(
                           "ml-auto h-auto min-w-[104px] py-1.5 px-3.5 rounded-full text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5",
-                          isPresent
+                          here
                             ? "bg-emerald-600 font-extrabold text-white shadow-sm hover:bg-emerald-700 hover:text-white"
                             : "border border-gray-200 bg-gray-100 font-bold text-gray-600 hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300"
                         )}
                         title={`Click to toggle session attendance (+${isBootcamp ? 50 : 30} XP)`}
                       >
-                        <Check className={`w-3.5 h-3.5 ${isPresent ? "stroke-[3]" : "opacity-45"}`} />
-                        <span>{isPresent ? "Present" : "Attend"}</span>
+                        <Check className={`w-3.5 h-3.5 ${here ? "stroke-[3]" : "opacity-45"}`} />
+                        <span>{here ? "Present" : "Attend"}</span>
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -509,19 +364,30 @@ export function InstructorAttendance({
         {/* Footer Summary with Action */}
         <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 border-t border-gray-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="text-gray-600 dark:text-gray-300 font-medium">
-            Showing {filteredTrainees.length} trainees •{" "}
+            Showing {filteredTrainees.length} {filteredTrainees.length === 1 ? "trainee" : "trainees"} •{" "}
             <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
             <span className="text-gray-500 dark:text-gray-400">{absentCount} Absent</span>
+            {waiting > 0 && (
+              <span className="text-amber-700 dark:text-amber-400"> • {waiting} not saved yet</span>
+            )}
           </div>
 
           <Button
             onClick={handleSaveAttendance}
-            disabled={isSaving || selectedGroupKey === "all"}
+            disabled={isSaving || day !== date || selectedGroup === "all"}
             variant="primaryBlue"
             className="rounded-xl px-5 py-2 font-bold text-xs cursor-pointer"
           >
             {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            <span>{selectedGroupKey === "all" ? "Choose a group to save" : "Save Attendance Now"}</span>
+            <span>
+              {!dayAllowed
+                ? "Choose a day up to today"
+                : day !== date
+                  ? "Opening that day..."
+                  : selectedGroup === "all"
+                    ? "Choose a group to save"
+                    : "Save Attendance Now"}
+            </span>
           </Button>
         </div>
       </div>

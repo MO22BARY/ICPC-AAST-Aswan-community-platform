@@ -2,6 +2,7 @@
 export interface AttendanceTrainee {
   id: string;
   name: string;
-  cfHandle?: string | null;
+  /** Empty when no Codeforces account is linked. */
+  cfHandle: string;
   group: string;
 }

@@ -4,12 +4,23 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { labDayRangeUtc } from "@/lib/server-time";
 
-export function findSessionOfDay(db: Prisma.TransactionClient, date: string) {
+function findSessionOfDay(db: Prisma.TransactionClient, date: string) {
   const { start, end } = labDayRangeUtc(date);
   return db.communitySession.findFirst({
     where: { date: { gte: start, lt: end } },
     orderBy: [{ date: "asc" }, { createdAt: "asc" }],
   });
+}
+
+/** What the day already has. Looking opens nothing: a day gets its session on the first save. */
+export async function readAttendanceDay(date: string): Promise<{ isBootcamp: boolean; present: string[] }> {
+  const session = await findSessionOfDay(prisma, date);
+  if (!session) return { isBootcamp: false, present: [] };
+  const rows = await prisma.attendance.findMany({
+    where: { sessionId: session.id, present: true },
+    select: { userId: true },
+  });
+  return { isBootcamp: session.isBootcamp, present: rows.map((row) => row.userId) };
 }
 
 /**

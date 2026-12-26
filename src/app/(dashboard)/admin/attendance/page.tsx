@@ -5,14 +5,14 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
-import { canTakeAttendance, isStaff, isTrainee } from "@/lib/roles";
+import { canTakeAttendance, isStaff, traineeWhere } from "@/lib/roles";
 import { InstructorAttendance } from "@/components/master-plan/InstructorAttendance";
 import { type AttendanceTrainee } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { Globe, Settings, Users } from "lucide-react";
-import { findSessionOfDay, openSessionOfDay } from "@/lib/attendance-day";
+import { readAttendanceDay } from "@/lib/attendance-day";
 import { cairoDateString, isCalendarDate } from "@/lib/server-time";
 import { pageTitle } from "@/config/community";
 
@@ -32,74 +32,29 @@ export default async function AdminAttendancePage({
   }
   const isAdmin = session.user.role === Role.ADMIN;
 
-  const [users, squads] = await Promise.all([
+  const today = cairoDateString();
+  // A day that has not come has no attendance to take, so a future ?date= opens today.
+  // Dates are ISO, so they compare.
+  const requested = searchParams?.date;
+  const date = requested && isCalendarDate(requested) && requested <= today ? requested : today;
+
+  const [users, squads, day] = await Promise.all([
+    // Attendance is recorded for trainees — anyone whose role says TRAINEE, plus a
+    // staff account the owner put in a training group, which makes him a trainee too.
     prisma.user.findMany({
-      select: {
-        id: true,
-        name: true,
-        role: true,
-        squadId: true,
-        cfHandle: true,
-        isVerified: true,
-        createdAt: true,
-        squad: { select: { id: true, name: true } },
-      },
+      where: traineeWhere(),
+      select: { id: true, name: true, cfHandle: true, squad: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.squad.findMany({
-      include: {
-        _count: { select: { members: true } },
-      },
-      orderBy: { createdAt: "asc" },
-    }),
+    prisma.squad.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
+    readAttendanceDay(date),
   ]);
 
-  const totalTrainees = users.filter((u) => isTrainee(u)).length;
-  const totalGroups = squads.length;
-
-  // Attendance is recorded for trainees — anyone whose role says TRAINEE, plus a
-  // staff account the owner put in a training group, which makes him a trainee too.
-  const dbTrainees: AttendanceTrainee[] = users
-    .filter((u) => isTrainee(u))
-    .map((u) => {
-      return {
-        id: u.id,
-        name: u.name,
-        group: u.squad?.name || "Unassigned",
-        cfHandle: u.cfHandle || "",
-      };
-    });
-
-  const today = cairoDateString();
-  // A day that has not arrived has no attendance to take — and this page creates
-  // the session row it is asked for, so a future ?date= is clamped back to today
-  // instead of minting an empty session for it. Dates are ISO, so they compare.
-  const requested = searchParams?.date;
-  const requestedDate =
-    requested && isCalendarDate(requested) && requested <= today
-      ? requested
-      : today;
-  const { id: sessionId } =
-    (await findSessionOfDay(prisma, requestedDate)) ?? (await openSessionOfDay(requestedDate, session.user.id));
-
-  const communitySessions = await prisma.communitySession.findMany({
-    where: { id: sessionId },
-    include: { attendances: true },
-  });
-  const persistedSessions = communitySessions.map((communitySession) => ({
-    id: communitySession.id,
-    title: communitySession.title,
-    date: communitySession.date.toISOString().slice(0, 10),
-    group: "",
-    level: communitySession.level,
-    instructor: communitySession.instructorId,
-    description: communitySession.description || "",
-    isBootcamp: communitySession.isBootcamp,
-    attendees: communitySession.attendances.map((attendance) => ({
-      traineeId: attendance.userId,
-      present: attendance.present,
-      markedAt: attendance.markedAt.toISOString(),
-    })),
+  const trainees: AttendanceTrainee[] = users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    group: user.squad?.name || "Unassigned",
+    cfHandle: user.cfHandle || "",
   }));
 
   return (
@@ -118,10 +73,10 @@ export default async function AdminAttendancePage({
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
             <Badge variant="secondary" className="text-[11px] font-mono px-2 py-0.5">
               <Users className="w-3 h-3 mr-1 text-sky-600" />
-              {totalTrainees} Trainees
+              {trainees.length} {trainees.length === 1 ? "Trainee" : "Trainees"}
             </Badge>
             <Badge variant="outline" className="text-[11px] font-mono px-2 py-0.5">
-              {totalGroups} {totalGroups === 1 ? "Group" : "Groups"}
+              {squads.length} {squads.length === 1 ? "Group" : "Groups"}
             </Badge>
           </div>
         </div>
@@ -149,9 +104,13 @@ export default async function AdminAttendancePage({
 
       {/* Official English Attendance Component */}
       <InstructorAttendance
-        sessions={persistedSessions}
-        trainees={dbTrainees}
-        selectedDate={requestedDate}
+        key={date}
+        date={date}
+        today={today}
+        trainees={trainees}
+        groups={squads.map((squad) => squad.name)}
+        present={day.present}
+        isBootcamp={day.isBootcamp}
         canEditSession={isAdmin}
       />
     </div>
