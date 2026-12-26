@@ -139,23 +139,18 @@ export function AdminDashboardTabs({
   );
 
   useEffect(() => {
-    const requested = parseTabParam(searchParams.get("tab"), allowedKeys);
-    if (requested) setTab(requested);
-  }, [searchParams, allowedKeys]);
+    setTab(parseTabParam(searchParams.get("tab"), allowedKeys) ?? firstKey);
+  }, [searchParams, allowedKeys, firstKey]);
 
   // pushState below keeps the router from refetching, so Back/Forward must be
   // read from location directly.
   useEffect(() => {
     const restoreFromUrl = () => {
-      const requested = parseTabParam(
-        new URLSearchParams(window.location.search).get("tab"),
-        allowedKeys
-      );
-      if (requested) setTab(requested);
+      setTab(parseTabParam(new URLSearchParams(window.location.search).get("tab"), allowedKeys) ?? firstKey);
     };
     window.addEventListener("popstate", restoreFromUrl);
     return () => window.removeEventListener("popstate", restoreFromUrl);
-  }, [allowedKeys]);
+  }, [allowedKeys, firstKey]);
 
   const handleTabClick = (newTab: AdminTabKey) => {
     setTab(newTab);
@@ -173,14 +168,14 @@ export function AdminDashboardTabs({
 
   // Only a plain trainee is offered a staff role — an account that already holds
   // one is edited in the list above.
-  const rosterForAccess: StaffRoleRecord[] = trainees
-    .filter((t) => !isStaff(t.role))
-    .map((t) => ({
-      id: t.id,
-      name: t.name,
+  const rosterForAccess: StaffRoleRecord[] = users
+    .filter((u) => !isStaff(u.role))
+    .map((u) => ({
+      id: u.id,
+      name: u.name,
       role: "TRAINEE",
-      cfHandle: t.cfHandle,
-      group: t.group,
+      cfHandle: u.cfHandle,
+      group: u.squad?.name,
     }));
 
   return (

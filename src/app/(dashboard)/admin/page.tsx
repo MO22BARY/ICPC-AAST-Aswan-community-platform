@@ -14,7 +14,6 @@ import {
 import { getAllUsers } from "@/lib/services/userService";
 import { getAllSquads } from "@/lib/services/squadService";
 import { getAllSheets } from "@/lib/services/sheetService";
-import { getXpBucketsByUser } from "@/lib/services/xpService";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { pageTitle } from "@/config/community";
 
@@ -29,14 +28,10 @@ export default async function AdminCommunitySettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const [accounts, squads, sheets, rooms, bucketsByUser, viewer] = await Promise.all([
+  const [accounts, squads, sheets, viewer] = await Promise.all([
     getAllUsers(),
     getAllSquads(),
     getAllSheets(),
-    prisma.trainingRoom.findMany({
-      select: { assignedGroupId: true, name: true, roomNumber: true },
-    }),
-    getXpBucketsByUser(),
     // Community roles hang on the founder's username and the tabs on the viewer's
     // role, neither of which the session token is trusted for here.
     prisma.user.findUnique({
@@ -61,45 +56,23 @@ export default async function AdminCommunitySettingsPage() {
     memberCount: s.memberCount,
   }));
 
-  const roomByGroupId = new Map(
-    rooms.filter((room) => room.assignedGroupId).map((room) => [room.assignedGroupId, room.roomNumber || room.name])
-  );
-
   // Everyone who trains here: the TRAINEE role plus staff the owner put in a
   // training group, so the rosters below match the standings and attendance.
   const dbTrainees: TraineeMasterRecord[] = users
     .filter((u) => isTrainee(u))
-    .map((u) => {
-    const groupName = u.squad?.name || "Unassigned";
-    const buckets = bucketsByUser.get(u.id);
-    return {
+    .map((u) => ({
       id: u.id,
       username: u.username,
       name: u.name,
-      email: u.email,
       image: u.image,
-      role: u.role,
-      group: groupName,
-      room: (u.squad?.id && roomByGroupId.get(u.squad.id)) || "Unassigned",
+      group: u.squad?.name || "Unassigned",
       level: deriveSquadLevel(u.squad?.name),
       cfHandle: u.cfHandle || "",
       cfAvatar: u.cfAvatar || "",
-      cfRating: u.cfRating ?? null,
-      cfRank: u.cfRank || "Unrated",
-      isVerified: u.isVerified,
-      attendanceXp: buckets?.attendanceXp ?? 0,
-      sheetsXp: buckets?.sheetsXp ?? 0,
-      contestsXp: buckets?.contestsXp ?? 0,
-      dailyPuzzleXp: buckets?.dailyPuzzleXp ?? 0,
-      learningHubXp: buckets?.learningHubXp ?? 0,
-      totalXp: u.totalXp || 0,
-      sessionsAttended: u._count.attendances,
-      sheetsCompleted: buckets?.sheetsCompleted ?? 0,
-      contestsJoined: buckets?.contestsJoined ?? 0,
-      puzzlesSolved: buckets?.puzzlesSolved ?? 0,
-      materialsChecked: buckets?.materialsChecked ?? 0,
-    };
-  });
+      cfRating: u.cfRating,
+      titleColor: u.titleColor,
+      totalXp: u.totalXp,
+    }));
 
   return (
     <div className="space-y-5 font-sans">
