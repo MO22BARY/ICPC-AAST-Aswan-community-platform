@@ -105,3 +105,11 @@ const keptScoreboard = keepStandings("scoreboard-1", readScoreboard);
 /** A new week is a new board, so nobody opens Saturday on last week's names. */
 export const getScoreboard = (season: ScoreboardSeason) =>
   keptScoreboard(season, season === "week" ? labWeekStart() : null);
+
+const keptStartDate = keepStandings("camp-start-1", getWinterCampStartDate);
+
+/** The season being played now: the board opens on 2026 until the camp's first midnight in Cairo. */
+export async function getCurrentSeason(now = new Date()): Promise<ScoreboardSeason> {
+  const cutoff = getWinterCampCutoffUtc(await keptStartDate());
+  return cutoff && now < cutoff ? "previous" : "winter";
+}

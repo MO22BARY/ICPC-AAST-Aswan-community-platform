@@ -92,9 +92,11 @@ export function CodeforcesMainStream({
   const { data: session } = useSession();
   // Master Plan State
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
-  const [season, setSeason] = useState<StandingsPeriod>("winter");
+  // The period somebody pressed; until then the server answers with the season being played.
+  const [askedSeason, setAskedSeason] = useState<StandingsPeriod | null>(null);
+  const [currentSeason, setCurrentSeason] = useState<StandingsPeriod>("winter");
+  const season = askedSeason ?? currentSeason;
   const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
-  const [weekStartDate, setWeekStartDate] = useState<string | null>(null);
   const [isLoadingSeason, setIsLoadingSeason] = useState(true);
   const [standingsFailed, setStandingsFailed] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
@@ -107,7 +109,7 @@ export function CodeforcesMainStream({
     async function loadRealData() {
       setIsLoadingSeason(true);
       try {
-        const usersRes = await fetch(`/api/scoreboard?season=${season}`)
+        const usersRes = await fetch(askedSeason ? `/api/scoreboard?season=${askedSeason}` : "/api/scoreboard")
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null);
         if (cancelled) return;
@@ -118,7 +120,7 @@ export function CodeforcesMainStream({
           return;
         }
         setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
-        setWeekStartDate(usersRes.weekStartDate ?? null);
+        if (!askedSeason) setCurrentSeason(usersRes.season ?? "winter");
         if (Array.isArray(usersRes.trainees)) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
@@ -167,7 +169,7 @@ export function CodeforcesMainStream({
     return () => {
       cancelled = true;
     };
-  }, [season]);
+  }, [askedSeason]);
 
   // Marks today's puzzle answered in this browser session. The server grades
   // the answer and owns XP idempotency; this only drives the local UI state.
@@ -330,9 +332,8 @@ export function CodeforcesMainStream({
         <MasterScoreboard
           trainees={trainees}
           season={season}
-          onSeasonChange={setSeason}
+          onSeasonChange={setAskedSeason}
           winterCampStartDate={winterCampStartDate}
-          weekStartDate={weekStartDate}
           viewerId={session?.user?.id ?? null}
           loadFailed={standingsFailed}
           isLoadingSeason={isLoadingSeason}
