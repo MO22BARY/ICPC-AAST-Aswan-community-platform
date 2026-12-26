@@ -36,7 +36,6 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-  const [activeAccountKey, setActiveAccountKey] = useState<string | null>(null);
   const serverTime = useServerClock();
 
   // If already logged in, go straight in. The page can still remember a session whose
@@ -57,10 +56,8 @@ export default function LoginPage() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("registered") === "true") {
       setSuccess("Account created. Sign in with your username and password.");
-      setError("");
     } else if (params.get("reset") === "true") {
       setSuccess("Password reset successful. Sign in with your new password.");
-      setError("");
     }
     const err = params.get("error");
     if (err) {
@@ -79,29 +76,20 @@ export default function LoginPage() {
   const {
     register,
     handleSubmit,
-    setValue,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
   });
 
-  async function handleLogin(usernameValue: string, passwordValue: string, accountKey?: string) {
+  async function onSubmit({ username, password }: LoginFormValues) {
     setError(null);
     setLoading(true);
-    if (accountKey) setActiveAccountKey(accountKey);
-
-    const cleanInput = usernameValue.trim();
 
     try {
-      const res = await signIn("credentials", {
-        redirect: false,
-        username: cleanInput,
-        password: passwordValue,
-      });
+      const res = await signIn("credentials", { redirect: false, username, password });
 
       if (res?.error) {
         setLoading(false);
-        setActiveAccountKey(null);
         setError(res.error === LOGIN_PAUSED ? LOGIN_PAUSED : "Invalid username or password.");
         return;
       }
@@ -110,20 +98,9 @@ export default function LoginPage() {
       window.location.href = requestedPage();
     } catch {
       setLoading(false);
-      setActiveAccountKey(null);
       setError("An unexpected network error occurred. Please try again.");
     }
   }
-
-  async function onSubmit({ username, password }: LoginFormValues) {
-    await handleLogin(username, password);
-  }
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("registered") === "true") setSuccess("Account created. Sign in with your username and password.");
-  }, []);
-
 
   return (
     <CfAuthShell activeTab="ENTER" account="login" serverTime={serverTime}>
@@ -132,17 +109,16 @@ export default function LoginPage() {
         <section className="mx-auto w-full max-w-2xl flex-1">
           <Roundbox title={`Login to ${COMMUNITY.shortName} Community`} aside={COMMUNITY.name} bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
-            {success && (
-    <AlertBanner variant="success" className="bg-green-50 text-green-700 border-green-200">
-      {success}
-    </AlertBanner>
-  )}
+            {success && <AlertBanner variant="success">{success}</AlertBanner>}
 
             <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
               <FormField layout="grid" label="Username:" error={errors.username?.message}>
                 <Input
                   type="text"
                   placeholder="your_username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   {...register("username")}
                   className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
@@ -151,6 +127,7 @@ export default function LoginPage() {
               <FormField layout="grid" label="Password:" error={errors.password?.message}>
                 <PasswordInput
                   placeholder="Your password"
+                  autoComplete="current-password"
                   {...register("password")}
                   className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
@@ -164,7 +141,7 @@ export default function LoginPage() {
                     disabled={loading}
                     className="h-11 w-full px-6 font-mono sm:h-9 sm:w-auto"
                   >
-                    {loading && !activeAccountKey ? (
+                    {loading ? (
                       <Spinner label="Entering..." />
                     ) : (
                       <>

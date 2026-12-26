@@ -17,6 +17,9 @@ import {
   memberSince,
 } from "@/lib/profile-fields";
 import { computeAchievementCatalog, computeSolveStreak } from "@/lib/achievements";
+import { pageTitle } from "@/config/community";
+
+export const metadata = { title: pageTitle("Dashboard") };
 
 export const dynamic = "force-dynamic";
 

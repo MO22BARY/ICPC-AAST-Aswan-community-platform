@@ -19,7 +19,7 @@ import {
   memberSince,
 } from "@/lib/profile-fields";
 import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
-import { COMMUNITY } from "@/config/community";
+import { COMMUNITY, pageTitle } from "@/config/community";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +32,9 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
     where: { username: sameText(params.username) },
     select: { name: true, username: true },
   });
-  if (!user) return { title: "Profile not found" };
+  if (!user) return { title: pageTitle("Profile not found") };
   return {
-    title: `${user.name} (@${user.username})`,
+    title: pageTitle(`${user.name} (@${user.username})`),
     description: `${user.name}'s ${COMMUNITY.name} training profile — Codeforces handle, XP and solved problems.`,
   };
 }

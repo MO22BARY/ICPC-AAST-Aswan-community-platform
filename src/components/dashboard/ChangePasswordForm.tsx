@@ -8,6 +8,7 @@ import { PasswordInput } from "@/components/forms/password-input";
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { AlertBanner } from "@/components/feedback/alert-banner";
+import { apiErrorMessage } from "@/lib/api-error";
 import { KeyRound } from "lucide-react";
 
 export function ChangePasswordForm() {
@@ -43,7 +44,12 @@ export function ChangePasswordForm() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        setError(data.error?.formErrors?.[0] ?? data.error ?? "Failed to change password.");
+        setError(
+          apiErrorMessage(data, "Failed to change password.", {
+            currentPassword: "Current password",
+            newPassword: "New password",
+          })
+        );
         return;
       }
 
@@ -67,9 +73,12 @@ export function ChangePasswordForm() {
 
   return (
     <Form onSubmit={handleSubmit} className="space-y-4">
+      {/* Tells a password manager whose password this is. */}
+      <input hidden readOnly autoComplete="username" value={session?.user?.username ?? ""} />
       <FormField label="Current password" htmlFor="current-password">
         <PasswordInput
           id="current-password"
+          autoComplete="current-password"
           required
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
@@ -78,6 +87,7 @@ export function ChangePasswordForm() {
       <FormField label="New password" htmlFor="new-password">
         <PasswordInput
           id="new-password"
+          autoComplete="new-password"
           required
           minLength={8}
           value={newPassword}
@@ -87,6 +97,7 @@ export function ChangePasswordForm() {
       <FormField label="Confirm new password" htmlFor="confirm-password">
         <PasswordInput
           id="confirm-password"
+          autoComplete="new-password"
           required
           minLength={8}
           value={confirmPassword}

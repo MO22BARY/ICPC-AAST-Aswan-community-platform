@@ -1,20 +1,15 @@
 // src/app/api/auth/register/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma, sameText } from "@/lib/prisma";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { refreshStandings } from "@/lib/standings-cache";
+import { newAccountSchema } from "@/lib/validations/auth";
 import { COMMUNITY } from "@/config/community";
 
 /** Per address and hour. The campus network puts a whole hall of new members behind one address. */
 const REGISTRATIONS_PER_ADDRESS = 300;
-
-const registerSchema = z.object({
-  username: z.string().min(3).max(30).regex(/^[A-Za-z0-9_]+$/),
-  password: z.string().min(8).max(100),
-});
 
 export async function POST(request: NextRequest) {
   try {
@@ -27,13 +22,13 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json().catch(() => null);
-    const parsed = registerSchema.safeParse(body);
+    const parsed = newAccountSchema.safeParse(body);
 
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const username = parsed.data.username.trim();
+    const { username, password } = parsed.data;
     // Sign-in ignores case, so "Omar" and "omar" would share one door.
     const taken = await prisma.user.findFirst({
       where: { username: sameText(username) },
@@ -48,7 +43,7 @@ export async function POST(request: NextRequest) {
         username,
         name: username,
         email: `${username.toLowerCase()}@local.icpc-aast.invalid`,
-        passwordHash: await bcrypt.hash(parsed.data.password, 12),
+        passwordHash: await bcrypt.hash(password, 12),
         role: "TRAINEE",
         emailVerified: true,
       },

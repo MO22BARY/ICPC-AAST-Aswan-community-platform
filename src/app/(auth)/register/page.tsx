@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { apiErrorMessage } from "@/lib/api-error";
 import { registerSchema, RegisterFormValues } from "@/lib/validations/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,33 +37,24 @@ export default function RegisterPage() {
   async function onSubmit({ username, password }: RegisterFormValues) {
     setError(null);
 
-    const res = await fetch("/api/auth/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        username,
-        password,
-      }),
-    });
-
-    if (!res.ok) {
-      const data = await res.json().catch(() => ({} as any));
-      const err = data?.error;
-      // The API returns either a plain string or a zod `flatten()` object
-      // ({ formErrors, fieldErrors }) — never hand the raw object to setState,
-      // React can't render it.
-      let message = "Registration failed. Please try again.";
-      if (typeof err === "string" && err.trim()) {
-        message = err;
-      } else if (Array.isArray(err?.formErrors) && err.formErrors.length > 0) {
-        message = String(err.formErrors[0]);
-      } else if (err && typeof err === "object") {
-        const firstField = Object.values(err.fieldErrors ?? {}).find(
-          (v): v is string[] => Array.isArray(v) && v.length > 0
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(
+          apiErrorMessage(data, "Registration failed. Please try again.", {
+            username: "Username",
+            password: "Password",
+          })
         );
-        message = firstField ? String(firstField[0]) : "Please review the form fields and try again.";
+        return;
       }
-      setError(message);
+    } catch {
+      setError("Could not reach the server. Please check your connection and try again.");
       return;
     }
 
@@ -81,6 +73,9 @@ export default function RegisterPage() {
                 <Input
                   type="text"
                   placeholder="e.g. Ahmed_123"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   {...register("username")}
                   className="h-auto border-gray-300 bg-white py-2.5 text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
@@ -89,6 +84,7 @@ export default function RegisterPage() {
               <FormField layout="grid" label="Password:" error={errors.password?.message}>
                 <PasswordInput
                   placeholder="Min 8 characters"
+                  autoComplete="new-password"
                   {...register("password")}
                   className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
@@ -97,6 +93,7 @@ export default function RegisterPage() {
               <FormField layout="grid" label="Confirm Password:" error={errors.confirmPassword?.message}>
                 <PasswordInput
                   placeholder="Repeat password"
+                  autoComplete="new-password"
                   {...register("confirmPassword")}
                   className="h-auto border-gray-300 bg-white py-2.5 font-mono text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
                 />
@@ -162,7 +159,7 @@ export default function RegisterPage() {
               size="sm"
               className="h-11 w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700 sm:h-8"
             >
-              <Link href="/login">Login to ICPC Community</Link>
+              <Link href="/login">Login to {COMMUNITY.shortName} Community</Link>
             </Button>
           </Roundbox>
         </aside>
