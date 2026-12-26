@@ -4,7 +4,7 @@ import { pageTitle } from "@/config/community";
 
 export const metadata = {
   title: pageTitle("Root Cup"),
-  description: "18 players, one league table and one cup, judged live by Codeforces.",
+  description: "One league, one bracket and one cup, judged live by Codeforces.",
 };
 
 // Signed-in only: src/middleware.ts guards the route and the (dashboard) layout re-checks.

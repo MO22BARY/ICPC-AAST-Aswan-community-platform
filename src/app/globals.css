@@ -142,6 +142,49 @@
     --radius: 0.375rem;
   }
 
+  /* The Root Cup: paper, emerald and gold beside Winter Camp; deep green in the dark themes
+     and on its full-screen scenes (cup-night). */
+  .cup {
+    --cup-ground: 248 250 247;
+    --cup-paper: 255 253 248;
+    --cup-tint: 236 241 233;
+    --cup-press: 221 231 222;
+    --cup-line: 228 218 196;
+    --cup-ink: 18 53 42;
+    --cup-soft: 74 97 87;
+    --cup-main: 15 90 60;
+    --cup-on-main: 255 255 255;
+    --cup-glow: 216 237 225;
+    --cup-gold: 128 86 14;
+    --cup-seam: 201 154 59;
+  }
+  .dark .cup,
+  .cup-night {
+    --cup-ground: 8 22 15;
+    --cup-paper: 16 38 28;
+    --cup-tint: 31 55 43;
+    --cup-press: 46 74 60;
+    --cup-line: 42 66 54;
+    --cup-ink: 255 255 255;
+    --cup-soft: 200 212 205;
+    --cup-main: 110 231 183;
+    --cup-on-main: 4 21 12;
+    --cup-glow: 25 78 55;
+    --cup-gold: 252 211 77;
+    --cup-seam: 160 120 44;
+  }
+  /* A ticket: two sheets that meet at a perforation with a bite out of each end. */
+  .cup-ticket-top {
+    mask:
+      radial-gradient(10px at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(10px at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat;
+  }
+  .cup-ticket-stub {
+    mask:
+      radial-gradient(10px at 0 0, transparent 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(10px at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat;
+  }
+
   /* =========================================================================
    * Winter Camp — Premium Ukiyo-e snowy mountain & frosted parchment theme.
    * Warm rice-paper frosted glass (#faf6ec), sumi-ink text (#1f2933, >13:1),

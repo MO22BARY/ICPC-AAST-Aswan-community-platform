@@ -14,8 +14,8 @@ const REPLAY_MS = 14_000;
 const TURN_MS = { min: 450, max: 1_000 };
 
 const SIDES = {
-  home: { title: "Home", hint: "picks the topic", text: "text-emerald-300", line: "border-emerald-300/60", chip: "bg-emerald-300/20 ring-2 ring-emerald-300" },
-  away: { title: "Away", hint: "opponent picks the topic", text: "text-white", line: "border-white/50", chip: "bg-white/20 ring-2 ring-white/70" },
+  home: { title: "Home", hint: "picks the topic", text: "text-cup-main", line: "border-cup-main/60", chip: "bg-cup-glow ring-2 ring-cup-main" },
+  away: { title: "Away", hint: "rival picks the topic", text: "text-cup-ink", line: "border-cup-line", chip: "bg-cup-press ring-2 ring-cup-soft/60" },
 } as const;
 type Side = keyof typeof SIDES;
 
@@ -66,7 +66,7 @@ export function ChampionsDraw({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-zinc-200">
+        <p className="text-sm text-cup-soft">
           {playing ? (
             <span className="font-mono">
               {turn + 1}/{order.length}
@@ -86,7 +86,7 @@ export function ChampionsDraw({
         <div className="flex justify-center">
           <p
             key={current.id}
-            className="max-w-full truncate rounded-full bg-amber-300 px-6 py-2.5 text-lg font-extrabold text-[#04150c] shadow-[0_0_28px_rgba(252,211,77,0.45)] motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-300 sm:text-2xl"
+            className="max-w-full truncate rounded-full bg-amber-300 px-6 py-2.5 text-lg font-extrabold text-[#04150c] shadow-[0_10px_24px_-12px_#b7791f] motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-300 sm:text-2xl"
           >
             <bdi>{current.name}</bdi>
           </p>
@@ -106,7 +106,7 @@ export function ChampionsDraw({
               <div className="px-1.5 sm:px-3">
                 <h3 className={cn("text-center text-sm font-bold", SIDES[side].text)}>
                   {SIDES[side].title}
-                  <span className="block text-xs font-medium text-zinc-300">{SIDES[side].hint}</span>
+                  <span className="block text-xs font-medium text-cup-soft">{SIDES[side].hint}</span>
                 </h3>
                 <ul className="mt-3 space-y-2">
                   {opponents[side].map((e, i) => (
@@ -114,12 +114,12 @@ export function ChampionsDraw({
                       key={`${current.id}${e.id}`}
                       style={{ animationDelay: `${i * 60}ms` }}
                       className={cn(
-                        "flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-white [animation-fill-mode:both] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 sm:text-base",
-                        side === "home" ? "bg-emerald-300/15" : "bg-white/10"
+                        "flex min-h-12 flex-col justify-center rounded-lg px-3 text-sm font-semibold sm:min-h-11 sm:flex-row sm:items-center sm:gap-2 text-cup-ink [animation-fill-mode:both] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 motion-safe:duration-300 sm:text-base",
+                        side === "home" ? "bg-cup-glow" : "bg-cup-tint"
                       )}
                     >
-                      <bdi className="min-w-0 flex-1 truncate text-left">{e.name}</bdi>
-                      {pots > 1 && <span className="shrink-0 text-xs font-medium text-zinc-300">Pot {e.pot}</span>}
+                      <bdi className="min-w-0 truncate text-left sm:flex-1">{e.name}</bdi>
+                      {pots > 1 && <span className="shrink-0 text-xs font-medium text-cup-soft">Pot {e.pot}</span>}
                     </li>
                   ))}
                 </ul>
@@ -130,10 +130,10 @@ export function ChampionsDraw({
       </section>
 
       {/* Everybody, by pot */}
-      <div className="mt-8 space-y-5 border-t border-white/15 pt-6">
+      <div className="mt-8 space-y-5 border-t border-cup-line pt-6">
         {Array.from({ length: pots }, (_, p) => (
           <section key={p} aria-label={pots > 1 ? `Pot ${p + 1}` : `Every ${noun}`}>
-            {pots > 1 && <h3 className="mb-2.5 text-sm font-bold text-emerald-200">Pot {p + 1}</h3>}
+            {pots > 1 && <h3 className="mb-2.5 text-sm font-bold text-cup-main">Pot {p + 1}</h3>}
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
               {order
                 .filter((e) => pots === 1 || e.pot === p + 1)
@@ -151,18 +151,18 @@ export function ChampionsDraw({
                           setPicked(e.id);
                         }}
                         className={cn(
-                          "flex h-11 w-full items-center gap-2 rounded-lg bg-white/[0.07] px-3 text-sm text-white outline-none transition-[background-color,box-shadow,opacity] duration-300 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white",
+                          "flex h-12 w-full flex-col items-stretch justify-center rounded-lg text-left sm:h-11 sm:flex-row sm:items-center sm:gap-2 bg-cup-tint px-3 text-sm text-cup-ink outline-none transition-[background-color,box-shadow,opacity] duration-300 hover:bg-cup-press focus-visible:ring-2 focus-visible:ring-cup-main",
                           plays[0] && cn("font-bold", SIDES[plays[0]].chip),
                           me && "bg-amber-300 font-bold text-[#04150c] hover:bg-amber-200",
                           toCome && !plays.length && "opacity-40"
                         )}
                       >
-                        <bdi className="min-w-0 flex-1 truncate text-left">{e.name}</bdi>
+                        <bdi className="min-w-0 truncate text-left sm:flex-1">{e.name}</bdi>
                         {plays.length > 0 && (
                           <span className="shrink-0 text-xs font-medium">{plays.map((s) => SIDES[s].title).join(", ")}</span>
                         )}
                         {e.id === myEntryId && !plays.length && (
-                          <span className={cn("shrink-0 text-xs font-medium", !me && "text-emerald-200")}>You</span>
+                          <span className={cn("shrink-0 text-xs font-medium", !me && "text-cup-main")}>You</span>
                         )}
                       </button>
                     </li>

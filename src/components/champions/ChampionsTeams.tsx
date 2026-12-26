@@ -31,10 +31,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
       <section aria-label="Your team" className={box}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="break-words font-bold text-white">
+            <h3 className="break-words font-bold text-cup-ink">
               <bdi>{mine.name}</bdi>
             </h3>
-            <p className="mt-1 text-sm text-zinc-300">
+            <p className="mt-1 text-sm text-cup-soft">
               {free ? `${free} ${free === 1 ? "place" : "places"} left. Share the invite link.` : "Your team is full."}
             </p>
           </div>
@@ -65,9 +65,9 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
         </div>
         <ul className="mt-4 flex flex-wrap gap-2">
           {mine.members.map((m) => (
-            <li key={m.userId} className="flex min-h-9 items-center gap-2 rounded-full bg-white/10 px-4 text-sm text-white">
+            <li key={m.userId} className="flex min-h-9 items-center gap-2 rounded-full bg-cup-tint px-4 text-sm text-cup-ink">
               <bdi>{m.name}</bdi>
-              {m.captain && <span className="text-xs text-emerald-200">Captain</span>}
+              {m.captain && <span className="text-xs text-cup-main">Captain</span>}
               {iAmCaptain && !m.captain && (
                 <Button
                   variant="ghost"
@@ -75,7 +75,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
                   disabled={busy}
                   aria-label={`Remove ${m.name}`}
                   onClick={() => run({ action: "removeMember", userId: m.userId })}
-                  className="-mr-3 h-9 w-9 rounded-full text-white hover:bg-red-500/40 hover:text-white"
+                  className="-mr-3 h-9 w-9 rounded-full text-cup-ink hover:bg-red-500/30 hover:text-cup-ink"
                 >
                   <X className="h-3.5 w-3.5" />
                 </Button>
@@ -97,10 +97,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
           {invitation && !full ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="break-words font-bold text-white">
+                <h3 className="break-words font-bold text-cup-ink">
                   You are invited to <bdi>{invitation.name}</bdi>
                 </h3>
-                <p className="mt-1 text-sm text-zinc-300">
+                <p className="mt-1 text-sm text-cup-soft">
                   <bdi>{invitation.members.map((m) => m.name).join(", ")}</bdi>
                 </p>
               </div>
@@ -113,7 +113,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
               </Button>
             </div>
           ) : (
-            <p className="text-sm text-zinc-200">
+            <p className="text-sm text-cup-soft">
               {invitation ? (
                 <>
                   <bdi>{invitation.name}</bdi> is already full.
@@ -133,10 +133,10 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
             void run({ action: "join", team: name.trim() });
           }}
         >
-          <label htmlFor="champions-team" className="font-bold text-white">
+          <label htmlFor="champions-team" className="font-bold text-cup-ink">
             Create a team
           </label>
-          <p className="mt-1 text-sm text-zinc-300">{edition.teamSize} players. You get a link to invite the others.</p>
+          <p className="mt-1 text-sm text-cup-soft">{edition.teamSize} players. You get a link to invite the others.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Input
               id="champions-team"

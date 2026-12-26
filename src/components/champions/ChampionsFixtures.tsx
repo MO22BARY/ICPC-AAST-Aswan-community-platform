@@ -3,7 +3,7 @@
 
 import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ROUND_LABEL } from "@/lib/champions-match";
+import { knockoutRounds, ROUND_LABEL } from "@/lib/champions-match";
 import type { ChampionsEditionView, ChampionsMatchView } from "@/lib/champions-store";
 import { cn } from "@/lib/utils";
 import { primaryButton, quietButton, SectionHead } from "./ui";
@@ -31,26 +31,42 @@ interface FixturesProps {
 
 const row = (selected: boolean) =>
   cn(
-    "min-h-12 w-full rounded-xl px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white",
+    "min-h-12 w-full rounded-xl px-3 py-2 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cup-main",
     selected
-      ? "bg-white/15 shadow-[inset_0_0_0_1px_rgba(110,231,183,0.55)]"
-      : "bg-white/[0.045] hover:bg-white/10"
+      ? "bg-cup-glow shadow-[inset_0_0_0_2px_rgb(var(--cup-main))]"
+      : "bg-cup-paper shadow-[inset_0_0_0_1px_rgb(var(--cup-line))] hover:bg-cup-tint"
   );
 
 export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: FixturesProps) {
-  const days = Math.max(...edition.matches.map((m) => m.matchday ?? 0));
-  // Opens on the matchday of the match on show above.
-  const [day, setDay] = useState(() => edition.matches.find((m) => m.id === selectedId)?.matchday ?? days);
   const byId = useMemo(() => new Map(edition.entries.map((e) => [e.id, e])), [edition.entries]);
-  const matches = edition.matches.filter((m) => m.matchday === day);
-  const deadline = matches[0]?.playBy;
+  const rounds = useMemo(() => {
+    const days = Math.max(0, ...edition.matches.map((m) => m.matchday ?? 0));
+    return [
+      ...Array.from({ length: days }, (_, i) => ({
+        label: `Matchday ${i + 1}`,
+        short: String(i + 1),
+        matches: edition.matches.filter((m) => m.matchday === i + 1),
+      })),
+      ...knockoutRounds(edition).map((round) => ({
+        label: ROUND_LABEL[round],
+        short: ROUND_LABEL[round],
+        matches: edition.knockouts.filter((m) => m.round === round),
+      })),
+    ].filter((r) => r.matches.length);
+  }, [edition]);
+  // Opens on the round of the match on show above.
+  const [open, setOpen] = useState(() => rounds.find((r) => r.matches.some((m) => m.id === selectedId))?.label);
+  const shown = rounds.find((r) => r.label === open) ?? rounds[0];
+  if (!shown) return null;
+  const { matches } = shown;
+  const deadline = matches[0].playBy;
 
   const name = (id: string, m: ChampionsMatchView) => (
     <bdi
       className={cn(
         "truncate font-semibold",
         id === m.homeId ? "text-right" : "text-left",
-        id === myEntryId ? "text-emerald-200" : m.winnerId && m.winnerId !== id ? "text-zinc-400" : "text-white"
+        id === myEntryId ? "text-cup-main" : m.winnerId && m.winnerId !== id ? "text-cup-soft" : "text-cup-ink"
       )}
     >
       {byId.get(id)?.name}
@@ -59,18 +75,18 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
 
   return (
     <div>
-      <SectionHead title={`Matchday ${day}`} note={deadline && `Play by ${deadlineLabel(deadline)}`}>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Matchday">
-          {Array.from({ length: days }, (_, i) => i + 1).map((n) => (
+      <SectionHead title={shown.label} note={deadline && `Play by ${deadlineLabel(deadline)}`}>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Round">
+          {rounds.map((r) => (
             <Button
-              key={n}
+              key={r.label}
               variant="ghost"
-              aria-pressed={n === day}
-              aria-label={`Matchday ${n}`}
-              onClick={() => setDay(n)}
-              className={cn("h-9 w-9 font-mono", n === day ? primaryButton : quietButton, "px-0")}
+              aria-pressed={r === shown}
+              aria-label={r.label}
+              onClick={() => setOpen(r.label)}
+              className={cn(r === shown ? primaryButton : quietButton, "h-9 min-w-9 px-3")}
             >
-              {n}
+              {r.short}
             </Button>
           ))}
         </div>
@@ -91,8 +107,8 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
                   m.status === "LIVE"
                     ? "bg-amber-300 text-[#04150c]"
                     : scoreOf(m)
-                      ? "bg-white/10 text-white"
-                      : "font-normal text-zinc-400"
+                      ? "bg-cup-tint text-cup-ink"
+                      : "font-normal text-cup-soft"
                 )}
               >
                 {scoreOf(m) ?? "vs"}
@@ -108,9 +124,9 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
 }
 
 const RESULT = {
-  W: { word: "Won", look: "bg-emerald-300 text-[#04150c]" },
-  D: { word: "Drawn", look: "bg-zinc-300 text-[#04150c]" },
-  L: { word: "Lost", look: "bg-white/15 text-zinc-200" },
+  W: { word: "Won", look: "bg-cup-main text-cup-on-main" },
+  D: { word: "Drawn", look: "bg-cup-press text-cup-ink" },
+  L: { word: "Lost", look: "bg-cup-tint text-cup-soft" },
 } as const;
 
 /** Everything this player has to play, in order, knockouts last. */
@@ -138,14 +154,14 @@ export function MyMatches({ edition, myEntryId, selectedId, onSelect }: Fixtures
               className={cn(row(m.id === selectedId), "flex items-center gap-3 text-left")}
             >
               <span className="min-w-0 flex-1">
-                <bdi className="block truncate font-semibold text-white">{rival?.name}</bdi>
-                <span className="block text-xs text-zinc-300">
+                <bdi className="block truncate font-semibold text-cup-ink">{rival?.name}</bdi>
+                <span className="block text-xs text-cup-soft">
                   {m.round === "LEAGUE" ? `Matchday ${m.matchday}` : ROUND_LABEL[m.round]},{" "}
-                  <span className={cn("font-bold", atHome && "text-emerald-300")}>{atHome ? "home" : "away"}</span>
+                  <span className={cn("font-bold", atHome && "text-cup-main")}>{atHome ? "home" : "away"}</span>
                 </span>
               </span>
               {scoreOf(m) && (
-                <span className="font-mono text-base font-bold tabular-nums text-white">{scoreOf(m)}</span>
+                <span className="font-mono text-base font-bold tabular-nums text-cup-ink">{scoreOf(m)}</span>
               )}
               {(m.status === "LIVE" || result) && (
                 <span

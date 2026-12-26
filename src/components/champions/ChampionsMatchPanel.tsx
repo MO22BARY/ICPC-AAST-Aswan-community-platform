@@ -9,7 +9,7 @@ import type { ChampionsEditionView, ChampionsEntryView, ChampionsMatchView } fro
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 import { cn } from "@/lib/utils";
 import { deadlineLabel } from "./ChampionsFixtures";
-import { ConfirmButton, panel, primaryButton, quietButton, Tag, type RunAction } from "./ui";
+import { ConfirmButton, primaryButton, quietButton, Tag, type RunAction } from "./ui";
 
 const time = (at: Date | string) => new Date(at).getTime();
 
@@ -86,147 +86,160 @@ export function ChampionsMatchPanel({
         className={cn(
           "block break-words text-lg font-extrabold leading-tight sm:text-3xl",
           finished && match.winnerId && match.winnerId !== entry.id
-            ? "text-zinc-400"
+            ? "text-cup-soft"
             : entry.id === myEntryId
-              ? "text-emerald-200"
-              : "text-white"
+              ? "text-cup-main"
+              : "text-cup-ink"
         )}
       >
         {entry.name}
       </bdi>
       {entry.members.length > 0 && (
-        <bdi className="mt-1 block break-words text-xs text-zinc-300">
+        <bdi className="mt-1 block break-words text-xs text-cup-soft">
           {entry.members.map((m) => m.name).join(", ")}
         </bdi>
       )}
-      <span className={cn("mt-1 block text-xs font-bold", side === "Home" ? "text-emerald-300" : "text-zinc-300")}>
+      <span className={cn("mt-1 block text-xs font-bold", side === "Home" ? "text-cup-main" : "text-cup-soft")}>
         {side}
       </span>
     </div>
   );
 
+  /** What can still be done here; without it the ticket has no stub. */
+  const canAct = match.status === "SCHEDULED" && Boolean(mySide || match.homeReady || match.awayReady);
+  const hasStub = canAct || canHost || Boolean(error);
+
   return (
     <section
       aria-label={`${home.name} against ${away.name}`}
-      className={cn(
-        panel,
-        "bg-[radial-gradient(ellipse_at_50%_0%,rgba(110,231,183,0.14),rgba(255,255,255,0.045)_62%)] px-4 py-6 sm:px-8 sm:py-8"
-      )}
+      className="drop-shadow-[0_14px_16px_rgba(20,50,60,0.16)]"
     >
-      <div className="flex flex-wrap items-center justify-center gap-2">
-        {live && <Tag tone="live">Live</Tag>}
-        <Tag>{match.round === "LEAGUE" ? `Matchday ${match.matchday}` : ROUND_LABEL[match.round]}</Tag>
-        {match.topic && <Tag>{match.topic}</Tag>}
-      </div>
-
-      <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-10">
-        {player(home, "Home")}
-        <div className="text-center" aria-live="polite">
-          {begun ? (
-            <p className="whitespace-nowrap font-mono text-4xl font-bold tabular-nums text-white sm:text-6xl">
-              {match.homeGoals}–{match.awayGoals}
-            </p>
-          ) : (
-            <p className="font-mono text-2xl text-zinc-400">vs</p>
-          )}
-          {match.homePens + match.awayPens > 0 && (
-            <p className="mt-1 whitespace-nowrap font-mono text-sm text-zinc-200">
-              ({match.homePens}–{match.awayPens})
-            </p>
+      <div className={cn("bg-cup-paper px-4 py-6 sm:px-8 sm:py-8", hasStub ? "cup-ticket-top rounded-t-2xl" : "rounded-2xl")}>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {live && <Tag tone="live">Live</Tag>}
+          <Tag>{match.round === "LEAGUE" ? `Matchday ${match.matchday}` : ROUND_LABEL[match.round]}</Tag>
+          {match.topic && <Tag>{match.topic}</Tag>}
+          {match.status === "SCHEDULED" && match.period === "NORMAL" && match.playBy && (
+            <span className="text-sm font-semibold text-cup-gold">Play by {deadlineLabel(match.playBy)}</span>
           )}
         </div>
-        {player(away, "Away")}
+
+        <div className="mt-6 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-10">
+          {player(home, "Home")}
+          <div className="text-center" aria-live="polite">
+            {begun ? (
+              <p className="whitespace-nowrap font-mono text-4xl font-bold tabular-nums text-cup-ink sm:text-6xl">
+                {match.homeGoals}–{match.awayGoals}
+              </p>
+            ) : (
+              <p className="font-mono text-2xl text-cup-soft">vs</p>
+            )}
+            {match.homePens + match.awayPens > 0 && (
+              <p className="mt-1 whitespace-nowrap font-mono text-sm text-cup-soft">
+                ({match.homePens}–{match.awayPens})
+              </p>
+            )}
+          </div>
+          {player(away, "Away")}
+        </div>
+
+        {live && (
+          <p className="mt-5 text-center text-sm text-cup-gold">
+            {allSolved ? (
+              "All solved. Confirming the result."
+            ) : left > 0 ? (
+              <>
+                {match.period !== "NORMAL" && <span className="mb-1 block font-bold">{PERIOD_LABEL[match.period]}</span>}
+                <span className="font-mono text-3xl font-bold tabular-nums">
+                  {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+                </span>
+              </>
+            ) : (
+              "Time is up. Checking the last submissions."
+            )}
+          </p>
+        )}
+        {live && now - heard > STALE_MS && (
+          <p className="mt-1 text-center text-sm text-cup-soft">Codeforces is slow. Every solve still counts.</p>
+        )}
+        {finished && (
+          <p className="mt-4 text-center text-sm text-cup-soft">
+            {(match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"}
+          </p>
+        )}
+
+        {match.problems.length > 0 && (
+          <ol className="mx-auto mt-6 max-w-2xl space-y-2">
+            {match.problems.map((p) => {
+              const solved = (id: string) => (
+                <span
+                  className={cn(
+                    "flex w-16 items-center gap-1 text-xs font-bold sm:w-24",
+                    id === home.id ? "justify-end text-cup-main" : "justify-start text-cup-ink"
+                  )}
+                >
+                  {p.scorerId === id && (
+                    <>
+                      <Check aria-hidden="true" className="h-4 w-4" /> Solved
+                    </>
+                  )}
+                </span>
+              );
+              return (
+                <li
+                  key={p.id}
+                  className={cn(
+                    "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 text-sm",
+                    p.scorerId === home.id ? "bg-cup-glow" : p.scorerId ? "bg-cup-press" : "bg-cup-tint"
+                  )}
+                >
+                  {solved(home.id)}
+                  <span className="min-w-0 flex-1 text-center">
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="cf-nav-tab font-semibold text-cup-ink underline decoration-cup-soft/50 underline-offset-4 hover:decoration-cup-ink"
+                    >
+                      {p.name}
+                    </a>
+                    <span className="mt-0.5 block text-xs text-cup-soft">
+                      {p.period !== "NORMAL" && `${PERIOD_LABEL[p.period]} `}
+                      <span className="font-mono">{p.rating}</span>
+                    </span>
+                  </span>
+                  {solved(away.id)}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {match.status === "SCHEDULED" && match.period !== "NORMAL" && (
+          <p className="mt-5 text-center text-sm font-semibold text-cup-ink">
+            {match.period === "EXTRA"
+              ? "Level. One extra problem: first to solve it wins."
+              : "Still level. One easy problem: first to solve it wins."}
+          </p>
+        )}
       </div>
 
-      {live && (
-        <p className="mt-5 text-center text-sm text-amber-200">
-          {allSolved ? (
-            "All solved. Confirming the result."
-          ) : left > 0 ? (
-            <>
-              {match.period !== "NORMAL" && <span className="mb-1 block font-bold">{PERIOD_LABEL[match.period]}</span>}
-              <span className="font-mono text-3xl font-bold tabular-nums">
-                {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
-              </span>
-            </>
-          ) : (
-            "Time is up. Checking the last submissions."
+      {hasStub && (
+        <div className="cup-ticket-stub relative rounded-b-2xl bg-cup-paper px-4 py-5 text-sm sm:px-8">
+          <span aria-hidden="true" className="absolute inset-x-4 top-0 border-t-2 border-dashed border-cup-line" />
+          {canAct && !mySide && (
+            <p className="text-center font-semibold text-cup-ink">
+              <bdi>{(match.homeReady ? home : away).name}</bdi> is ready
+            </p>
           )}
-        </p>
-      )}
-      {live && now - heard > STALE_MS && (
-        <p className="mt-1 text-center text-sm text-zinc-300">Codeforces is slow. Every solve still counts.</p>
-      )}
-      {finished && (
-        <p className="mt-4 text-center text-sm text-zinc-200">
-          {(match.decidedBy && DECISION[match.decidedBy]) ?? "Full time"}
-        </p>
-      )}
-
-      {match.problems.length > 0 && (
-        <ol className="mx-auto mt-6 max-w-2xl space-y-2">
-          {match.problems.map((p) => {
-            const solved = (id: string) => (
-              <span
-                className={cn(
-                  "flex w-16 items-center gap-1 text-xs font-bold sm:w-24",
-                  id === home.id ? "justify-end text-emerald-300" : "justify-start text-white"
-                )}
-              >
-                {p.scorerId === id && (
-                  <>
-                    <Check aria-hidden="true" className="h-4 w-4" /> Solved
-                  </>
-                )}
-              </span>
-            );
-            return (
-              <li
-                key={p.id}
-                className={cn(
-                  "flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 text-sm",
-                  p.scorerId === home.id ? "bg-emerald-300/10" : p.scorerId ? "bg-white/10" : "bg-white/[0.04]"
-                )}
-              >
-                {solved(home.id)}
-                <span className="min-w-0 flex-1 text-center">
-                  <a
-                    href={p.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="cf-nav-tab font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white"
-                  >
-                    {p.name}
-                  </a>
-                  <span className="mt-0.5 block text-xs text-zinc-300">
-                    {p.period !== "NORMAL" && `${PERIOD_LABEL[p.period]} `}
-                    <span className="font-mono">{p.rating}</span>
-                  </span>
-                </span>
-                {solved(away.id)}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-
-      {match.status === "SCHEDULED" && (
-        <div className="mt-5 text-center text-sm text-zinc-200">
-          <p>
-            {match.period === "NORMAL"
-              ? match.playBy && `Play by ${deadlineLabel(match.playBy)}`
-              : match.period === "EXTRA"
-                ? "Level. One extra problem: first to solve it wins."
-                : "Still level. One easy problem: first to solve it wins."}
-          </p>
-          {mySide && (
-            <div className="mt-5 flex flex-col items-center gap-4">
+          {canAct && mySide && (
+            <>
               {picksTopic && (
-                <fieldset className="max-w-xl">
-                  <legend className="mx-auto mb-3 font-bold text-white">
+                <fieldset className="mb-5">
+                  <legend className="mb-3 font-bold text-cup-ink">
                     {home.members.length ? "Pick your team's topic" : "Pick your topic"}
                   </legend>
-                  <div className="flex flex-wrap justify-center gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {DUEL_TOPIC_TAGS.map((tag) => (
                       <Button
                         key={tag}
@@ -242,30 +255,39 @@ export function ChampionsMatchPanel({
                   </div>
                 </fieldset>
               )}
-              {iAmReady ? (
-                <>
-                  <p className="font-semibold text-emerald-200">
-                    {rivalReady ? (
-                      "Both ready. Picking the problems."
-                    ) : (
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+                <div className="min-w-0">
+                  <p className="text-base font-bold text-cup-ink">
+                    {iAmReady && rivalReady ? (
+                      "Picking the problems"
+                    ) : iAmReady ? (
                       <>
-                        You are ready. Waiting for <bdi>{rival.name}</bdi>.
+                        Waiting for <bdi>{rival.name}</bdi>
                       </>
+                    ) : rivalReady ? (
+                      <>
+                        <bdi>{rival.name}</bdi> is ready
+                      </>
+                    ) : (
+                      "Starts when both are ready"
                     )}
                   </p>
+                  <p className="mt-0.5 text-cup-soft">
+                    {rules.problems} problem{rules.problems === 1 ? "" : "s"}, {rules.minutes} minutes
+                  </p>
+                </div>
+                {iAmReady ? (
                   <Button
                     variant="ghost"
-                    className={quietButton}
+                    className={cn(quietButton, "h-11 px-6")}
                     disabled={busy || rivalReady}
                     onClick={() => run({ action: "ready", matchId: match.id, ready: false })}
                   >
                     Not ready
                   </Button>
-                </>
-              ) : (
-                <>
+                ) : (
                   <Button
-                    className={cn(primaryButton, "h-12 px-10 text-base")}
+                    className={cn(primaryButton, "h-12 w-full px-10 text-base sm:w-auto")}
                     disabled={busy || (mySide === "home" && !topic)}
                     onClick={() =>
                       run({
@@ -278,69 +300,55 @@ export function ChampionsMatchPanel({
                   >
                     {busy ? "One moment" : "Ready"}
                   </Button>
-                  <p className="text-zinc-300">
-                    {rivalReady ? (
-                      <>
-                        <bdi>{rival.name}</bdi> is ready. Your press starts the clock.
-                      </>
-                    ) : (
-                      `${rules.problems} problem${rules.problems === 1 ? "" : "s"}, ${rules.minutes} minutes. Starts when both are ready.`
+                )}
+              </div>
+            </>
+          )}
+
+          {error && (
+            <p className="mt-4 rounded-lg bg-red-500/15 px-4 py-2 text-center text-cup-ink">{error}</p>
+          )}
+
+          {canHost && (
+            <details className={cn("group text-cup-soft", canAct && "mt-4")}>
+              <summary className="mx-auto flex h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full px-3 font-semibold text-cup-soft outline-none hover:text-cup-ink focus-visible:ring-2 focus-visible:ring-cup-main [&::-webkit-details-marker]:hidden">
+                Host tools
+                <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
+              </summary>
+              <div key={match.id} className="mt-3 flex flex-wrap justify-center gap-2">
+                {!finished && (
+                  <>
+                    {[home, away].map((winner) => (
+                      <ConfirmButton
+                        key={winner.id}
+                        label={`${winner.name} wins ${walkover}`}
+                        confirmLabel={`Confirm ${walkover}`}
+                        disabled={busy}
+                        onConfirm={() => run({ action: "award", matchId: match.id, winnerId: winner.id })}
+                      />
+                    ))}
+                    {match.round === "LEAGUE" && (
+                      <ConfirmButton
+                        label="Neither played"
+                        confirmLabel="Loss for both"
+                        disabled={busy}
+                        onConfirm={() => run({ action: "award", matchId: match.id, winnerId: null })}
+                      />
                     )}
-                  </p>
-                </>
-              )}
-            </div>
-          )}
-          {!mySide && (match.homeReady || match.awayReady) && (
-            <p className="mt-1">
-              <bdi>{(match.homeReady ? home : away).name}</bdi> is ready.
-            </p>
-          )}
-        </div>
-      )}
-
-      {error && (
-        <p className="mt-4 rounded-lg bg-red-500/25 px-4 py-2 text-center text-sm text-white">{error}</p>
-      )}
-
-      {canHost && (
-        <details className="group mt-6 text-sm text-zinc-200">
-          <summary className="mx-auto flex h-9 w-fit cursor-pointer list-none items-center gap-1 rounded-full px-3 font-semibold text-zinc-300 outline-none hover:text-white focus-visible:ring-2 focus-visible:ring-white [&::-webkit-details-marker]:hidden">
-            Host tools
-            <ChevronDown aria-hidden="true" className="h-4 w-4 transition-transform group-open:rotate-180" />
-          </summary>
-          <div key={match.id} className="mt-3 flex flex-wrap justify-center gap-2">
-            {!finished && (
-              <>
-                {[home, away].map((winner) => (
+                  </>
+                )}
+                {begun && (
                   <ConfirmButton
-                    key={winner.id}
-                    label={`${winner.name} wins ${walkover}`}
-                    confirmLabel={`Confirm ${walkover}`}
+                    label="Replay"
+                    confirmLabel="Erase this result"
                     disabled={busy}
-                    onConfirm={() => run({ action: "award", matchId: match.id, winnerId: winner.id })}
-                  />
-                ))}
-                {match.round === "LEAGUE" && (
-                  <ConfirmButton
-                    label="Neither played"
-                    confirmLabel="Loss for both"
-                    disabled={busy}
-                    onConfirm={() => run({ action: "award", matchId: match.id, winnerId: null })}
+                    onConfirm={() => run({ action: "replay", matchId: match.id })}
                   />
                 )}
-              </>
-            )}
-            {begun && (
-              <ConfirmButton
-                label="Replay"
-                confirmLabel="Erase this result"
-                disabled={busy}
-                onConfirm={() => run({ action: "replay", matchId: match.id })}
-              />
-            )}
-          </div>
-        </details>
+              </div>
+            </details>
+          )}
+        </div>
       )}
     </section>
   );

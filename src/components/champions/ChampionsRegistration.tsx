@@ -49,9 +49,9 @@ export function ChampionsRegistration(props: RegistrationProps) {
     <div className="space-y-7">
       <div>
         <SectionHead title={teams ? "Teams" : "Players"} note={waitingFor ?? "Ready for the draw"}>
-          <span className="font-mono text-2xl font-bold text-white">
+          <span className="font-mono text-2xl font-bold text-cup-ink">
             {entries.length}
-            <span className="text-base font-normal text-zinc-300">/{edition.players}</span>
+            <span className="text-base font-normal text-cup-soft">/{edition.players}</span>
           </span>
           {myEntryId ? (
             !teams && (
@@ -70,9 +70,9 @@ export function ChampionsRegistration(props: RegistrationProps) {
             )
           )}
         </SectionHead>
-        <div aria-hidden="true" className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+        <div aria-hidden="true" className="mt-4 h-1.5 overflow-hidden rounded-full bg-cup-tint">
           <div
-            className="h-full rounded-full bg-emerald-300 transition-[width] duration-700"
+            className="h-full rounded-full bg-cup-main transition-[width] duration-700"
             style={{ width: `${(entries.length / edition.players) * 100}%` }}
           />
         </div>
@@ -84,23 +84,23 @@ export function ChampionsRegistration(props: RegistrationProps) {
         <div className={cn("grid gap-x-10 gap-y-7", pots.length > 1 && "sm:grid-cols-2")}>
           {pots.map((pot, p) => (
             <section key={p} aria-label={pots.length > 1 ? `Pot ${p + 1}` : `${side}s`}>
-              {pots.length > 1 && <h3 className="pb-2 text-sm font-bold text-emerald-200">Pot {p + 1}</h3>}
-              <ol className={cn("border-t border-white/15", pots.length === 1 && "gap-x-10 sm:grid sm:grid-cols-2")}>
+              {pots.length > 1 && <h3 className="pb-2 text-sm font-bold text-cup-main">Pot {p + 1}</h3>}
+              <ol className={cn("border-t border-cup-line", pots.length === 1 && "gap-x-10 sm:grid sm:grid-cols-2")}>
                 {pot.map((entry, i) => {
                   const at = p * potSize + i;
                   const mine = entry.id === myEntryId;
                   return (
-                    <li key={entry.id} className="flex min-h-12 items-center gap-3 border-b border-white/10 py-2 text-sm">
-                      <span className="w-5 shrink-0 text-right font-mono text-xs text-zinc-400">{at + 1}</span>
+                    <li key={entry.id} className="flex min-h-12 items-center gap-3 border-b border-cup-line py-2 text-sm">
+                      <span className="w-5 shrink-0 text-right font-mono text-xs text-cup-soft">{at + 1}</span>
                       <span className="min-w-0 flex-1 text-left">
                         <bdi
-                          className={cn("block truncate font-semibold", mine ? "text-emerald-200" : "text-white")}
+                          className={cn("block truncate font-semibold", mine ? "text-cup-main" : "text-cup-ink")}
                           title={entry.name}
                         >
                           {entry.name}
                         </bdi>
                         {teams && (
-                          <bdi className="block truncate text-xs text-zinc-300">
+                          <bdi className="block truncate text-xs text-cup-soft">
                             {entry.members.map((m) => m.name).join(", ")}
                           </bdi>
                         )}
@@ -146,7 +146,7 @@ export function ChampionsRegistration(props: RegistrationProps) {
                             disabled={busy}
                             aria-label={`Remove ${entry.name}`}
                             onClick={() => setRemoving(entry.id)}
-                            className={cn(iconButton, "hover:bg-red-500/40")}
+                            className={cn(iconButton, "hover:bg-red-500/30")}
                           >
                             <X className="h-4 w-4" />
                           </Button>
@@ -154,11 +154,11 @@ export function ChampionsRegistration(props: RegistrationProps) {
                       ) : (
                         <>
                           {teams && entry.members.length < edition.teamSize && (
-                            <span className="text-xs font-bold text-amber-200">
+                            <span className="text-xs font-bold text-cup-gold">
                               {edition.teamSize - entry.members.length} short
                             </span>
                           )}
-                          <span className="font-mono text-xs text-zinc-300">{entry.xp} XP</span>
+                          <span className="font-mono text-xs text-cup-soft">{entry.xp} XP</span>
                         </>
                       )}
                     </li>

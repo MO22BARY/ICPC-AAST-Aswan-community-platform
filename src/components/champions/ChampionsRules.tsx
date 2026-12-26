@@ -12,12 +12,12 @@ import { panel, SectionHead } from "./ui";
 function RuleList({ title, rules }: { title: string; rules: string[][] }) {
   return (
     <section className={cn(panel, "p-5 sm:p-6")}>
-      <h3 className="font-bold text-emerald-200">{title}</h3>
-      <dl className="mt-3 divide-y divide-white/10 text-sm">
+      <h3 className="font-bold text-cup-main">{title}</h3>
+      <dl className="mt-3 divide-y divide-cup-line text-sm">
         {rules.map(([name, rule]) => (
           <div key={name} className="flex justify-between gap-6 py-3">
-            <dt className="shrink-0 text-zinc-300">{name}</dt>
-            <dd className="text-right font-semibold text-white">{rule}</dd>
+            <dt className="shrink-0 text-cup-soft">{name}</dt>
+            <dd className="text-right font-semibold text-cup-ink">{rule}</dd>
           </div>
         ))}
       </dl>
@@ -46,8 +46,8 @@ export function ChampionsRules({ settings }: { settings: EditionSettings }) {
     <div className="space-y-6">
       <SectionHead title="How it works" note={`${f.players} ${side}s, ${f.totalMatches} league matches, then knockouts.`} />
       <section className={cn(panel, "p-5 sm:p-6")}>
-        <h3 className="font-bold text-emerald-200">League</h3>
-        <p className="mb-6 mt-1 text-sm text-zinc-200">
+        <h3 className="font-bold text-cup-main">League</h3>
+        <p className="mb-6 mt-1 text-sm text-cup-soft">
           {f.matchesEach} matches each. {howOpponentsAreFound(f)} Win 3 points, draw 1.
         </p>
         <LeagueShape settings={settings} />

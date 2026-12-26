@@ -155,7 +155,7 @@ export function ChampionsCelebration({
   return createPortal(
     <section
       aria-label="Champion"
-      className="fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#17492f_0%,#0a2015_40%,#030705_82%)] px-6 text-center font-sans text-white"
+      className="cup-night fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#17492f_0%,#0a2015_40%,#030705_82%)] px-6 text-center font-sans text-white"
     >
       <RootTree
         className={cn("transition-opacity [transition-duration:1500ms]", lifted ? "opacity-100" : "opacity-40")}

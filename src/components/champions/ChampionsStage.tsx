@@ -212,7 +212,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
       ref={root}
       tabIndex={-1}
       aria-label="Live draw"
-      className="fixed inset-0 z-[150] flex flex-col overflow-y-auto bg-[radial-gradient(ellipse_at_50%_35%,#17492f_0%,#0a2015_38%,#040a07_80%)] font-sans text-white outline-none"
+      className="cup-night fixed inset-0 z-[150] flex flex-col overflow-y-auto bg-[radial-gradient(ellipse_at_50%_35%,#17492f_0%,#0a2015_38%,#040a07_80%)] font-sans text-white outline-none"
     >
       {/* Plain divs: the winter themes repaint every <header> and <footer>. */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-8 sm:py-5">

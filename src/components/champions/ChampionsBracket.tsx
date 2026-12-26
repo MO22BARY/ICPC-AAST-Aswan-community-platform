@@ -8,9 +8,9 @@ import { cn } from "@/lib/utils";
 
 type Light = "off" | "won" | "gold";
 const LIGHT: Record<Light, string> = {
-  off: "border-white/20",
-  won: "border-emerald-300 drop-shadow-[0_0_5px_rgba(110,255,170,0.9)]",
-  gold: "z-10 border-amber-300 drop-shadow-[0_0_6px_rgba(252,211,77,0.95)]",
+  off: "border-cup-line",
+  won: "border-cup-main",
+  gold: "z-10 border-amber-400",
 };
 
 /**
@@ -70,8 +70,8 @@ export function ChampionsBracket({
             <section key={round} className="flex w-52 shrink-0 flex-col lg:w-auto lg:min-w-48 lg:flex-1">
               <h3
                 className={cn(
-                  "whitespace-nowrap border-b border-white/25 pb-2 text-sm font-bold",
-                  round === "FINAL" ? "text-amber-300" : "text-emerald-200"
+                  "whitespace-nowrap border-b border-cup-line pb-2 text-sm font-bold",
+                  round === "FINAL" ? "text-cup-gold" : "text-cup-main"
                 )}
               >
                 {ROUND_LABEL[round]}
@@ -88,20 +88,20 @@ export function ChampionsBracket({
                         <bdi
                           className={cn(
                             "min-w-0 flex-1 truncate text-left",
-                            !id && "text-zinc-400",
-                            id && id === myEntryId && "text-emerald-200",
+                            !id && "text-cup-soft",
+                            id && id === myEntryId && "text-cup-main",
                             match?.winnerId === id && id
-                              ? cn("font-bold", round === "FINAL" ? "text-amber-300" : "text-emerald-300")
-                              : match?.winnerId && "text-zinc-400"
+                              ? cn("font-bold", round === "FINAL" ? "text-cup-gold" : "text-cup-main")
+                              : match?.winnerId && "text-cup-soft"
                           )}
                         >
-                          {id ? names.get(id) : <span className="text-zinc-500">TBD</span>}
+                          {id ? names.get(id) : <span className="text-cup-soft">TBD</span>}
                         </bdi>
                         {started && (
                           <span className="font-mono font-bold">
                             {side ? match.awayGoals : match.homeGoals}
                             {pens && (
-                              <span className="ml-1 font-normal text-zinc-300">({side ? match.awayPens : match.homePens})</span>
+                              <span className="ml-1 font-normal text-cup-soft">({side ? match.awayPens : match.homePens})</span>
                             )}
                           </span>
                         )}
@@ -110,9 +110,9 @@ export function ChampionsBracket({
                   };
                   const crowned = round === "FINAL" && Boolean(match?.winnerId);
                   const box = cn(
-                    "block w-full rounded-xl py-1.5 text-sm text-white",
-                    match ? "bg-white/[0.08]" : "bg-white/[0.035]",
-                    crowned && "bg-amber-300/10 shadow-[0_0_24px_rgba(252,211,77,0.35)] ring-2 ring-amber-300"
+                    "block w-full rounded-xl py-1.5 text-sm text-cup-ink",
+                    match ? "bg-cup-tint" : "bg-cup-tint/60",
+                    crowned && "bg-amber-300/25 ring-2 ring-amber-400"
                   );
                   /** Somebody has already climbed here from the round below. */
                   const reached = sides.filter((id, side) => id && (rounds[r - 1] !== "PLAYOFF" || side === 1));
@@ -137,8 +137,8 @@ export function ChampionsBracket({
                           onClick={() => onSelect(match.id)}
                           className={cn(
                             box,
-                            "outline-none transition-colors hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-white",
-                            match.id === selectedId && "bg-white/20",
+                            "outline-none transition-colors hover:bg-cup-press focus-visible:ring-2 focus-visible:ring-cup-main",
+                            match.id === selectedId && "bg-cup-press",
                             match.status === "LIVE" && "ring-1 ring-amber-300"
                           )}
                         >

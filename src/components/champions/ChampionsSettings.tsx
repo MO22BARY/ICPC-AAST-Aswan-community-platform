@@ -50,7 +50,7 @@ export function Choice<T>({
 }) {
   return (
     <fieldset>
-      <legend className="text-sm font-semibold text-white">{legend}</legend>
+      <legend className="text-sm font-semibold text-cup-ink">{legend}</legend>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((option) => (
           <Button
@@ -66,7 +66,7 @@ export function Choice<T>({
           </Button>
         ))}
       </div>
-      {hint && <p className="mt-2 text-sm text-zinc-300">{hint}</p>}
+      {hint && <p className="mt-2 text-sm text-cup-soft">{hint}</p>}
     </fieldset>
   );
 }
@@ -86,9 +86,9 @@ export function howOpponentsAreFound(f: ChampionsFormat): string {
 export function LeagueShape({ settings }: { settings: LeagueSettings }) {
   const f = championsFormat(settings);
   const routes = [
-    { from: 1, to: f.directTo, name: f.directRound, bar: "bg-emerald-300" },
-    { from: f.directTo + 1, to: f.playoffTo, name: "Play-offs", bar: "bg-zinc-200" },
-    { from: f.playoffTo + 1, to: f.players, name: "Out", bar: "bg-zinc-600" },
+    { from: 1, to: f.directTo, name: f.directRound, bar: "bg-cup-main" },
+    { from: f.directTo + 1, to: f.playoffTo, name: "Play-offs", bar: "bg-cup-seam" },
+    { from: f.playoffTo + 1, to: f.players, name: "Out", bar: "bg-cup-press" },
   ].filter((r) => r.to >= r.from);
   return (
     <div>
@@ -106,8 +106,8 @@ export function LeagueShape({ settings }: { settings: LeagueSettings }) {
           <div key={r.name} className="flex items-center gap-3">
             <span className={cn("h-8 w-1 rounded-full", r.bar)} aria-hidden="true" />
             <div>
-              <dt className="font-mono text-sm font-bold text-white">{span(r.from, r.to)}</dt>
-              <dd className="text-sm text-zinc-300">{r.name}</dd>
+              <dt className="font-mono text-sm font-bold text-cup-ink">{span(r.from, r.to)}</dt>
+              <dd className="text-sm text-cup-soft">{r.name}</dd>
             </div>
           </div>
         ))}
@@ -120,7 +120,7 @@ export function LeagueShape({ settings }: { settings: LeagueSettings }) {
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className={cn(panel, "space-y-6 p-5 sm:p-6")}>
-      <h3 className="font-bold text-emerald-200">{title}</h3>
+      <h3 className="font-bold text-cup-main">{title}</h3>
       {children}
     </section>
   );
@@ -180,7 +180,7 @@ export function ChampionsSettingsForm({
       <div className="space-y-6">
         <Group title="Cup">
           <div>
-            <label htmlFor="champions-title" className="text-sm font-semibold text-white">
+            <label htmlFor="champions-title" className="text-sm font-semibold text-cup-ink">
               Name
             </label>
             <Input
@@ -204,7 +204,7 @@ export function ChampionsSettingsForm({
           />
 
           <div>
-            <label htmlFor="champions-players" className="text-sm font-semibold text-white">
+            <label htmlFor="champions-players" className="text-sm font-semibold text-cup-ink">
               {side === "team" ? "Teams" : "Players"}
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -215,7 +215,7 @@ export function ChampionsSettingsForm({
                 aria-label={`One ${side} fewer`}
                 disabled={form.players <= least}
                 onClick={() => setPlayers(form.players - 1)}
-                className="rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                className="rounded-full bg-cup-tint text-cup-ink hover:bg-cup-press hover:text-cup-ink"
               >
                 <Minus className="h-4 w-4" />
               </Button>
@@ -242,7 +242,7 @@ export function ChampionsSettingsForm({
                 aria-label={`One ${side} more`}
                 disabled={form.players >= MAX_PLAYERS}
                 onClick={() => setPlayers(form.players + 1)}
-                className="rounded-full bg-white/10 text-white hover:bg-white/20 hover:text-white"
+                className="rounded-full bg-cup-tint text-cup-ink hover:bg-cup-press hover:text-cup-ink"
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -252,7 +252,7 @@ export function ChampionsSettingsForm({
                 </Button>
               )}
             </div>
-            <p className="mt-2 text-sm text-zinc-300">
+            <p className="mt-2 text-sm text-cup-soft">
               {least} to {MAX_PLAYERS}
             </p>
           </div>
@@ -314,8 +314,8 @@ export function ChampionsSettingsForm({
       </div>
 
       <div className={cn(panel, "self-start p-6 lg:sticky lg:top-6")}>
-        <h3 className="font-bold text-white">Summary</h3>
-        <p className="mb-5 mt-1 text-sm text-zinc-300" aria-live="polite">
+        <h3 className="font-bold text-cup-ink">Summary</h3>
+        <p className="mb-5 mt-1 text-sm text-cup-soft" aria-live="polite">
           {form.players} {side}s, {format.totalMatches} league matches
         </p>
         <LeagueShape settings={form} />
@@ -323,7 +323,7 @@ export function ChampionsSettingsForm({
           {current ? "Save changes" : "Open registration"}
         </Button>
         {!counted && (
-          <p className="mt-2 text-sm text-amber-200">
+          <p className="mt-2 text-sm text-cup-gold">
             Choose {least} to {MAX_PLAYERS} {side}s.
           </p>
         )}
