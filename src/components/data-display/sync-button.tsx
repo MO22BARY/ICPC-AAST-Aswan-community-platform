@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 import { Button, type ButtonProps } from "@/components/ui/button";
 
 export interface SyncButtonProps {
-  onClick: () => void;
+  /** Not needed on the button that submits its form. */
+  onClick?: () => void;
+  type?: "button" | "submit";
   busy: boolean;
   disabled?: boolean;
   label?: string;
@@ -18,6 +20,7 @@ export interface SyncButtonProps {
 
 export function SyncButton({
   onClick,
+  type = "button",
   busy,
   disabled = false,
   label = "Sync Solves",
@@ -28,7 +31,7 @@ export function SyncButton({
 }: SyncButtonProps) {
   return (
     <Button
-      type="button"
+      type={type}
       variant={variant}
       size={size}
       onClick={onClick}

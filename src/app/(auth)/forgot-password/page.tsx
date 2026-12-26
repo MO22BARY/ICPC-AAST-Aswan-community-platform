@@ -1,21 +1,19 @@
 // src/app/(auth)/forgot-password/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  Clock,
-  Code2,
-  Copy,
-  ExternalLink,
-  KeyRound,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, KeyRound } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  assignedProblem,
+  CompileErrorProblem,
+  useSecondsLeft,
+  type AssignedProblem,
+} from "@/components/forms/compile-error-problem";
 import { FormField } from "@/components/forms/form-field";
 import { PasswordInput } from "@/components/forms/password-input";
 import { AlertBanner } from "@/components/feedback/alert-banner";
@@ -26,29 +24,11 @@ import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { COMMUNITY } from "@/config/community";
 
-interface ResetChallenge {
+interface ResetChallenge extends AssignedProblem {
   username: string;
   cfHandle: string;
   /** Proves to the server that this browser started the reset. */
   resetKey: string;
-  problem: {
-    contestId: number;
-    index: string;
-    name: string;
-    code: string;
-    url: string;
-    submitUrl: string;
-  };
-  sampleSnippet: string;
-  expiresAt: string;
-  windowMinutes: number;
-}
-
-function formatCountdown(remainingSec: number): string {
-  const clamped = Math.max(0, remainingSec);
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
 export default function ForgotPasswordPage() {
@@ -58,7 +38,7 @@ export default function ForgotPasswordPage() {
   const [username, setUsername] = useState("");
   const [challenge, setChallenge] = useState<ResetChallenge | null>(null);
   const [fallbackMessage, setFallbackMessage] = useState<string | null>(null);
-  const [remainingSec, setRemainingSec] = useState(0);
+  const secondsLeft = useSecondsLeft(challenge);
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -66,26 +46,9 @@ export default function ForgotPasswordPage() {
   const [busyStart, setBusyStart] = useState(false);
   const [busyConfirm, setBusyConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copiedSnippet, setCopiedSnippet] = useState(false);
 
-  useEffect(() => {
-    if (!challenge) {
-      setRemainingSec(0);
-      return;
-    }
-    const update = () => {
-      const diff = Math.floor((Date.parse(challenge.expiresAt) - Date.now()) / 1000);
-      setRemainingSec(Math.max(0, diff));
-    };
-    update();
-    const timer = setInterval(update, 1000);
-    return () => clearInterval(timer);
-  }, [challenge]);
-
-  const isExpired = Boolean(challenge && remainingSec <= 0);
-
-  async function handleStart(e?: React.FormEvent) {
-    e?.preventDefault();
+  async function handleStart(e: React.FormEvent) {
+    e.preventDefault();
     const clean = username.trim();
     if (clean.length < 3) {
       setError("Enter your username (at least 3 characters).");
@@ -105,16 +68,13 @@ export default function ForgotPasswordPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setChallenge(null);
-        setError(data.error || "Could not start password reset.");
+        setError(apiErrorMessage(data, "Could not start password reset."));
         return;
       }
 
       if (!data.canSelfReset) {
         setChallenge(null);
-        setFallbackMessage(
-          data.message ||
-            "Ask an Admin on Discord or in the lab to generate a temporary password for your account."
-        );
+        setFallbackMessage(data.message);
         return;
       }
 
@@ -122,10 +82,7 @@ export default function ForgotPasswordPage() {
         username: data.username,
         cfHandle: data.cfHandle,
         resetKey: data.resetKey,
-        problem: data.problem,
-        sampleSnippet: data.sampleSnippet,
-        expiresAt: data.expiresAt,
-        windowMinutes: data.windowMinutes ?? 5,
+        ...assignedProblem(data),
       });
     } catch {
       setError("Could not reach the server. Please check your connection and try again.");
@@ -134,8 +91,8 @@ export default function ForgotPasswordPage() {
     }
   }
 
-  async function handleConfirm(e?: React.FormEvent) {
-    e?.preventDefault();
+  async function handleConfirm(e: React.FormEvent) {
+    e.preventDefault();
     if (!challenge) return;
 
     if (newPassword.length < 8) {
@@ -163,7 +120,7 @@ export default function ForgotPasswordPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || "Could not verify submission or update password.");
+        setError(apiErrorMessage(data, "Could not verify submission or update password."));
         return;
       }
 
@@ -172,17 +129,6 @@ export default function ForgotPasswordPage() {
       setError("Could not reach the server. Please try again in a moment.");
     } finally {
       setBusyConfirm(false);
-    }
-  }
-
-  async function copySnippet() {
-    if (!challenge?.sampleSnippet) return;
-    try {
-      await navigator.clipboard.writeText(challenge.sampleSnippet);
-      setCopiedSnippet(true);
-      setTimeout(() => setCopiedSnippet(false), 2000);
-    } catch {
-      // Clipboard unavailable — pre block is select-all.
     }
   }
 
@@ -205,11 +151,15 @@ export default function ForgotPasswordPage() {
 
             {/* Step 1: Username lookup */}
             <form onSubmit={handleStart} className="space-y-4 text-xs">
-              <FormField layout="grid" label="Username:">
+              <FormField layout="grid" label="Username:" htmlFor="forgot-username">
                 <div className="flex gap-2">
                   <Input
+                    id="forgot-username"
                     type="text"
                     placeholder="your_username"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     disabled={busyStart || busyConfirm}
@@ -242,89 +192,17 @@ export default function ForgotPasswordPage() {
                 onSubmit={handleConfirm}
                 className="space-y-4 rounded border border-sky-200 bg-sky-50/70 p-4 text-xs dark:border-sky-900 dark:bg-sky-950/30"
               >
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-                  <div>
-                    <span className="block font-mono text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                      Prove ownership of @{challenge.cfHandle}:
-                    </span>
-                    <div className="font-mono text-base font-extrabold text-sky-700 dark:text-sky-300">
-                      {challenge.problem.code} — {challenge.problem.name}
-                    </div>
-                    <div className="mt-1 inline-flex items-center gap-1.5 font-mono text-[11px]">
-                      <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-                      {isExpired ? (
-                        <span className="font-bold text-red-600 dark:text-red-400">
-                          Window expired — click &ldquo;New Problem&rdquo; above
-                        </span>
-                      ) : (
-                        <span className="text-gray-600 dark:text-gray-300">
-                          Time remaining: <strong>{formatCountdown(remainingSec)}</strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" size="sm" asChild className="gap-1.5 font-bold">
-                      <a
-                        href={challenge.problem.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="cf-nav-tab"
-                      >
-                        <span>View Problem</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </Button>
-                    <Button variant="primaryBlue" size="sm" asChild className="gap-1.5 font-bold">
-                      <a
-                        href={challenge.problem.submitUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="cf-nav-tab"
-                      >
-                        <span>Open Submit Page</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-gray-600 dark:text-gray-400">
-                      <Code2 className="h-3.5 w-3.5" />
-                      Submit in C++ / Java to trigger Compilation Error:
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={copySnippet}
-                      className="h-7 gap-1.5 font-mono text-[11px] font-bold"
-                    >
-                      {copiedSnippet ? (
-                        <>
-                          <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                          <span>Copied!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-3 w-3" />
-                          <span>Copy Snippet</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                  <pre className="overflow-x-auto rounded border border-sky-200 bg-white p-2.5 font-mono text-[11px] text-gray-800 select-all dark:border-sky-900 dark:bg-zinc-950 dark:text-gray-200">
-                    {challenge.sampleSnippet}
-                  </pre>
-                </div>
+                <CompileErrorProblem
+                  label={`Prove ownership of @${challenge.cfHandle}:`}
+                  assigned={challenge}
+                  secondsLeft={secondsLeft}
+                />
 
                 <div className="space-y-3 border-t border-sky-200/80 pt-3 dark:border-sky-900/60">
                   <FormField layout="grid" label="New password:">
                     <PasswordInput
                       placeholder="At least 8 characters"
+                      autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       disabled={busyConfirm}
@@ -335,6 +213,7 @@ export default function ForgotPasswordPage() {
                   <FormField layout="grid" label="Confirm password:">
                     <PasswordInput
                       placeholder="Re-enter new password"
+                      autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       disabled={busyConfirm}
@@ -345,9 +224,9 @@ export default function ForgotPasswordPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-3">
                     <div className="sm:col-span-2 sm:col-start-2">
                       <SyncButton
-                        onClick={() => handleConfirm()}
+                        type="submit"
                         busy={busyConfirm}
-                        disabled={isExpired || !newPassword || !confirmPassword}
+                        disabled={secondsLeft === 0 || !newPassword || !confirmPassword}
                         label="Verify Submission & Reset Password"
                         busyLabel="Checking Codeforces & resetting..."
                         className="w-full sm:w-auto px-5"
