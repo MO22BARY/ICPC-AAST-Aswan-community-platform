@@ -1,16 +1,16 @@
 // src/components/workspace/WorkspaceTasksView.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSession } from "next-auth/react";
-import { useWorkspace } from "@/context/WorkspaceContext";
 import { TaskList } from "@/components/dashboard/TaskList";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SyncButton } from "@/components/data-display/sync-button";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { Toast } from "@/components/feedback/toast";
-import { Button } from "@/components/ui/button";
+import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
+import { type WorkspaceSheet } from "@/types";
 
 /**
  * The trainee's sheets page. /api/sheets already filters down to the sheets
@@ -18,44 +18,35 @@ import { apiErrorMessage } from "@/lib/api-error";
  */
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
   const { data: session } = useSession();
-  const { state, activeSheets, fetchSheets } = useWorkspace();
+  const { data, failed, refetch } = useApi<{ sheets: WorkspaceSheet[] }>("/api/sheets");
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ text: string; ok: boolean } | null>(null);
-
-  useEffect(() => {
-    fetchSheets();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   async function handleSync() {
     setSyncing(true);
     setSyncFeedback(null);
     try {
       const res = await fetch("/api/handles/sync", { method: "POST" });
-      const data = await res.json().catch(() => ({}));
+      const answer = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSyncFeedback({
-          text: apiErrorMessage(data, "Failed to sync your Codeforces solves."),
+          text: apiErrorMessage(answer, "Failed to sync your Codeforces solves."),
           ok: false,
         });
-      } else {
-        await fetchSheets();
-        const count = data.newSubmissions ?? 0;
-        setSyncFeedback({
-          text: count > 0 ? `Synced ${count} new solve${count === 1 ? "" : "s"}.` : "All solves are up to date.",
-          ok: true,
-        });
+        return;
       }
+      refetch();
+      const count = answer.newSubmissions ?? 0;
+      setSyncFeedback({
+        text: count > 0 ? `Synced ${count} new solve${count === 1 ? "" : "s"}.` : "All solves are up to date.",
+        ok: true,
+      });
     } catch {
       setSyncFeedback({ text: "Network error while syncing.", ok: false });
     } finally {
       setSyncing(false);
     }
   }
-
-  const syncButton = (
-    <SyncButton onClick={handleSync} busy={syncing} variant="outline" />
-  );
 
   return (
     <div className="space-y-4">
@@ -65,7 +56,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
         <SectionHeader
           title="Tasks"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
-          actions={syncButton}
+          actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
           className="scenery-heading"
         />
       )}
@@ -78,19 +69,16 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
         </Toast>
       )}
 
-      {state.task.isLoading ? (
-        <p className="text-sm text-muted-foreground">Loading sheets...</p>
-      ) : state.task.error ? (
-        <div className="space-y-2">
-          <AlertBanner variant="error">
-            We couldn&apos;t load your sheets. Check your connection and try again.
-          </AlertBanner>
-          <Button variant="outline" size="sm" onClick={() => fetchSheets()}>
-            Try again
-          </Button>
-        </div>
+      {data ? (
+        <TaskList sheets={data.sheets} hasGroup={!!session?.user?.squadId} />
+      ) : failed ? (
+        <LoadFailed
+          what="Your sheets"
+          onRetry={refetch}
+          className="rounded-lg border border-gray-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900"
+        />
       ) : (
-        <TaskList sheets={activeSheets} hasGroup={!!session?.user?.squadId} />
+        <p className="text-sm text-muted-foreground">Loading sheets...</p>
       )}
     </div>
   );

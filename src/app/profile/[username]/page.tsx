@@ -73,7 +73,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const badges = computeAchievementBadges({
     solves,
     streak,
-    isHandleVerified: Boolean(user.isVerified || handle?.handle),
+    isHandleVerified: user.isVerified,
     attendedSessions,
     completedSheets,
     puzzlesSolved,

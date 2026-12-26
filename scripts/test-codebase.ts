@@ -1607,12 +1607,13 @@ async function runLogicSuites() {
       "Daily puzzle",
       "A wrong answer leaves the options open, and an ungraded one is not called wrong"
     );
-    const traineePage = readFileSync(
-      join(process.cwd(), "src/app/(dashboard)/trainee/page.tsx"),
+    const traineeTabs = readFileSync(
+      join(process.cwd(), "src/components/dashboard/TraineeDashboardClient.tsx"),
       "utf8"
     );
     assert(
-      traineePage.includes("searchParams?.section") && traineePage.includes('section === "learning"'),
+      traineeTabs.includes('sectionOf(useSearchParams().get("section"))') &&
+        traineeTabs.includes('param === "learning"'),
       "Notifications",
       "The dashboard reads ?section= so a material notification lands on Materials"
     );
