@@ -392,7 +392,7 @@ export function drawLeague(
   return drawEveryone(seeded, kind === "all-twice", rng);
 }
 
-// ---- The show: a ball is opened by hand, then a button brings the opponents ----
+// ---- The show: a ball is opened by hand, then the opponents follow ----
 
 export function drawSteps(players: number): number {
   return players * 2;
@@ -403,7 +403,7 @@ export function stageAt(step: number) {
   return {
     ballsOpen: Math.ceil(step / 2),
     opponentsOut: Math.floor(step / 2),
-    /** True when the next press is the opponents button, not a new ball. */
+    /** True while a name is out and its opponents are not yet. */
     awaitingOpponents: step % 2 === 1,
   };
 }

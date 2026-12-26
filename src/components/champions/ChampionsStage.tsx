@@ -1,6 +1,6 @@
 // src/components/champions/ChampionsStage.tsx
-// The draw: a ball is taken from the bowl by hand, a button is
-// pressed, and the big screen fills with that player's opponents.
+// The live draw: the host takes a ball from the bowl by hand, the name comes out, and the
+// big screen fills with that player's opponents by itself.
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -14,9 +14,11 @@ import { DrawBowl } from "./DrawBowl";
 import { FLY_AND_OPEN_MS, FlyingBall } from "./FlyingBall";
 
 /** Names spin, then pot 1 settles, then pot 2, and so on. */
-const FIRST_POT_MS = 1_200;
-const NEXT_POT_MS = 900;
-const STIR_MS = 1_300;
+const FIRST_POT_MS = 500;
+const NEXT_POT_MS = 280;
+const STIR_MS = 500;
+/** How long the name stands alone before the opponents follow. */
+const NAME_MS = 700;
 /** More than this and the balls stand above the rim. */
 const BOWL_HOLDS = 18;
 
@@ -185,6 +187,19 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
   const { ballsOpen, awaitingOpponents } = stageAt(step);
   const done = step >= drawSteps(edition.players);
   const ball = useBall(step);
+  // One press for each player: the opponents follow the name without a second one.
+  const next = useRef(host?.onNext);
+  next.current = host?.onNext;
+  const followed = useRef(-1);
+  const follow = Boolean(host && !host.busy && awaitingOpponents && ball === "open");
+  useEffect(() => {
+    if (!follow || followed.current === step) return;
+    const timer = window.setTimeout(() => {
+      followed.current = step;
+      next.current?.();
+    }, NAME_MS);
+    return () => window.clearTimeout(timer);
+  }, [follow, step]);
   /** The bowl in use: the next one, or while a ball is on its way, the one it left. */
   const activePot = Math.floor((ball === "open" ? ballsOpen : ballsOpen - 1) / potSize);
   const root = useRef<HTMLElement>(null);
@@ -212,7 +227,7 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
     const from = pots > 1 ? `pot ${activePot + 1}` : "the bowl";
     if (done) return "That completes the draw.";
     if (ball !== "open") return `A ball from ${from}.`;
-    if (awaitingOpponents) return host ? "Press the button for the opponents." : "The computer is next.";
+    if (awaitingOpponents) return "The opponents are coming.";
     return host ? `Take a ball from ${from}.` : `The next ball comes from ${from}.`;
   }, [done, awaitingOpponents, host, activePot, ball, pots]);
 
@@ -257,7 +272,8 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
           </p>
         )}
         <div className="flex min-h-14 items-center justify-center gap-3">
-          {host && awaitingOpponents && ball === "open" ? (
+          {/* Only when the automatic step was refused */}
+          {host && error && awaitingOpponents && ball === "open" ? (
             <Button
               disabled={host.busy}
               onClick={host.onNext}
@@ -326,16 +342,4 @@ export function ChampionsStage({ edition, step, host, error, onLeave }: Champion
     </section>,
     document.body
   );
-}
-
-/** The same show after the event, stepping by itself. */
-export function ChampionsReplay({ edition, onLeave }: { edition: ChampionsEditionView; onLeave: () => void }) {
-  const [step, setStep] = useState(0);
-  const last = drawSteps(edition.players);
-  useEffect(() => {
-    if (step >= last) return;
-    const timer = window.setTimeout(() => setStep((n) => n + 1), step % 2 ? STIR_MS + FLY_AND_OPEN_MS + 1_300 : step ? 4_600 : 1_500);
-    return () => window.clearTimeout(timer);
-  }, [step, last]);
-  return <ChampionsStage edition={edition} step={step} onLeave={onLeave} />;
 }

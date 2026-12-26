@@ -24,7 +24,7 @@ import { canHostChampions } from "@/lib/roles";
 import { cn } from "@/lib/utils";
 import { ChampionsCelebration } from "./ChampionsCelebration";
 import { ChampionsIntro } from "./ChampionsIntro";
-import { ChampionsOpponents } from "./ChampionsOpponents";
+import { ChampionsDraw } from "./ChampionsDraw";
 import {
   ChampionsRegistration,
   ConfirmButton,
@@ -35,7 +35,7 @@ import {
 import { ChampionsRules } from "./ChampionsRules";
 import { ChampionsMatches } from "./ChampionsSeason";
 import { ChampionsSettingsForm, Choice, LEVELS } from "./ChampionsSettings";
-import { ChampionsReplay, ChampionsStage } from "./ChampionsStage";
+import { ChampionsStage } from "./ChampionsStage";
 import { RootTree } from "./RootTree";
 import { ChampionsTable } from "./ChampionsTable";
 import { ChampionsTrophy } from "./ChampionsTrophy";
@@ -104,7 +104,6 @@ export function ChampionsLeagueClient() {
   const [loadFailed, setLoadFailed] = useState(false);
   const error = actionError ?? (loadFailed ? "The cup could not be loaded. Trying again." : null);
   const [busy, setBusy] = useState(false);
-  const [replaying, setReplaying] = useState(false);
   /** The edition whose stage this visitor walked away from. */
   const [leftStage, setLeftStage] = useState<string | null>(null);
 
@@ -306,9 +305,6 @@ export function ChampionsLeagueClient() {
           }
         />
       )}
-      {edition && drawn && replaying && (
-        <ChampionsReplay edition={edition} onLeave={() => setReplaying(false)} />
-      )}
       {edition && champion && lifting && (
         <ChampionsCelebration
           name={champion.name}
@@ -432,17 +428,12 @@ export function ChampionsLeagueClient() {
             {edition && view === "table" && <ChampionsTable edition={edition} myEntryId={myEntryId} />}
             {edition && drawn && view === "draw" && (
               <>
-                <div className="mb-6 flex flex-wrap gap-2">
-                  {canHost && !edition.calendarPublished && (
-                    <Button className={primaryButton} disabled={busy} onClick={() => run({ action: "publishCalendar" })}>
-                      Publish the calendar
-                    </Button>
-                  )}
-                  <Button variant="ghost" className={quietButton} onClick={() => setReplaying(true)}>
-                    Replay the draw
+                {canHost && !edition.calendarPublished && (
+                  <Button className={cn("mb-6", primaryButton)} disabled={busy} onClick={() => run({ action: "publishCalendar" })}>
+                    Publish the calendar
                   </Button>
-                </div>
-                <ChampionsOpponents edition={edition} myEntryId={myEntryId} />
+                )}
+                <ChampionsDraw edition={edition} myEntryId={myEntryId} />
               </>
             )}
             {view === "rules" && <ChampionsRules settings={edition ?? EXAMPLE} />}

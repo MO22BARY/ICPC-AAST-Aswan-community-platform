@@ -4,9 +4,9 @@
 
 import React, { useId, useLayoutEffect, useRef } from "react";
 
-export const FLY_MS = 1_000;
+export const FLY_MS = 650;
 /** From leaving the bowl until the halves are apart and the name can appear. */
-export const FLY_AND_OPEN_MS = 1_950;
+export const FLY_AND_OPEN_MS = 1_250;
 
 function Half({ side, id }: { side: "top" | "bottom"; id: string }) {
   const top = side === "top";
@@ -70,7 +70,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "translateY(0) rotate(10deg)", opacity: 1, offset: 0.5 },
           { transform: "translateY(-90%) rotate(-32deg)", opacity: 0 },
         ],
-        { duration: 1_000, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
+        { duration: 600, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
       ),
       bottomHalf.current?.animate(
         [
@@ -79,7 +79,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "translateY(0) rotate(-10deg)", opacity: 1, offset: 0.5 },
           { transform: "translateY(90%) rotate(28deg)", opacity: 0 },
         ],
-        { duration: 1_000, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
+        { duration: 600, delay: FLY_MS, fill: "both", easing: "ease-in-out" }
       ),
       flash.current?.animate(
         [
@@ -87,7 +87,7 @@ export function FlyingBall({ bowl }: { bowl: () => Element | null }) {
           { transform: "scale(1)", opacity: 1, offset: 0.5 },
           { transform: "scale(1.9)", opacity: 0 },
         ],
-        { duration: 800, delay: FLY_MS + 450, fill: "both", easing: "ease-out" }
+        { duration: 550, delay: FLY_MS + 250, fill: "both", easing: "ease-out" }
       ),
     ];
     return () => runs.forEach((run) => run?.cancel());
