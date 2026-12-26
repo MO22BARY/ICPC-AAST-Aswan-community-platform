@@ -43,7 +43,6 @@ interface MasterScoreboardProps {
   season?: StandingsPeriod;
   onSeasonChange?: (season: StandingsPeriod) => void;
   winterCampStartDate?: string | null;
-  weekStartDate?: string | null;
   /** Marks the viewer's own row; null for a guest. */
   viewerId?: string | null;
   loadFailed?: boolean;
@@ -61,15 +60,9 @@ const ROWS_PER_PAGE = 15;
 
 const levelOf = (t: TraineeMasterRecord) => t.level ?? deriveSquadLevel(t.group);
 
-/** "2026-12-26" as "Saturday, 26 December". */
-function longDay(date: string): string {
-  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
+/** "2027-01-16" as "16 Jan". */
+const shortDay = (date: string) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });
 
 // One page-number (or arrow) in the standings pager.
 const pagerItemClass =
@@ -80,7 +73,6 @@ export function MasterScoreboard({
   season = "winter",
   onSeasonChange,
   winterCampStartDate = null,
-  weekStartDate = null,
   viewerId = null,
   loadFailed = false,
   isLoadingSeason = false,
@@ -175,14 +167,14 @@ export function MasterScoreboard({
     setSeekingMyRow(false);
   }, [seekingMyRow, query, currentPage, activeGroup]);
 
-  const periods: { id: StandingsPeriod; label: string; icon: typeof History }[] = [
-    { id: "week", label: "This week", icon: CalendarDays },
+  const periods: { id: StandingsPeriod; label: string; when: string; icon: typeof History }[] = [
+    { id: "week", label: "This week", when: "Since Saturday", icon: CalendarDays },
     ...(winterCampStartDate
       ? [
-          { id: "winter" as const, label: "Winter Camp", icon: Snowflake },
-          { id: "previous" as const, label: "Season 2026", icon: History },
+          { id: "winter" as const, label: "Winter Camp", when: `From ${shortDay(winterCampStartDate)}`, icon: Snowflake },
+          { id: "previous" as const, label: "Season 2026", when: `Before ${shortDay(winterCampStartDate)}`, icon: History },
         ]
-      : [{ id: "winter" as const, label: "All time", icon: Trophy }]),
+      : [{ id: "winter" as const, label: "All time", when: "Since the start", icon: Trophy }]),
   ];
 
   const isWinterEmpty =
@@ -194,99 +186,59 @@ export function MasterScoreboard({
   return (
     <div className="space-y-4 font-sans">
       {/* ========================================================
-       * 1. HEADER (THIS WEEK | WINTER CAMP 2027 OR ALL TIME | SEASON 2026)
+       * 1. HEADER: WHAT IS ON SHOW, AND EVERY OTHER PERIOD ONE PRESS AWAY
        * ======================================================== */}
       <div
         className={cn(
-          "winter-scoreboard-header flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border transition-colors",
+          "winter-scoreboard-header rounded-xl border p-4 transition-colors",
           season === "previous"
             ? "border-amber-300/70 bg-gradient-to-r from-amber-50/90 via-stone-50/80 to-white/85 dark:border-amber-500/35 dark:from-amber-950/35 dark:via-zinc-900/75 dark:to-zinc-900/70"
             : "border-cyan-300/75 bg-gradient-to-r from-sky-50/90 via-cyan-50/75 to-white/85 dark:border-cyan-400/45 dark:from-cyan-950/55 dark:via-sky-950/45 dark:to-slate-900/65"
         )}
       >
-        <div className="flex items-center gap-3">
-          {season === "previous" ? (
-            <History className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
-          ) : season === "week" ? (
-            <CalendarDays className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
-          ) : (
-            <Snowflake className="w-5 h-5 shrink-0 text-sky-600 dark:text-cyan-300" />
-          )}
-          <div>
-            <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100 flex items-center gap-2">
-              <span>
-                {season === "previous"
-                  ? "Season 2026 Scoreboard"
-                  : season === "week"
-                    ? "This Week's Standings"
-                    : winterCampStartDate
-                      ? "Winter Camp 2027 Standings"
-                      : "Community Standings"}
-              </span>
-              {season === "winter" && winterCampStartDate && (
-                <span className="hidden items-center gap-1 rounded-full border border-cyan-300/80 bg-cyan-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider sm:inline-flex text-sky-800 dark:border-cyan-400/40 dark:bg-cyan-500/20 dark:text-cyan-200">
-                  Winter Camp
-                </span>
-              )}
-              {season === "previous" && (
-                <span className="hidden items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider sm:inline-flex text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/20 dark:text-amber-200">
-                  2026 Archive
-                </span>
-              )}
-            </h1>
-            {season === "week" && weekStartDate && (
-              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
-                XP earned since {longDay(weekStartDate)} · starts again every Saturday
-              </p>
-            )}
-            {season !== "week" && winterCampStartDate && (
-              <p className="text-[11px] font-mono text-gray-500 dark:text-zinc-300/80">
-                {season === "previous"
-                  ? `Season 2026 standings · XP earned before ${winterCampStartDate}`
-                  : `Winter Camp season · XP earned from ${winterCampStartDate} (Cairo midnight)`}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto font-mono text-xs">
-          {onSeasonChange && (
-            <div
-              role="tablist"
-              aria-label="Scoreboard period"
-              className="inline-flex rounded-lg border border-gray-200 bg-gray-100/90 p-0.5 dark:border-zinc-700 dark:bg-zinc-800/90"
-            >
-              {periods.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={season === id}
-                  disabled={isLoadingSeason}
-                  onClick={() => {
-                    onSeasonChange(id);
-                    setPage(1);
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold transition-colors cursor-pointer",
-                    season !== id
-                      ? "text-gray-600 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                      : id === "previous"
-                        ? "bg-white text-amber-700 shadow-sm dark:bg-amber-950/70 dark:text-amber-200"
-                        : "bg-white text-sky-700 shadow-sm dark:bg-cyan-950/90 dark:text-cyan-200"
-                  )}
-                >
-                  <Icon className="hidden h-3.5 w-3.5 sm:block" aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <span className="winter-pill px-3 py-1 rounded-lg bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-medium border border-transparent">
-            {sortedTrainees.length} {sortedTrainees.length === 1 ? "Trainee" : "Trainees"}
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-lg font-bold text-gray-900 dark:text-zinc-100">
+            {season === "previous"
+              ? "Season 2026 Standings"
+              : season === "week"
+                ? "This Week's Standings"
+                : winterCampStartDate
+                  ? "Winter Camp 2027 Standings"
+                  : "Community Standings"}
+          </h1>
+          <span className="shrink-0 text-xs font-medium text-gray-600 dark:text-zinc-300">
+            {sortedTrainees.length} {sortedTrainees.length === 1 ? "trainee" : "trainees"}
           </span>
         </div>
+
+        {onSeasonChange && (
+          <div role="group" aria-label="Standings period" className="mt-3 flex gap-2">
+            {periods.map(({ id, label, when, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={season === id}
+                disabled={isLoadingSeason}
+                onClick={() => {
+                  onSeasonChange(id);
+                  setPage(1);
+                }}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-lg px-2 py-2 text-center ring-1 ring-inset transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:justify-start sm:px-3 sm:text-left",
+                  season === id
+                    ? "bg-white text-sky-800 shadow-sm ring-2 ring-sky-600 dark:bg-zinc-900 dark:text-cyan-200 dark:ring-cyan-400"
+                    : "bg-white/50 text-gray-700 ring-gray-300 hover:bg-white dark:bg-zinc-900/40 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+                )}
+              >
+                <Icon className="hidden h-5 w-5 shrink-0 sm:block" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="block truncate text-[13px] font-bold sm:text-sm">{label}</span>
+                  <span className="block truncate text-[11px] text-gray-600 dark:text-zinc-400 sm:text-xs">{when}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Winter Camp Kickoff Banner when the new season hasn't recorded XP yet */}
@@ -323,7 +275,7 @@ export function MasterScoreboard({
        * 2. TOP 3 PODIUM (ONLY ESSENTIALS: NAME, HANDLE, GROUP, XP)
        * ======================================================== */}
       {podium.length === 3 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <ol className="grid grid-cols-3 items-end gap-2 overflow-hidden rounded-xl border border-gray-200 bg-white px-3 pt-10 dark:border-zinc-800 dark:bg-zinc-900 sm:gap-4 sm:px-6">
           {podium.map((t, i) => (
             <XpPodiumCard
               key={t.id}
@@ -341,7 +293,7 @@ export function MasterScoreboard({
               xp={t.totalXp}
             />
           ))}
-        </div>
+        </ol>
       )}
 
       {/* ========================================================

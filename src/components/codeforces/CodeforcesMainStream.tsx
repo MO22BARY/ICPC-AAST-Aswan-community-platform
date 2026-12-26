@@ -94,7 +94,6 @@ export function CodeforcesMainStream({
   const [trainees, setTrainees] = useState<TraineeMasterRecord[]>([]);
   const [season, setSeason] = useState<StandingsPeriod>("winter");
   const [winterCampStartDate, setWinterCampStartDate] = useState<string | null>(null);
-  const [weekStartDate, setWeekStartDate] = useState<string | null>(null);
   const [isLoadingSeason, setIsLoadingSeason] = useState(true);
   const [standingsFailed, setStandingsFailed] = useState(false);
   const [solvedPuzzleIds, setSolvedPuzzleIds] = useState<string[]>([]);
@@ -118,7 +117,6 @@ export function CodeforcesMainStream({
           return;
         }
         setWinterCampStartDate(usersRes.winterCampStartDate ?? null);
-        setWeekStartDate(usersRes.weekStartDate ?? null);
         if (Array.isArray(usersRes.trainees)) {
           const mapped: TraineeMasterRecord[] = usersRes.trainees.map((u: any) => {
             // /api/scoreboard already flattens the squad to its name in `group`.
@@ -332,7 +330,6 @@ export function CodeforcesMainStream({
           season={season}
           onSeasonChange={setSeason}
           winterCampStartDate={winterCampStartDate}
-          weekStartDate={weekStartDate}
           viewerId={session?.user?.id ?? null}
           loadFailed={standingsFailed}
           isLoadingSeason={isLoadingSeason}
