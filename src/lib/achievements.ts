@@ -5,6 +5,7 @@
 // on Cairo civil time — never fabricated.
 
 import { cairoDateString, labClockParts } from "@/lib/server-time";
+import { COMMUNITY } from "@/config/community";
 
 export interface SolveStreakSummary {
   /** Consecutive Cairo lab days ending today or yesterday. */
@@ -197,7 +198,7 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       : "Reach Top 3 on the community XP scoreboard.",
     milestone: isTop3 ? `Rank #${input.communityRank}` : "Top 3 Required",
     earnedOn: isTop3 ? cairoDateString(new Date()) : null,
-    ringText: "ICPC AAST ASWAN • WINTER CAMP CHAMPION •",
+    ringText: `${COMMUNITY.name.toUpperCase()} • WINTER CAMP CHAMPION •`,
     centerLabel: isTop3 ? `#${input.communityRank}` : "TOP 3",
     tone: "gold",
     icon: "trophy",
@@ -319,7 +320,7 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       attendanceEarned && ts?.fourthAttendanceAt
         ? cairoDateString(ts.fourthAttendanceAt)
         : null,
-    ringText: "ICPC AAST LAB • IRON ATTENDANCE •",
+    ringText: `${COMMUNITY.shortName.toUpperCase()} LAB • IRON ATTENDANCE •`,
     centerLabel: `${input.attendedSessions}`,
     tone: "indigo",
     icon: "shield",
@@ -391,7 +392,7 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       : "Verify your Codeforces handle in Settings.",
     milestone: input.isHandleVerified ? "Verified" : "Unlinked",
     earnedOn: verifiedDate,
-    ringText: "ICPC AAST ASWAN • ALL YOU NEED IS CODING •",
+    ringText: `${COMMUNITY.name.toUpperCase()} • ALL YOU NEED IS CODING •`,
     centerLabel: "CF",
     tone: "sky",
     icon: "check",

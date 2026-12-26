@@ -7,6 +7,7 @@ import { Check, Copy, Download, Lock, Palette, Sparkles, X } from "lucide-react"
 import { type AchievementBadge } from "@/lib/achievements";
 import { AchievementMedallion } from "@/components/dashboard/AchievementMedallion";
 import { cn } from "@/lib/utils";
+import { COMMUNITY } from "@/config/community";
 
 type CardFinishId = "frost" | "arctic" | "gold" | "obsidian";
 
@@ -243,7 +244,7 @@ export function AchievementShowcase({
       ctx.fillStyle = finish.canvasAccent;
       ctx.font = "italic 800 30px Georgia, serif";
       ctx.textAlign = "right";
-      ctx.fillText("ICPC AAST", W - 58, 908);
+      ctx.fillText(COMMUNITY.shortName, W - 58, 908);
       ctx.textAlign = "left";
 
       // Crisp outer border
@@ -254,7 +255,7 @@ export function AchievementShowcase({
       const pngUrl = canvas.toDataURL("image/png");
       const a = document.createElement("a");
       a.href = pngUrl;
-      a.download = `icpc-aast-${username}-${selectedBadge.id}.png`;
+      a.download = `achievement-${username}-${selectedBadge.id}.png`;
       a.click();
     } finally {
       setExporting(false);
@@ -495,7 +496,7 @@ export function AchievementShowcase({
                       : "Winter Camp '27"}
                   </span>
                   <span className={cn("font-serif text-sm font-bold italic", finish.signatureClass)}>
-                    ICPC AAST
+                    {COMMUNITY.shortName}
                   </span>
                 </div>
               </div>
@@ -505,7 +506,7 @@ export function AchievementShowcase({
             <div className="space-y-5">
               <div className="space-y-2">
                 <p className="font-mono text-[11px] font-bold uppercase tracking-widest text-sky-600 dark:text-cyan-300">
-                  ICPC AAST Aswan • Collectible
+                  {COMMUNITY.name} • Collectible
                 </p>
                 <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-3xl">
                   {selectedBadge.label}

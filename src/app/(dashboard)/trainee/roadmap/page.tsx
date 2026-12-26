@@ -5,9 +5,10 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isTrainee } from "@/lib/roles";
 import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Training Sheets | ICPC AAST Aswan",
+  title: pageTitle("Training Sheets"),
   description: "Problem sheets for your level. Solve them on Codeforces and your XP syncs automatically.",
 };
 

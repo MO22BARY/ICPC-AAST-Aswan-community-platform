@@ -14,9 +14,10 @@ import { StatusPill } from "@/components/data-display/status-pill";
 import { Globe, Settings, Users } from "lucide-react";
 import { findSessionOfDay, openSessionOfDay } from "@/lib/attendance-day";
 import { cairoDateString, isCalendarDate } from "@/lib/server-time";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Admin Attendance Panel | ICPC AAST Aswan",
+  title: pageTitle("Admin Attendance Panel"),
   description: "Record which trainees attended each community session.",
 };
 

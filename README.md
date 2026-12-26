@@ -36,6 +36,12 @@ an account with no Codeforces rating shows no rating.
 | External API | Codeforces API (`user.status`, `user.info`, signed `contest.status`) |
 | Scheduled work | one Vercel cron: `/api/cron/fetch-solves` |
 
+## Use it for your own community
+
+Every community runs its own copy, with its own name, logo, colour and database.
+[SETUP.md](SETUP.md) goes through it step by step; the branding is one file,
+`src/config/community.ts`.
+
 ## Quick start
 
 Requires Node.js 18.17 or newer and a Postgres database.

@@ -24,6 +24,7 @@ import { SyncButton } from "@/components/data-display/sync-button";
 import { CfAuthShell } from "@/components/layout/cf-auth-shell";
 import { Roundbox } from "@/components/layout/roundbox";
 import { useServerClock } from "@/hooks/use-server-clock";
+import { COMMUNITY } from "@/config/community";
 
 interface ResetChallenge {
   username: string;
@@ -196,7 +197,7 @@ export default function ForgotPasswordPage() {
                 <span>Reset Password</span>
               </span>
             }
-            aside="ICPC AAST Aswan"
+            aside={COMMUNITY.name}
             bodyClassName="space-y-5"
           >
             {error && <AlertBanner variant="error">{error}</AlertBanner>}

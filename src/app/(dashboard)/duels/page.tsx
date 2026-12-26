@@ -3,9 +3,10 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { DuelsArenaClient } from "@/components/duels/DuelsArenaClient";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Codeforces Duels | ICPC AAST Aswan",
+  title: pageTitle("Codeforces Duels"),
   description: "Challenge teammates to ICPC, Lockout, Sprint or Freestyle duels, alone or in teams, judged live by Codeforces.",
 };
 

@@ -2,6 +2,7 @@
 // The big-eared silver cup: a wide-shouldered body running down to a narrow stem, and two
 // thin handles that curl over the lip and fall outside it. Our own engraving on the front.
 import React, { useId } from "react";
+import { COMMUNITY } from "@/config/community";
 
 const BODY =
   "M37 64V71C27 72 20 74 19 78C18 104 22 126 30 150C39 176 50 197 55 216H105C110 197 121 176 130 150C138 126 142 104 141 78C140 74 133 72 123 71V64Z";
@@ -93,7 +94,7 @@ export function ChampionsTrophy({ className }: { className?: string }) {
         </text>
         <text fontSize="8.500" letterSpacing="0.800">
           <textPath href={`#${id}u`} startOffset="50%">
-            ICPC AAST ASWAN
+            {COMMUNITY.name.toUpperCase()}
           </textPath>
         </text>
       </g>

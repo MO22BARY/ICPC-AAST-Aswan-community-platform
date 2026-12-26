@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SettingsHandleManager } from "@/components/dashboard/SettingsHandleManager";
 import { ChangePasswordForm } from "@/components/dashboard/ChangePasswordForm";
 import { SettingsAppearanceCard } from "@/components/dashboard/SettingsAppearanceCard";
+import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: "Settings | ICPC AAST Aswan",
+  title: pageTitle("Settings"),
   description: "Manage your Codeforces profile and password.",
 };
 

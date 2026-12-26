@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
 import { refreshStandings } from "@/lib/standings-cache";
+import { COMMUNITY } from "@/config/community";
 
 /** Per address and hour. The campus network puts a whole hall of new members behind one address. */
 const REGISTRATIONS_PER_ADDRESS = 300;
@@ -38,7 +39,8 @@ export async function POST(request: NextRequest) {
       where: { username: { equals: username, mode: "insensitive" } },
       select: { id: true },
     });
-    if (taken) {
+    // The founder's name carries staff powers, so only `db:seed` ever creates it.
+    if (taken || username.toLowerCase() === COMMUNITY.founderUsername.toLowerCase()) {
       return NextResponse.json({ error: "That username is already taken." }, { status: 409 });
     }
     const user = await prisma.user.create({

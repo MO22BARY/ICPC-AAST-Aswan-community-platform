@@ -19,6 +19,7 @@ import {
   memberSince,
 } from "@/lib/profile-fields";
 import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
+import { COMMUNITY } from "@/config/community";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
   if (!user) return { title: "Profile not found" };
   return {
     title: `${user.name} (@${user.username})`,
-    description: `${user.name}'s ICPC AAST Aswan training profile — Codeforces handle, XP and solved problems.`,
+    description: `${user.name}'s ${COMMUNITY.name} training profile — Codeforces handle, XP and solved problems.`,
   };
 }
 

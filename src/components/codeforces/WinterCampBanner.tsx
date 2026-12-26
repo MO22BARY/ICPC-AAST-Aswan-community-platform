@@ -4,6 +4,7 @@
 import React from "react";
 import { Snowflake } from "lucide-react";
 import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
+import { COMMUNITY } from "@/config/community";
 
 /**
  * Editorial Ukiyo-e parchment banner shown at the top of the community feed
@@ -16,7 +17,7 @@ export function WinterCampBanner() {
 
   return (
     <section
-      aria-label="ICPC AAST Aswan Winter Training Camp"
+      aria-label={`${COMMUNITY.name} Winter Training Camp`}
       className={
         isArctic
           ? "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-cyan-100/60 bg-[#0d2238]/65 px-4 py-3.5 backdrop-blur-lg sm:px-6 sm:py-4"
@@ -68,7 +69,7 @@ export function WinterCampBanner() {
                   : "font-serif text-base font-bold tracking-wide text-[#1f2933] sm:text-xl"
               }
             >
-              ICPC AAST ASWAN &bull; WINTER TRAINING CAMP
+              {COMMUNITY.name.toUpperCase()} &bull; WINTER TRAINING CAMP
             </h1>
             <Snowflake
               className={
