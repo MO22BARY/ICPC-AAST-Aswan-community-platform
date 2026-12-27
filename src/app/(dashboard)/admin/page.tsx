@@ -67,7 +67,9 @@ export default async function AdminCommunitySettingsPage() {
       cfRating: u.cfRating,
       titleColor: u.titleColor,
       totalXp: u.totalXp,
-    }));
+    }))
+    // By name, the order somebody looks a person up in.
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-5 font-sans">

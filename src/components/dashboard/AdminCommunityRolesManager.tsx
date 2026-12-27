@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Loader2, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/forms/search-input";
@@ -47,8 +47,7 @@ export function AdminCommunityRolesManager({
   const [search, setSearch] = useState("");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -81,8 +80,7 @@ export function AdminCommunityRolesManager({
     const draft = draftFor(account);
     const title = draft.title.trim();
     setPendingId(account.id);
-    setError(null);
-    setSavedId(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/users/${account.id}/community-role`, {
         method: "PATCH",
@@ -92,16 +90,16 @@ export function AdminCommunityRolesManager({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(apiErrorMessage(data, `Could not save ${account.username}'s role.`));
+        setFeedback({ text: apiErrorMessage(data, `Could not save ${account.username}'s role.`), ok: false });
         return;
       }
       const saved = data.user as { communityTitle: string | null; titleColor: string | null };
       setRows((prev) =>
         prev.map((a) => (a.id === account.id ? { ...a, ...saved } : a))
       );
-      setSavedId(account.id);
+      setFeedback({ text: title ? `${account.username}: ${title}.` : `${account.username} has no role now.`, ok: true });
     } catch {
-      setError("Network error saving the community role.");
+      setFeedback({ text: "Network error saving the community role.", ok: false });
     } finally {
       setPendingId(null);
     }
@@ -115,9 +113,9 @@ export function AdminCommunityRolesManager({
         subtitle="The word beside a staff member's username."
       />
 
-      {error && (
-        <Toast variant="error" onDismiss={() => setError(null)}>
-          {error}
+      {feedback && (
+        <Toast variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
+          {feedback.text}
         </Toast>
       )}
 
@@ -174,7 +172,7 @@ export function AdminCommunityRolesManager({
                       <div
                         role="group"
                         aria-label={`Role colour for ${account.username}`}
-                        className="flex items-center gap-1.5"
+                        className="flex items-center gap-2"
                       >
                         {TITLE_COLOR_KEYS.map((key) => (
                           <button
@@ -185,7 +183,7 @@ export function AdminCommunityRolesManager({
                             disabled={pendingId !== null}
                             onClick={() => setDraft(account, { colour: key })}
                             className={cn(
-                              "h-4 w-4 shrink-0 rounded-full border border-black/10 dark:border-white/25",
+                              "relative h-4 w-4 shrink-0 rounded-full border border-black/10 before:absolute before:-inset-1 dark:border-white/25",
                               titleSwatchClass(key),
                               draft.colour === key &&
                                 "ring-2 ring-sky-500 ring-offset-1 dark:ring-offset-zinc-900"
@@ -200,11 +198,7 @@ export function AdminCommunityRolesManager({
                         onClick={() => save(account)}
                         className="ml-auto shrink-0 font-bold"
                       >
-                        {pendingId === account.id ? (
-                          <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                        ) : savedId === account.id ? (
-                          <Check className="mr-1 h-3.5 w-3.5" />
-                        ) : null}
+                        {pendingId === account.id && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}
                         Save
                       </Button>
                     </>

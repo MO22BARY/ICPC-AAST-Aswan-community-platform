@@ -263,7 +263,7 @@ export function AdminAccountsManager({
             <CopyButton text={issued?.password ?? ""} />
           </div>
           <DialogFooter>
-            <Button size="sm" onClick={() => setIssued(null)}>
+            <Button variant="primaryBlue" size="sm" onClick={() => setIssued(null)}>
               Done
             </Button>
           </DialogFooter>

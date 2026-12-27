@@ -362,7 +362,7 @@ export function AdminLearningHubManager() {
                   onChange={(e) =>
                     setFormData({ ...formData, week: Number(e.target.value) || 1 })
                   }
-                  className="text-xs font-mono border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                  className="text-xs font-mono"
                   required
                 />
               </FormField>
@@ -374,7 +374,7 @@ export function AdminLearningHubManager() {
                   onChange={(e) =>
                     setFormData({ ...formData, group: e.target.value })
                   }
-                  className="text-xs border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                  className="text-xs"
                   placeholder="e.g. Intermediate (Level 1)"
                 />
               </FormField>
@@ -388,7 +388,7 @@ export function AdminLearningHubManager() {
                 onChange={(e) =>
                   setFormData({ ...formData, topic: e.target.value })
                 }
-                className="text-xs font-semibold border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                className="text-xs font-semibold"
                 placeholder="e.g. C++ Basics, Fast I/O & Complexity"
                 required
               />
@@ -402,7 +402,7 @@ export function AdminLearningHubManager() {
                 onChange={(e) =>
                   setFormData({ ...formData, description: e.target.value })
                 }
-                className="text-xs border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                className="text-xs"
                 placeholder="Brief summary of what trainees will learn this week..."
               />
             </FormField>
@@ -419,7 +419,7 @@ export function AdminLearningHubManager() {
                   onChange={(e) =>
                     setFormData({ ...formData, slidesUrl: e.target.value })
                   }
-                  className="text-[11px] font-mono border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                  className="text-[11px] font-mono"
                   placeholder="https://docs.google.com/presentation/..."
                 />
               </FormField>
@@ -434,7 +434,7 @@ export function AdminLearningHubManager() {
                   onChange={(e) =>
                     setFormData({ ...formData, recordUrl: e.target.value })
                   }
-                  className="text-[11px] font-mono border-gray-300 bg-gray-50 dark:border-zinc-800 dark:bg-zinc-950"
+                  className="text-[11px] font-mono"
                   placeholder="https://www.youtube.com/watch?v=..."
                 />
               </FormField>

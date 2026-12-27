@@ -330,7 +330,7 @@ export function AdminDailyPuzzleManager() {
                         : "text-gray-700 dark:text-gray-300"
                     }`}
                   >
-                    <span className="font-mono font-bold opacity-70">{String.fromCharCode(65 + idx)}</span>
+                    <span className="font-mono font-bold">{String.fromCharCode(65 + idx)}</span>
                     <span dir="auto" className="min-w-0 flex-1 break-words">{opt}</span>
                     {isCorrect && (
                       <>

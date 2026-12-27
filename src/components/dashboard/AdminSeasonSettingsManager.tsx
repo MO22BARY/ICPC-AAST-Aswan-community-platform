@@ -139,7 +139,7 @@ export function AdminSeasonSettingsManager() {
                 size="sm"
                 disabled={loading || saving}
                 onClick={() => saveSeasonDate(null)}
-                className="gap-1.5 text-xs text-gray-500 hover:text-red-600 dark:text-gray-400"
+                className="gap-1.5 text-xs text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
               >
                 Clear
               </Button>

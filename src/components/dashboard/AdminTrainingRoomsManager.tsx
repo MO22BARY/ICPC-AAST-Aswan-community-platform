@@ -642,7 +642,7 @@ export function AdminTrainingRoomsManager({
                       <span
                         className={cn(
                           "font-mono text-[11px] font-bold",
-                          isPresent ? "text-emerald-600 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400"
+                          isPresent ? "text-emerald-700 dark:text-emerald-400" : "text-gray-500 dark:text-gray-400"
                         )}
                       >
                         {isPresent ? "Present" : "Absent"}
@@ -656,7 +656,7 @@ export function AdminTrainingRoomsManager({
 
           {/* Commit Session Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-mono text-gray-500">
+            <span className="text-xs font-mono text-gray-500 dark:text-zinc-400">
               {savedPresent ? `${presentCount} of ${displayTrainees.length} present` : "Reading that day..."}
             </span>
 
@@ -666,7 +666,7 @@ export function AdminTrainingRoomsManager({
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveSessionRoom(null)}
-                className="border-gray-300 text-xs font-medium text-gray-600 dark:border-zinc-700 dark:text-gray-300"
+                className="border-gray-300 text-xs font-medium text-gray-600 dark:border-zinc-700 dark:text-gray-300 dark:hover:text-accent-foreground"
               >
                 Cancel
               </Button>
