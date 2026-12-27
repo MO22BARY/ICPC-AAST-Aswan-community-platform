@@ -1557,9 +1557,10 @@ async function runLogicSuites() {
     );
     assert(
       notificationHref("material") === "/trainee?section=learning" &&
-        notificationHref("puzzle") === "/?tab=daily_puzzle",
+        notificationHref("puzzle") === "/?tab=daily_puzzle" &&
+        notificationHref("duel") === "/duels",
       "Notifications",
-      "A material opens the Materials tab and a puzzle the feed's puzzle tab"
+      "A material opens the Materials tab, a puzzle the feed's puzzle tab and a challenge the duels page"
     );
     assert(
       notificationAge(iso(now - 30_000), now) === "just now" &&
@@ -1579,6 +1580,7 @@ async function runLogicSuites() {
     );
     assert(
       NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
+        NOTIFICATION_KEY.test(notificationKey({ kind: "duel", id: "cmg3x9k2h0001abcd" })) &&
         !NOTIFICATION_KEY.test("anything else") &&
         !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
       "Notifications",
