@@ -20,7 +20,8 @@ const updateUserSchema = z.object({
 });
 
 // PATCH /api/users/[userId] -> promote/demote a user, or (re)assign to a squad
-export async function PATCH(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -119,8 +120,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { userId
 // DELETE /api/users/[userId] -> remove an account for good.
 export async function DELETE(
   _request: NextRequest,
-  { params }: { params: { userId: string } }
+  props: { params: Promise<{ userId: string }> }
 ) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

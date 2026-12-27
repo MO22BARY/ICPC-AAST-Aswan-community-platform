@@ -24,7 +24,7 @@ export const metadata = {
 export default async function AdminAttendancePage({
   searchParams,
 }: {
-  searchParams?: { date?: string };
+  searchParams: Promise<{ date?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session || !canTakeAttendance(session.user.role)) {
@@ -35,7 +35,7 @@ export default async function AdminAttendancePage({
   const today = cairoDateString();
   // A day that has not come has no attendance to take, so a future ?date= opens today.
   // Dates are ISO, so they compare.
-  const requested = searchParams?.date;
+  const requested = (await searchParams).date;
   const date = requested && isCalendarDate(requested) && requested <= today ? requested : today;
 
   const [users, squads, day] = await Promise.all([

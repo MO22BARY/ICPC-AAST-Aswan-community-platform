@@ -10,7 +10,7 @@ import { useEffect, useRef, type RefObject } from "react";
  *
  * Whoever was inside the panel with the keyboard goes back to the button that opened it.
  */
-export function useDismiss(area: RefObject<HTMLElement>, open: boolean, close: () => void) {
+export function useDismiss(area: RefObject<HTMLElement | null>, open: boolean, close: () => void) {
   const latest = useRef(close);
   latest.current = close;
 

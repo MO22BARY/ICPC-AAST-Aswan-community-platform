@@ -14,14 +14,14 @@ export const dynamic = "force-dynamic";
 
 export async function POST(
   req: Request,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const userId = session.user.id;
-  const duelId = context.params.id;
+  const { id: duelId } = await context.params;
   const body = await req.json().catch(() => null);
 
   const duel = await prisma.duel.findUnique({

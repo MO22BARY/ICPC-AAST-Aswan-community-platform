@@ -83,7 +83,7 @@ Want this for your own community, with your name, logo and colours? Follow [SETU
 
 ## For developers
 
-Built with Next.js 14, TypeScript, PostgreSQL with Prisma, NextAuth and Tailwind CSS. It runs on
+Built with Next.js 15, TypeScript, PostgreSQL with Prisma, NextAuth and Tailwind CSS. It runs on
 Vercel.
 
 | Command | What it does |

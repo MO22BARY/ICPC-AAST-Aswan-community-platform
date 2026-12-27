@@ -13,10 +13,10 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 /** `?team=` opens a team duel, which is what its host shares. */
-export default async function DuelsPage({ searchParams }: { searchParams: { team?: string | string[] } }) {
+export default async function DuelsPage({ searchParams }: { searchParams: Promise<{ team?: string | string[] }> }) {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const { team } = searchParams;
+  const { team } = await searchParams;
   return <DuelsArenaClient teamDuelId={typeof team === "string" ? team : null} />;
 }

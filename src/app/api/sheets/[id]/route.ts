@@ -12,7 +12,8 @@ import { badProblemLink, updateSheetSchema } from "@/lib/validations/sheet";
 const problemKey = (url: string) => buildProblemIdFromAnyUrl(url) ?? url;
 
 // PATCH /api/sheets/[id] - Admin and Scientific. The title, level, description and problems.
-export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!canManage(session.user.role, "sheets")) {

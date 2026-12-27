@@ -32,9 +32,10 @@ const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("cancel") }),
 ]);
 
-type Context = { params: { id: string } };
+type Context = { params: Promise<{ id: string }> };
 
-export async function GET(_req: Request, { params }: Context) {
+export async function GET(_req: Request, props: Context) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
@@ -44,7 +45,8 @@ export async function GET(_req: Request, { params }: Context) {
   }
 }
 
-export async function POST(req: Request, { params }: Context) {
+export async function POST(req: Request, props: Context) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const userId = session.user.id;

@@ -1,6 +1,6 @@
 # ICPC AAST Aswan Community Platform — project rules
 
-A Next.js 14 (App Router) platform for a competitive-programming community: staff run the training
+A Next.js 15 (App Router) platform for a competitive-programming community: staff run the training
 side (sheets, attendance, materials, daily puzzle, announcements) and **Codeforces is the judge** —
 every solve and rating shown here is read from Codeforces' own API, never simulated.
 

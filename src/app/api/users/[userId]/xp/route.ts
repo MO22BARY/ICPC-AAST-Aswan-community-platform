@@ -31,7 +31,8 @@ const xpAdjustmentSchema = z.object({
 });
 
 // POST /api/users/[userId]/xp -> { amount, reason }
-export async function POST(request: NextRequest, { params }: { params: { userId: string } }) {
+export async function POST(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session || !canManage(session.user.role, "xp")) {
     return NextResponse.json({ error: "Forbidden — Admin and Operation only" }, { status: 403 });
