@@ -29,7 +29,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h3>
+          <h2 className="truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h2>
           {typeof level === "number" && <StatusPill color="sky">{sheetLevelLabel(level)}</StatusPill>}
           {total > 0 && (
             <StatusPill color={complete ? "emerald" : "neutral"} className="font-mono">
@@ -51,7 +51,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
                 {solved} / {total} solved
               </span>
               {xpEarned > 0 && (
-                <span className="font-mono text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                <span className="font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400">
                   +{xpEarned.toLocaleString("en")} XP earned
                 </span>
               )}
@@ -61,7 +61,7 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
       </div>
 
       {sheetUrl && (
-        <Button asChild size="sm" className="shrink-0 gap-1.5">
+        <Button asChild variant="primaryBlue" size="sm" className="shrink-0 gap-1.5">
           <a
             href={sheetUrl}
             target="_blank"

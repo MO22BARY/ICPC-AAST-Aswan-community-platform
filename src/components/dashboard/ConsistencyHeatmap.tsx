@@ -199,7 +199,7 @@ export function ConsistencyHeatmap({
           </Select>
         </div>
 
-        <div ref={track} className="overflow-x-auto pt-2">
+        <div ref={track} tabIndex={0} role="group" aria-label="Activity by week" className="overflow-x-auto pt-2">
           <div style={{ minWidth: GUTTER_PX + trackWidth }}>
             <div className="flex gap-1.5">
               <div className="w-6 shrink-0" />
@@ -211,7 +211,7 @@ export function ConsistencyHeatmap({
                 {monthSlots.map((label, col) => (
                   <div key={col} className="relative h-3.5 min-w-0">
                     {label ? (
-                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-zinc-500">
+                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-zinc-400">
                         {label}
                       </span>
                     ) : null}
@@ -229,7 +229,7 @@ export function ConsistencyHeatmap({
                 {ROW_LABELS.map((label, row) => (
                   <span
                     key={row}
-                    className="flex items-center justify-end text-[9px] leading-none text-gray-500 dark:text-zinc-500"
+                    className="flex items-center justify-end text-[9px] leading-none text-gray-500 dark:text-zinc-400"
                   >
                     {label}
                   </span>
@@ -276,14 +276,14 @@ export function ConsistencyHeatmap({
       <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
         <div className="flex items-center gap-2 border-b border-gray-100 pb-4 dark:border-zinc-800">
           <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
-          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Recent solves</h3>
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Recent solves</h2>
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="ml-auto h-7 text-xs text-sky-600 dark:text-sky-400"
+            className="ml-auto h-7 text-xs text-sky-600 dark:text-sky-400 dark:hover:text-accent-foreground"
           >
-            <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer">
+            <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer" className="cf-nav-tab">
               <ExternalLink className="h-3.5 w-3.5" />
               Codeforces Problemset
             </a>
@@ -342,7 +342,7 @@ export function ConsistencyHeatmap({
                         asChild
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-gray-500 dark:text-zinc-400"
+                        className="h-7 w-7 text-gray-500 dark:text-zinc-400 dark:hover:text-accent-foreground"
                       >
                         <a
                           href={solve.problemUrl}

@@ -54,7 +54,8 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           own; the standalone /trainee/roadmap route keeps it. */}
       {!hideTitle && (
         <SectionHeader
-          title="Tasks"
+          isPage
+          title="Training sheets"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
           actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
           className="scenery-heading"

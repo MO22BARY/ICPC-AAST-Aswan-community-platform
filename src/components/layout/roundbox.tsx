@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 
 export interface RoundboxProps {
   title: ReactNode;
+  /** The box is what the page is about, so its title is the page's heading. */
+  isPage?: boolean;
   aside?: ReactNode;
   children: ReactNode;
   bodyClassName?: string;
@@ -11,7 +13,8 @@ export interface RoundboxProps {
 }
 
 /** Codeforces-style bordered panel with a grey title bar. */
-export function Roundbox({ title, aside, children, bodyClassName, className }: RoundboxProps) {
+export function Roundbox({ title, isPage, aside, children, bodyClassName, className }: RoundboxProps) {
+  const Title = isPage ? "h1" : "span";
   return (
     <div
       className={cn(
@@ -25,9 +28,9 @@ export function Roundbox({ title, aside, children, bodyClassName, className }: R
           aside === undefined && "px-3 py-1.5 text-xs"
         )}
       >
-        <span>{title}</span>
+        <Title>{title}</Title>
         {aside && (
-          <span className="font-mono text-[11px] font-normal text-gray-500 dark:text-zinc-300">
+          <span className="font-mono text-[11px] font-normal text-gray-600 dark:text-zinc-300">
             {aside}
           </span>
         )}

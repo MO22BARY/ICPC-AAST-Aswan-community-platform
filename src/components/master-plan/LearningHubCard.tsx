@@ -88,9 +88,9 @@ export function LearningHubCard({
         <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+            <h2 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               Learning Hub &amp; Weekly Materials
-            </h3>
+            </h2>
           </div>
           
           <div className="flex items-center gap-2 text-xs">
@@ -100,7 +100,7 @@ export function LearningHubCard({
             >
               {levelDisplayName}
             </StatusPill>
-            <span className="text-gray-500 font-mono text-[11px]">
+            <span className="text-gray-500 dark:text-zinc-400 font-mono text-[11px]">
               {filteredMaterials.length} {filteredMaterials.length === 1 ? "Week" : "Weeks"}
             </span>
           </div>
@@ -109,7 +109,7 @@ export function LearningHubCard({
         {/* Optional Admin Level Selector (shown only if showLevelSelector is true) */}
         {showLevelSelector && (
           <div className="px-4 py-2.5 bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-semibold text-gray-500 mr-1">Switch Level:</span>
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400 mr-1">Switch Level:</span>
             {(["all", ...AUTHORABLE_LEVELS] as const).map((level) => (
               <Button
                 key={String(level)}
@@ -182,14 +182,14 @@ export function LearningHubCard({
                       <StatusPill color="sky">
                         {selectedMaterial.group || levelDisplayName}
                       </StatusPill>
-                      <span className="text-xs text-gray-500 font-mono flex items-center gap-1">
+                      <span className="text-xs text-gray-500 dark:text-zinc-400 font-mono flex items-center gap-1">
                         <Calendar className="w-3 h-3" /> Week {selectedMaterial.week}
                       </span>
                     </div>
 
-                    <h4 dir="auto" className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                    <h3 dir="auto" className="text-lg font-bold text-gray-900 dark:text-gray-100">
                       {selectedMaterial.topic}
-                    </h4>
+                    </h3>
                   </div>
 
                   <Button
@@ -220,9 +220,9 @@ export function LearningHubCard({
 
                     {/* Simplified Learning Resources (Slides & Video Recordings Only) */}
                     <div className="space-y-2 pt-1">
-                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
                         Session Resources
-                      </h5>
+                      </h4>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Lecture Slides */}

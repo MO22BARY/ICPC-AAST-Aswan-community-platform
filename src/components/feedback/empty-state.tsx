@@ -17,7 +17,7 @@ export function EmptyState({ icon: Icon, title, hint, className, children }: Emp
     <div className={cn("space-y-2 p-8 text-center text-xs text-gray-500 dark:text-gray-400", className)}>
       {Icon && <Icon className="mx-auto h-8 w-8 opacity-50" />}
       <p className="font-semibold">{title}</p>
-      {hint && <p className="text-[11px] font-normal opacity-80">{hint}</p>}
+      {hint && <p className="text-[11px] font-normal">{hint}</p>}
       {children}
     </div>
   );

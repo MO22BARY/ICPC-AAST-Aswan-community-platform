@@ -135,9 +135,9 @@ export function CodeforcesMainStream({
           {/* Community Announcements & Updates */}
           <div className="space-y-3">
             <div className="scenery-heading flex items-center justify-between gap-2 border-b border-gray-200 dark:border-zinc-800 pb-2">
-              <h3 className="rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
+              <h2 className="rounded px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200">
                 Announcements &amp; Training Updates
-              </h3>
+              </h2>
               <span className="shrink-0 whitespace-nowrap text-[11px] font-mono text-gray-500 dark:text-zinc-400">
                 {COMMUNITY.name}
               </span>
@@ -175,9 +175,9 @@ export function CodeforcesMainStream({
                     {ann.isPinned && (
                       <StatusPill color="amber" className="shrink-0 whitespace-nowrap">PINNED</StatusPill>
                     )}
-                    <h2 dir="auto" className="min-w-0 break-words text-sm font-bold text-gray-900 dark:text-gray-100">
+                    <h3 dir="auto" className="min-w-0 break-words text-sm font-bold text-gray-900 dark:text-gray-100">
                       {ann.title}
-                    </h2>
+                    </h3>
                   </div>
                   <StatusPill color="sky" className="shrink-0 whitespace-nowrap">
                     {ann.category}
@@ -249,7 +249,7 @@ export function CodeforcesMainStream({
                               ? "text-current"
                               : ann.actionTab === "SCOREBOARD"
                                 ? "text-current"
-                                : "text-amber-600 dark:text-amber-400"
+                                : "text-amber-700 dark:text-amber-400"
                           )}
                         />
                         <span>{ann.actionLabel}</span>
@@ -272,10 +272,10 @@ export function CodeforcesMainStream({
        * ======================================================== */}
       {activeTab === "ATTENDANCE" && canTakeAttendance(session?.user?.role) && (
         <div className="rounded-lg border border-gray-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center space-y-3 font-sans">
-          <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
+          <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">
             Attendance is taken in the admin dashboard
-          </h3>
-          <p className="text-xs text-gray-500 max-w-md mx-auto">
+          </h2>
+          <p className="text-xs text-gray-500 dark:text-zinc-400 max-w-md mx-auto">
             Choose the day and the group there, and mark who was present. Saving pays the XP.
           </p>
           <Button asChild size="sm" variant="outline">

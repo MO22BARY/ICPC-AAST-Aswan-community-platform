@@ -65,7 +65,7 @@ export default function RegisterPage() {
     <CfAuthShell activeTab="REGISTRATION" account="register" serverTime={serverTime}>
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         <section className="mx-auto w-full max-w-2xl flex-1">
-          <Roundbox title={`Registration into ${COMMUNITY.fullName}`} bodyClassName="space-y-5">
+          <Roundbox isPage title={`Registration into ${COMMUNITY.fullName}`} bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
             <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">

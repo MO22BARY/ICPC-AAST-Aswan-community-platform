@@ -137,6 +137,7 @@ export default function ForgotPasswordPage() {
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         <section className="mx-auto w-full max-w-2xl flex-1">
           <Roundbox
+            isPage
             title={
               <span className="inline-flex items-center gap-1.5">
                 <KeyRound className="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />

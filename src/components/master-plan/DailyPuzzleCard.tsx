@@ -47,7 +47,7 @@ function ResetCountdown() {
   }, []);
 
   return (
-    <div className="winter-puzzle-timer flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+    <div className="winter-puzzle-timer flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] text-gray-600 dark:text-gray-400">
       <Clock className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
       <span>{now ? `Resets in (${labOffsetLabel(now)}):` : "Resets in:"}</span>
       <strong className="text-gray-800 dark:text-gray-200">{now && getTimeUntilLabMidnight(now).formatted}</strong>
@@ -177,9 +177,9 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
         <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-700 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-            <h3 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
+            <h2 className="font-bold text-xs sm:text-sm text-gray-900 dark:text-gray-100">
               لغز اليوم — Today&apos;s Daily Challenge
-            </h3>
+            </h2>
           </div>
 
           <div className="flex items-center gap-3 text-xs font-mono">
@@ -202,9 +202,9 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
             >
               {PUZZLE_CATEGORY_LABELS[puzzle.category]}
             </StatusPill>
-            <h4 dir="auto" className="min-w-0 break-words font-bold text-sm text-gray-900 dark:text-gray-100">
+            <h3 dir="auto" className="min-w-0 break-words font-bold text-sm text-gray-900 dark:text-gray-100">
               {puzzle.title}
-            </h4>
+            </h3>
           </div>
 
           {/* Question Text */}
@@ -260,7 +260,7 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
                     previewAnswerKey ? "cursor-default" : "cursor-pointer"
                   } transition-colors flex items-start gap-2.5 ${optClass}`}
                 >
-                  <span className="font-mono font-bold text-gray-500 dark:text-gray-400 mt-0.5">
+                  <span className="font-mono font-bold text-gray-500 dark:text-zinc-200 mt-0.5">
                     {String.fromCharCode(65 + idx)}.
                   </span>
                   <span dir="auto" className="min-w-0 flex-1 break-words leading-normal">{opt}</span>
@@ -308,7 +308,7 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
                 <Check className="w-4 h-4 text-emerald-600 stroke-[3]" />
                 <span>You have already solved today&apos;s puzzle and claimed your XP.</span>
               </div>
-              <span className="font-mono text-gray-500 text-[11px]">Solved</span>
+              <span className="font-mono text-gray-500 dark:text-zinc-400 text-[11px]">Solved</span>
             </div>
           )}
           {isAlreadySolved && feedback === "none" && puzzle.explanation && (
@@ -329,7 +329,7 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
 
           {/* Submit Action */}
           <div className="pt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span className="text-[11px] text-gray-500">
+            <span className="text-[11px] text-gray-500 dark:text-zinc-400">
               {previewAnswerKey
                 ? "Trainees answer it here • Staff edit it in Community Settings"
                 : "XP is paid once per puzzle • A new day starts at 12:00 AM Cairo time."}

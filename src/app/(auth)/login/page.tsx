@@ -107,7 +107,7 @@ export default function LoginPage() {
       <div className="flex flex-col items-start gap-6 lg:flex-row">
         {/* Main Enter Form */}
         <section className="mx-auto w-full max-w-2xl flex-1">
-          <Roundbox title={`Login to ${COMMUNITY.shortName} Community`} aside={COMMUNITY.name} bodyClassName="space-y-5">
+          <Roundbox isPage title={`Login to ${COMMUNITY.shortName} Community`} aside={COMMUNITY.name} bodyClassName="space-y-5">
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
             {success && <AlertBanner variant="success">{success}</AlertBanner>}
 
@@ -187,7 +187,7 @@ export default function LoginPage() {
             title="Need an account?"
             bodyClassName="space-y-2 p-3 sm:p-3 text-center"
           >
-            <p className="text-[10px] text-gray-500">
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">
               Join our training groups (Level 1 and Level 2).
             </p>
             <Button asChild variant="outline" size="sm" className="h-11 w-full border-gray-300 bg-gray-100 font-bold text-gray-800 hover:bg-gray-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200 dark:hover:bg-zinc-700 sm:h-8">
