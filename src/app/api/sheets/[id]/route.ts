@@ -5,6 +5,93 @@ import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
+import { buildProblemIdFromAnyUrl } from "@/lib/codeforces";
+import { badProblemLink, updateSheetSchema } from "@/lib/validations/sheet";
+
+/** The same problem behind two shapes of its link is still one problem. */
+const problemKey = (url: string) => buildProblemIdFromAnyUrl(url) ?? url;
+
+// PATCH /api/sheets/[id] - Admin and Scientific. The title, level, description and problems.
+export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!canManage(session.user.role, "sheets")) {
+    return NextResponse.json({ error: "Only Admin and Scientific may edit sheets" }, { status: 403 });
+  }
+
+  const parsed = updateSheetSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+  const { title, description, level, addTasks, removeTaskIds } = parsed.data;
+  const badLink = badProblemLink(addTasks);
+  if (badLink) return NextResponse.json({ error: badLink }, { status: 400 });
+
+  try {
+    const existing = await prisma.sheet.findUnique({
+      where: { id: params.id },
+      select: {
+        tasks: {
+          select: {
+            id: true,
+            title: true,
+            problemUrl: true,
+            order: true,
+            _count: { select: { progress: { where: { isCompleted: true } } } },
+          },
+        },
+      },
+    });
+    if (!existing) return NextResponse.json({ error: "Sheet not found" }, { status: 404 });
+
+    // XP for a tick hangs on the problem's own row: taking the row away and importing the
+    // problem again later would pay for the same solve twice.
+    const ticked = existing.tasks.find((t) => removeTaskIds.includes(t.id) && t._count.progress > 0);
+    if (ticked) {
+      const n = ticked._count.progress;
+      return NextResponse.json(
+        { error: `"${ticked.title}" is already solved by ${n} ${n === 1 ? "trainee" : "trainees"}, so it stays in the sheet.` },
+        { status: 409 }
+      );
+    }
+
+    const kept = existing.tasks.filter((t) => !removeTaskIds.includes(t.id));
+    const listed = new Set(kept.map((t) => problemKey(t.problemUrl)));
+    for (const task of addTasks) {
+      const key = problemKey(task.problemUrl);
+      if (listed.has(key)) {
+        return NextResponse.json({ error: `"${task.title}" is already in the sheet.` }, { status: 409 });
+      }
+      listed.add(key);
+    }
+
+    const next = Math.max(-1, ...existing.tasks.map((t) => t.order)) + 1;
+    const [, sheet] = await prisma.$transaction([
+      // Asked again here: a coach may have ticked it a moment ago.
+      prisma.task.deleteMany({
+        where: { sheetId: params.id, id: { in: removeTaskIds }, progress: { none: { isCompleted: true } } },
+      }),
+      prisma.sheet.update({
+        where: { id: params.id },
+        data: {
+          title,
+          level,
+          description: description?.trim() || null,
+          tasks: { create: addTasks.map((task, i) => ({ ...task, order: next + i })) },
+        },
+        include: { tasks: { orderBy: { order: "asc" } } },
+      }),
+    ]);
+
+    revalidatePath("/", "layout");
+    revalidatePath("/trainee/roadmap");
+    revalidatePath("/admin");
+    revalidatePath("/trainee");
+
+    return NextResponse.json({ sheet });
+  } catch (error) {
+    console.error("Error editing a sheet:", error);
+    return NextResponse.json({ error: "The sheet was not saved." }, { status: 500 });
+  }
+}
 
 // DELETE /api/sheets/[id] - Admin and Scientific
 export async function DELETE(

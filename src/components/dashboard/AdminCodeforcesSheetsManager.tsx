@@ -14,6 +14,8 @@ import {
   Download,
   CheckCircle2,
   Circle,
+  Pencil,
+  Undo2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,9 +35,10 @@ import { RowAction, RowLink, SettingsList, SettingsPanel, SettingsRow } from "@/
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
-import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, describeSheet, noteFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 
 interface ProblemRow {
   title: string;
@@ -66,7 +69,7 @@ interface RosterUser {
 }
 
 // `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
-// stored inside `description` (see handleCreateSheet) and read back out here.
+// stored inside `description` (see describeSheet) and read back out here.
 // Returns null when the sheet genuinely has no link — never invent one.
 function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
   if (sheet.sheetUrl) return sheet.sheetUrl;
@@ -79,6 +82,8 @@ interface ImportResult {
   total: number;
   tasks: SheetTask[];
 }
+
+const FIELD_NAMES = { title: "Title", description: "Description", level: "Level" };
 
 const problemCount = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
 
@@ -100,7 +105,9 @@ export function AdminCodeforcesSheetsManager({
 }: AdminCodeforcesSheetsManagerProps) {
   const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
-  const [isCreatingSheet, setIsCreatingSheet] = useState(false);
+  /** What the form is open for: a new sheet, or the one with this id. */
+  const [form, setForm] = useState<"new" | { id: string } | null>(null);
+  const editing = form !== null && form !== "new" ? sheets.find((s) => s.id === form.id) : undefined;
   const [levelFilter, setLevelFilter] = useState<"all" | number>("all");
   const [sheetQuery, setSheetQuery] = useState("");
 
@@ -118,13 +125,15 @@ export function AdminCodeforcesSheetsManager({
 
   const [expandedSheetId, setExpandedSheetId] = useState<string | null>(null);
 
-  // New Sheet form state
+  // The form, for a new sheet and for an edit
   const [title, setTitle] = useState("");
   const [sheetUrl, setSheetUrl] = useState("");
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState<number>(LEVEL_1);
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<ProblemRow[]>([EMPTY_ROW]);
+  /** Problems of the sheet being edited that go when it is saved. */
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const showFeedback = (text: string, ok = true) => {
@@ -132,13 +141,15 @@ export function AdminCodeforcesSheetsManager({
   };
 
   /** Nothing typed for one sheet may end up in the next. */
-  const openEmptyForm = () => {
-    setTitle("");
-    setSheetUrl("");
-    setDescription("");
+  const openForm = (sheet?: SheetRecord) => {
+    setTitle(sheet?.title ?? "");
+    setSheetUrl((sheet && extractCodeforcesSheetUrl(sheet)) ?? "");
+    setDescription(noteFromDescription(sheet?.description));
+    if (sheet) setLevel(sheet.level ?? LEVEL_1);
     setShowOptionalProblems(false);
     setProblems([EMPTY_ROW]);
-    setIsCreatingSheet(true);
+    setRemovedIds(new Set());
+    setForm(sheet ? { id: sheet.id } : "new");
   };
 
   // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
@@ -245,17 +256,8 @@ export function AdminCodeforcesSheetsManager({
     });
   };
 
-  const handleCreateSheet = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || isSubmitting) return;
-
-    const contest = parseContestLink(sheetUrl);
-    if (!contest) {
-      showFeedback("Paste the link of a Codeforces contest, gym or group contest.", false);
-      return;
-    }
-
-    // An untouched row is just spare; a half-filled one is a problem somebody meant to add.
+  /** The rows somebody filled in, or null when one is half done. An untouched row is just spare. */
+  const readProblemRows = () => {
     const listed = showOptionalProblems
       ? problems.filter((p) => p.title.trim() || p.problemUrl.trim() || p.rating)
       : [];
@@ -265,26 +267,81 @@ export function AdminCodeforcesSheetsManager({
         `Problem #${problems.indexOf(unfinished) + 1} needs ${unfinished.title.trim() ? "a link" : "a title"}.`,
         false
       );
+      return null;
+    }
+    return listed.map((p) => ({
+      title: p.title.trim(),
+      problemUrl: p.problemUrl.trim(),
+      platform: "CODEFORCES",
+      rating: p.rating ? Number(p.rating) : undefined,
+    }));
+  };
+
+  const handleSaveSheet = async (sheet: SheetRecord) => {
+    if (!title.trim() || isSubmitting) return;
+    const link = sheetUrl.trim();
+    const linkChanged = link !== (extractCodeforcesSheetUrl(sheet) ?? "");
+    if (linkChanged && !parseContestLink(link)) {
+      showFeedback("Paste the link of a Codeforces contest, gym or group contest.", false);
       return;
     }
+    const addTasks = readProblemRows();
+    if (!addTasks) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch(`/api/sheets/${sheet.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: describeSheet(description, link),
+          level,
+          addTasks,
+          removeTaskIds: [...removedIds],
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showFeedback(apiErrorMessage(data, "The sheet was not saved.", { ...FIELD_NAMES, addTasks: "Problems" }), false);
+        return;
+      }
+      const saved: SheetRecord = data.sheet;
+      setSheets((prev) => prev.map((s) => (s.id === saved.id ? saved : s)));
+      setForm(null);
+      router.refresh();
+      showFeedback(
+        linkChanged
+          ? `Saved "${saved.title}". Press Import to add the problems of its new link.`
+          : `Saved "${saved.title}".`
+      );
+    } catch {
+      showFeedback("Network error saving the sheet. Nothing was saved.", false);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleCreateSheet = async () => {
+    if (!title.trim() || isSubmitting) return;
+
+    const contest = parseContestLink(sheetUrl);
+    if (!contest) {
+      showFeedback("Paste the link of a Codeforces contest, gym or group contest.", false);
+      return;
+    }
+
+    const listed = readProblemRows();
+    if (!listed) return;
 
     setIsSubmitting(true);
     try {
       const cleanSheetUrl = sheetUrl.trim();
-      const combinedDescription = description.trim()
-        ? `${description.trim()}\n\nCodeforces Sheet: ${cleanSheetUrl}`
-        : `Codeforces Sheet: ${cleanSheetUrl}`;
-
       const payload = {
         title: title.trim(),
-        description: combinedDescription,
+        description: describeSheet(description, cleanSheetUrl),
         level,
-        tasks: listed.map((p) => ({
-          title: p.title.trim(),
-          problemUrl: p.problemUrl.trim(),
-          platform: "CODEFORCES",
-          rating: p.rating ? Number(p.rating) : undefined,
-        })),
+        tasks: listed,
       };
 
       const res = await fetch("/api/sheets", {
@@ -296,12 +353,7 @@ export function AdminCodeforcesSheetsManager({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         showFeedback(
-          apiErrorMessage(data, "The sheet was not created.", {
-            title: "Title",
-            description: "Description",
-            level: "Level",
-            tasks: "Problems",
-          }),
+          apiErrorMessage(data, "The sheet was not created.", { ...FIELD_NAMES, tasks: "Problems" }),
           false
         );
         return;
@@ -335,7 +387,7 @@ export function AdminCodeforcesSheetsManager({
 
       setSheets((prev) => [newSheet, ...prev]);
       setExpandedSheetId(newSheet.id);
-      setIsCreatingSheet(false);
+      setForm(null);
 
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
@@ -462,11 +514,11 @@ export function AdminCodeforcesSheetsManager({
         title="Sheets"
         subtitle="Codeforces problem sheets for each level."
         actions={
-          !isCreatingSheet && (
+          !form && (
             <Button
               variant="primaryBlue"
               size="sm"
-              onClick={openEmptyForm}
+              onClick={() => openForm()}
             >
               <Plus className="h-3.5 w-3.5" />
               Add sheet
@@ -483,12 +535,19 @@ export function AdminCodeforcesSheetsManager({
         </Toast>
       )}
 
-      {isCreatingSheet && (
+      {(form === "new" || editing) && (
         <EditorPanel
-          title="New sheet"
-          onClose={() => setIsCreatingSheet(false)}
+          key={editing?.id ?? "new"}
+          title={editing ? `Edit ${editing.title}` : "New sheet"}
+          onClose={() => setForm(null)}
         >
-          <Form onSubmit={handleCreateSheet} className="space-y-4 text-xs">
+          <Form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (editing ? handleSaveSheet(editing) : handleCreateSheet());
+            }}
+            className="space-y-4 text-xs"
+          >
             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
               <FormField label="Title">
                 <Input
@@ -500,7 +559,10 @@ export function AdminCodeforcesSheetsManager({
                 />
               </FormField>
 
-              <FormField label="Level">
+              <FormField
+                label="Level"
+                hint={editing ? "Only groups of this level see the sheet. XP already earned stays." : undefined}
+              >
                 <Select value={String(level)} onValueChange={(v) => setLevel(Number(v))}>
                   <SelectTrigger className="h-9 text-xs font-bold">
                     <SelectValue />
@@ -516,10 +578,17 @@ export function AdminCodeforcesSheetsManager({
               </FormField>
             </div>
 
-            <FormField label="Codeforces link" hint="A contest, gym or group contest.">
+            <FormField
+              label="Codeforces link"
+              hint={
+                editing
+                  ? "A new link does not change the problems below: import it after saving."
+                  : "A contest, gym or group contest."
+              }
+            >
               <Input
                 type="url"
-                required
+                required={!editing || extractCodeforcesSheetUrl(editing) !== null}
                 placeholder="https://codeforces.com/group/<groupHandle>/contest/<contestId>"
                 value={sheetUrl}
                 onChange={(e) => setSheetUrl(e.target.value)}
@@ -536,6 +605,45 @@ export function AdminCodeforcesSheetsManager({
               />
             </FormField>
 
+            {editing && !!editing.tasks?.length && (
+              <div className="space-y-1">
+                <span className="font-bold text-gray-800 dark:text-gray-200">
+                  Problems ({editing.tasks.length - removedIds.size})
+                </span>
+                <ul className="max-h-60 divide-y divide-gray-200 overflow-y-auto pr-1 dark:divide-zinc-800">
+                  {editing.tasks.map((task) => {
+                    const removed = removedIds.has(task.id);
+                    return (
+                      <li key={task.id} className="flex items-center justify-between gap-3 py-1">
+                        <span
+                          className={cn(
+                            "min-w-0 truncate",
+                            removed
+                              ? "text-gray-600 line-through dark:text-gray-400"
+                              : "font-semibold text-gray-900 dark:text-gray-100"
+                          )}
+                        >
+                          {task.title}
+                        </span>
+                        <RowAction
+                          icon={removed ? Undo2 : Trash2}
+                          label={`${removed ? "Keep" : "Remove"} ${task.title}`}
+                          tone={removed ? "default" : "danger"}
+                          onClick={() =>
+                            setRemovedIds((prev) => {
+                              const ids = new Set(prev);
+                              if (!ids.delete(task.id)) ids.add(task.id);
+                              return ids;
+                            })
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
             <div>
               <Button
                 type="button"
@@ -544,7 +652,11 @@ export function AdminCodeforcesSheetsManager({
                 onClick={() => setShowOptionalProblems(!showOptionalProblems)}
                 className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-semibold flex items-center gap-1 cursor-pointer hover:bg-transparent justify-start h-auto p-0"
               >
-                <span>{showOptionalProblems ? "Hide the problem list" : "List the problems by hand"}</span>
+                <span>{showOptionalProblems
+                    ? "Hide the problem list"
+                    : editing
+                      ? "Add problems by hand"
+                      : "List the problems by hand"}</span>
               </Button>
             </div>
 
@@ -552,7 +664,7 @@ export function AdminCodeforcesSheetsManager({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-gray-800 dark:text-gray-200">
-                    Problems
+                    {editing ? "New problems" : "Problems"}
                   </span>
                   <Button
                     type="button"
@@ -629,8 +741,10 @@ export function AdminCodeforcesSheetsManager({
             )}
 
             <EditorActions
-              onCancel={() => setIsCreatingSheet(false)}
-              submitLabel={isSubmitting ? "Creating..." : "Create sheet"}
+              onCancel={() => setForm(null)}
+              submitLabel={
+                editing ? (isSubmitting ? "Saving..." : "Save changes") : isSubmitting ? "Creating..." : "Create sheet"
+              }
               busy={isSubmitting}
             />
           </Form>
@@ -672,9 +786,7 @@ export function AdminCodeforcesSheetsManager({
             const taskCount = sheet.tasks?.length || 0;
             const cfSheetUrl = extractCodeforcesSheetUrl(sheet);
             const isImporting = importingSheetId === sheet.id;
-            const note = sheet.description
-              ?.replace(/Codeforces Sheet:\s*https?:\/\/[^\s]+/gi, "")
-              .trim();
+            const note = noteFromDescription(sheet.description);
 
             return (
               <SettingsRow
@@ -715,6 +827,7 @@ export function AdminCodeforcesSheetsManager({
                         onClick={() => handleImportProblems(sheet)}
                       />
                     )}
+                    <RowAction icon={Pencil} label={`Edit ${sheet.title}`} onClick={() => openForm(sheet)} />
                     <RowAction
                       icon={Trash2}
                       label={`Delete ${sheet.title}`}

@@ -13,7 +13,7 @@ import { Platform } from "@prisma/client";
 import { canManage } from "@/lib/roles";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { fetchSheetProblems } from "@/lib/cf-sheet-import";
-import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, describeSheet, parseContestLink } from "@/lib/sheet-link";
 
 // When contest.problems cannot see a private group contest this import falls
 // back to paging contest.status — up to 20 spaced requests. The function has to
@@ -113,9 +113,7 @@ export async function POST(
       await prisma.sheet.update({
         where: { id },
         data: {
-          description: existing.description?.trim()
-            ? `${existing.description.trim()}\n\nCodeforces Sheet: ${url}`
-            : `Codeforces Sheet: ${url}`,
+          description: describeSheet(existing.description ?? "", url),
         },
       });
     }

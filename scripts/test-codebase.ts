@@ -86,7 +86,8 @@ import {
   withReadKey,
 } from "../src/lib/notifications";
 import { rankTextClass } from "../src/lib/codeforces-data";
-import { parseContestLink } from "../src/lib/sheet-link";
+import { codeforcesUrlFromDescription, describeSheet, noteFromDescription, parseContestLink } from "../src/lib/sheet-link";
+import { taskProblemIndex } from "../src/lib/syncSubmissions";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
@@ -213,6 +214,22 @@ async function runLogicSuites() {
         buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/gym/102951")?.page}/problem/B`) === "102951B",
       "Codeforces Utils",
       "An imported public problem is found again among a trainee's solves"
+    );
+    const noted = describeSheet("Read https://codeforces.com/blog/entry/1 first", "https://codeforces.com/gym/102951");
+    assert(
+      codeforcesUrlFromDescription(noted) === "https://codeforces.com/gym/102951" &&
+        noteFromDescription(noted) === "Read https://codeforces.com/blog/entry/1 first" &&
+        describeSheet(" ", "https://codeforces.com/contest/4") === "Codeforces Sheet: https://codeforces.com/contest/4" &&
+        noteFromDescription("Codeforces Sheet: https://codeforces.com/contest/4") === "" &&
+        describeSheet("", "") === "",
+      "Codeforces Utils",
+      "Editing a sheet reads back the note and the link it was saved with"
+    );
+    assert(
+      taskProblemIndex("https://codeforces.com/group/MWSDmqGsZm/contest/219158/problem/B2", 219158) === "B2" &&
+        taskProblemIndex("https://codeforces.com/group/MWSDmqGsZm/contest/219158/problem/B2", 219432) === null,
+      "Codeforces Utils",
+      "After a sheet moves to another group contest, solving its B does not tick the old B"
     );
   }
 

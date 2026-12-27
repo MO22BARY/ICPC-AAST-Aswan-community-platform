@@ -97,10 +97,10 @@ async function loadAssignedTasks(userId: string): Promise<{
   return { byProblemId, sheetIds: assignedSheets.map((sheet) => sheet.id) };
 }
 
-/** Problem index ("A", "B2") from a group-contest task URL, if parseable. */
-function taskProblemIndex(url: string): string | null {
-  const m = url.match(/\/problem\/([A-Za-z0-9]+)\/?$/);
-  return m ? m[1].toUpperCase() : null;
+/** Problem index ("A", "B2") from a task URL of this contest; null for any other contest's. */
+export function taskProblemIndex(url: string, contestId: number): string | null {
+  const m = url.match(/\/contest\/(\d+)\/problem\/([A-Za-z0-9]+)\/?$/);
+  return m && Number(m[1]) === contestId ? m[2].toUpperCase() : null;
 }
 
 /**
@@ -138,7 +138,7 @@ async function syncGroupSheetSolves(
       (t) =>
         t.platform !== Platform.CODEFORCES &&
         !(t.progress[0]?.isCompleted) &&
-        taskProblemIndex(t.problemUrl) !== null
+        taskProblemIndex(t.problemUrl, contest.contestId) !== null
     );
     if (pending.length === 0) continue;
 
@@ -153,7 +153,7 @@ async function syncGroupSheetSolves(
     if (!solvedIndexes || solvedIndexes.size === 0) continue;
 
     for (const task of pending) {
-      if (!solvedIndexes.has(taskProblemIndex(task.problemUrl)!)) continue;
+      if (!solvedIndexes.has(taskProblemIndex(task.problemUrl, contest.contestId)!)) continue;
       result.xpAwarded += await prisma.$transaction((tx) =>
         markSheetTaskTx(tx, {
           userId,
