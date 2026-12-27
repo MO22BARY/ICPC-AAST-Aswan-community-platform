@@ -48,6 +48,8 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
     }
   }
 
+  const syncButton = <SyncButton onClick={handleSync} busy={syncing} variant="outline" />;
+
   return (
     <div className="space-y-4">
       {/* Inside the trainee dashboard tabs the sheet list needs no header of its
@@ -57,10 +59,11 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
           isPage
           title="Training sheets"
           subtitle="Your level's sheets — solves are tracked from Codeforces or marked by a coach."
-          actions={<SyncButton onClick={handleSync} busy={syncing} variant="outline" />}
+          actions={syncButton}
           className="scenery-heading"
         />
       )}
+      {hideTitle && !!data?.sheets.length && <div className="flex justify-end">{syncButton}</div>}
 
       {syncFeedback && (
         <Toast
