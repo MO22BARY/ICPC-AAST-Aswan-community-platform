@@ -50,14 +50,16 @@ Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If the seed prints a WARNING ab
 ## 5. Put it online
 
 Import your fork in Vercel, add the same variables from `.env` with `NEXTAUTH_URL` set to your
-site's address, and deploy. In `vercel.json`, set `regions` to the Vercel region nearest your
+site's address, and deploy. Leave the three `ADMIN_` ones out: only the seed in step 4 reads them. In `vercel.json`, set `regions` to the Vercel region nearest your
 database: `cle1` is for a Neon database in US East (Ohio).
 
 ## 6. First day
 
 1. Members register at `/register` and link their Codeforces handle.
 2. The founder gives staff their roles in Community Settings.
-3. Staff add the first sheet and the first session.
+3. Staff make the training groups and put the members in them. Write `Level 1` or `Level 2` in a
+   group's name: that is what decides which sheets its members see.
+4. Staff add the first sheet and take the first attendance.
 
 ## What is still the same in every copy
 
