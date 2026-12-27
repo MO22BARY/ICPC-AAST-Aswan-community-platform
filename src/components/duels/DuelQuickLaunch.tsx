@@ -23,6 +23,7 @@ import {
   type DuelRulesKey,
 } from "@/lib/duel-rules";
 import type { DuelSettings, ProblemChoice } from "@/lib/duel-settings";
+import type { DuelView } from "@/lib/duel-store";
 import { DUEL_BRACKETS, DUEL_DURATION_PRESETS, DUEL_PROBLEM_COUNTS, DUEL_RATINGS } from "@/lib/duels";
 import { cn } from "@/lib/utils";
 import { Segmented } from "./team/team-ui";
@@ -55,8 +56,8 @@ interface DuelQuickLaunchProps {
   verified: boolean;
   who: WhoPlays;
   onWhoChange: (who: WhoPlays) => void;
-  /** Whether the visitor is already in a duel of that kind. */
-  playing: Record<WhoPlays, boolean>;
+  /** The duel of each kind the visitor is already in, if any. */
+  playing: { Individual: DuelView["status"] | null; Teams: boolean };
   opponents: QuickLaunchOpponent[];
   opponentId: string;
   onOpponentIdChange: (id: string) => void;
@@ -115,6 +116,11 @@ export function DuelQuickLaunch({
       )
       .slice(0, 8);
   }, [opponents, opponentQuery]);
+
+  const chooseOpponent = (id: string) => {
+    onOpponentIdChange(id);
+    setOpponentQuery("");
+  };
 
   const freestyle = mode === "FREESTYLE";
   const sprint = mode === "SPRINT";
@@ -224,12 +230,18 @@ export function DuelQuickLaunch({
             {playing[who] ? (
               <div className="space-y-2 rounded-xl border border-sky-200/80 bg-sky-50/60 p-3.5 text-xs dark:border-cyan-500/30 dark:bg-cyan-950/25">
                 <p className="font-bold text-sky-900 dark:text-cyan-100">
-                  {who === "Teams" ? "You are already in a team duel" : "You already have an active match"}
+                  {who === "Teams"
+                    ? "You are already in a team duel"
+                    : playing.Individual === "WAITING"
+                      ? "You already have a duel waiting"
+                      : "You already have an active match"}
                 </p>
                 <p className="text-[11px] leading-relaxed text-sky-800/80 dark:text-cyan-200/80">
                   {who === "Teams"
                     ? "Finish or leave the one above before opening another lobby."
-                    : "Finish the duel above before launching a new one. Giving up after it starts counts as a loss."}
+                    : playing.Individual === "WAITING"
+                      ? "Cancel it above to launch a different one."
+                      : "Finish the duel above before launching a new one. Giving up after it starts counts as a loss."}
                 </p>
               </div>
             ) : (
@@ -360,7 +372,7 @@ export function DuelQuickLaunch({
                           Switch to Open Lobby
                         </button>
                       ) : (
-                        <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
+                        <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
                           Open Lobby
                         </span>
                       )}
@@ -391,6 +403,10 @@ export function DuelQuickLaunch({
                         <SearchInput
                           value={opponentQuery}
                           onChange={setOpponentQuery}
+                          onKeyDown={(e) => {
+                            const first = opponentQuery.trim() ? filteredOpponents[0] : undefined;
+                            if (e.key === "Enter" && first) chooseOpponent(first.id);
+                          }}
                           placeholder="Optional: search @handle or name..."
                           inputClassName="h-8 rounded-lg text-xs"
                         />
@@ -405,10 +421,7 @@ export function DuelQuickLaunch({
                                 <button
                                   key={u.id}
                                   type="button"
-                                  onClick={() => {
-                                    onOpponentIdChange(u.id);
-                                    setOpponentQuery("");
-                                  }}
+                                  onClick={() => chooseOpponent(u.id)}
                                   className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-sky-50/70 dark:hover:bg-cyan-950/30 cursor-pointer"
                                 >
                                   <div className="min-w-0">
@@ -474,7 +487,7 @@ export function DuelQuickLaunch({
                             className="rounded-lg px-2.5 py-2 font-mono text-xs"
                           />
                           {tooMany && (
-                            <p role="alert" className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                            <p role="alert" className="text-[11px] font-semibold text-rose-700 dark:text-rose-400">
                               A duel takes up to {MAX_PROBLEMS} problems. Take out {count - MAX_PROBLEMS}.
                             </p>
                           )}
@@ -629,7 +642,7 @@ export function DuelQuickLaunch({
                                 <button
                                   type="button"
                                   onClick={() => setTags({})}
-                                  className="text-[10px] font-semibold text-rose-600 hover:underline dark:text-rose-400 cursor-pointer"
+                                  className="text-[10px] font-semibold text-rose-700 hover:underline dark:text-rose-400 cursor-pointer"
                                 >
                                   Clear
                                 </button>
@@ -671,7 +684,7 @@ export function DuelQuickLaunch({
                             className={cn(
                               "text-[11px] font-semibold",
                               matching !== undefined && matching < problemCount
-                                ? "text-rose-600 dark:text-rose-400"
+                                ? "text-rose-700 dark:text-rose-400"
                                 : "text-gray-600 dark:text-zinc-300",
                             )}
                             aria-live="polite"
@@ -811,7 +824,7 @@ function OwnListCheck({ bad, check }: { bad: string[]; check: ProblemCheck }) {
   return (
     <ul className="space-y-0.5 text-[11px]" aria-live="polite">
       {bad.map((text) => (
-        <li key={`bad:${text}`} className="truncate font-semibold text-rose-600 dark:text-rose-400">
+        <li key={`bad:${text}`} className="truncate font-semibold text-rose-700 dark:text-rose-400">
           {text}: not a problem id
         </li>
       ))}
@@ -823,7 +836,7 @@ function OwnListCheck({ bad, check }: { bad: string[]; check: ProblemCheck }) {
             "truncate",
             p.name && !p.solved
               ? "text-gray-600 dark:text-zinc-300"
-              : "font-semibold text-rose-600 dark:text-rose-400",
+              : "font-semibold text-rose-700 dark:text-rose-400",
           )}
         >
           <span className="font-mono font-bold">{p.id}</span>{" "}

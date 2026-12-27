@@ -180,15 +180,15 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
   const myDuelEndsAt = data?.myDuel?.endsAt ?? null;
   const hasLiveArena = (data?.liveArena?.length ?? 0) > 0;
 
-  // "Waiting for an opponent" stops being true the moment somebody accepts.
-  const [postedDuelId, setPostedDuelId] = useState<string | null>(null);
+  // A duel stops waiting when somebody accepts it, refuses it or lets it run out.
+  const waitingDuelRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!postedDuelId || (myDuelId === postedDuelId && myDuelStatus === "WAITING")) return;
-    setPostedDuelId(null);
-    setFeedback(
-      myDuelId === postedDuelId ? { text: "Your opponent accepted. The clock is running!", ok: true } : null
-    );
-  }, [postedDuelId, myDuelId, myDuelStatus]);
+    const waited = waitingDuelRef.current;
+    waitingDuelRef.current = myDuelStatus === "WAITING" ? myDuelId : null;
+    if (!waited || waited === waitingDuelRef.current) return;
+    if (myDuelId === waited) setFeedback({ text: "Your opponent accepted. The clock is running!", ok: true });
+    else if (!myDuelId) setFeedback({ text: "Your duel was declined or has expired.", ok: true, quiet: true });
+  }, [myDuelId, myDuelStatus]);
 
   // Posting, accepting and being accepted all happen further down the page than the match.
   const myDuelRef = useRef<HTMLDivElement>(null);
@@ -415,7 +415,6 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
           ok: true,
         });
         await loadDuels();
-        setPostedDuelId(json.duel?.id ?? null);
       }
     );
 
@@ -446,8 +445,14 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
 
   const handleCancel = (duelId: string, forfeit = false) =>
     press(`cancel:${duelId}`, `/api/duels/${duelId}/cancel`, { forfeit }, "Could not cancel duel.", async (json) => {
+      // Called off by its own player, so there is nothing to tell them about it.
+      if (waitingDuelRef.current === duelId) waitingDuelRef.current = null;
       setFeedback({
-        text: json.forfeited ? "You gave up. This duel counts as a loss." : "Duel cancelled.",
+        text: json.forfeited
+          ? "You gave up. This duel counts as a loss."
+          : data?.incomingChallenges.some((d) => d.id === duelId)
+            ? "Challenge declined."
+            : "Duel cancelled.",
         ok: true,
         // Neither a success nor a failure: he asked for it.
         quiet: json.forfeited,
@@ -594,9 +599,9 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             <p className="mt-0.5 font-mono text-xs font-bold tabular-nums sm:text-sm">
               {record ? (
                 <>
-                  <span className="text-emerald-600 dark:text-emerald-400">{record.wins}W</span>
+                  <span className="text-emerald-700 dark:text-emerald-400">{record.wins}W</span>
                   <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
-                  <span className="text-rose-600 dark:text-rose-400">{record.losses}L</span>
+                  <span className="text-rose-700 dark:text-rose-400">{record.losses}L</span>
                   {record.draws > 0 && (
                     <>
                       <span className="mx-1 text-gray-300 dark:text-zinc-600">·</span>
@@ -745,7 +750,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             verified={verified}
             who={who}
             onWhoChange={setWho}
-            playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
+            playing={{ Individual: myDuel?.status ?? null, Teams: teamDuels.playing }}
             opponents={opponents}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}
@@ -794,7 +799,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                   <span className="truncate">{tab.label}</span>
                   <span
                     className={cn(
-                      "rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums",
+                      "rounded-full px-1.5 font-mono text-[10px] font-bold tabular-nums",
                       selected
                         ? "bg-sky-100 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200"
                         : "bg-gray-200/80 text-gray-600 dark:bg-zinc-800 dark:text-zinc-400"
@@ -1083,7 +1088,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                                 {player.name}
                               </Link>
                               {isMe && (
-                                <span className="rounded bg-sky-100 px-1.5 py-0.2 font-mono text-[9px] font-bold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200">
+                                <span className="rounded bg-sky-100 px-1.5 font-mono text-[9px] font-bold text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200">
                                   You
                                 </span>
                               )}
@@ -1102,7 +1107,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
                                 <DuelRankBadge rating={player.duelRating} compact />
                               )}
                               {(player.wins > 0 || player.losses > 0) && (
-                                <span className="text-emerald-600 dark:text-emerald-400">
+                                <span className="text-emerald-700 dark:text-emerald-400">
                                   · {player.wins}W-{player.losses}L
                                 </span>
                               )}
@@ -1202,7 +1207,7 @@ export function DuelsArenaClient({ teamDuelId = null }: { teamDuelId?: string | 
             verified={verified}
             who={who}
             onWhoChange={setWho}
-            playing={{ Individual: Boolean(myDuel), Teams: teamDuels.playing }}
+            playing={{ Individual: myDuel?.status ?? null, Teams: teamDuels.playing }}
             opponents={opponents}
             opponentId={opponentId}
             onOpponentIdChange={setOpponentId}

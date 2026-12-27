@@ -146,7 +146,7 @@ export function TeamDuelRoom({
   if (!duel) {
     return (
       <div {...anchor}>
-        <DuelCard state="done" chips={["Team duel"]} aside={missing && closeButton}>
+        <DuelCard state={missing ? "closed" : "waiting"} chips={["Team duel"]} aside={missing && closeButton}>
           <p className="text-center text-sm text-gray-600 dark:text-zinc-300">{missing ?? "Loading…"}</p>
         </DuelCard>
       </div>
@@ -169,7 +169,9 @@ export function TeamDuelRoom({
         </Toast>
       )}
       <DuelCard
-        state={active ? "live" : duel.status === "LOBBY" ? "waiting" : "done"}
+        state={
+          active ? "live" : duel.status === "LOBBY" ? "waiting" : duel.status === "CANCELLED" ? "closed" : "done"
+        }
         chips={[
           duel.hostName ? `${duel.hostName}'s team duel` : "Team duel",
           DUEL_RULES[duel.rules].label,
@@ -185,7 +187,7 @@ export function TeamDuelRoom({
                 variant="ghost"
                 size="sm"
                 disabled={busy !== null}
-                className="h-7 px-2 text-[11px] text-gray-600 dark:text-zinc-300"
+                className="h-7 px-2 text-[11px] text-gray-600 dark:text-zinc-300 dark:hover:text-accent-foreground"
                 onClick={() =>
                   confirmed(
                     {
@@ -205,7 +207,7 @@ export function TeamDuelRoom({
                 variant="outline"
                 size="sm"
                 disabled={busy !== null}
-                className="h-7 gap-1 px-2.5 text-[11px] text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                className="h-7 gap-1 px-2.5 text-[11px] text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
                 onClick={() =>
                   confirmed(
                     {

@@ -24,9 +24,9 @@ export function DuelDelta({ value }: { value: number | null | undefined }) {
       className={cn(
         "font-mono text-[11px] font-bold tabular-nums",
         value > 0
-          ? "text-emerald-600 dark:text-emerald-400"
+          ? "text-emerald-700 dark:text-emerald-400"
           : value < 0
-            ? "text-rose-600 dark:text-rose-400"
+            ? "text-rose-700 dark:text-rose-400"
             : "text-gray-500 dark:text-gray-400",
       )}
     >
@@ -117,7 +117,7 @@ export function DuelMatchCard({
                 size="sm"
                 disabled={isCancelling}
                 onClick={() => setConfirmCancel(true)}
-                className="h-7 gap-1 px-2.5 text-[11px] text-rose-600 hover:text-rose-700 dark:text-rose-400"
+                className="h-7 gap-1 px-2.5 text-[11px] text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-300"
               >
                 <X className="h-3 w-3" />
                 Give up
@@ -149,7 +149,7 @@ export function DuelMatchCard({
                     size="sm"
                     disabled={isCancelling}
                     onClick={() => setConfirmCancel(false)}
-                    className="h-7 px-2 text-[11px] text-gray-500"
+                    className="h-7 px-2 text-[11px] text-gray-500 dark:text-zinc-400 dark:hover:text-accent-foreground"
                   >
                     Keep playing
                   </Button>
@@ -254,9 +254,9 @@ export function DuelMatchCard({
               className={cn(
                 "flex items-center justify-center gap-2 text-3xl font-extrabold tracking-tight sm:text-4xl",
                 outcome === "won"
-                  ? "text-emerald-600 dark:text-emerald-400"
+                  ? "text-emerald-700 dark:text-emerald-400"
                   : outcome === "lost"
-                    ? "text-rose-600 dark:text-rose-400"
+                    ? "text-rose-700 dark:text-rose-400"
                     : "text-gray-800 dark:text-gray-100",
               )}
             >
@@ -276,7 +276,7 @@ export function DuelMatchCard({
             <span className="text-gray-900 dark:text-gray-100">{duel.solved[1]}</span>
             {" solved"}
             {(duel.penalty ? duel.penalty[0] + duel.penalty[1] > 0 : duel.problems.length > 1) && (
-              <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-500">
+              <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-400">
                 (
                 {duel.penalty
                   ? `${duel.penalty[0]}′–${duel.penalty[1]}′ penalty`
@@ -331,7 +331,7 @@ export function DuelMatchCard({
               </div>
             </>
           ) : (
-            <p className="font-mono text-sm font-semibold italic text-gray-500 dark:text-zinc-500">
+            <p className="font-mono text-sm font-semibold italic text-gray-500 dark:text-zinc-400">
               Open slot…
             </p>
           )}
@@ -363,7 +363,7 @@ export function DuelMatchCard({
                     <span
                       className={cn(
                         LETTER,
-                        "transition-colors group-hover:border-sky-300 group-hover:bg-sky-50 group-hover:text-sky-700 dark:group-hover:border-cyan-400/50 dark:group-hover:text-cyan-200",
+                        "transition-colors group-hover:border-sky-300 group-hover:bg-sky-50 group-hover:text-sky-700 dark:group-hover:border-cyan-400/50 dark:group-hover:bg-cyan-950/50 dark:group-hover:text-cyan-200",
                       )}
                     >
                       {problemLetter(prob.order)}
@@ -378,7 +378,7 @@ export function DuelMatchCard({
                       <p className="font-mono text-xs text-gray-500 dark:text-zinc-400">
                         {prob.rating ?? prob.problemId}
                         {!duel.penalty && duel.problems.length > 1 && (
-                          <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-500">
+                          <span className="ml-1.5 text-[11px] text-gray-500 dark:text-zinc-400">
                             · {prob.points} pts
                           </span>
                         )}

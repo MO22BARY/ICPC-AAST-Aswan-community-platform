@@ -11,6 +11,7 @@ const DOT = {
   live: { label: "Live", dot: "bg-emerald-500", ping: "bg-emerald-400" },
   waiting: { label: "Waiting", dot: "bg-amber-500", ping: "bg-amber-400" },
   done: { label: "Completed", dot: "bg-gray-400 dark:bg-zinc-500", ping: null },
+  closed: { label: "Closed", dot: "bg-gray-400 dark:bg-zinc-500", ping: null },
 } as const;
 
 export function DuelCard({
@@ -164,12 +165,18 @@ export function VerdictCell({ cell, title }: { cell: DuelCell | null; title?: st
       <span
         className={cn(
           box,
-          "border-rose-200/80 bg-rose-50/90 text-xs font-bold text-rose-600 dark:border-rose-500/35 dark:bg-rose-950/40 dark:text-rose-400"
+          "border-rose-200/80 bg-rose-50/90 text-xs font-bold text-rose-700 dark:border-rose-500/35 dark:bg-rose-950/40 dark:text-rose-400"
         )}
       >
         -{cell.wrong}
       </span>
     );
   }
-  return <span className={cn(box, "border-dashed border-gray-200/90 dark:border-zinc-700/80")} aria-label="Nothing sent yet" />;
+  return (
+    <span
+      role="img"
+      aria-label="Nothing sent yet"
+      className={cn(box, "border-dashed border-gray-200/90 dark:border-zinc-700/80")}
+    />
+  );
 }
