@@ -306,7 +306,7 @@ function Headline({ duel, nowMs, playing }: { duel: TeamDuelView; nowMs: number;
   const myTeam = duel.players.find((p) => p.id === duel.me)?.team;
   const winner = duel.winnerTeam;
   const how =
-    duel.ending === "walkover" ? "Everyone else left" : duel.ending === "time" ? "Time ran out" : null;
+    duel.ending === "walkover" ? "Everyone else left" : duel.ending === "time" ? "Time ran out" : winner === null ? null : "The lead could not be caught";
   return (
     <div className="text-center">
       <h2

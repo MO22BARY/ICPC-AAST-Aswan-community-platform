@@ -9,15 +9,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Platform, XpType } from "@prisma/client";
 import { canManage } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
-import { deriveSquadLevel, isAuthorableLevel } from "@/lib/squad-level";
+import { deriveSquadLevel } from "@/lib/squad-level";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
-import { isHttpUrl } from "@/lib/safe-url";
+import { badProblemLink, createSheetSchema } from "@/lib/validations/sheet";
 
 const SHEET_XP_TYPES: XpType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE", "SHEET_COMPLETION"];
 
@@ -111,22 +110,6 @@ export async function GET() {
   return NextResponse.json({ sheets });
 }
 
-const createSheetSchema = z.object({
-  title: z.string().trim().min(2).max(120),
-  description: z.string().max(500).optional(),
-  level: z.number().refine(isAuthorableLevel, "Level must be 1 or 2"),
-  tasks: z
-    .array(
-      z.object({
-        title: z.string().trim().min(1),
-        problemUrl: z.string().url().refine(isHttpUrl, "Problem URL must be an http(s) link."),
-        platform: z.enum(["CODEFORCES", "VJUDGE", "INTERNAL"]),
-        rating: z.number().int().optional(),
-      })
-    )
-    .default([]),
-});
-
 // POST /api/sheets — Admin and Scientific. Every sheet is tagged with the level it belongs to.
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -142,16 +125,8 @@ export async function POST(request: NextRequest) {
   }
   const data = parsed.data;
 
-  for (const t of data.tasks) {
-    if (t.platform === "CODEFORCES" && !buildProblemIdFromUrl(t.problemUrl)) {
-      return NextResponse.json(
-        {
-          error: `Task "${t.title}" has an invalid Codeforces URL: "${t.problemUrl}". Please use a valid Codeforces problem URL (e.g. https://codeforces.com/problemset/problem/4/A).`,
-        },
-        { status: 400 }
-      );
-    }
-  }
+  const badLink = badProblemLink(data.tasks);
+  if (badLink) return NextResponse.json({ error: badLink }, { status: 400 });
 
   const sheet = await prisma.sheet.create({
     data: {

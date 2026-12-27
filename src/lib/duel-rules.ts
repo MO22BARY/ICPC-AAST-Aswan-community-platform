@@ -23,7 +23,7 @@ export const DUEL_RULES: Record<
 > = {
   ICPC: {
     label: "ICPC",
-    summary: `Most solved wins. Ties go to the lower penalty: minutes to each accept, +${WRONG_TRY_MINUTES} per wrong try.`,
+    summary: `Most solved wins. Ties go to the lower penalty: minutes to each accept, +${WRONG_TRY_MINUTES} per wrong try. Ends early when the leader can't be caught.`,
     problemCount: 3,
     durationMinutes: 60,
   },
@@ -245,9 +245,24 @@ export function judgeDuel(input: DuelJudgeInput): DuelVerdict {
     (icpc
       ? rows.filter((r) => present.has(r.team)).every((r) => r.solved === Object.keys(r.cells).length)
       : problems.every((p) => rows.some((r) => r.cells[p.id]?.counts)));
-  const clinched = !icpc && rows[0].points > (rows[1]?.points ?? 0) + total - gone;
+  /** ICPC: whether anybody could still draw level by solving all they have left right after `from`. */
+  const catchable = (from: number) =>
+    rows.slice(1).some((row) => {
+      const best = { ...row };
+      for (const cell of present.has(row.team) ? Object.values(row.cells) : []) {
+        if (cell.solvedAt !== null) continue;
+        best.solved++;
+        best.penalty += Math.max(0, Math.floor((from - startedAt) / 60_000)) + WRONG_TRY_MINUTES * cell.wrong;
+      }
+      return compare(rows[0], best) >= 0;
+    });
   // The last problem of a sprint can run out of time before the longest possible duel does.
   const end = rules === "SPRINT" && closesAt === null ? Math.min(endsAt, opensAt) : endsAt;
+
+  const decided = (from: number) =>
+    icpc ? !catchable(from) : rows[0].points > (rows[1]?.points ?? 0) + total - gone;
+  // A solve sent after the last reading may be on its way, so ICPC is decided only up to there.
+  const clinched = decided(readUpTo - SETTLE_MS) && !(icpc && readUpTo >= end + SETTLE_MS);
 
   const ending: DuelVerdict["ending"] =
     present.size <= 1
@@ -271,7 +286,7 @@ export function judgeDuel(input: DuelJudgeInput): DuelVerdict {
     standings: rows,
     opened,
     closesAt,
-    settling: ending === null && (everythingSolved || clinched),
+    settling: ending === null && (everythingSolved || decided(now)),
     over: ending !== null,
     winner,
     ending,

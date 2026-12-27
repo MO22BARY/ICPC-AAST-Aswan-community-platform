@@ -1,11 +1,13 @@
 // src/app/api/notifications/route.ts
 // The top-bar bell's feed: the sheets and learning materials of the last week, today's
-// puzzle until it is solved, and which of them this account has already dismissed. Open
+// puzzle until it is solved, duel challenges still waiting for an answer, and which of them this account has already dismissed. Open
 // to anybody signed in.
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { DUEL_RULES } from "@/lib/duel-rules";
+import { lobbyOpenSince } from "@/lib/duel-store";
 import { prisma } from "@/lib/prisma";
 import { cairoDateString } from "@/lib/server-time";
 import { deriveSquadLevel } from "@/lib/squad-level";
@@ -39,7 +41,7 @@ export async function GET() {
   // Only the columns the panel shows are selected. A material row holds the MCQ
   // answer and a puzzle holds the correct option, and neither belongs in a feed
   // whose only job is to announce that something new exists.
-  const [sheets, materials, puzzles, readRows] = await Promise.all([
+  const [sheets, materials, puzzles, challenges, readRows] = await Promise.all([
     cohortWhere
       ? prisma.sheet.findMany({
           where: cohortWhere,
@@ -61,6 +63,18 @@ export async function GET() {
     prisma.dailyPuzzle.findMany({
       where: { date: cairoDateString(), solves: { none: { userId: session.user.id } } },
       select: { id: true, title: true, createdAt: true },
+    }),
+    prisma.duel.findMany({
+      where: { opponentId: session.user.id, status: "WAITING", createdAt: { gte: lobbyOpenSince() } },
+      orderBy: { createdAt: "desc" },
+      take: MAX_NOTIFICATIONS,
+      select: {
+        id: true,
+        mode: true,
+        durationMinutes: true,
+        createdAt: true,
+        challenger: { select: { name: true } },
+      },
     }),
     prisma.notificationRead
       .findMany({
@@ -101,6 +115,16 @@ export async function GET() {
         detail: "Daily puzzle",
         href: notificationHref("puzzle"),
         createdAt: puzzle.createdAt.toISOString(),
+      })
+    ),
+    challenges.map(
+      (duel): NotificationItem => ({
+        id: duel.id,
+        kind: "duel",
+        title: `${duel.challenger.name} challenged you to a duel`,
+        detail: `${DUEL_RULES[duel.mode].label}, ${duel.durationMinutes} min`,
+        href: notificationHref("duel"),
+        createdAt: duel.createdAt.toISOString(),
       })
     ),
   ]);

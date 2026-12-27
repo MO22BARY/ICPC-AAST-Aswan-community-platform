@@ -86,7 +86,8 @@ import {
   withReadKey,
 } from "../src/lib/notifications";
 import { rankTextClass } from "../src/lib/codeforces-data";
-import { parseContestLink } from "../src/lib/sheet-link";
+import { codeforcesUrlFromDescription, describeSheet, noteFromDescription, parseContestLink } from "../src/lib/sheet-link";
+import { taskProblemIndex } from "../src/lib/syncSubmissions";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
@@ -213,6 +214,22 @@ async function runLogicSuites() {
         buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/gym/102951")?.page}/problem/B`) === "102951B",
       "Codeforces Utils",
       "An imported public problem is found again among a trainee's solves"
+    );
+    const noted = describeSheet("Read https://codeforces.com/blog/entry/1 first", "https://codeforces.com/gym/102951");
+    assert(
+      codeforcesUrlFromDescription(noted) === "https://codeforces.com/gym/102951" &&
+        noteFromDescription(noted) === "Read https://codeforces.com/blog/entry/1 first" &&
+        describeSheet(" ", "https://codeforces.com/contest/4") === "Codeforces Sheet: https://codeforces.com/contest/4" &&
+        noteFromDescription("Codeforces Sheet: https://codeforces.com/contest/4") === "" &&
+        describeSheet("", "") === "",
+      "Codeforces Utils",
+      "Editing a sheet reads back the note and the link it was saved with"
+    );
+    assert(
+      taskProblemIndex("https://codeforces.com/group/MWSDmqGsZm/contest/219158/problem/B2", 219158) === "B2" &&
+        taskProblemIndex("https://codeforces.com/group/MWSDmqGsZm/contest/219158/problem/B2", 219432) === null,
+      "Codeforces Utils",
+      "After a sheet moves to another group contest, solving its B does not tick the old B"
     );
   }
 
@@ -1150,7 +1167,7 @@ async function runLogicSuites() {
         teamDuel("SPRINT", [], 31, { each: 10 }), "1a0 1b0 time draw p3"],
       ["Freestyle: each side has its own problem and the common one",
         teamDuel("FREESTYLE", [["a0", 5, "A"], ["a0", 9, "B"], ["b0", 5, "A"], ["b0", 9, "B"]], 30, { only: { B: 0, C: 1 } }),
-        "1a2/14 2b1/5 on"],
+        "1a2/14 2b1/5 played a"],
       ["Freestyle: it ends when both have solved all of theirs",
         teamDuel("FREESTYLE", [["a0", 5, "A"], ["a0", 9, "B"], ["b0", 5, "A"], ["b0", 9, "C"]], 30, { only: { B: 0, C: 1 } }),
         "1a2/14 1b2/14 played draw"],
@@ -1161,8 +1178,17 @@ async function runLogicSuites() {
         teamDuel("ICPC", [["a0", 5, "A"], ["b0", 51, "A"], ["a0", 53, "B"]], 55, { freeze: { from: 50, side: null } }),
         "1a1/5 2b0/0 on"],
       ["ICPC: nobody solved anything is a draw", teamDuel("ICPC", [], 61), "1a0/0 1b0/0 time draw"],
-      ["ICPC: it ends early only when every team has solved everything",
-        teamDuel("ICPC", [["a0", 1, "A"], ["a1", 2, "B"], ["a1", 3, "C"], ["b0", 4, "A"]], 30), "1a3/6 2b1/4 on"],
+      ["ICPC: it ends early once nobody can catch the leader",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a1", 2, "B"], ["a1", 3, "C"], ["b0", 4, "A"]], 30), "1a3/6 2b1/4 played a"],
+      ["ICPC: it goes on while a rival could still draw level",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a0", 2, "B"], ["a0", 30, "C"], ["b0", 1, "A"], ["b0", 2, "B"]], 30.9), "1a3/33 2b2/3 on"],
+      ["ICPC: a rival's wrong tries count against what they could still reach",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a0", 2, "B"], ["a0", 30, "C"], ["b0", 1, "A"], ["b0", 2, "B"], ["b0", 5, "C", false]], 30.9),
+        "1a3/33 2b2/3 played a"],
+      ["ICPC: a leader with a problem left can always be passed",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a0", 2, "B"]], 59), "1a2/3 2b0/0 on"],
+      ["ICPC: a member not read yet holds an early end back",
+        teamDuel("ICPC", [["a0", 1, "A"], ["a1", 2, "B"], ["a1", 3, "C"]], 30, { read: { b1: 2 } }), "1a3/6 2b0/0 on"],
       ["Lockout: the first solve takes the points and locks the problem",
         teamDuel("LOCKOUT", [["a0", 5, "A"], ["b0", 6, "A"], ["b1", 7, "B"]], 20), "1b200 2a100 on"],
       ["Lockout: a lead nobody can catch ends it",
@@ -1548,9 +1574,10 @@ async function runLogicSuites() {
     );
     assert(
       notificationHref("material") === "/trainee?section=learning" &&
-        notificationHref("puzzle") === "/?tab=daily_puzzle",
+        notificationHref("puzzle") === "/?tab=daily_puzzle" &&
+        notificationHref("duel") === "/duels",
       "Notifications",
-      "A material opens the Materials tab and a puzzle the feed's puzzle tab"
+      "A material opens the Materials tab, a puzzle the feed's puzzle tab and a challenge the duels page"
     );
     assert(
       notificationAge(iso(now - 30_000), now) === "just now" &&
@@ -1570,6 +1597,7 @@ async function runLogicSuites() {
     );
     assert(
       NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
+        NOTIFICATION_KEY.test(notificationKey({ kind: "duel", id: "cmg3x9k2h0001abcd" })) &&
         !NOTIFICATION_KEY.test("anything else") &&
         !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
       "Notifications",

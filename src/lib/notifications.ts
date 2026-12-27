@@ -3,11 +3,12 @@
 // of those rows have I not read yet?"
 //
 // The feed itself is not stored. A sheet, a material and a daily puzzle are each
-// dated the moment they are created, so it is a date-window query, and a row counts
+// dated the moment they are created, so it is a date-window query, and a duel challenge
+// shows for as long as it can still be accepted. A row counts
 // as read exactly when the member says so. His marks are kept with his account
 // (`NotificationRead`), with a copy in the browser so the bell is right at once.
 
-export type NotificationKind = "sheet" | "puzzle" | "material";
+export type NotificationKind = "sheet" | "puzzle" | "material" | "duel";
 
 export interface NotificationItem {
   id: string;
@@ -33,15 +34,16 @@ export const MAX_READ_KEYS = 300;
 /** Marks kept per account. A week never brings this many rows, and only a week is shown. */
 export const MAX_STORED_READS = 100;
 /** `kind:id`, the only thing a mark can be. */
-export const NOTIFICATION_KEY = /^(sheet|material|puzzle):[\w-]{1,60}$/;
+export const NOTIFICATION_KEY = /^(sheet|material|puzzle|duel):[\w-]{1,60}$/;
 
 // Where each kind opens. Sheets and materials are tabs of the trainee's own
-// dashboard; the puzzle is a tab of the feed — all three routes every signed-in
+// dashboard; the puzzle is a tab of the feed; a duel has its own page. All are routes every signed-in
 // role may reach (see src/middleware.ts).
 const HREFS: Record<NotificationKind, string> = {
   sheet: "/trainee",
   material: "/trainee?section=learning",
   puzzle: "/?tab=daily_puzzle",
+  duel: "/duels",
 };
 
 export function notificationHref(kind: NotificationKind): string {
@@ -83,7 +85,7 @@ export function feedWindowStart(now: number = Date.now()): Date {
   return new Date(now - FEED_WINDOW_DAYS * DAY_MS);
 }
 
-/** Newest first, then capped — the three kinds compete for the same panel. */
+/** Newest first, then capped — the kinds compete for the same panel. */
 export function mergeNotifications(
   groups: NotificationItem[][],
   limit: number = MAX_NOTIFICATIONS
