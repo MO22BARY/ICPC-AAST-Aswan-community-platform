@@ -36,7 +36,8 @@ const DialogContent = React.forwardRef<
         if ((event.target as Element).closest?.("[data-toast]")) event.preventDefault();
       }}
       className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-background p-6 shadow-lg",
+        // Taller than the screen, as on a phone held sideways, it scrolls inside itself.
+        "fixed left-[50%] top-[50%] z-50 grid max-h-[calc(100dvh-1rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg",
         className
       )}
       {...props}
