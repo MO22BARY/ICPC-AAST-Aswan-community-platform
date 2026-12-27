@@ -19,8 +19,11 @@ const cairoDay = new Intl.DateTimeFormat("en-GB", {
 export const deadlineLabel = (at: Date | string) => cairoDay.format(new Date(at).getTime() - 60_000);
 
 /** Nothing to show before the first whistle; a tie-break still to come keeps its score. */
-const scoreOf = (m: ChampionsMatchView) =>
-  m.status === "SCHEDULED" && m.period === "NORMAL" ? null : `${m.homeGoals}–${m.awayGoals}`;
+const scoreOf = (m: ChampionsMatchView) => {
+  if (m.status === "SCHEDULED" && m.period === "NORMAL") return null;
+  const pens = m.homePens + m.awayPens > 0 ? ` (${m.homePens}–${m.awayPens})` : "";
+  return `${m.homeGoals}–${m.awayGoals}${pens}`;
+};
 
 interface FixturesProps {
   edition: ChampionsEditionView;
@@ -103,7 +106,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
               {name(m.homeId, m)}
               <span
                 className={cn(
-                  "min-w-12 rounded-md py-1 text-center font-mono text-sm font-bold tabular-nums",
+                  "min-w-12 rounded-md px-1.5 py-1 text-center font-mono text-sm font-bold tabular-nums",
                   m.status === "LIVE"
                     ? "bg-amber-300 text-[#04150c]"
                     : scoreOf(m)
@@ -161,7 +164,7 @@ export function MyMatches({ edition, myEntryId, selectedId, onSelect }: Fixtures
                 </span>
               </span>
               {scoreOf(m) && (
-                <span className="font-mono text-base font-bold tabular-nums text-cup-ink">{scoreOf(m)}</span>
+                <span className="shrink-0 font-mono text-base font-bold tabular-nums text-cup-ink">{scoreOf(m)}</span>
               )}
               {(m.status === "LIVE" || result) && (
                 <span

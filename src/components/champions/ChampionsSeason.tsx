@@ -133,20 +133,25 @@ export function ChampionsHome({
               ? round.map((m) => (
                   <li key={m.id} className="space-y-1 py-3">
                     {[
-                      { id: m.homeId, goals: m.homeGoals },
-                      { id: m.awayId, goals: m.awayGoals },
-                    ].map(({ id, goals }) => (
+                      { id: m.homeId, goals: m.homeGoals, pens: m.homePens },
+                      { id: m.awayId, goals: m.awayGoals, pens: m.awayPens },
+                    ].map(({ id, goals, pens }) => (
                       <p key={id} className="flex items-center gap-3">
                         <bdi
                           className={cn(
-                            "min-w-0 flex-1 truncate font-semibold",
+                            "min-w-0 flex-1 truncate text-left font-semibold",
                             id === myEntryId ? "text-cup-main" : m.winnerId && m.winnerId !== id ? "text-cup-soft" : "text-cup-ink"
                           )}
                         >
                           {names.get(id)}
                         </bdi>
                         {(m.status !== "SCHEDULED" || m.period !== "NORMAL") && (
-                          <span className="font-mono font-bold text-cup-ink">{goals}</span>
+                          <span className="font-mono font-bold text-cup-ink">
+                            {goals}
+                            {m.homePens + m.awayPens > 0 && (
+                              <span className="ml-1 font-normal text-cup-soft">({pens})</span>
+                            )}
+                          </span>
                         )}
                       </p>
                     ))}
@@ -157,7 +162,7 @@ export function ChampionsHome({
                     <span className="w-5 text-right font-mono text-cup-soft">{row.rank}</span>
                     <bdi
                       className={cn(
-                        "min-w-0 flex-1 truncate font-semibold",
+                        "min-w-0 flex-1 truncate text-left font-semibold",
                         row.id === myEntryId ? "text-cup-main" : "text-cup-ink"
                       )}
                     >
