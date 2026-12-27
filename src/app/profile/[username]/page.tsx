@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
     where: { username: sameText(params.username) },
     select: { name: true, username: true },
   });
-  if (!user) return { title: pageTitle("Profile not found") };
+  if (!user) return {};
   return {
     title: pageTitle(`${user.name} (@${user.username})`),
     description: `${user.name}'s ${COMMUNITY.name} training profile — Codeforces handle, XP and solved problems.`,

@@ -31,6 +31,8 @@ interface CommunityConfig {
   logo: string | null;
   /** The square logo shown on the two winter themes. */
   winterLogo: string;
+  /** The square picture WhatsApp, Facebook and Discord show beside a link to the site: 300 to 599 pixels wide. */
+  shareImage: string;
   /** Browser-tab icon: a square PNG, and an SVG when there is one. */
   iconPng: string;
   iconSvg: string | null;
@@ -56,6 +58,7 @@ export const COMMUNITY: CommunityConfig = {
   supportedBy: "AASTMT Aswan Campus & Upper Egypt ICPC Hub",
   logo: null,
   winterLogo: "/images/winter-camp-logo.jpg",
+  shareImage: "/images/winter-camp-share.jpg",
   iconPng: "/images/221-icon.png",
   iconSvg: "/images/221-icon.svg",
   brandColor: "sky",

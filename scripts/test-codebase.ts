@@ -10,7 +10,7 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -44,6 +44,7 @@ import {
 } from "../src/lib/handle-verification";
 import { authOptions } from "../src/lib/auth";
 import { sameSitePath } from "../src/lib/safe-url";
+import { COMMUNITY } from "../src/config/community";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
   awardFinishedSheetsTx,
@@ -934,6 +935,15 @@ async function runLogicSuites() {
       ),
       "Community Config",
       "Nobody can register the founder's username and pick up its powers"
+    );
+    const { logo, winterLogo, shareImage, iconPng, iconSvg } = COMMUNITY;
+    const lostPictures = [logo, winterLogo, shareImage, iconPng, iconSvg].filter(
+      (path) => path && !existsSync(join(process.cwd(), "public", path))
+    );
+    assert(
+      lostPictures.length === 0,
+      "Community Config",
+      `Every picture named in src/config/community.ts is in public/${lostPictures.length ? ` (missing ${lostPictures.join(", ")})` : ""}`
     );
 
     // One definition of "trains here", used by the standings, attendance, XP and

@@ -11,7 +11,7 @@ Fork the repository, then edit **`src/config/community.ts`**. That one file hold
 | Setting | What it changes |
 | --- | --- |
 | `name`, `shortName`, `fullName`, `motto`, `description` | every title, heading and card |
-| `logo`, `winterLogo`, `iconPng`, `iconSvg` | your pictures — put square files in `public/images/` |
+| `logo`, `winterLogo`, `iconPng`, `iconSvg`, `shareImage` | your pictures — put square files in `public/images/`. `shareImage` is the one WhatsApp shows beside a link |
 | `brandColor` | links, buttons and highlights, for example `"violet"` or `"emerald"`, on the Classic and Dark themes; the winter themes keep their own colours |
 | `season` | what the scoreboard calls this season and the one before it; pick the day between them in Settings |
 | `channels` | the footer links; leave one out and it is not shown |

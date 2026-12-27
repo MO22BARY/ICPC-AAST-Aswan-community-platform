@@ -1,10 +1,11 @@
 // src/app/not-found.tsx
-"use client";
-
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { CfPage } from "@/components/layout/cf-page";
 import { Roundbox } from "@/components/layout/roundbox";
+import { pageTitle } from "@/config/community";
+
+export const metadata = { title: pageTitle("Page not found") };
 
 export default function NotFound() {
   return (
