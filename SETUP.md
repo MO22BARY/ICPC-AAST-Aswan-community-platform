@@ -10,7 +10,9 @@ Fork the repository, then edit **`src/config/community.ts`**. That one file hold
 
 | Setting | What it changes |
 | --- | --- |
-| `name`, `shortName`, `fullName`, `motto`, `description` | every title, heading and card |
+| `name`, `shortName`, `fullName`, `motto` | every title, heading and card |
+| `address` | **your site's address.** Leave ours here and Google will send your visitors to us |
+| `searchTitle`, `description`, `keywords`, `aboutArabic` | what Google shows, and the Arabic line in the footer |
 | `logo`, `winterLogo`, `iconPng`, `iconSvg`, `shareImage` | your pictures — put square files in `public/images/`. `shareImage` is the one WhatsApp shows beside a link |
 | `brandColor` | links, buttons and highlights, for example `"violet"` or `"emerald"`, on the Classic and Dark themes; the winter themes keep their own colours |
 | `season` | what the scoreboard calls this season and the one before it; pick the day between them in Settings |
@@ -52,6 +54,10 @@ Sign in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`. If the seed prints a WARNING ab
 Import your fork in Vercel, add the same variables from `.env` with `NEXTAUTH_URL` set to your
 site's address, and deploy. Leave the three `ADMIN_` ones out: only the seed in step 4 reads them. In `vercel.json`, set `regions` to the Vercel region nearest your
 database: `cle1` is for a Neon database in US East (Ohio).
+
+To appear on Google, add the site to [Search Console](https://search.google.com/search-console) with
+its HTML tag method, put the tag's code in `GOOGLE_SITE_VERIFICATION`, deploy again, press Verify,
+and submit `sitemap.xml`.
 
 ## 6. First day
 

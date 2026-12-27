@@ -37,6 +37,8 @@ export async function generateMetadata(props: PublicProfilePageProps): Promise<M
   return {
     title: pageTitle(`${user.name} (@${user.username})`),
     description: `${user.name}'s ${COMMUNITY.name} training profile — Codeforces handle, XP and solved problems.`,
+    // Members joined to train, not to be found by name on Google.
+    robots: { index: false },
   };
 }
 

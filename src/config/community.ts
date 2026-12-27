@@ -18,7 +18,17 @@ interface CommunityConfig {
   /** Used on the logo line and in the browser tab. */
   fullName: string;
   motto: string;
+  /**
+   * The site's one real address, without a slash at the end. Search engines are sent here, even
+   * from a second copy of the site, so a new domain means changing this line.
+   */
+  address: string;
+  /** What Google shows for the front page: its title, and the two lines under it. Say the name in every language people search in. */
+  searchTitle: string;
   description: string;
+  keywords: string[];
+  /** One sentence in Arabic for the footer of every page. null leaves it out. */
+  aboutArabic: string | null;
   /**
    * What the scoreboard calls the season it counts now, and the one before it. An admin
    * picks the day between the two in Settings.
@@ -51,8 +61,12 @@ export const COMMUNITY: CommunityConfig = {
   shortName: "ICPC AAST",
   fullName: "ICPC AAST Aswan Community",
   motto: "Don't stop trying. Sometimes you will reach.",
+  address: "https://icpc-aast-aswan-community.vercel.app",
+  searchTitle: "ICPC AAST Aswan | مجتمع ICPC أسوان",
   description:
-    "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
+    "المنصة الرسمية لمجتمع ICPC AAST Aswan للبرمجة التنافسية: تدريب ومسابقات وترتيب المتدربين. Competitive programming training in Aswan, tracked on Codeforces.",
+  keywords: ["ICPC Aswan", "ICPC AAST Aswan", "ICPC أسوان", "برمجة تنافسية أسوان", "competitive programming Aswan"],
+  aboutArabic: "المنصة الرسمية لمجتمع ICPC أسوان للبرمجة التنافسية: تدريب ومسابقات وترتيب المتدربين.",
   season: { name: "Winter Camp", fullName: "Winter Camp 2027", previous: "Season 2026" },
   copyright: "2027 ICPC AASTMT Aswan Community",
   supportedBy: "AASTMT Aswan Campus & Upper Egypt ICPC Hub",
