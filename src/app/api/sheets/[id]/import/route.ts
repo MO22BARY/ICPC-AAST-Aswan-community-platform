@@ -1,9 +1,9 @@
 // src/app/api/sheets/[id]/import/route.ts
 // POST /api/sheets/[id]/import — Admin and Scientific.
-// Body: { url: "https://codeforces.com/group/<h>/contest/<id>" }
-// Reads the group contest's problem list through the signed Codeforces API and
-// appends it as INTERNAL tasks. A trainee who accepts one of them is ticked
-// automatically by the signed contest.status pass in the solve sync.
+// Body: { url: "https://codeforces.com/contest/<id>" }, or a gym's or a group contest's address.
+// Reads the contest's problem list through the signed Codeforces API and appends it. A
+// group's problems are INTERNAL tasks, ticked by the signed contest.status pass in the solve
+// sync; public ones are CODEFORCES tasks, ticked from the trainee's own submissions.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
@@ -12,7 +12,8 @@ import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
 import { canManage } from "@/lib/roles";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { parseGroupContestUrl, fetchGroupSheetProblems } from "@/lib/cf-sheet-import";
+import { fetchSheetProblems } from "@/lib/cf-sheet-import";
+import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 
 // When contest.problems cannot see a private group contest this import falls
 // back to paging contest.status — up to 20 spaced requests. The function has to
@@ -57,10 +58,10 @@ export async function POST(
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  const parsed = parseGroupContestUrl(url);
-  if (!parsed) {
+  const contest = parseContestLink(url);
+  if (!contest) {
     return NextResponse.json(
-      { error: "Not a Codeforces group link — expected https://codeforces.com/group/<group>/contest/<id>" },
+      { error: "Paste the link of a Codeforces contest, gym or group contest." },
       { status: 400 }
     );
   }
@@ -76,7 +77,7 @@ export async function POST(
 
     let problems;
     try {
-      problems = await fetchGroupSheetProblems(parsed.groupHandle, parsed.contestId);
+      problems = await fetchSheetProblems(contest);
     } catch (err) {
       return NextResponse.json(
         { error: `Could not read the contest problems: ${err instanceof Error ? err.message : "unknown error"}` },
@@ -100,15 +101,15 @@ export async function POST(
         sheetId: id,
         title: p.title,
         problemUrl: p.url,
-        platform: Platform.INTERNAL,
+        platform: contest.inGroup ? Platform.INTERNAL : Platform.CODEFORCES,
+        rating: p.rating,
         order: nextOrder++,
       }));
 
     // If this sheet has no Codeforces link stored yet, attach the imported
     // one to the description (same convention as the create form) so the
     // "Open Sheet on Codeforces" button appears after this import.
-    const CF_LINK_RE = /https?:\/\/(www\.)?codeforces\.com\/[^\s\]\)\>]+/i;
-    if (!(existing.description && CF_LINK_RE.test(existing.description))) {
+    if (!codeforcesUrlFromDescription(existing.description)) {
       await prisma.sheet.update({
         where: { id },
         data: {
@@ -119,16 +120,12 @@ export async function POST(
       });
     }
 
-    let createdTasks: { id: string; title: string; problemUrl: string; platform: string; order: number }[] = [];
-    if (toCreate.length > 0) {
-      await prisma.task.createMany({ data: toCreate });
-      const inserted = await prisma.task.findMany({
-        where: { sheetId: id, problemUrl: { in: toCreate.map((t) => t.problemUrl) } },
-        select: { id: true, title: true, problemUrl: true, platform: true, order: true },
-        orderBy: { order: "asc" },
-      });
-      createdTasks = inserted.map((t) => ({ ...t, platform: String(t.platform) }));
-    }
+    await prisma.task.createMany({ data: toCreate });
+    const createdTasks = await prisma.task.findMany({
+      where: { sheetId: id, problemUrl: { in: toCreate.map((t) => t.problemUrl) } },
+      select: { id: true, title: true, problemUrl: true, platform: true, rating: true, order: true },
+      orderBy: { order: "asc" },
+    });
 
     revalidatePath("/", "layout");
     revalidatePath("/trainee/roadmap");
@@ -143,7 +140,7 @@ export async function POST(
       tasks: createdTasks,
     });
   } catch (error) {
-    console.error("Error importing group sheet:", error);
+    console.error("Error importing a sheet:", error);
     return NextResponse.json({ error: "Failed to import sheet problems" }, { status: 500 });
   }
 }

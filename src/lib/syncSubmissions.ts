@@ -25,9 +25,8 @@ import {
   markSheetTaskTx,
 } from "@/lib/xp-engine";
 import { deriveSquadLevel } from "@/lib/squad-level";
-import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
-import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { Platform, Prisma, SubmissionVerdict } from "@prisma/client";
 
 function mapVerdict(cfVerdict?: string): SubmissionVerdict {
@@ -132,8 +131,8 @@ async function syncGroupSheetSolves(
 
   for (const sheet of sheets) {
     const link = codeforcesUrlFromDescription(sheet.description);
-    const parsed = link ? parseGroupContestUrl(link) : null;
-    if (!parsed) continue;
+    const contest = link ? parseContestLink(link) : null;
+    if (!contest?.inGroup) continue;
 
     const pending = sheet.tasks.filter(
       (t) =>
@@ -145,7 +144,7 @@ async function syncGroupSheetSolves(
 
     let solves: Map<string, Set<string>>;
     try {
-      solves = (await fetchGroupContestSolves(parsed.contestId)).solves;
+      solves = (await fetchGroupContestSolves(contest.contestId)).solves;
     } catch (err) {
       console.warn("[GROUP_SYNC_WARN]", sheet.id, (err as Error).message);
       continue;

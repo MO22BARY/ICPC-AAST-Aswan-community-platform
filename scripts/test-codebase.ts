@@ -84,7 +84,8 @@ import {
   type NotificationItem,
   withReadKey,
 } from "../src/lib/notifications";
-import { getRankTier } from "../src/lib/codeforces-data";
+import { rankTextClass } from "../src/lib/codeforces-data";
+import { parseContestLink } from "../src/lib/sheet-link";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
@@ -181,6 +182,37 @@ async function runLogicSuites() {
 
     const pidFromUrl = buildProblemIdFromUrl("https://codeforces.com/problemset/problem/1850/D");
     assert(pidFromUrl === "1850D", "Codeforces Utils", "Builds problemId directly from URL");
+
+    const link = (url: string) => JSON.stringify(parseContestLink(url));
+    const contest = (contestId: number, path: string, inGroup: boolean) =>
+      JSON.stringify({ contestId, page: `https://codeforces.com/${path}`, inGroup });
+    assert(
+      link(" https://codeforces.com/contest/1915 ") === contest(1915, "contest/1915", false) &&
+        link("https://codeforces.com/gym/102951/problem/B") === contest(102951, "gym/102951", false) &&
+        link("https://www.codeforces.com/group/MWSDmqGsZm/contest/219158/") ===
+          contest(219158, "group/MWSDmqGsZm/contest/219158", true),
+      "Codeforces Utils",
+      "A sheet takes the link of a public contest, a gym or a group contest"
+    );
+    assert(
+      [
+        "https://example.com/contest/1915",
+        "https://codeforces.com.example.com/contest/1915",
+        "https://codeforces.com/group/MWSDmqGsZm/contests",
+        "https://codeforces.com/profile/tourist",
+        "https://codeforces.com/contest/19x",
+      ].every((url) => parseContestLink(url) === null),
+      "Codeforces Utils",
+      "Any other address is refused, so no sheet is made without problems"
+    );
+    // The problems of a public contest are ticked from the trainee's own submissions, so the
+    // address the import writes has to lead to the same id.
+    assert(
+      buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/contest/1915")?.page}/problem/C`) === "1915C" &&
+        buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/gym/102951")?.page}/problem/B`) === "102951B",
+      "Codeforces Utils",
+      "An imported public problem is found again among a trainee's solves"
+    );
   }
 
   // 2. Auth & Validation Schemas Suite
@@ -875,8 +907,8 @@ async function runLogicSuites() {
     );
     assert(
       displayNameClass("3bdelbary", 1270) === FOUNDER_TEXT_CLASS &&
-        displayNameClass("Moh", 1410) === getRankTier(1410).textClass &&
-        displayNameClass("aboali21", null) === getRankTier(0).textClass,
+        displayNameClass("Moh", 1410) === rankTextClass(1410) &&
+        displayNameClass("aboali21", null) === rankTextClass(0),
       "Community Title",
       "The standings colour names exactly the way the profile colours them"
     );
@@ -1487,7 +1519,7 @@ async function runLogicSuites() {
           id: "c",
           kind: "puzzle",
           title: "Puzzle c",
-          detail: "Daily puzzle · 2026-10-26",
+          detail: "Daily puzzle",
           href: notificationHref("puzzle"),
           createdAt: iso(now - 3_600_000),
         },

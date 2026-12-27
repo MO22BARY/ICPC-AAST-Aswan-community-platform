@@ -38,8 +38,7 @@ import { fetchProfiles, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/code
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { closeForgottenDuels } from "@/lib/duel-cleanup";
-import { parseGroupContestUrl } from "@/lib/cf-sheet-import";
-import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { canManage } from "@/lib/roles";
 import {
   MAX_HANDLES_PER_RUN,
@@ -237,10 +236,10 @@ async function executeSolveSync(
         ratingErrors.push((err as Error).message);
       }
     }
-    // One entry for the whole pass: the pill reads failures as handles, and a
+    // One entry for the whole pass: the pill lists failures by name, and a
     // failed chunk of fifty is not fifty unreachable handles.
     if (ratingErrors.length > 0) {
-      summary.failures.push({ handle: "BULK_RATING_FETCH", error: ratingErrors.join(" | ") });
+      summary.failures.push({ handle: "ratings", error: ratingErrors.join(" | ") });
     }
 
     // 3. Warm the private-group caches before rationing anything. One contest is a
@@ -256,7 +255,8 @@ async function executeSolveSync(
           sheets
             .map((sheet) => {
               const link = codeforcesUrlFromDescription(sheet.description);
-              return link ? parseGroupContestUrl(link)?.contestId : null;
+              const contest = link ? parseContestLink(link) : null;
+              return contest?.inGroup ? contest.contestId : null;
             })
             .filter((id): id is number => typeof id === "number")
         ),

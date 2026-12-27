@@ -33,7 +33,7 @@ import { RowAction, RowLink, SettingsList, SettingsPanel, SettingsRow } from "@/
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
-import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
 
@@ -73,19 +73,16 @@ function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
   return codeforcesUrlFromDescription(sheet.description);
 }
 
-const GROUP_SHEET_URL_RE =
-  /^https?:\/\/(www\.)?codeforces\.com\/group\/[A-Za-z0-9_-]+\/contest\/\d+/i;
-
 interface ImportResult {
   imported: number;
   skipped: number;
   total: number;
-  tasks: { id: string; title: string; problemUrl: string; platform: string; order: number }[];
+  tasks: SheetTask[];
 }
 
 const problemCount = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
 
-async function runGroupImport(sheetId: string, url: string): Promise<ImportResult> {
+async function runImport(sheetId: string, url: string): Promise<ImportResult> {
   const res = await fetch(`/api/sheets/${sheetId}/import`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -252,11 +249,9 @@ export function AdminCodeforcesSheetsManager({
     e.preventDefault();
     if (!title.trim() || isSubmitting) return;
 
-    if (!sheetUrl.trim()) {
-      showFeedback(
-        "A Codeforces sheet link is required — paste the contest, group mashup or gym URL.",
-        false
-      );
+    const contest = parseContestLink(sheetUrl);
+    if (!contest) {
+      showFeedback("Paste the link of a Codeforces contest, gym or group contest.", false);
       return;
     }
 
@@ -321,16 +316,17 @@ export function AdminCodeforcesSheetsManager({
         tasks: data.sheet.tasks,
       };
 
-      // A group contest does not list its problems publicly, so they are brought in now.
+      // A list written by hand stands for the whole contest, except a group's: those problems
+      // are ticked from the contest itself, so they always come in.
       let createFeedback = `Sheet "${newSheet.title}" is ready.`;
       let createOk = true;
-      if (GROUP_SHEET_URL_RE.test(cleanSheetUrl)) {
+      if (contest.inGroup || listed.length === 0) {
         try {
-          const imp = await runGroupImport(newSheet.id, cleanSheetUrl);
+          const imp = await runImport(newSheet.id, cleanSheetUrl);
           if (imp.tasks.length > 0) {
             newSheet.tasks = [...(newSheet.tasks ?? []), ...imp.tasks];
           }
-          createFeedback = `Sheet "${newSheet.title}" is ready with ${problemCount(imp.imported)} from the group contest.`;
+          createFeedback = `Sheet "${newSheet.title}" is ready with ${problemCount(imp.imported)} from the contest.`;
         } catch (err) {
           createOk = false;
           createFeedback = `Sheet "${newSheet.title}" was created, but importing its problems failed: ${err instanceof Error ? err.message : "unknown error"}. Retry with the Import button.`;
@@ -364,7 +360,7 @@ export function AdminCodeforcesSheetsManager({
     setImportingSheetId(sheet.id);
     try {
       // The import route also stores the link in the sheet description when absent.
-      const imp = await runGroupImport(sheet.id, url);
+      const imp = await runImport(sheet.id, url);
       setSheets((prev) =>
         prev.map((s) =>
           s.id === sheet.id
@@ -394,7 +390,7 @@ export function AdminCodeforcesSheetsManager({
 
     setImportingSheetId(sheet.id);
     try {
-      const imp = await runGroupImport(sheet.id, url);
+      const imp = await runImport(sheet.id, url);
       setSheets((prev) =>
         prev.map((s) =>
           s.id === sheet.id ? { ...s, tasks: [...(s.tasks ?? []), ...imp.tasks] } : s
@@ -711,7 +707,7 @@ export function AdminCodeforcesSheetsManager({
                         }}
                       />
                     )}
-                    {cfSheetUrl && GROUP_SHEET_URL_RE.test(cfSheetUrl) && (
+                    {cfSheetUrl && parseContestLink(cfSheetUrl) && (
                       <RowAction
                         icon={Download}
                         label={`Import problems of ${sheet.title}`}
@@ -729,7 +725,7 @@ export function AdminCodeforcesSheetsManager({
                     {taskCount > 0 && (
                       <RowAction
                         icon={isExpanded ? ChevronUp : ChevronDown}
-                        label={isExpanded ? "Collapse problems" : "Expand problems"}
+                        label={`${isExpanded ? "Hide" : "Show"} the problems of ${sheet.title}`}
                         expanded={isExpanded}
                         onClick={() => toggleExpand(sheet.id)}
                       />
