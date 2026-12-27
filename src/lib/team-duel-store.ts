@@ -91,7 +91,8 @@ const view = (duel: FullDuel, userId: string) => {
     hidden: seen?.hidden ?? {},
     /** Sprint: which problem is being played and when it gives way to the next. */
     opened: verdict?.opened ?? 0,
-    settling: (running && verdict?.settling) || false,
+    // A frozen score hides what the others solved, so nothing looks decided on it.
+    settling: (running && !seen?.frozen && verdict?.settling) || false,
     closesAt: running && verdict?.closesAt ? new Date(verdict.closesAt) : null,
     startedAt: duel.startedAt,
     endsAt: duel.endsAt,

@@ -180,7 +180,8 @@ export function presentDuel(duel: FullDuel, viewerId: string, now = Date.now()) 
     frozen: seen?.frozen ?? false,
     /** Sprint: which problem is being played and when it gives way to the next. */
     opened: verdict?.opened ?? 0,
-    settling: (running && verdict?.settling) || false,
+    // A frozen score hides what the rival solved, so nothing looks decided on it.
+    settling: (running && !seen?.frozen && verdict?.settling) || false,
     closesAt: running && verdict?.closesAt ? new Date(verdict.closesAt) : null,
     ending: duel.status === "COMPLETED" ? duelEnding(duel) : null,
     problems: shown,

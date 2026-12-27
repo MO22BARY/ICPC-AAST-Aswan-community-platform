@@ -83,7 +83,9 @@ export function DuelMatchCard({
         : "You gave up"
       : ending === "time"
         ? "Time ran out"
-        : null;
+        : ending === "points" && outcome !== "draw" && duel.problems.some((p) => p.cells.some((c) => c?.minute === null))
+          ? "The lead could not be caught"
+          : null;
 
   const challengerLabel = duel.challenger.cfHandle || duel.challenger.username;
   const opponentLabel = duel.opponent
