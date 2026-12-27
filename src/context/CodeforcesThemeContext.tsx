@@ -61,7 +61,8 @@ function paint(theme: CFTheme) {
 
 export function CFThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<CFTheme>("winter");
-  const [snowEnabled, setSnowEnabled] = useState(true);
+  // Off until the page knows the choice, so it never snows on somebody who turned it off.
+  const [snowEnabled, setSnowEnabled] = useState(false);
   const current = useRef<CFTheme>("winter");
 
   const show = useCallback((next: CFTheme) => {

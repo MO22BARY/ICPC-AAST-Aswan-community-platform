@@ -54,7 +54,8 @@ export function SettingsAppearanceCard() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200/80 pt-3 dark:border-zinc-800/80">
-        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+        {/* Only where there is a keyboard to press it on. */}
+        <div className="hidden items-center gap-2 text-xs text-gray-600 dark:text-gray-400 lg:flex">
           <Keyboard className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-300" aria-hidden="true" />
           <span>
             Tip: press{" "}
@@ -80,7 +81,7 @@ export function SettingsAppearanceCard() {
                 "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold",
                 snowEnabled
                   ? "bg-sky-100 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200"
-                  : "bg-gray-200 text-gray-500 dark:bg-zinc-700 dark:text-gray-400"
+                  : "bg-gray-200 text-gray-700 dark:bg-zinc-700 dark:text-zinc-200"
               )}
             >
               {snowEnabled ? "ON" : "OFF"}

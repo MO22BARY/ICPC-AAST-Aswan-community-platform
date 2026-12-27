@@ -1,99 +1,53 @@
 // src/components/codeforces/WinterCampBanner.tsx
-"use client";
-
-import React from "react";
 import { Snowflake } from "lucide-react";
-import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { COMMUNITY } from "@/config/community";
 
 /**
- * Editorial Ukiyo-e parchment banner shown at the top of the community feed
- * while the Winter Camp theme is active. Renders nothing in Classic / Dark.
+ * The camp's banner at the top of the feed, on the two winter looks: painted parchment by
+ * day, ice and a campfire on Arctic Night. Classic and Dark show nothing, and keep the
+ * page's heading for whoever listens to the page instead of looking at it.
  */
 export function WinterCampBanner() {
-  const { theme } = useCFTheme();
-  if (!isWinterTheme(theme)) return null;
-  const isArctic = theme === "arctic";
-
   return (
-    <section
-      aria-label={`${COMMUNITY.name} Winter Training Camp`}
-      className={
-        isArctic
-          ? "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-cyan-100/60 bg-[#0d2238]/65 px-4 py-3.5 backdrop-blur-lg sm:px-6 sm:py-4"
-          : "winter-banner winter-frost-cap relative mb-5 overflow-hidden rounded-xl border border-[#b4d2e2] bg-[#faf6ec]/90 px-4 py-3.5 backdrop-blur-md shadow-[inset_0_0_26px_rgba(176,218,240,0.34),inset_0_2px_0_rgba(255,255,255,0.95),0_6px_22px_rgba(45,70,88,0.1)] sm:px-6 sm:py-4"
-      }
-      style={
-        isArctic
-          ? {
-              backgroundImage:
-                "radial-gradient(ellipse 180px 56px at 0% 0%, rgba(235, 248, 255, 0.42), transparent 72%), radial-gradient(ellipse 180px 56px at 100% 0%, rgba(235, 248, 255, 0.4), transparent 72%), radial-gradient(ellipse 180px 52px at 0% 100%, rgba(205, 238, 255, 0.32), transparent 72%), radial-gradient(ellipse 180px 52px at 100% 100%, rgba(205, 238, 255, 0.32), transparent 72%), linear-gradient(160deg, rgba(28, 66, 102, 0.45) 0%, rgba(11, 28, 48, 0.72) 100%)",
-            }
-          : undefined
-      }
-    >
-      {/* Subtle frost snow-cap top sheen */}
-      <div
-        aria-hidden="true"
-        className={
-          isArctic
-            ? "pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-cyan-400/20 via-cyan-100/80 to-cyan-400/20 opacity-90"
-            : "pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#d8ebf4] via-white to-[#d8ebf4] opacity-90"
-        }
-      />
-      {/* Inner double scroll frame */}
-      <div
-        aria-hidden="true"
-        className={
-          isArctic
-            ? "pointer-events-none absolute inset-1.5 rounded-[7px] border border-cyan-300/20"
-            : "pointer-events-none absolute inset-1.5 rounded-[7px] border border-[#dfd2b5]/90"
-        }
-      />
+    <>
+      <h1 className="sr-only winter:hidden arctic:hidden">{COMMUNITY.fullName}</h1>
+      <section
+        aria-label={`${COMMUNITY.name} Winter Training Camp`}
+        className="winter-banner relative mb-5 hidden overflow-hidden rounded-xl border px-4 py-3.5 sm:px-6 sm:py-4 winter:block winter:border-[#b4d2e2] winter:bg-[#faf6ec]/90 winter:shadow-[inset_0_0_26px_rgba(176,218,240,0.34),inset_0_2px_0_rgba(255,255,255,0.95),0_6px_22px_rgba(45,70,88,0.1)] winter:backdrop-blur-md arctic:block arctic:border-cyan-100/60 arctic:bg-[#0d2238]/65 arctic:backdrop-blur-lg"
+      >
+        {/* Subtle frost snow-cap top sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-[#d8ebf4] via-white to-[#d8ebf4] opacity-90 arctic:from-cyan-400/20 arctic:via-cyan-100/80 arctic:to-cyan-400/20"
+        />
+        {/* Inner double scroll frame */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-1.5 rounded-[7px] border border-[#dfd2b5]/90 arctic:border-cyan-300/20"
+        />
 
-      <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="space-y-1">
-          <div className="flex items-start gap-2 sm:items-center">
-            <Snowflake
-              className={
-                isArctic
-                  ? "mt-0.5 h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] sm:mt-0"
-                  : "mt-0.5 h-4 w-4 shrink-0 text-[#4a7b98] sm:mt-0"
-              }
-              aria-hidden="true"
-            />
-            <h1
-              className={
-                isArctic
-                  ? "font-serif text-base font-bold tracking-wide text-cyan-50 drop-shadow-[0_0_12px_rgba(56,189,248,0.35)] sm:text-xl"
-                  : "font-serif text-base font-bold tracking-wide text-[#1f2933] sm:text-xl"
-              }
-            >
-              {COMMUNITY.name.toUpperCase()} &bull; WINTER TRAINING CAMP
-            </h1>
-            <Snowflake
-              className={
-                isArctic
-                  ? "hidden h-4 w-4 shrink-0 text-cyan-300 drop-shadow-[0_0_6px_rgba(56,189,248,0.8)] lg:inline-block"
-                  : "hidden h-4 w-4 shrink-0 text-[#4a7b98] lg:inline-block"
-              }
-              aria-hidden="true"
-            />
+        <div className="relative flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="space-y-1">
+            <div className="flex items-start gap-2 sm:items-center">
+              <Snowflake
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#4a7b98] sm:mt-0 arctic:text-cyan-300 arctic:drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
+                aria-hidden="true"
+              />
+              <h1 className="font-serif text-base font-bold tracking-wide text-[#1f2933] sm:text-xl arctic:text-cyan-50 arctic:drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]">
+                {COMMUNITY.name.toUpperCase()} &bull; WINTER TRAINING CAMP
+              </h1>
+              <Snowflake
+                className="hidden h-4 w-4 shrink-0 text-[#4a7b98] lg:inline-block arctic:text-cyan-300 arctic:drop-shadow-[0_0_6px_rgba(56,189,248,0.8)]"
+                aria-hidden="true"
+              />
+            </div>
+            <p className="font-sans text-xs font-medium tracking-wide text-[#52606d] arctic:text-cyan-200/80">
+              Level 1 &amp; Level 2 Training &bull; Code the Cold
+            </p>
           </div>
-          <p
-            className={
-              isArctic
-                ? "font-sans text-xs font-medium tracking-wide text-cyan-200/80"
-                : "font-sans text-xs font-medium tracking-wide text-[#52606d]"
-            }
-          >
-            Level 1 &amp; Level 2 Training &bull; Code the Cold
-          </p>
-        </div>
 
-        {/* Right crest: Arctic Night campfire + laptop + mountains OR Ukiyo-e mountains + seal */}
-        {isArctic ? (
-          <div className="hidden items-center sm:flex" aria-hidden="true">
+          {/* Arctic Night: campfire, laptop and mountains */}
+          <div className="hidden items-center arctic:sm:flex" aria-hidden="true">
             <svg
               viewBox="0 0 280 64"
               className="h-14 w-64 shrink-0"
@@ -235,8 +189,9 @@ export function WinterCampBanner() {
               />
             </svg>
           </div>
-        ) : (
-          <div className="hidden items-center gap-3 sm:flex" aria-hidden="true">
+
+          {/* Winter Camp: painted mountains and the seal */}
+          <div className="hidden items-center gap-3 winter:sm:flex" aria-hidden="true">
             <svg
               viewBox="0 0 180 48"
               className="h-11 w-44 shrink-0"
@@ -287,8 +242,8 @@ export function WinterCampBanner() {
               WC
             </div>
           </div>
-        )}
-      </div>
-    </section>
+        </div>
+      </section>
+    </>
   );
 }

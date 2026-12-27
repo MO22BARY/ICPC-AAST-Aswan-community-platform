@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import palettes from "tailwindcss/colors";
+import plugin from "tailwindcss/plugin";
 import { COMMUNITY } from "./src/config/community";
 
 // Pages are written in `sky`. Another brand colour takes its place across the whole
@@ -70,7 +71,17 @@ const config: Config = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // One variant for each look. The look is on <html> before the first paint, so a part that
+    // is written with these is right from the start, not only once the page has woken up.
+    plugin(({ addVariant }) => {
+      addVariant("winter", "html.cf-theme-winter &");
+      addVariant("arctic", "html.cf-theme-arctic &");
+      addVariant("night", "html.cf-theme-dark &");
+      addVariant("classic", "html.cf-theme-classic &");
+    }),
+  ],
 };
 
 export default config;

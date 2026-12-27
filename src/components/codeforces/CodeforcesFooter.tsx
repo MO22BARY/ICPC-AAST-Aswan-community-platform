@@ -4,9 +4,8 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Code2, Facebook, Github, Linkedin, Youtube } from "lucide-react";
-import { CommunityEmblem } from "@/components/common/CommunityEmblem";
+import { CommunityMark } from "@/components/codeforces/CommunityMark";
 import { DiscordMark } from "@/components/common/DiscordMark";
-import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { labOffsetLabel } from "@/lib/server-time";
 import { COMMUNITY } from "@/config/community";
 
@@ -33,8 +32,6 @@ export function CodeforcesFooter() {
   // Read once on mount: the offset flips with DST, and the server-rendered copy
   // must not claim a number that only holds for half the year.
   const [labOffset, setLabOffset] = useState("");
-  const { theme } = useCFTheme();
-  const isWinter = isWinterTheme(theme);
   useEffect(() => setLabOffset(labOffsetLabel()), []);
 
   return (
@@ -45,35 +42,20 @@ export function CodeforcesFooter() {
           href="/"
           className="cf-nav-tab inline-flex items-center gap-3 select-none"
         >
-          {isWinter ? (
-            <div className="relative shrink-0 rounded-xl overflow-hidden bg-[#faf6ec] border-2 border-[#9ecce2] shadow-[0_0_12px_rgba(126,188,218,0.4)] flex items-center justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={COMMUNITY.winterLogo}
-                alt={`${COMMUNITY.name} Winter Camp Emblem`}
-                width={48}
-                height={48}
-                className="block h-12 w-12 object-cover"
-              />
-            </div>
-          ) : (
-            <div className="relative shrink-0 rounded-lg overflow-hidden bg-black border border-amber-500/40 flex items-center justify-center">
-              <CommunityEmblem size={48} />
-            </div>
-          )}
+          <CommunityMark size={48} />
 
           <div className="flex flex-col text-left justify-center leading-none">
             <span className="font-mono font-black tracking-tight text-base sm:text-lg text-sky-700 dark:text-sky-400 uppercase">
               {COMMUNITY.fullName}
             </span>
-            <span className="font-mono font-bold text-[10px] sm:text-[11px] text-red-600 dark:text-red-400 mt-0.5 tracking-tight">
+            <span className="font-mono font-bold text-[10px] sm:text-[11px] text-red-600 dark:text-red-400 winter:text-red-700 mt-0.5 tracking-tight">
               {COMMUNITY.motto}
             </span>
           </div>
         </Link>
 
         {/* The community's own channels */}
-        <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-[11px]">
+        <nav aria-label="Community channels" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-1 text-[11px]">
           {CHANNEL_LINKS.map(({ label, href, icon: Icon }) => (
             <a
               key={label}

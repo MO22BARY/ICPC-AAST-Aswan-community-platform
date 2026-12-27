@@ -14,7 +14,6 @@ export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof
   const [open, setOpen] = useState(false);
 
   const active = THEME_OPTIONS.find((opt) => opt.id === theme) ?? THEME_OPTIONS[0];
-  const ActiveIcon = active.Icon;
 
   const area = useRef<HTMLDivElement>(null);
   useDismiss(area, open, () => setOpen(false));
@@ -33,8 +32,12 @@ export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof
           className
         )}
       >
-        <ActiveIcon className={cn("h-3.5 w-3.5 shrink-0", active.tint)} />
-        <span className="hidden sm:inline">{active.label}</span>
+        {THEME_OPTIONS.map(({ id, label, Icon, tint, shownOn }) => (
+          <span key={id} className={cn("hidden items-center gap-1.5", shownOn)}>
+            <Icon className={cn("h-3.5 w-3.5 shrink-0", tint)} />
+            <span className="hidden sm:inline">{label}</span>
+          </span>
+        ))}
         <ChevronDown
           className={cn(
             "h-3 w-3 shrink-0 opacity-60 transition-transform duration-150",
@@ -113,7 +116,7 @@ export function ThemeToggle({ className, ...props }: React.ComponentProps<typeof
                     "rounded-full px-2 py-0.5 font-mono text-[10px] font-bold",
                     snowEnabled
                       ? "bg-sky-100 text-sky-700 dark:bg-cyan-950 dark:text-cyan-300"
-                      : "bg-gray-200 text-gray-500 dark:bg-zinc-800 dark:text-gray-400"
+                      : "bg-gray-200 text-gray-700 dark:bg-zinc-800 dark:text-zinc-300"
                   )}
                 >
                   {snowEnabled ? "ON" : "OFF"}
