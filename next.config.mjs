@@ -23,6 +23,8 @@ const nextConfig = {
         },
       ],
     },
+    // Google may read the data a page draws itself from, but does not list it as a page.
+    { source: "/api/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
     // Pictures and sounds are asked for once a week, not on every page. A file replaced under
     // the same name takes that long to reach everybody; give it a new name to show it at once.
     ...["/images/:file*", "/audio/:file*"].map((source) => ({

@@ -963,6 +963,12 @@ async function runLogicSuites() {
       `Every picture named in src/config/community.ts is in public/${lostPictures.length ? ` (missing ${lostPictures.join(", ")})` : ""}`
     );
 
+    assert(
+      new URL(COMMUNITY.address).origin === COMMUNITY.address && COMMUNITY.address.startsWith("https://"),
+      "Community Config",
+      "The site's address is a whole https address with nothing after it"
+    );
+
     // One definition of "trains here", used by the standings, attendance, XP and
     // the group rosters alike.
     assert(

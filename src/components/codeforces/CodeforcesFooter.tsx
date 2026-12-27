@@ -72,6 +72,11 @@ export function CodeforcesFooter() {
 
         {/* Community Info */}
         <div className="text-[11px] space-y-1">
+          {COMMUNITY.aboutArabic && (
+            <p lang="ar" dir="rtl" className="text-xs text-gray-600 dark:text-gray-400">
+              {COMMUNITY.aboutArabic}
+            </p>
+          )}
           <div className="text-gray-600 dark:text-gray-400 font-mono">
             &copy; {COMMUNITY.copyright} &bull; Official Competitive Programming Platform
           </div>

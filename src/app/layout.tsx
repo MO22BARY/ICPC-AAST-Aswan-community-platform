@@ -10,15 +10,15 @@ const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", preload: false });
 const serif = Cinzel({ subsets: ["latin"], variable: "--font-serif", preload: false });
 
-// A link preview needs whole addresses: the one Vercel gives the site, or NEXTAUTH_URL on another host.
-const siteAddress = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.NEXTAUTH_URL;
-
 export const metadata: Metadata = {
-  metadataBase: siteAddress
-    ? new URL(siteAddress.startsWith("http") ? siteAddress : `https://${siteAddress}`)
-    : undefined,
-  title: COMMUNITY.fullName,
+  metadataBase: new URL(COMMUNITY.address),
+  title: COMMUNITY.searchTitle,
   description: COMMUNITY.description,
+  keywords: COMMUNITY.keywords,
+  // Every page names its own address, so "/?tab=…" and a second copy of the site count as one.
+  alternates: { canonical: "./" },
+  // The code Google Search Console gives to prove the site is yours.
+  verification: { google: process.env.GOOGLE_SITE_VERIFICATION },
   // The community emblem the navbar and the footer already carry, now on the tab
   // too — on its own, without the dark plate, so it sits on the browser's own tab
   // colour. SVG for the browsers that render a vector favicon, the PNG for the ones
