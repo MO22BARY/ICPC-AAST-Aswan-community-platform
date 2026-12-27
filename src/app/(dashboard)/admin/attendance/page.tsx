@@ -44,18 +44,20 @@ export default async function AdminAttendancePage({
     prisma.user.findMany({
       where: traineeWhere(),
       select: { id: true, name: true, cfHandle: true, squad: { select: { name: true } } },
-      orderBy: { createdAt: "desc" },
     }),
     prisma.squad.findMany({ select: { name: true }, orderBy: { createdAt: "asc" } }),
     readAttendanceDay(date),
   ]);
 
-  const trainees: AttendanceTrainee[] = users.map((user) => ({
-    id: user.id,
-    name: user.name,
-    group: user.squad?.name || "Unassigned",
-    cfHandle: user.cfHandle || "",
-  }));
+  const trainees: AttendanceTrainee[] = users
+    .map((user) => ({
+      id: user.id,
+      name: user.name,
+      group: user.squad?.name || "Unassigned",
+      cfHandle: user.cfHandle || "",
+    }))
+    // By name, the order somebody looks a person up in.
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-4 font-sans">

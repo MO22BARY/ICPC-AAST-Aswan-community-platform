@@ -26,6 +26,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { ChoiceInput } from "@/components/forms/choice-input";
 import { SearchInput } from "@/components/forms/search-input";
+import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { TableEmptyRow } from "@/components/feedback/empty-state";
 import { type AttendanceTrainee } from "@/types";
@@ -140,6 +141,20 @@ export function InstructorAttendance({
   const dayAllowed = day >= OLDEST_DAY && day <= today;
   const waiting = trainees.filter((t) => isPresent(t.id) !== saved.has(t.id)).length;
 
+  const openDay = async (picked: string) => {
+    setDay(picked);
+    if (picked < OLDEST_DAY || picked > today || picked === date) return;
+    const leave =
+      waiting === 0 ||
+      (await confirmAction({
+        title: "Open another day without saving?",
+        body: `${waiting} ${waiting === 1 ? "change" : "changes"} on this day will be lost.`,
+        action: "Open the other day",
+      }));
+    if (leave) router.push(`/admin/attendance?date=${picked}`);
+    else setDay(date);
+  };
+
   // Save attendance
   const [isSaving, setIsSaving] = useState(false);
 
@@ -192,13 +207,7 @@ export function InstructorAttendance({
                 value={day}
                 max={today}
                 title="Attendance is recorded for a day that has already been held."
-                onChange={(event) => {
-                  const picked = event.target.value;
-                  setDay(picked);
-                  if (picked >= OLDEST_DAY && picked <= today && picked !== date) {
-                    router.push(`/admin/attendance?date=${picked}`);
-                  }
-                }}
+                onChange={(event) => openDay(event.target.value)}
                 className="w-auto rounded-lg border-gray-300 bg-white py-2 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-800"
               />
             </FormField>
@@ -256,14 +265,14 @@ export function InstructorAttendance({
                     variant="ghost"
                     size="sm"
                     onClick={() => setAllFiltered(false)}
-                    className="h-7 px-2 text-[11px] text-gray-500 hover:text-red-600 dark:text-zinc-400"
+                    className="h-7 px-2 text-[11px] text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-zinc-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   >
                     Clear
                   </Button>
                 )}
               </div>
             )}
-            <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400">
               {presentCount} / {groupTrainees.length} present
             </span>
           </div>
@@ -298,7 +307,7 @@ export function InstructorAttendance({
           </TableHeader>
           <TableBody className="divide-gray-100 dark:divide-zinc-800">
             {filteredTrainees.length === 0 ? (
-              <TableEmptyRow colSpan={3} className="py-12 text-gray-500 dark:text-gray-500">
+              <TableEmptyRow colSpan={3} className="py-12 text-gray-500 dark:text-gray-400">
                 No trainee matches this group and search.
               </TableEmptyRow>
             ) : (
@@ -327,7 +336,7 @@ export function InstructorAttendance({
                           @{trainee.cfHandle}
                         </div>
                       ) : (
-                        <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-500">
+                        <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-400">
                           Not linked
                         </div>
                       )}
@@ -365,7 +374,7 @@ export function InstructorAttendance({
         <div className="bg-gray-50 dark:bg-zinc-800/60 p-4 border-t border-gray-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="text-gray-600 dark:text-gray-300 font-medium">
             Showing {filteredTrainees.length} {filteredTrainees.length === 1 ? "trainee" : "trainees"} •{" "}
-            <strong className="text-emerald-600 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
+            <strong className="text-emerald-700 dark:text-emerald-400">{presentCount} Present</strong> •{" "}
             <span className="text-gray-500 dark:text-gray-400">{absentCount} Absent</span>
             {waiting > 0 && (
               <span className="text-amber-700 dark:text-amber-400"> • {waiting} not saved yet</span>
