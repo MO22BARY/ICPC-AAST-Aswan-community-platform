@@ -129,7 +129,7 @@ export function CodeforcesSidebar({
                 </a>
               )}
               {item.note && (
-                <p className="text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
+                <p className="text-[10px] text-gray-500 dark:text-zinc-400">{item.note}</p>
               )}
             </div>
           ))}
@@ -146,7 +146,7 @@ export function CodeforcesSidebar({
             <span> Top Trainees </span>
           </span>
         }
-        aside={<span className="font-mono text-[10px] text-gray-500 dark:text-zinc-300">Top {TOP_ROWS}</span>}
+        aside={<span className="font-mono text-[10px] text-gray-600 dark:text-zinc-300">Top {TOP_ROWS}</span>}
         bodyClassName="p-0 sm:p-0"
       >
         {/* One compact line per trainee — plain rank number, small photo, user,
@@ -176,17 +176,17 @@ export function CodeforcesSidebar({
                   place === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
                 )}
               >
-                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-500">
+                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-400">
                   {place && place <= 3 ? (
                     <span
                       className={cn(
                         "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold",
                         place === 1 &&
-                          "bg-amber-400/25 text-amber-600 ring-1 ring-amber-400/60 dark:text-amber-300",
+                          "bg-amber-400/25 text-amber-800 ring-1 ring-amber-400/60 dark:text-amber-300",
                         place === 2 &&
                           "bg-sky-300/20 text-slate-600 ring-1 ring-sky-300/55 dark:text-cyan-200",
                         place === 3 &&
-                          "bg-orange-400/20 text-orange-700 ring-1 ring-orange-400/50 dark:text-orange-300"
+                          "bg-orange-400/20 text-orange-800 ring-1 ring-orange-400/50 dark:text-orange-300"
                       )}
                     >
                       {place}
@@ -197,10 +197,13 @@ export function CodeforcesSidebar({
                 </TableCell>
                 <TableCell className="px-2 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
+                    {/* The name beside it is the same link, so the keyboard stops there only. */}
                     <Link
                       href={`/profile/${encodeURIComponent(trainee.username)}`}
                       title={`${trainee.name}'s profile`}
-                      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="shrink-0 rounded-full"
                     >
                       <Avatar className="h-6 w-6 border border-gray-200 dark:border-zinc-700">
                         <AvatarImage
@@ -209,7 +212,7 @@ export function CodeforcesSidebar({
                           loading="lazy"
                           decoding="async"
                         />
-                        <AvatarFallback className="bg-gray-100 font-mono text-[10px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <AvatarFallback className="bg-gray-100 font-mono text-[10px] font-bold text-gray-600 dark:bg-zinc-800 dark:text-zinc-400">
                           {trainee.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -225,10 +228,9 @@ export function CodeforcesSidebar({
                     >
                       {trainee.name}
                     </Link>
-            
                   </div>
                 </TableCell>
-                <TableCell className="px-2 py-2.5 text-right font-mono text-sm font-bold text-amber-600 dark:text-amber-400">
+                <TableCell className="px-2 py-2.5 text-right font-mono text-sm font-bold text-amber-700 winter:text-amber-800 dark:text-amber-400">
                   {trainee.totalXp.toLocaleString("en")}
                 </TableCell>
               </TableRow>
@@ -265,7 +267,7 @@ export function CodeforcesSidebar({
           </span>
         }
         aside={
-          <span className="text-[10px] text-gray-500 dark:text-zinc-300">
+          <span className="text-[10px] text-gray-600 dark:text-zinc-300">
             {!seesEveryRoom ? "Your room" : rooms ? `${rooms.length} ${rooms.length === 1 ? "Room" : "Rooms"}` : null}
           </span>
         }

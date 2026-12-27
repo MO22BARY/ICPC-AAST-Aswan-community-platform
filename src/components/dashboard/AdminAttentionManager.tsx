@@ -336,14 +336,14 @@ export function AdminAttentionManager() {
                   <>
                     <RowAction
                       icon={item.isActive ? Eye : EyeOff}
-                      label={item.isActive ? "Hide item" : "Show item"}
+                      label={`${item.isActive ? "Hide" : "Show"} ${item.title}`}
                       disabled={busyId !== null}
                       onClick={() => handleToggleActive(item)}
                     />
-                    <RowAction icon={Edit2} label="Edit item" onClick={() => handleStartEdit(item)} />
+                    <RowAction icon={Edit2} label={`Edit ${item.title}`} onClick={() => handleStartEdit(item)} />
                     <RowAction
                       icon={Trash2}
-                      label="Delete item"
+                      label={`Delete ${item.title}`}
                       tone="danger"
                       disabled={busyId !== null}
                       onClick={() => handleDelete(item)}

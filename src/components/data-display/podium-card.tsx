@@ -119,10 +119,13 @@ export function XpPodiumCard({
 
       <div className={cn("relative shrink-0", first && "sm:my-3")}>
         {first && <Laurel />}
+        {/* The name below is the same link, so the keyboard stops there only. */}
         <Link
           href={profile}
           title={`${name}'s profile`}
-          className="podium-metal relative block rounded-full p-[3px] shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="podium-metal relative block rounded-full p-[3px] shadow-md"
         >
           <Avatar
             className={cn(

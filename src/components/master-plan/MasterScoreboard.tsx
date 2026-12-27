@@ -67,7 +67,7 @@ const shortDay = (date: string) =>
 
 // One page-number (or arrow) in the standings pager.
 const pagerItemClass =
-  "inline-flex h-7 min-w-7 items-center justify-center rounded border border-gray-300 bg-white px-1.5 font-mono text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800";
+  "inline-flex h-7 min-w-7 items-center justify-center rounded border border-gray-300 bg-white px-1.5 font-mono text-[11px] font-bold text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-200 dark:hover:bg-zinc-800";
 
 export function MasterScoreboard({
   trainees,
@@ -431,7 +431,7 @@ export function MasterScoreboard({
                         <span className="text-gray-500 dark:text-zinc-400">{rank ?? "–"}</span>
                       )}
                       {activeGroup !== "all" && overallPlaces.has(trainee.id) && (
-                        <span className="hidden text-[11px] font-medium text-gray-500 dark:text-zinc-500 sm:inline">
+                        <span className="hidden text-[11px] font-medium text-gray-500 dark:text-zinc-400 sm:inline">
                           (#{overallPlaces.get(trainee.id)})
                         </span>
                       )}
@@ -442,11 +442,13 @@ export function MasterScoreboard({
                   <TableCell className="px-2 py-3 sm:px-4">
                     <div className="flex items-center gap-3">
                       {/* The photo opens the platform profile — same target as the
-                       *  name, so either one is a hit. */}
+                       *  name, so either one is a hit and the keyboard stops at the name only. */}
                       <Link
                         href={`/profile/${encodeURIComponent(trainee.username)}`}
                         title={`${trainee.name}'s profile`}
-                        className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                        tabIndex={-1}
+                        aria-hidden="true"
+                        className="shrink-0 rounded-full"
                       >
                         <Avatar
                           className={cn(
@@ -490,7 +492,7 @@ export function MasterScoreboard({
                             className="text-[11px] text-sky-600 dark:text-sky-400"
                           />
                         ) : (
-                          <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-500 truncate">
+                          <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-400 truncate">
                             Not linked
                           </div>
                         )}
@@ -569,7 +571,7 @@ export function MasterScoreboard({
                 <span
                   key={`gap-${i}`}
                   aria-hidden
-                  className="px-1 font-mono text-[11px] text-gray-500 dark:text-zinc-500"
+                  className="px-1 font-mono text-[11px] text-gray-500 dark:text-zinc-400"
                 >
                   …
                 </span>
