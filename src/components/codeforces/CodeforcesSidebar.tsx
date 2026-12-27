@@ -154,13 +154,13 @@ export function CodeforcesSidebar({
         <Table className="table-fixed text-left text-sm">
           <TableHeader>
             <TableRow className="border-gray-200 bg-gray-100/70 text-xs text-gray-500 hover:bg-gray-100/70 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-gray-400 dark:hover:bg-zinc-800/40">
-              <TableHead className="w-9 border-gray-200 px-2 py-2 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-9 border-gray-200 px-2 py-2 text-center font-mono font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 #
               </TableHead>
-              <TableHead className="border-gray-200 px-2 py-2 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="border-gray-200 px-2 py-2 font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 User
               </TableHead>
-              <TableHead className="w-16 border-gray-200 px-2 py-2 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-16 border-gray-200 px-2 py-2 text-right font-mono font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 XP
               </TableHead>
             </TableRow>
