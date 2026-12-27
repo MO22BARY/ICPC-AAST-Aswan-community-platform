@@ -2,8 +2,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
-import { getRankTier } from "@/lib/codeforces-data";
 import { apiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,32 +15,25 @@ import { FormField } from "@/components/forms/form-field";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { SyncButton } from "@/components/data-display/sync-button";
 
-interface HandleVerificationWizardProps {
-  onVerificationComplete?: (
-    handle: string,
-    avatarUrl: string,
-    rating: number | null,
-    rank: string | null,
-    syncedNewSubmissions: number
-  ) => void;
+export interface VerifiedHandle {
+  handle: string;
+  rating: number | null;
+  maxRating: number | null;
+  xpAwarded: number;
+  /** Set when the handle is linked but its solves could not be read yet. */
+  syncError: string | null;
 }
 
-export function HandleVerificationWizard({
-  onVerificationComplete,
-}: HandleVerificationWizardProps) {
+interface HandleVerificationWizardProps {
+  onVerified: (result: VerifiedHandle) => void;
+}
+
+export function HandleVerificationWizard({ onVerified }: HandleVerificationWizardProps) {
   const [handle, setHandle] = useState("");
   const [challenge, setChallenge] = useState<(AssignedProblem & { handle: string }) | null>(null);
   const secondsLeft = useSecondsLeft(challenge);
-  const [phase, setPhase] = useState<"idle" | "generating" | "verifying" | "success">("idle");
+  const [phase, setPhase] = useState<"idle" | "generating" | "verifying">("idle");
   const [error, setError] = useState<string | null>(null);
-  const [syncWarning, setSyncWarning] = useState<string | null>(null);
-  const [verifiedProfile, setVerifiedProfile] = useState<{
-    handle: string;
-    avatar: string;
-    rating: number | null;
-    rank: string | null;
-    xpAwarded: number;
-  } | null>(null);
 
   const startChallenge = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -96,23 +87,13 @@ export function HandleVerificationWizard({
         return;
       }
 
-      setPhase("success");
-      setSyncWarning(data.syncError ?? null);
-      const profile = {
+      onVerified({
         handle: data.profile.handle,
-        avatar: data.profile.avatar,
         rating: data.profile.rating,
-        rank: data.profile.rank,
+        maxRating: data.profile.maxRating,
         xpAwarded: data.xpAwarded ?? 0,
-      };
-      setVerifiedProfile(profile);
-      onVerificationComplete?.(
-        profile.handle,
-        profile.avatar,
-        profile.rating,
-        profile.rank,
-        data.syncedNewSubmissions ?? 0
-      );
+        syncError: data.syncError ?? null,
+      });
     } catch {
       setPhase("idle");
       setError("Verification could not reach the server. Please try again in a moment.");
@@ -127,25 +108,25 @@ export function HandleVerificationWizard({
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 1</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Enter Handle</div>
-            <p className="text-[10px] text-gray-500">Provide your official CF username</p>
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Provide your official CF username</p>
           </div>
 
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 2</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Get Assigned Problem</div>
-            <p className="text-[10px] text-gray-500">Receive a random problem &amp; 5-minute window</p>
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Receive a random problem &amp; 5-minute window</p>
           </div>
 
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 3</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Submit Compile Error</div>
-            <p className="text-[10px] text-gray-500">Submit the invalid snippet to trigger CE</p>
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Submit the invalid snippet to trigger CE</p>
           </div>
 
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 4</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Verify Submission</div>
-            <p className="text-[10px] text-gray-500">We check CF API &amp; sync your solves</p>
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">We check CF API &amp; sync your solves</p>
           </div>
         </div>
 
@@ -184,7 +165,7 @@ export function HandleVerificationWizard({
           {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
           {/* Assigned Problem Box */}
-          {challenge && phase !== "success" && (
+          {challenge && (
             <div className="p-3.5 bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-900 rounded space-y-3 text-xs">
               <CompileErrorProblem
                 label="Assigned Verification Problem:"
@@ -223,46 +204,6 @@ export function HandleVerificationWizard({
                   className="sm:w-auto px-6"
                 />
               </div>
-            </div>
-          )}
-
-          {/* Success State */}
-          {phase === "success" && verifiedProfile && (
-            <div className="p-4 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-sm">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-                <span>Verification Successful! Account linked with Codeforces.</span>
-              </div>
-              <div className="flex items-center gap-3 pt-1">
-                <div
-                  className="w-10 h-10 rounded flex items-center justify-center font-bold font-mono text-white text-sm"
-                  style={{ backgroundColor: getRankTier(verifiedProfile.rating).colorHex }}
-                >
-                  {verifiedProfile.handle.slice(0, 1).toUpperCase()}
-                </div>
-                <div>
-                  <div className="font-bold text-sm font-mono">
-                    <span style={{ color: getRankTier(verifiedProfile.rating).colorHex }}>
-                      {verifiedProfile.handle}
-                    </span>{" "}
-                    <span className="text-[10px] text-gray-500 dark:text-gray-400 font-sans">
-                      ({verifiedProfile.rank ?? "Unrated"})
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-gray-600 dark:text-gray-400">
-                    Official CF Rating:{" "}
-                    <strong className="font-mono">{verifiedProfile.rating ?? "Unrated"}</strong>
-                    {verifiedProfile.xpAwarded > 0
-                      ? ` • +${verifiedProfile.xpAwarded} XP awarded!`
-                      : ""}
-                  </div>
-                </div>
-              </div>
-              {syncWarning && (
-                <p className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[11px] text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
-                  {syncWarning}
-                </p>
-              )}
             </div>
           )}
         </div>

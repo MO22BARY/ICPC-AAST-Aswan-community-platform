@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
@@ -14,7 +14,6 @@ interface HandleSummary {
   handle: string;
   currentRating: number | null;
   maxRating: number | null;
-  lastSyncedAt: string | null;
 }
 
 interface SettingsHandleManagerProps {
@@ -33,6 +32,12 @@ export function SettingsHandleManager({
   const [confirmUnlink, setConfirmUnlink] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ text: string; ok: boolean } | null>(null);
+
+  // A sync can bring a new rating, or a new name after a rename on Codeforces.
+  useEffect(() => {
+    setCurrentHandle(initialHandle);
+    setVerified(isVerified);
+  }, [initialHandle, isVerified]);
 
   async function syncSolvedProblems() {
     setSyncing(true);
@@ -200,15 +205,14 @@ export function SettingsHandleManager({
       )}
 
       <HandleVerificationWizard
-        onVerificationComplete={(handle, _avatar, rating) => {
-          setCurrentHandle({
-            handle,
-            currentRating: rating,
-            maxRating: rating,
-            lastSyncedAt: new Date().toISOString(),
-          });
+        onVerified={({ handle, rating, maxRating, xpAwarded, syncError }) => {
+          setCurrentHandle({ handle, currentRating: rating, maxRating });
           setVerified(true);
-          setSyncMessage(null);
+          setSyncMessage(
+            syncError
+              ? { text: syncError, ok: false }
+              : { text: `Handle verified.${xpAwarded > 0 ? ` +${xpAwarded} XP` : ""}`, ok: true }
+          );
           router.refresh();
         }}
       />

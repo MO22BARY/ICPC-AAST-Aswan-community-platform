@@ -3,7 +3,7 @@
 // their name carries. The profile card and the standings both call it, so the
 // two surfaces cannot disagree about the same account.
 
-import { getRankTier } from "@/lib/codeforces-data";
+import { rankTextClass } from "@/lib/codeforces-data";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, isFounder } from "@/lib/founder";
 
 /**
@@ -11,10 +11,10 @@ import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, isFounder } from "@/lib/founder";
  * stored, so a client can never inject a colour (or anything else) into the DOM.
  */
 export const TITLE_COLORS = {
-  gold: { text: "text-amber-600 dark:text-amber-400", swatch: "bg-amber-500" },
+  gold: { text: "text-amber-700 dark:text-amber-400", swatch: "bg-amber-500" },
   cyan: { text: "text-sky-600 dark:text-sky-400", swatch: "bg-sky-500" },
-  teal: { text: "text-teal-600 dark:text-teal-400", swatch: "bg-teal-500" },
-  green: { text: "text-green-600 dark:text-green-500", swatch: "bg-green-600" },
+  teal: { text: "text-teal-700 dark:text-teal-400", swatch: "bg-teal-500" },
+  green: { text: "text-green-700 dark:text-green-500", swatch: "bg-green-600" },
   blue: { text: "text-blue-600 dark:text-blue-400", swatch: "bg-blue-600" },
   purple: { text: "text-purple-600 dark:text-purple-400", swatch: "bg-purple-600" },
   red: { text: "text-red-600 dark:text-red-500", swatch: "bg-red-600" },
@@ -69,5 +69,5 @@ export function displayNameClass(
   titleColor?: string | null
 ): string {
   if (isFounder(username)) return FOUNDER_TEXT_CLASS;
-  return titleColorClass(titleColor) ?? getRankTier(cfRating).textClass;
+  return titleColorClass(titleColor) ?? rankTextClass(cfRating);
 }

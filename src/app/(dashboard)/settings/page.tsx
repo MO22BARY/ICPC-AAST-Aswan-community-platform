@@ -20,11 +20,11 @@ export default async function SettingsPage() {
   const [handle, user] = await Promise.all([
     prisma.platformHandle.findUnique({
       where: { userId_platform: { userId, platform: "CODEFORCES" } },
-      select: { handle: true, currentRating: true, maxRating: true, lastSyncedAt: true },
+      select: { handle: true, currentRating: true, maxRating: true },
     }),
     prisma.user.findUnique({
       where: { id: userId },
-      select: { isVerified: true, cfHandle: true },
+      select: { isVerified: true },
     }),
   ]);
 
@@ -42,16 +42,7 @@ export default async function SettingsPage() {
           </CardHeader>
           <CardContent>
             <SettingsHandleManager
-              initialHandle={
-                handle
-                  ? {
-                      handle: handle.handle,
-                      currentRating: handle.currentRating,
-                      maxRating: handle.maxRating,
-                      lastSyncedAt: handle.lastSyncedAt ? handle.lastSyncedAt.toISOString() : null,
-                    }
-                  : null
-              }
+              initialHandle={handle}
               isVerified={user?.isVerified || false}
             />
           </CardContent>
