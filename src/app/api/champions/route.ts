@@ -34,8 +34,9 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "@/lib/champions-league";
 import { DUEL_TOPIC_TAGS } from "@/lib/duels";
 
 export const dynamic = "force-dynamic";
-// Starting a match reads the Codeforces history of everybody on both sides first.
-export const maxDuration = 60;
+// Starting a match reads the Codeforces history of everybody on both sides first, and
+// Codeforces takes one request at a time.
+export const maxDuration = 300;
 
 const id = z.string().min(1);
 const rating = z.number().int().min(800).max(3000).multipleOf(100);

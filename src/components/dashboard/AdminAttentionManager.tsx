@@ -1,7 +1,7 @@
 // src/components/dashboard/AdminAttentionManager.tsx
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { BellRing, Edit2, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,9 @@ import { ChoiceInput } from "@/components/forms/choice-input";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { formatServerTime } from "@/lib/server-time";
+import { LoadFailed } from "@/components/feedback/load-failed";
+import { useApi } from "@/hooks/use-api";
+import { formatServerTime, labInputToDate, labInputValue } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
@@ -38,17 +40,9 @@ const FIELD_LABELS: Record<string, string> = {
   note: "Note",
 };
 
-/** The datetime-local shape, in the editor's own clock. */
-function toInputValue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 export function AdminAttentionManager() {
-  const [items, setItems] = useState<AttentionRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, failed, refetch } = useApi<{ items: AttentionRecord[] }>("/api/attention?all=1");
+  const items = data?.items ?? null;
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -62,22 +56,6 @@ export function AdminAttentionManager() {
 
   const [isSaving, setIsSaving] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  const refetch = useCallback(async () => {
-    try {
-      const response = await fetch("/api/attention?all=1");
-      const data = await response.json();
-      setItems(Array.isArray(data.items) ? data.items : []);
-    } catch {
-      setFeedback({ text: "Could not read the list. Check your connection.", ok: false });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void refetch();
-  }, [refetch]);
 
   const closeEditor = () => {
     setIsCreating(false);
@@ -99,7 +77,7 @@ export function AdminAttentionManager() {
     setEditingId(item.id);
     setLabel(item.label);
     setTitle(item.title);
-    setStartsAt(toInputValue(item.startsAt));
+    setStartsAt(labInputValue(new Date(item.startsAt)));
     setUrl(item.url ?? "");
     setNote(item.note ?? "");
     setIsActive(item.isActive);
@@ -121,9 +99,7 @@ export function AdminAttentionManager() {
         body: JSON.stringify({
           label: label.trim() || DEFAULT_LABEL,
           title: title.trim(),
-          // Sent as UTC: the editor typed a local clock, and the server must not
-          // have to guess which one it was.
-          startsAt: new Date(startsAt).toISOString(),
+          startsAt: labInputToDate(startsAt).toISOString(),
           url: url.trim() || cleared,
           note: note.trim() || cleared,
           isActive,
@@ -142,7 +118,7 @@ export function AdminAttentionManager() {
         return;
       }
 
-      await refetch();
+      refetch();
       closeEditor();
       setFeedback({ text: editingId ? "Item updated." : "Item added to the sidebar.", ok: true });
     } catch {
@@ -172,7 +148,7 @@ export function AdminAttentionManager() {
         });
         return;
       }
-      await refetch();
+      refetch();
     } catch {
       setFeedback({ text: "Network error. The item was not changed.", ok: false });
     } finally {
@@ -198,7 +174,7 @@ export function AdminAttentionManager() {
         return;
       }
       if (editingId === item.id) closeEditor();
-      await refetch();
+      refetch();
       setFeedback({ text: "Item removed.", ok: true });
     } catch {
       setFeedback({ text: "Network error. The item was not deleted.", ok: false });
@@ -235,7 +211,7 @@ export function AdminAttentionManager() {
         <EditorPanel
           key={editingId ?? "new"}
           title={editingId ? "Edit item" : "New item"}
-          onClose={() => setIsCreating(false)}
+          onClose={closeEditor}
         >
           <Form onSubmit={handleSave} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -249,7 +225,7 @@ export function AdminAttentionManager() {
                 />
               </FormField>
 
-              <FormField label="Start time">
+              <FormField label="Start time" hint="Cairo time.">
                 <Input
                   type="datetime-local"
                   required
@@ -304,7 +280,7 @@ export function AdminAttentionManager() {
               </label>
 
               <EditorActions
-                onCancel={() => setIsCreating(false)}
+                onCancel={closeEditor}
                 submitLabel={editingId ? "Save changes" : "Add item"}
                 busy={isSaving}
               />
@@ -313,8 +289,12 @@ export function AdminAttentionManager() {
         </EditorPanel>
       )}
 
-      {loading ? (
-        <EmptyState icon={BellRing} title="Loading the sidebar items" />
+      {!items ? (
+        failed ? (
+          <LoadFailed what="The sidebar items" onRetry={refetch} />
+        ) : (
+          <EmptyState icon={BellRing} title="Loading the sidebar items" />
+        )
       ) : items.length === 0 ? (
         <EmptyState
           icon={BellRing}
@@ -356,14 +336,14 @@ export function AdminAttentionManager() {
                   <>
                     <RowAction
                       icon={item.isActive ? Eye : EyeOff}
-                      label={item.isActive ? "Hide item" : "Show item"}
+                      label={`${item.isActive ? "Hide" : "Show"} ${item.title}`}
                       disabled={busyId !== null}
                       onClick={() => handleToggleActive(item)}
                     />
-                    <RowAction icon={Edit2} label="Edit item" onClick={() => handleStartEdit(item)} />
+                    <RowAction icon={Edit2} label={`Edit ${item.title}`} onClick={() => handleStartEdit(item)} />
                     <RowAction
                       icon={Trash2}
-                      label="Delete item"
+                      label={`Delete ${item.title}`}
                       tone="danger"
                       disabled={busyId !== null}
                       onClick={() => handleDelete(item)}

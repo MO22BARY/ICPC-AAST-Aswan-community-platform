@@ -112,7 +112,7 @@ export function pickRandom(choice: ProblemChoice, source: ProblemSource, taken: 
   });
   if (picked.length) return picked;
   throw new DuelError(
-    `Not enough problems rated ${choice.ratingMin}–${choice.ratingMax} that nobody here has solved. Widen the range or clear some tags.`,
+    `Not enough problems rated ${choice.ratingMin}–${choice.ratingMax} that nobody here has solved. It takes a wider range or fewer tags.`,
     422
   );
 }

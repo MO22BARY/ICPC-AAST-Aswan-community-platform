@@ -10,7 +10,7 @@
 //   RUN_DB_INTEGRATION=1 npx tsx scripts/test-codebase.ts  # + database suites
 
 import bcrypt from "bcryptjs";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
@@ -44,13 +44,14 @@ import {
 } from "../src/lib/handle-verification";
 import { authOptions } from "../src/lib/auth";
 import { sameSitePath } from "../src/lib/safe-url";
+import { COMMUNITY } from "../src/config/community";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
-  awardSheetCompletionBonusTx,
+  awardFinishedSheetsTx,
+  awardSheetProblemSolveTx,
   executeXpTransaction,
+  markSheetTaskTx,
   processSessionAttendanceBatch,
-  processSheetProblemSolve,
-  processSheetTaskProgress,
 } from "../src/lib/xp-engine";
 import { deriveSquadLevel, LEVEL_1, LEVEL_2 } from "../src/lib/squad-level";
 import {
@@ -61,6 +62,7 @@ import {
   canTakeAttendance,
   isStaff,
   isTrainee,
+  passwordResetBlockReason,
   roleHome,
   settingsHome,
   STAFF_ROLES,
@@ -73,6 +75,7 @@ import { pageEntries } from "../src/lib/pagination";
 import {
   MAX_NOTIFICATIONS,
   MAX_READ_KEYS,
+  NOTIFICATION_KEY,
   feedWindowStart,
   hideRead,
   mergeNotifications,
@@ -82,7 +85,8 @@ import {
   type NotificationItem,
   withReadKey,
 } from "../src/lib/notifications";
-import { getRankTier } from "../src/lib/codeforces-data";
+import { rankTextClass } from "../src/lib/codeforces-data";
+import { parseContestLink } from "../src/lib/sheet-link";
 import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
@@ -109,6 +113,7 @@ import { settleDuelSettings } from "../src/lib/duel-settings";
 import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
+import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -124,6 +129,8 @@ import {
   getServerTimeDate,
   getTimeUntilLabMidnight,
   labDayRangeUtc,
+  labInputToDate,
+  labInputValue,
   labOffsetHours,
   labOffsetLabel,
   isCalendarDate,
@@ -176,6 +183,37 @@ async function runLogicSuites() {
 
     const pidFromUrl = buildProblemIdFromUrl("https://codeforces.com/problemset/problem/1850/D");
     assert(pidFromUrl === "1850D", "Codeforces Utils", "Builds problemId directly from URL");
+
+    const link = (url: string) => JSON.stringify(parseContestLink(url));
+    const contest = (contestId: number, path: string, inGroup: boolean) =>
+      JSON.stringify({ contestId, page: `https://codeforces.com/${path}`, inGroup });
+    assert(
+      link(" https://codeforces.com/contest/1915 ") === contest(1915, "contest/1915", false) &&
+        link("https://codeforces.com/gym/102951/problem/B") === contest(102951, "gym/102951", false) &&
+        link("https://www.codeforces.com/group/MWSDmqGsZm/contest/219158/") ===
+          contest(219158, "group/MWSDmqGsZm/contest/219158", true),
+      "Codeforces Utils",
+      "A sheet takes the link of a public contest, a gym or a group contest"
+    );
+    assert(
+      [
+        "https://example.com/contest/1915",
+        "https://codeforces.com.example.com/contest/1915",
+        "https://codeforces.com/group/MWSDmqGsZm/contests",
+        "https://codeforces.com/profile/tourist",
+        "https://codeforces.com/contest/19x",
+      ].every((url) => parseContestLink(url) === null),
+      "Codeforces Utils",
+      "Any other address is refused, so no sheet is made without problems"
+    );
+    // The problems of a public contest are ticked from the trainee's own submissions, so the
+    // address the import writes has to lead to the same id.
+    assert(
+      buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/contest/1915")?.page}/problem/C`) === "1915C" &&
+        buildProblemIdFromUrl(`${parseContestLink("https://codeforces.com/gym/102951")?.page}/problem/B`) === "102951B",
+      "Codeforces Utils",
+      "An imported public problem is found again among a trainee's solves"
+    );
   }
 
   // 2. Auth & Validation Schemas Suite
@@ -870,8 +908,8 @@ async function runLogicSuites() {
     );
     assert(
       displayNameClass("3bdelbary", 1270) === FOUNDER_TEXT_CLASS &&
-        displayNameClass("Moh", 1410) === getRankTier(1410).textClass &&
-        displayNameClass("aboali21", null) === getRankTier(0).textClass,
+        displayNameClass("Moh", 1410) === rankTextClass(1410) &&
+        displayNameClass("aboali21", null) === rankTextClass(0),
       "Community Title",
       "The standings colour names exactly the way the profile colours them"
     );
@@ -897,6 +935,15 @@ async function runLogicSuites() {
       ),
       "Community Config",
       "Nobody can register the founder's username and pick up its powers"
+    );
+    const { logo, winterLogo, shareImage, iconPng, iconSvg } = COMMUNITY;
+    const lostPictures = [logo, winterLogo, shareImage, iconPng, iconSvg].filter(
+      (path) => path && !existsSync(join(process.cwd(), "public", path))
+    );
+    assert(
+      lostPictures.length === 0,
+      "Community Config",
+      `Every picture named in src/config/community.ts is in public/${lostPictures.length ? ` (missing ${lostPictures.join(", ")})` : ""}`
     );
 
     // One definition of "trains here", used by the standings, attendance, XP and
@@ -1372,6 +1419,30 @@ async function runLogicSuites() {
       "Account Deletion",
       "Only an Admin removes a staff account"
     );
+    {
+      const founder = { id: "founder-1", username: FOUNDER_USERNAME, role: "ADMIN" };
+      const admin = { id: "admin-1", username: "admin_one", role: "ADMIN" };
+      const operation = { id: "op-1", username: "op_one", role: "OPERATION" };
+      const trainee = { id: "t-1", username: "trainee_one", role: "TRAINEE" };
+      assert(
+        passwordResetBlockReason(admin, trainee) === null &&
+          passwordResetBlockReason(admin, operation) === null &&
+          passwordResetBlockReason(founder, admin) === null,
+        "Password Reset",
+        "An Admin lets a member back in, and the founder an Admin"
+      );
+      assert(
+        [
+          passwordResetBlockReason(operation, trainee),
+          passwordResetBlockReason(admin, { ...admin, id: "admin-2", username: "admin_two" }),
+          passwordResetBlockReason(admin, founder),
+          passwordResetBlockReason(admin, admin),
+          passwordResetBlockReason(founder, founder),
+        ].every((reason) => typeof reason === "string"),
+        "Password Reset",
+        "Nobody opens the founder's account or a fellow Admin's, and Operation resets nobody"
+      );
+    }
     assert(
       roleHome("ADMIN") === "/admin" &&
         roleHome("OPERATION") === "/admin/attendance" &&
@@ -1408,6 +1479,12 @@ async function runLogicSuites() {
         JSON.stringify(["a_b", "3abdelmotall"]),
       "Mentions",
       "A one-character @ is not a username, so it never becomes a link"
+    );
+    assert(
+      JSON.stringify(mentionedNames("Well done @omar. Thanks @a_b, @x1y-- and @end...")) ===
+        JSON.stringify(["omar", "a_b", "x1y", "end"]),
+      "Mentions",
+      "The full stop after a name ends the sentence and stays out of the name"
     );
     assert(
       JSON.stringify(applyMention("nice work @Moh", 14, "Mohamed_Mansour")) ===
@@ -1452,7 +1529,7 @@ async function runLogicSuites() {
           id: "c",
           kind: "puzzle",
           title: "Puzzle c",
-          detail: "Daily puzzle · 2026-10-26",
+          detail: "Daily puzzle",
           href: notificationHref("puzzle"),
           createdAt: iso(now - 3_600_000),
         },
@@ -1490,6 +1567,13 @@ async function runLogicSuites() {
         notificationKey({ kind: "puzzle", id: "x" }) === "puzzle:x",
       "Notifications",
       "A sheet and a puzzle sharing an id stay two different rows"
+    );
+    assert(
+      NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
+        !NOTIFICATION_KEY.test("anything else") &&
+        !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
+      "Notifications",
+      "Only the mark of a real row can be stored as read"
     );
     assert(
       hideRead(merged, ["puzzle:c"]).map((item) => item.id).join(",") === "b,a",
@@ -1576,12 +1660,13 @@ async function runLogicSuites() {
       "Daily puzzle",
       "A wrong answer leaves the options open, and an ungraded one is not called wrong"
     );
-    const traineePage = readFileSync(
-      join(process.cwd(), "src/app/(dashboard)/trainee/page.tsx"),
+    const traineeTabs = readFileSync(
+      join(process.cwd(), "src/components/dashboard/TraineeDashboardClient.tsx"),
       "utf8"
     );
     assert(
-      traineePage.includes("searchParams?.section") && traineePage.includes('section === "learning"'),
+      traineeTabs.includes('sectionOf(useSearchParams().get("section"))') &&
+        traineeTabs.includes('param === "learning"'),
       "Notifications",
       "The dashboard reads ?section= so a material notification lands on Materials"
     );
@@ -1649,6 +1734,21 @@ async function runLogicSuites() {
       formatServerTime(winter).endsWith(" UTC+2"),
       "Lab Clock",
       `A formatted winter timestamp names its own offset (got "${formatServerTime(winter)}")`
+    );
+
+    // The box a coach types a contest's start in holds Cairo time, on any laptop.
+    assert(
+      labInputToDate("2027-01-16T18:00").toISOString() === "2027-01-16T16:00:00.000Z" &&
+        labInputToDate("2027-07-15T18:00").toISOString() === "2027-07-15T15:00:00.000Z",
+      "Lab Clock",
+      "A typed start time is read on the Cairo clock, winter and summer"
+    );
+    // 23 April 2026 ends an hour early, 29 October 2026 lives its last hour twice.
+    const aroundTheChange = ["2026-04-23T23:30", "2026-04-24T01:30", "2026-10-29T22:30", "2026-10-30T00:30"];
+    assert(
+      aroundTheChange.every((typed) => labInputValue(labInputToDate(typed)) === typed),
+      "Lab Clock",
+      "A start time comes back as it was typed, even beside a clock change"
     );
 
     const shifted = getServerTimeDate(new Date("2026-12-20T00:30:00Z"));
@@ -1932,6 +2032,21 @@ async function runLogicSuites() {
       blankBadges.length === 0,
       "Achievements",
       "Unqualified account earns zero badges (nothing fabricated)"
+    );
+
+    const undated = computeAchievementBadges({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: true,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: 1,
+    });
+    assert(
+      undated.length === 2 && undated.every((badge) => badge.earnedOn === null),
+      "Achievements",
+      "A badge with no record of its day carries no date"
     );
 
     const duelBadges1 = computeAchievementBadges({
@@ -2276,7 +2391,49 @@ async function runDatabaseSuites() {
     }
   }
 
-  // 4. XP Engine: sheet awards — idempotency, manual ticks, completion bonus
+  // 3b. Signing in: whose account a name opens, and what a new password forgives
+  console.log("\nSuite 3b: Sign-in");
+  {
+    const stamp = Date.now();
+    const make = (username: string) =>
+      prisma.user.create({
+        data: { username, name: username, email: `${username}@icpc-aast.com`, passwordHash: testHash, role: Role.TRAINEE },
+      });
+    const lookalike = await make(`signXin${stamp}`);
+    const owner = await make(`sign_in${stamp}`);
+    createdUserIds.push(lookalike.id, owner.id);
+
+    const { authorize } = (authOptions.providers[0] as any).options;
+    const signIn = (username: string, password: string) =>
+      authorize({ username, password }, { headers: { "x-forwarded-for": `10.0.0.${stamp % 250}` } });
+
+    assert(
+      (await signIn(owner.username.toUpperCase(), "Password123!"))?.id === owner.id,
+      "Sign-in",
+      "A name with an underscore opens its own account, whatever the capitals"
+    );
+    assert(
+      (await signIn(`sign%${stamp}`, "Password123!")) === null &&
+        (await signIn(`sign_i_${stamp}`, "Password123!")) === null,
+      "Sign-in",
+      "A pattern is not a name: % and _ match nothing but themselves"
+    );
+
+    const guesses = await Promise.allSettled(Array.from({ length: 21 }, () => signIn(owner.username, "wrong")));
+    assert(
+      guesses.filter((g) => g.status === "rejected").length === 1,
+      "Sign-in",
+      "Twenty wrong passwords from one address pause it"
+    );
+    await prisma.user.update({ where: { id: owner.id }, data: { passwordHash: await bcrypt.hash("Changed123!", 10) } });
+    assert(
+      (await signIn(owner.username, "Changed123!"))?.id === owner.id,
+      "Sign-in",
+      "A new password opens the door at once, even from the paused address"
+    );
+  }
+
+  // 4. XP Engine: sheet awards — idempotency, manual ticks, completion bonus, two at once
   console.log("\nSuite 4: XP Engine Sheet Awards");
   {
     const uid = `xp_${Date.now()}`;
@@ -2291,139 +2448,101 @@ async function runDatabaseSuites() {
     });
     createdUserIds.push(xpUser.id);
 
-    const solve = {
-      userId: xpUser.id,
-      sheetId: "sheet_idem_test",
-      sheetTitle: "Idempotency Sheet",
-      problemId: "1850A",
-      problemName: "To My Critics",
-      isChallenge: false,
-      totalProblemsInSheet: 1,
-      solvedProblemsInSheet: 1,
-    };
-
-    const first = await processSheetProblemSolve(solve);
-    assert(
-      first.problemResult !== null && first.completionResult !== null,
-      "XP Engine",
-      "First solve awards problem + completion XP"
-    );
-
-    const second = await processSheetProblemSolve(solve);
-    assert(
-      second.problemResult === null && second.completionResult === null,
-      "XP Engine",
-      "Re-sync of the same solve awards nothing again"
-    );
-
-    // Manual tick: the sheet above is already at 100%, so tick a separate sheet
-    // and drive the toggle through its full cycle.
-    const manualBase = {
-      userId: xpUser.id,
-      sheetId: "sheet_manual_test",
-      sheetTitle: "Manual Sheet",
-      taskId: "task_manual_1",
-      taskTitle: "Read the editorial",
-      isChallenge: false,
-      totalProblemsInSheet: 2,
-    };
-
-    const ticked = await processSheetTaskProgress({
-      ...manualBase,
-      isCompleted: true,
-      solvedProblemsInSheet: 1,
+    const link = await prisma.platformHandle.create({
+      data: { userId: xpUser.id, platform: Platform.CODEFORCES, handle: uid },
     });
-    assert(
-      ticked.progressResult?.transaction.amount === 10 && ticked.completionResult === null,
-      "XP Engine",
-      "Manual tick pays the regular sheet XP"
-    );
+    const makeSheet = (title: string, tasks: { title: string; problemUrl: string; platform: Platform }[]) =>
+      prisma.sheet.create({
+        data: { title, level: 1, createdById: xpUser.id, tasks: { create: tasks } },
+        include: { tasks: true },
+      });
+    const problem = { title: "To My Critics", problemUrl: "https://codeforces.com/problemset/problem/1850/A", platform: Platform.CODEFORCES };
+    const byHand = (title: string) => ({ title, problemUrl: "https://vjudge.net/problem/x", platform: Platform.VJUDGE });
 
-    const retick = await processSheetTaskProgress({
-      ...manualBase,
-      isCompleted: true,
-      solvedProblemsInSheet: 1,
-    });
-    assert(
-      retick.progressResult === null,
-      "XP Engine",
-      "Repeating the same tick pays nothing"
-    );
+    const synced = await makeSheet("Synced Sheet", [problem]);
+    const mixed = await makeSheet("Mixed Sheet", [problem, byHand("Read the editorial"), byHand("Write it again")]);
+    const empty = await makeSheet("Empty Sheet", []);
+    const unreadable = await makeSheet("Unreadable Sheet", [{ ...problem, problemUrl: "https://codeforces.com/blog/entry/1" }]);
+    const sheets = [synced, mixed, empty, unreadable];
+    const finish = (ids = sheets.map((sheet) => sheet.id)) =>
+      prisma.$transaction((tx) => awardFinishedSheetsTx(tx, xpUser.id, ids));
+    const tick = (title: string, isCompleted: boolean) =>
+      prisma.$transaction(async (tx) => {
+        const task = mixed.tasks.find((t) => t.title === title)!;
+        const paid = await markSheetTaskTx(tx, {
+          userId: xpUser.id,
+          sheetId: mixed.id,
+          sheetTitle: mixed.title,
+          taskId: task.id,
+          taskTitle: task.title,
+          isCompleted,
+        });
+        return paid + (await awardFinishedSheetsTx(tx, xpUser.id, [mixed.id]));
+      });
 
-    const untick = await processSheetTaskProgress({
-      ...manualBase,
-      isCompleted: false,
-      solvedProblemsInSheet: 0,
-    });
-    assert(
-      untick.progressResult?.transaction.amount === -10,
-      "XP Engine",
-      "Un-ticking takes the XP back"
-    );
+    try {
+      const solve = () =>
+        prisma.$transaction((tx) =>
+          awardSheetProblemSolveTx(tx, {
+            userId: xpUser.id,
+            sheetId: synced.id,
+            sheetTitle: synced.title,
+            problemId: "1850A",
+            problemName: "To My Critics",
+          })
+        );
+      assert((await finish()) === 0, "XP Engine", "A sheet nobody solved, an empty one and an unreadable one pay no bonus");
+      assert((await solve()) === 10 && (await solve()) === 0, "XP Engine", "A synced solve pays once, however often it is synced");
 
-    const retickAgain = await processSheetTaskProgress({
-      ...manualBase,
-      isCompleted: true,
-      solvedProblemsInSheet: 1,
-    });
-    assert(
-      retickAgain.progressResult?.transaction.amount === 10,
-      "XP Engine",
-      "Ticking again pays once, never twice"
-    );
+      await prisma.submission.create({
+        data: {
+          userId: xpUser.id,
+          platformHandleId: link.id,
+          platform: Platform.CODEFORCES,
+          problemId: "1850A",
+          problemName: "To My Critics",
+          verdict: SubmissionVerdict.AC,
+          solvedAt: new Date(),
+        },
+      });
+      const atOnce = await Promise.all([finish(), finish(), finish()]);
+      assert(
+        atOnce.reduce((sum, xp) => sum + xp, 0) === 50 && (await finish()) === 0,
+        "XP Engine",
+        `Three syncs side by side pay the finished sheet once (got ${atOnce.join(", ")})`
+      );
 
-    // A problem shared between two sheets must not pay XP twice, but the second
-    // sheet still gets its completion credit.
-    const shared = await processSheetProblemSolve({
-      userId: xpUser.id,
-      sheetId: "sheet_global_clone",
-      sheetTitle: "Global Roadmap",
-      problemId: "1850A",
-      problemName: "To My Critics",
-      isChallenge: false,
-      totalProblemsInSheet: 1,
-      solvedProblemsInSheet: 1,
-    });
-    assert(
-      shared.problemResult !== null && shared.completionResult !== null,
-      "XP Engine",
-      "Second sheet owning the same problem pays its own award once"
-    );
+      assert((await tick("Read the editorial", true)) === 10, "XP Engine", "A coach's tick pays the regular sheet XP");
+      assert((await tick("Read the editorial", true)) === 0, "XP Engine", "Repeating the same tick pays nothing");
+      assert((await tick("Read the editorial", false)) === -10, "XP Engine", "Un-ticking takes the XP back");
 
-    const sharedAgain = await prisma.$transaction((tx) =>
-      awardSheetCompletionBonusTx(tx, {
-        userId: xpUser.id,
-        sheetId: "sheet_global_clone",
-        sheetTitle: "Global Roadmap",
-        totalProblemsInSheet: 1,
-        solvedProblemsInSheet: 1,
-      })
-    );
-    assert(sharedAgain === null, "XP Engine", "Completion bonus never repeats for a sheet");
+      const lastTwo = await Promise.all([tick("Read the editorial", true), tick("Write it again", true)]);
+      assert(
+        lastTwo.reduce((sum, xp) => sum + xp, 0) === 10 + 10 + 50,
+        "XP Engine",
+        `Two coaches ticking the last two tasks at once still finish the sheet (got ${lastTwo.join(", ")})`
+      );
+      const twice = await Promise.all([tick("Write it again", true), tick("Write it again", true)]);
+      assert(twice.every((xp) => xp === 0), "XP Engine", "A double press on a paid tick pays nothing");
+      await tick("Write it again", false);
+      const again = await Promise.all([tick("Write it again", true), tick("Write it again", true)]);
+      assert(
+        again.reduce((sum, xp) => sum + xp, 0) === 10,
+        "XP Engine",
+        `A double press on a fresh tick pays it once, and the bonus never repeats (got ${again.join(", ")})`
+      );
+
+      const later = await makeSheet("Made Of Old Solves", [problem]);
+      sheets.push(later);
+      assert((await finish()) === 50, "XP Engine", "A sheet made of problems solved long ago pays its bonus too");
+    } finally {
+      await prisma.sheet.deleteMany({ where: { id: { in: sheets.map((sheet) => sheet.id) } } });
+    }
 
     const ledger = await prisma.xpTransaction.findMany({ where: { userId: xpUser.id } });
-    const sheetXpTotal = ledger
-      .filter((row) => row.type !== "SHEET_COMPLETION")
-      .reduce((sum, row) => sum + row.amount, 0);
+    const refreshed = await prisma.user.findUnique({ where: { id: xpUser.id }, select: { totalXp: true } });
     assert(
-      sheetXpTotal === 30,
-      "XP Engine",
-      `Tick/untick/tick nets one award (expected 30 = 10 per sheet award across three sheets, got ${sheetXpTotal})`
-    );
-
-    const completionRows = ledger.filter((row) => row.type === "SHEET_COMPLETION");
-    assert(
-      completionRows.length === 2,
-      "XP Engine",
-      "Exactly one completion bonus per finished sheet"
-    );
-
-    const refreshed = await prisma.user.findUnique({
-      where: { id: xpUser.id },
-      select: { totalXp: true },
-    });
-    assert(
-      refreshed?.totalXp === 30 + 2 * 50,
+      refreshed?.totalXp === 3 * 10 + 3 * 50 && ledger.reduce((sum, row) => sum + row.amount, 0) === refreshed.totalXp,
       "XP Engine",
       `totalXp equals the ledger exactly (got ${refreshed?.totalXp})`
     );
@@ -2499,9 +2618,9 @@ async function runDatabaseSuites() {
         reversed[0].delta === -30 &&
           afterReverse.length === 2 &&
           afterReverse[1].amount === -30 &&
-          afterReverse[1].type === "MANUAL_ADJUSTMENT",
+          afterReverse[1].type === "ATTENDANCE_SESSION",
         "Attendance XP",
-        "Un-marking attendance takes the +30 back"
+        "Un-marking attendance takes the +30 back, as attendance XP"
       );
 
       const bootcamp = await prisma.communitySession.update({
@@ -2539,6 +2658,39 @@ async function runDatabaseSuites() {
     } finally {
       await prisma.attendance.deleteMany({ where: { sessionId: session.id } });
       await prisma.communitySession.delete({ where: { id: session.id } });
+    }
+
+    // A day long before the community existed, so no real session can be on it.
+    const day = "2001-02-03";
+    const onThatDay = { date: { gte: labDayRangeUtc(day).start, lt: labDayRangeUtc(day).end } };
+    try {
+      const looked = await readAttendanceDay(day);
+      assert(
+        looked.present.length === 0 && (await prisma.communitySession.count({ where: onThatDay })) === 0,
+        "Attendance day",
+        "Looking at a day opens no training session"
+      );
+
+      const [first, second] = await Promise.all([
+        openSessionOfDay(day, attUser.id, "First save"),
+        openSessionOfDay(day, attUser.id, "Second save"),
+      ]);
+      assert(
+        first.id === second.id && (await prisma.communitySession.count({ where: onThatDay })) === 1,
+        "Attendance day",
+        "Two first saves at the same moment share one session"
+      );
+
+      await prisma.attendance.create({ data: { sessionId: first.id, userId: attUser.id, present: true } });
+      const reread = await readAttendanceDay(day);
+      assert(
+        reread.present.length === 1 && reread.present[0] === attUser.id,
+        "Attendance day",
+        "A saved day comes back with who was there"
+      );
+    } finally {
+      // The attendance on it goes with it.
+      await prisma.communitySession.deleteMany({ where: { ...onThatDay, instructorId: attUser.id } });
     }
   }
 }

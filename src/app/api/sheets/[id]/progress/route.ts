@@ -1,10 +1,12 @@
 // src/app/api/sheets/[id]/progress/route.ts
 // GET /api/sheets/[id]/progress?userId=... — Admin and Scientific.
-// Returns which of the sheet's tasks the given trainee has marked solved, so
-// the coach's mark-solve panel can show the right checkboxes.
+// Which of the sheet's problems this trainee has solved, so the coach's panel shows the
+// same marks the trainee sees: a coach's tick, or a solve Codeforces itself reported.
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { Platform } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
+import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
 
@@ -23,14 +25,34 @@ export async function GET(
     return NextResponse.json({ error: "userId is required" }, { status: 400 });
   }
 
-  const rows = await prisma.taskProgress.findMany({
-    where: {
-      userId,
-      isCompleted: true,
-      task: { sheetId: params.id },
+  const tasks = await prisma.task.findMany({
+    where: { sheetId: params.id },
+    select: {
+      id: true,
+      platform: true,
+      problemUrl: true,
+      progress: { where: { userId, isCompleted: true }, select: { id: true } },
     },
-    select: { taskId: true },
   });
+  const problemOf = new Map(
+    tasks.flatMap((task) => {
+      const problemId = task.platform === Platform.CODEFORCES && buildProblemIdFromUrl(task.problemUrl);
+      return problemId ? [[task.id, problemId] as const] : [];
+    })
+  );
+  const solves = await prisma.submission.findMany({
+    where: { userId, problemId: { in: [...problemOf.values()] } },
+    select: { problemId: true },
+  });
+  const solved = new Set(solves.map((solve) => solve.problemId));
 
-  return NextResponse.json({ completedTaskIds: rows.map((row) => row.taskId) });
+  return NextResponse.json({
+    completedTaskIds: tasks
+      .filter((task) =>
+        task.platform === Platform.CODEFORCES
+          ? solved.has(problemOf.get(task.id) ?? "")
+          : task.progress.length > 0
+      )
+      .map((task) => task.id),
+  });
 }

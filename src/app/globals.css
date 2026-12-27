@@ -92,7 +92,7 @@
     --secondary: 0 0% 94%;
     --secondary-foreground: 0 0% 13%;
     --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 45%;
+    --muted-foreground: 0 0% 43%;
     --accent: 38 92% 50%;
     --accent-foreground: 0 0% 10%;
     --destructive: 0 72% 51%;
@@ -452,9 +452,24 @@
     color: #2f5e7a;
   }
 
-  /* Winter Camp Scoreboard & Podium Restyling */
-  .cf-theme-winter .winter-only-icon {
-    display: inline-block;
+  /* The quiet grey is mixed for white paper; parchment is darker, so it is too. */
+  .cf-theme-winter .text-gray-500,
+  .cf-theme-winter .text-zinc-500 {
+    color: #5f6672;
+  }
+
+  /* A profile with no cover of its own shows the camp's. */
+  .cf-theme-winter .winter-cover {
+    border-bottom: 1px solid rgba(186, 230, 253, 0.6);
+    background-image:
+      linear-gradient(180deg, rgba(245, 240, 226, 0.12) 0%, rgba(220, 231, 236, 0.22) 100%),
+      url('/images/winter-camp-bg.jpg');
+  }
+  .cf-theme-arctic .winter-cover {
+    border-bottom: 1px solid rgba(34, 211, 238, 0.25);
+    background-image:
+      linear-gradient(135deg, rgba(8, 22, 38, 0.72) 0%, rgba(16, 48, 72, 0.55) 55%, rgba(8, 17, 29, 0.82) 100%),
+      url('/images/winter-camp-bg.jpg');
   }
 
   /* A heading that stands straight on the painted backdrop needs its own paper. */
@@ -684,7 +699,7 @@
 
   /* True frosted-windowpane ice-glass surfaces across ALL Arctic Night cards & containers
    * (Feathered white-cyan frost corners + crystalline rim matching the Winter Camp ice glass) */
-  .cf-theme-arctic .dark\:bg-zinc-900,
+  .cf-theme-arctic .dark\:bg-zinc-900:not(.rounded-full),
   .cf-theme-arctic .dark\:bg-zinc-950,
   .cf-theme-arctic .bg-card {
     background-color: rgba(11, 29, 50, 0.42) !important;
@@ -698,7 +713,8 @@
     -webkit-backdrop-filter: blur(20px) saturate(145%) !important;
   }
 
-  /* Card header bars, sub-surfaces & muted containers in Arctic Night */
+  /* Card header bars, sub-surfaces, pills & muted containers in Arctic Night */
+  .cf-theme-arctic .dark\:bg-zinc-900.rounded-full,
   .cf-theme-arctic .dark\:bg-zinc-800,
   .cf-theme-arctic .dark\:bg-zinc-800\/60,
   .cf-theme-arctic .dark\:bg-zinc-800\/80,
@@ -716,14 +732,15 @@
     border-color: rgba(186, 230, 253, 0.45) !important;
   }
 
-  /* Signature thick crystalline frosted-windowpane rim on every card, article & widget */
+  /* Signature thick crystalline frosted-windowpane rim on every card, article & widget.
+   * Not on a pill or a page number: frost that deep covers all of something so small. */
   .cf-theme-arctic article.border,
   .cf-theme-arctic aside .rounded-xl.border,
   .cf-theme-arctic aside .rounded-lg.border,
-  .cf-theme-arctic aside .rounded.border,
+  .cf-theme-arctic aside .rounded.border:not(.inline-flex),
   .cf-theme-arctic main .rounded-xl.border,
   .cf-theme-arctic main .rounded-lg.border,
-  .cf-theme-arctic main .rounded.border,
+  .cf-theme-arctic main .rounded.border:not(.inline-flex),
   .cf-theme-arctic .winter-banner {
     border-color: rgba(206, 238, 255, 0.56) !important;
     box-shadow:
@@ -735,9 +752,19 @@
       0 10px 30px rgba(2, 10, 22, 0.56) !important;
   }
 
+  .cf-theme-arctic .winter-banner {
+    background-image:
+      radial-gradient(ellipse 180px 56px at 0% 0%, rgba(235, 248, 255, 0.42), transparent 72%),
+      radial-gradient(ellipse 180px 56px at 100% 0%, rgba(235, 248, 255, 0.4), transparent 72%),
+      radial-gradient(ellipse 180px 52px at 0% 100%, rgba(205, 238, 255, 0.32), transparent 72%),
+      radial-gradient(ellipse 180px 52px at 100% 100%, rgba(205, 238, 255, 0.32), transparent 72%),
+      linear-gradient(160deg, rgba(28, 66, 102, 0.45) 0%, rgba(11, 28, 48, 0.72) 100%);
+  }
+
   /* Subtle ice-glow typography on Arctic Night headings */
   .cf-theme-arctic main h1,
   .cf-theme-arctic main h2,
+  .cf-theme-arctic main article h3,
   .cf-theme-arctic aside h2,
   .cf-theme-arctic aside h3 {
     text-shadow: 0 0 14px rgba(125, 211, 252, 0.26);
@@ -895,6 +922,12 @@
       0 0 16px rgba(56, 189, 248, 0.28) !important;
   }
 
+  /* That frost takes the place of the accent the button's dark hover text was made for. */
+  .cf-theme-arctic button[class*="border"][class*="hover:text-accent-foreground"]:hover,
+  .cf-theme-arctic a[class*="border"][class*="hover:text-accent-foreground"]:hover {
+    color: #f0f9ff;
+  }
+
   .cf-theme-arctic button[class*="bg-sky-600"]::after,
   .cf-theme-arctic button[class*="bg-sky-700"]::after,
   .cf-theme-arctic a[class*="bg-sky-600"]::after,
@@ -932,11 +965,6 @@
   }
 
   /* Arctic Scoreboard, Podium, Timer & Heatmap */
-  .cf-theme-arctic .winter-only-icon {
-    display: inline-block;
-    color: #67e8f9;
-  }
-
   .cf-theme-arctic .winter-scoreboard-header {
     background: linear-gradient(135deg, rgba(11, 26, 44, 0.68) 0%, rgba(16, 42, 66, 0.6) 100%);
     border-color: rgba(103, 212, 245, 0.35);

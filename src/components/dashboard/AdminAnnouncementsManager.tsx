@@ -8,9 +8,10 @@ import {
   useState,
   type ChangeEvent,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import { useRouter } from "next/navigation";
-import { CommunityAnnouncement, useRealtimeAnnouncements } from "@/lib/announcements-store";
+import { CommunityAnnouncement, useAnnouncements } from "@/lib/announcements-store";
 import {
   Megaphone,
   Plus,
@@ -28,6 +29,7 @@ import { ChoiceInput } from "@/components/forms/choice-input";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
@@ -35,6 +37,7 @@ import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { activeMention, applyMention } from "@/lib/mentions";
 import type { AccountRecord } from "@/components/dashboard/AdminAccountsManager";
 import { apiErrorMessage } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 
 // Tabs an announcement button can jump the reader to (see CodeforcesMainStream).
 const ACTION_TABS: { value: string; label: string }[] = [
@@ -59,7 +62,7 @@ interface AdminAnnouncementsManagerProps {
 
 export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManagerProps) {
   const router = useRouter();
-  const { announcements, isSyncing, refetch } = useRealtimeAnnouncements();
+  const { announcements, failed, refetch } = useAnnouncements();
   const [isCreating, setIsCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -76,6 +79,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   // The @token under the caret, and where it started, so a pick can splice the
   // username in and hand the caret straight back for the rest of the sentence.
   const [mention, setMention] = useState<{ query: string; from: number } | null>(null);
+  const [marked, setMarked] = useState(0);
   const messageRef = useRef<HTMLTextAreaElement>(null);
   // Where the caret belongs once the spliced sentence has been painted. Setting it
   // any earlier — a frame, or the same tick — races React's controlled value and
@@ -106,6 +110,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
 
   const handleContentChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setContent(e.target.value);
+    setMarked(0);
     syncMention(e.target);
   };
 
@@ -120,6 +125,20 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
     if (!spliced) return;
     pendingCaret.current = spliced.caret;
     setContent(spliced.value);
+  };
+
+  /** The open list takes the arrows, Enter and Tab; every other key keeps writing. */
+  const handleMentionKeys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Escape") return setMention(null);
+    if (mentionChoices.length === 0) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : mentionChoices.length - 1;
+      setMarked((marked + step) % mentionChoices.length);
+    } else if (e.key === "Enter" || e.key === "Tab") {
+      e.preventDefault();
+      pickMention(mentionChoices[marked].username);
+    }
   };
 
   const showFeedback = (text: string, ok = true) => {
@@ -151,6 +170,10 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !content.trim() || isSaving) return;
+    if (actionLabel.trim() && !actionTab) {
+      showFeedback("Choose what the button opens, or clear its label.", false);
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -159,8 +182,11 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         category,
         content: content.trim(),
         isPinned,
-        // Sent even when empty, so choosing "No button" on an edit really removes it.
-        actionLabel: actionTab ? actionLabel.trim() : "",
+        // Sent even when empty, so choosing "No button" on an edit really removes it. A button
+        // nobody named carries the name of the page it opens.
+        actionLabel: actionTab
+          ? actionLabel.trim() || ACTION_TABS.find((tab) => tab.value === actionTab)?.label
+          : "",
         actionTab,
       };
 
@@ -322,7 +348,7 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                 value={content}
                 onChange={handleContentChange}
                 onSelect={(e) => syncMention(e.currentTarget)}
-                onKeyDown={(e) => e.key === "Escape" && setMention(null)}
+                onKeyDown={handleMentionKeys}
               />
 
               {mention && (
@@ -332,24 +358,27 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                   className="mt-1 max-h-44 overflow-y-auto rounded-md border border-gray-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
                 >
                   {mentionChoices.length === 0 ? (
-                    <p className="px-2 py-2 text-xs text-gray-500 dark:text-zinc-500">
+                    <p className="px-2 py-2 text-xs text-gray-500 dark:text-zinc-400">
                       No member called {mention.query}
                     </p>
                   ) : (
-                    mentionChoices.map((account) => (
+                    mentionChoices.map((account, index) => (
                       <button
                         key={account.id}
                         type="button"
                         role="option"
-                        aria-selected={false}
+                        aria-selected={index === marked}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => pickMention(account.username)}
-                        className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-sky-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-sky-50 dark:text-zinc-300 dark:hover:bg-zinc-800",
+                          index === marked && "bg-sky-50 dark:bg-zinc-800"
+                        )}
                       >
                         <span className="shrink-0 font-mono font-bold">
                           @{account.username}
                         </span>
-                        <span className="truncate text-gray-500 dark:text-zinc-500">
+                        <span className="truncate text-gray-500 dark:text-zinc-400">
                           {account.name}
                         </span>
                       </button>
@@ -411,11 +440,15 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
         </EditorPanel>
       )}
 
-      {announcements.length === 0 ? (
+      {failed ? (
+        <LoadFailed what="The announcements" onRetry={refetch} />
+      ) : !announcements ? (
+        <EmptyState icon={Megaphone} title="Loading announcements" />
+      ) : announcements.length === 0 ? (
         <EmptyState
           icon={Megaphone}
-          title={isSyncing ? "Loading announcements" : "No announcements"}
-          hint={isSyncing ? undefined : "Post the first one with New announcement."}
+          title="No announcements"
+          hint="Post the first one with New announcement."
         />
       ) : (
         <SettingsList>
@@ -437,15 +470,15 @@ export function AdminAnnouncementsManager({ accounts }: AdminAnnouncementsManage
                 <>
                   <RowAction
                     icon={Pin}
-                    label={ann.isPinned ? "Unpin announcement" : "Pin announcement"}
+                    label={`${ann.isPinned ? "Unpin" : "Pin"} ${ann.title}`}
                     tone={ann.isPinned ? "on" : "default"}
                     disabled={busyId !== null}
                     onClick={() => handleTogglePin(ann)}
                   />
-                  <RowAction icon={Edit2} label="Edit announcement" onClick={() => handleStartEdit(ann)} />
+                  <RowAction icon={Edit2} label={`Edit ${ann.title}`} onClick={() => handleStartEdit(ann)} />
                   <RowAction
                     icon={Trash2}
-                    label="Delete announcement"
+                    label={`Delete ${ann.title}`}
                     tone="danger"
                     disabled={busyId !== null}
                     onClick={() => handleDelete(ann.id, ann.title)}

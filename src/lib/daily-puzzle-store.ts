@@ -1,50 +1,38 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useApi } from "@/hooks/use-api";
+import { apiErrorMessage } from "./api-error";
 import { MasterDailyPuzzle } from "./master-plan-data";
+import { cairoDateString } from "./server-time";
 
-export function useRealtimeDailyPuzzle(): {
-  puzzle: MasterDailyPuzzle | null;
-  isRealtimeSyncing: boolean;
-  /** id/date are server-owned: the API keys the puzzle on the current Cairo day. */
-  savePuzzle: (puzzle: Omit<MasterDailyPuzzle, "id" | "date">) => Promise<void>;
-} {
-  const [puzzle, setPuzzle] = useState<MasterDailyPuzzle | null>(null);
-  const [isRealtimeSyncing, setIsRealtimeSyncing] = useState(true);
+/** Today's puzzle: `undefined` until the server has answered, null on a day without one. */
+export function useDailyPuzzle() {
+  const { data, setData, failed, refetch } = useApi<{ puzzle: MasterDailyPuzzle | null }>("/api/puzzle");
 
+  // A page left open over midnight must not keep offering yesterday's puzzle.
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/puzzle")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Failed to load today's puzzle");
-        const data = await response.json();
-        if (!cancelled) setPuzzle(data.puzzle || null);
-      })
-      .catch((error) => {
-        console.error("Failed to load today's puzzle from the database:", error);
-        if (!cancelled) setPuzzle(null);
-      })
-      .finally(() => {
-        if (!cancelled) setIsRealtimeSyncing(false);
-      });
+    let day = cairoDateString();
+    const timer = setInterval(() => {
+      const today = cairoDateString();
+      if (today === day) return;
+      day = today;
+      refetch();
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [refetch]);
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const savePuzzle = async (newPuzzle: Omit<MasterDailyPuzzle, "id" | "date">) => {
+  /** id and date are the server's: it keys the puzzle on the current Cairo day. */
+  const savePuzzle = async (puzzle: Omit<MasterDailyPuzzle, "id" | "date">): Promise<void> => {
     const response = await fetch("/api/puzzle", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(newPuzzle),
+      body: JSON.stringify(puzzle),
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error(data.error || "Failed to save today's puzzle.");
-    }
-    setPuzzle(data.puzzle);
+    const saved = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(apiErrorMessage(saved, "Failed to save today's puzzle."));
+    setData({ puzzle: saved.puzzle });
   };
 
-  return { puzzle, isRealtimeSyncing, savePuzzle };
+  return { puzzle: data?.puzzle, failed, refetch, savePuzzle };
 }

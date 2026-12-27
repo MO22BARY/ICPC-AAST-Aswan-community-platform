@@ -28,12 +28,20 @@ import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { apiErrorMessage } from "@/lib/api-error";
+import { deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
+
+/** The level is read from the group's name, and it decides which sheets the members see. */
+function levelHint(name: string): string {
+  const level = deriveSquadLevel(name);
+  return level === null
+    ? "Write Level 1 or Level 2 in the name. Without it the members see no sheets."
+    : `The members see the sheets and materials of ${levelBadgeLabel(level)}.`;
+}
 
 export interface SquadRecord {
   id: string;
   name: string;
   description?: string | null;
-  memberCount: number;
 }
 
 // Structural subset of userService.getAllUsers() — the fields this manager and the
@@ -135,7 +143,6 @@ export function AdminGroupsManager({
         id: data.squad.id,
         name: data.squad.name,
         description: data.squad.description,
-        memberCount: 0,
       };
 
       setSquads((prev) => [created, ...prev]);
@@ -272,12 +279,6 @@ export function AdminGroupsManager({
         )
       );
 
-      setSquads((prev) =>
-        prev.map((s) =>
-          s.id === targetSquad.id ? { ...s, memberCount: s.memberCount + added } : s
-        )
-      );
-
       router.refresh();
       closeTraineePicker();
       showFeedback(
@@ -290,7 +291,7 @@ export function AdminGroupsManager({
     }
   };
 
-  const handleRemoveTrainee = async (userId: string, userName: string, squadId: string) => {
+  const handleRemoveTrainee = async (userId: string, userName: string) => {
     if (isRemovingTrainee) return;
     const confirmed = await confirmAction({
       title: `Remove ${userName} from this group?`,
@@ -320,9 +321,6 @@ export function AdminGroupsManager({
 
       setUserList((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, squadId: null, squad: null } : u))
-      );
-      setSquads((prev) =>
-        prev.map((s) => (s.id === squadId ? { ...s, memberCount: Math.max(0, s.memberCount - 1) } : s))
       );
       router.refresh();
       showFeedback(`Removed ${userName} from group.`);
@@ -365,6 +363,15 @@ export function AdminGroupsManager({
   const allCandidatesSelected =
     candidateTrainees.length > 0 &&
     candidateTrainees.every((trainee) => selectedUserIds.includes(trainee.id));
+
+  /** Only the names on the list now: picks made under another search stay as they are. */
+  const pickListed = (picked: boolean) => {
+    const listed = new Set(candidateTrainees.map((trainee) => trainee.id));
+    setSelectedUserIds((prev) => {
+      const others = prev.filter((id) => !listed.has(id));
+      return picked ? [...others, ...listed] : others;
+    });
+  };
 
   const filteredSquads = useMemo(() => {
     const q = groupQuery.trim().toLowerCase();
@@ -420,11 +427,11 @@ export function AdminGroupsManager({
         >
           <Form onSubmit={handleCreateGroup} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Name">
+              <FormField label="Name" hint={levelHint(newGroupName)}>
                 <Input
                   type="text"
                   required
-                  placeholder="e.g. Level 1 (Intermediate), Dynamic Programming Squad"
+                  placeholder="e.g. Level 1 - Saturday"
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
                   className="font-medium"
@@ -458,7 +465,7 @@ export function AdminGroupsManager({
         >
           <Form onSubmit={handleSaveEdit} className="space-y-3 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <FormField label="Name">
+              <FormField label="Name" hint={levelHint(editName)}>
                 <Input
                   type="text"
                   required
@@ -519,11 +526,7 @@ export function AdminGroupsManager({
                 variant="ghost"
                 size="sm"
                 className="h-6 shrink-0 px-1.5 text-[11px] font-bold"
-                onClick={() =>
-                  setSelectedUserIds(
-                    allCandidatesSelected ? [] : candidateTrainees.map((t) => t.id)
-                  )
-                }
+                onClick={() => pickListed(!allCandidatesSelected)}
               >
                 {allCandidatesSelected ? "Clear" : `Select all (${candidateTrainees.length})`}
               </Button>
@@ -557,7 +560,7 @@ export function AdminGroupsManager({
                       <div className="font-bold text-gray-900 dark:text-gray-100">
                         {trainee.name}
                       </div>
-                      <div className="text-[11px] font-mono text-gray-500">
+                      <div className="text-[11px] font-mono text-gray-500 dark:text-zinc-400">
                         {trainee.email || trainee.username} {trainee.cfHandle ? `• @${trainee.cfHandle}` : ""}
                       </div>
                     </div>
@@ -583,7 +586,7 @@ export function AdminGroupsManager({
                   );
                 })}
                 {candidateTrainees.length > visibleCandidates.length && (
-                  <p className="p-2.5 text-[11px] text-gray-500 dark:text-zinc-500">
+                  <p className="p-2.5 text-[11px] text-gray-500 dark:text-zinc-400">
                     {candidateTrainees.length - visibleCandidates.length} more not shown — keep
                     typing to narrow the list, or use Select all.
                   </p>
@@ -598,7 +601,7 @@ export function AdminGroupsManager({
               variant="outline"
               size="sm"
               onClick={closeTraineePicker}
-              className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
+              className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300 dark:hover:text-accent-foreground"
             >
               Cancel
             </Button>
@@ -639,9 +642,9 @@ export function AdminGroupsManager({
           ) : (
             <SettingsList>
               {filteredSquads.map((squad) => {
-                const members = userList.filter(
-                  (u) => u.squadId === squad.id || u.squad?.id === squad.id
-                );
+                const members = userList
+                  .filter((u) => u.squadId === squad.id || u.squad?.id === squad.id)
+                  .sort((a, b) => a.name.localeCompare(b.name));
                 // A search for a person has to show that person, not just the group.
                 const found = searchedName
                   ? members.filter(
@@ -657,6 +660,9 @@ export function AdminGroupsManager({
                   <SettingsRow
                     key={squad.id}
                     title={squad.name}
+                    badges={
+                      deriveSquadLevel(squad.name) === null && <StatusPill color="amber">No level: no sheets</StatusPill>
+                    }
                     meta={
                       <>
                         <span>
@@ -716,7 +722,7 @@ export function AdminGroupsManager({
                               label={`Remove ${member.name} from ${squad.name}`}
                               tone="danger"
                               disabled={isRemovingTrainee}
-                              onClick={() => handleRemoveTrainee(member.id, member.name, squad.id)}
+                              onClick={() => handleRemoveTrainee(member.id, member.name)}
                               className="h-7 w-7"
                             />
                           </li>

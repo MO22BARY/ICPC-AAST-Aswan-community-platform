@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import { notFound } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { CfPage } from "@/components/layout/cf-page";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
 import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
@@ -19,7 +19,7 @@ import {
   memberSince,
 } from "@/lib/profile-fields";
 import { computeAchievementBadges, computeSolveStreak } from "@/lib/achievements";
-import { COMMUNITY } from "@/config/community";
+import { COMMUNITY, pageTitle } from "@/config/community";
 
 export const dynamic = "force-dynamic";
 
@@ -29,19 +29,19 @@ interface PublicProfilePageProps {
 
 export async function generateMetadata({ params }: PublicProfilePageProps): Promise<Metadata> {
   const user = await prisma.user.findFirst({
-    where: { username: { equals: params.username, mode: "insensitive" } },
+    where: { username: sameText(params.username) },
     select: { name: true, username: true },
   });
-  if (!user) return { title: "Profile not found" };
+  if (!user) return {};
   return {
-    title: `${user.name} (@${user.username})`,
+    title: pageTitle(`${user.name} (@${user.username})`),
     description: `${user.name}'s ${COMMUNITY.name} training profile — Codeforces handle, XP and solved problems.`,
   };
 }
 
 export default async function PublicProfilePage({ params }: PublicProfilePageProps) {
   const account = await prisma.user.findFirst({
-    where: { username: { equals: params.username, mode: "insensitive" } },
+    where: { username: sameText(params.username) },
     select: { id: true },
   });
   if (!account) notFound();
@@ -73,7 +73,7 @@ export default async function PublicProfilePage({ params }: PublicProfilePagePro
   const badges = computeAchievementBadges({
     solves,
     streak,
-    isHandleVerified: Boolean(user.isVerified || handle?.handle),
+    isHandleVerified: user.isVerified,
     attendedSessions,
     completedSheets,
     puzzlesSolved,

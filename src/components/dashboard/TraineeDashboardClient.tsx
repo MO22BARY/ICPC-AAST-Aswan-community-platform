@@ -1,7 +1,7 @@
 // src/components/dashboard/TraineeDashboardClient.tsx
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { BookOpen, FileSpreadsheet, Flame } from "lucide-react";
 import { ConsistencyHeatmap } from "@/components/dashboard/ConsistencyHeatmap";
 import { type RecentSolveItem } from "@/types";
@@ -9,12 +9,16 @@ import { LearningHubCard } from "@/components/master-plan/LearningHubCard";
 import { WorkspaceTasksView } from "@/components/workspace/WorkspaceTasksView";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 
-export type DashboardTab = "sheets" | "activity" | "learning";
+type DashboardTab = "sheets" | "activity" | "learning";
+
+/** A bell notification names the section it opened: /trainee?section=learning. */
+function sectionOf(param: string | null): DashboardTab {
+  return param === "learning" || param === "activity" ? param : "sheets";
+}
 
 interface TraineeDashboardClientProps {
   activityByDate: Record<string, number>;
   recentSolves?: RecentSolveItem[];
-  initialTab?: DashboardTab;
   currentLevel?: number | null;
   groupName?: string;
 }
@@ -22,11 +26,14 @@ interface TraineeDashboardClientProps {
 export function TraineeDashboardClient({
   activityByDate,
   recentSolves = [],
-  initialTab = "activity",
   currentLevel = null,
   groupName,
 }: TraineeDashboardClientProps) {
-  const [activeTab, setActiveTab] = useState<DashboardTab>(initialTab);
+  // The address holds the open section, so a notification pressed while this page is already
+  // open moves it too, and a reload stays where it was.
+  const activeTab = sectionOf(useSearchParams().get("section"));
+  const openTab = (tab: DashboardTab) =>
+    window.history.replaceState(null, "", tab === "sheets" ? "/trainee" : `/trainee?section=${tab}`);
 
   return (
     <div className="space-y-4">
@@ -39,7 +46,7 @@ export function TraineeDashboardClient({
           pillClassName="whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-bold tracking-tight transition-colors"
           className="min-w-max flex-nowrap gap-1 whitespace-nowrap"
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={openTab}
           options={[
             {
               value: "sheets",
@@ -66,6 +73,7 @@ export function TraineeDashboardClient({
         <ConsistencyHeatmap
           activityByDate={activityByDate}
           recentSolves={recentSolves}
+          own
         />
       )}
 

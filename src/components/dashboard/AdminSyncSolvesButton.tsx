@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SyncButton } from "@/components/data-display/sync-button";
 import { StatusPill } from "@/components/data-display/status-pill";
+import { apiErrorMessage } from "@/lib/api-error";
 
 interface SyncSummary {
   handlesProcessed?: number;
@@ -28,7 +29,7 @@ const SYNC_ALL_BATCH = 40;
 const SYNC_ALL_MAX_BATCHES = 40;
 
 function bitsOf(s: SyncSummary, handlesLabel: string): string[] {
-  const failures = Array.isArray(s.failures) ? s.failures.length : 0;
+  const failed = (s.failures ?? []).map((f) => f.handle);
   // Zero-valued counters are omitted: a private-group sheet run records ticks and
   // XP, never AC submission rows, so "+0 AC" would be noise.
   return [
@@ -45,7 +46,8 @@ function bitsOf(s: SyncSummary, handlesLabel: string): string[] {
         }`
       : null,
     s.xpAwarded ? `+${s.xpAwarded} XP` : null,
-    failures ? `${failures} handle${failures === 1 ? "" : "s"} failed` : null,
+    // Named, so the admin knows whose handle to look at.
+    failed.length ? `failed: ${failed.slice(0, 3).join(", ")}${failed.length > 3 ? ` and ${failed.length - 3} more` : ""}` : null,
   ].filter((bit): bit is string => Boolean(bit));
 }
 
@@ -66,12 +68,12 @@ export function AdminSyncSolvesButton() {
   };
 
   async function postBatch(limit: number): Promise<SyncSummary> {
-    const res = await fetch(`/api/cron/fetch-solves?limit=${limit}`, {
-      method: "POST",
+    const res = await fetch(`/api/cron/fetch-solves?limit=${limit}`, { method: "POST" }).catch(() => {
+      throw new Error("the server could not be reached. Try again.");
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) {
-      throw new Error(data.error || "Sync failed");
+      throw new Error(apiErrorMessage(data, "the server did not finish. Try again."));
     }
     return (data.summary ?? {}) as SyncSummary;
   }
@@ -140,13 +142,15 @@ export function AdminSyncSolvesButton() {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {status === "running" && <StatusPill color="sky">{msg}</StatusPill>}
-      {status === "success" && <StatusPill color="emerald">{msg}</StatusPill>}
-      {status === "error" && (
-        <StatusPill color="red" tone="solid">
-          {msg}
-        </StatusPill>
-      )}
+      <span role="status">
+        {status === "running" && <StatusPill color="sky">{msg}</StatusPill>}
+        {status === "success" && <StatusPill color="emerald">{msg}</StatusPill>}
+        {status === "error" && (
+          <StatusPill color="red" tone="solid">
+            {msg}
+          </StatusPill>
+        )}
+      </span>
       <SyncButton
         onClick={handleSyncAll}
         busy={loading}

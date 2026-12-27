@@ -7,8 +7,8 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeforcesBarsLogo } from "@/components/codeforces/CodeforcesBarsLogo";
 import { CodeforcesFooter } from "@/components/codeforces/CodeforcesFooter";
+import { HeaderPeak } from "@/components/codeforces/HeaderPeak";
 import { ThemeToggle } from "@/components/codeforces/ThemeToggle";
-import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 
 export type CfAuthTab = "HOME" | "SCOREBOARD" | "ENTER" | "REGISTRATION";
 
@@ -35,8 +35,6 @@ export function CfAuthShell({
   mainClassName,
 }: CfAuthShellProps) {
   const [navOpen, setNavOpen] = useState(false);
-  const { theme } = useCFTheme();
-  const isWinter = isWinterTheme(theme);
 
   return (
     <div className="flex min-h-screen flex-col bg-background font-sans text-foreground transition-colors duration-300 ease-in-out">
@@ -79,7 +77,7 @@ export function CfAuthShell({
                   key={tab.label}
                   href={tab.href}
                   onClick={() => setNavOpen(false)}
-                  className="cf-nav-tab block border-l-2 border-transparent px-3 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
+                  className="cf-nav-tab block border-l-2 border-transparent px-3 py-2.5 text-xs font-bold text-gray-700 hover:bg-gray-200/60 hover:text-sky-700 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
                 >
                   {tab.label}
                 </Link>
@@ -89,32 +87,12 @@ export function CfAuthShell({
         )}
 
         <div className="relative mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-          {isWinter && (
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 220 44"
-              className="pointer-events-none absolute bottom-0 left-1/2 hidden h-10 w-52 -translate-x-1/2 opacity-85 lg:block"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M10 44C42 40 74 22 110 4C146 22 178 40 210 44H10Z"
-                fill={theme === "arctic" ? "#1e4b6e" : "#7f9fb1"}
-                fillOpacity={theme === "arctic" ? "0.55" : "0.45"}
-                stroke={theme === "arctic" ? "#38bdf8" : "#5c7e92"}
-                strokeWidth="1"
-              />
-              <path
-                d="M110 4L92 17L101 15L107 20L114 15L121 19L128 16L110 4Z"
-                fill={theme === "arctic" ? "#cffafe" : "#fdfbf6"}
-              />
-            </svg>
-          )}
+          <HeaderPeak />
           <CodeforcesBarsLogo />
 
           <div className="flex items-center gap-2 font-sans text-xs sm:gap-2.5 lg:ml-auto">
             {serverTime !== undefined && (
-              <div className="winter-pill hidden items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 font-mono text-[11px] text-gray-500 lg:flex">
+              <div className="winter-pill hidden items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 font-mono text-[11px] text-gray-500 dark:text-zinc-400 lg:flex">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
                 <span>Server time:</span>
                 <span className="font-semibold text-gray-700 dark:text-gray-300">
@@ -136,7 +114,7 @@ export function CfAuthShell({
                   <span className="text-gray-500 dark:text-gray-400">|</span>
                   <Link
                     href="/register"
-                    className="inline-flex items-center font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="-mx-1 -my-1 inline-flex items-center px-1 py-1 font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Register
                   </Link>
@@ -145,7 +123,7 @@ export function CfAuthShell({
                 <>
                   <Link
                     href="/login"
-                    className="inline-flex items-center font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="-mx-1 -my-1 inline-flex items-center px-1 py-1 font-medium text-sky-700 hover:underline dark:text-sky-400"
                   >
                     Enter
                   </Link>
@@ -168,7 +146,7 @@ export function CfAuthShell({
                   {tab.label}
                 </span>
               ) : (
-                <Link key={tab.label} href={tab.href} className="cf-nav-tab hover:text-sky-600">
+                <Link key={tab.label} href={tab.href} className="cf-nav-tab hover:text-sky-700 dark:hover:text-sky-300">
                   {tab.label}
                 </Link>
               )

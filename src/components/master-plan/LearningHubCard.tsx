@@ -2,10 +2,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import {
-  useLearningMaterials,
-  MasterMaterialWeek,
-} from "@/lib/learning-materials-store";
+import { type LearningTopic, useLearningMaterials } from "@/lib/learning-materials-store";
 import {
   BookOpen,
   Video,
@@ -21,11 +18,21 @@ import { AUTHORABLE_LEVELS, levelBadgeLabel, levelGroupLabel } from "@/lib/squad
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 
 export interface LearningHubCardProps {
   currentLevel?: number | null; // 1 or 2 — null shows every level (admin preview) or none (unmarked squad)
-  groupName?: string; // e.g. "Intermediate (Level 1)"
+  groupName?: string; // e.g. "Lvl 1 Saturday" — missing while the trainee has no group
   showLevelSelector?: boolean; // false by default (trainee view shows only current level)
+}
+
+/** Where a link leads, "docs.google.com", instead of a guess at what is behind it. */
+function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 }
 
 export function LearningHubCard({
@@ -33,7 +40,7 @@ export function LearningHubCard({
   groupName,
   showLevelSelector = false,
 }: LearningHubCardProps) {
-  const { materials } = useLearningMaterials();
+  const { topics, failed, refetch } = useLearningMaterials();
 
   // If level selector is enabled (e.g. for admin preview), allow switching;
   // otherwise lock to currentLevel. Keep the local selection in sync with the
@@ -51,14 +58,13 @@ export function LearningHubCard({
   const activeLevel = showLevelSelector ? selectedLevel : currentLevel;
 
   // Filter materials strictly for the current level (unless admin explicitly switched to "all")
-  const filteredMaterials = useMemo(() => {
-    if (activeLevel === "all") return materials;
-    if (activeLevel === null) return [];
-    return materials.filter((m) => m.level === activeLevel);
-  }, [materials, activeLevel]);
+  const filteredMaterials = useMemo(
+    () => (topics ?? []).filter((m) => activeLevel === "all" || m.level === activeLevel),
+    [topics, activeLevel]
+  );
 
   // Selected topic within the filtered materials
-  const selectedMaterial: MasterMaterialWeek | undefined = useMemo(() => {
+  const selectedMaterial: LearningTopic | undefined = useMemo(() => {
     if (selectedMaterialId) {
       const match = filteredMaterials.find((m) => m.id === selectedMaterialId);
       if (match) return match;
@@ -82,9 +88,9 @@ export function LearningHubCard({
         <div className="bg-gray-100 dark:bg-zinc-800 px-4 py-3 border-b border-gray-300 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-            <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+            <h2 className="font-bold text-sm text-gray-900 dark:text-gray-100">
               Learning Hub &amp; Weekly Materials
-            </h3>
+            </h2>
           </div>
           
           <div className="flex items-center gap-2 text-xs">
@@ -94,7 +100,7 @@ export function LearningHubCard({
             >
               {levelDisplayName}
             </StatusPill>
-            <span className="text-gray-500 font-mono text-[11px]">
+            <span className="text-gray-500 dark:text-zinc-400 font-mono text-[11px]">
               {filteredMaterials.length} {filteredMaterials.length === 1 ? "Week" : "Weeks"}
             </span>
           </div>
@@ -103,7 +109,7 @@ export function LearningHubCard({
         {/* Optional Admin Level Selector (shown only if showLevelSelector is true) */}
         {showLevelSelector && (
           <div className="px-4 py-2.5 bg-gray-50 dark:bg-zinc-950 border-b border-gray-200 dark:border-zinc-800 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-semibold text-gray-500 mr-1">Switch Level:</span>
+            <span className="text-[11px] font-semibold text-gray-500 dark:text-zinc-400 mr-1">Switch Level:</span>
             {(["all", ...AUTHORABLE_LEVELS] as const).map((level) => (
               <Button
                 key={String(level)}
@@ -124,11 +130,21 @@ export function LearningHubCard({
           </div>
         )}
 
-        {filteredMaterials.length === 0 ? (
+        {failed && !topics ? (
+          <LoadFailed what="The materials" onRetry={refetch} />
+        ) : !topics ? (
+          <EmptyState icon={Layers} title="Loading materials..." />
+        ) : activeLevel === null ? (
           <EmptyState
             icon={Layers}
-            title={`No materials available for ${levelDisplayName}.`}
-            hint="Your instructor will publish the weekly handouts and recordings soon."
+            title={groupName ? `${groupName} has no level yet.` : "You are not in a training group yet."}
+            hint="Materials are published for a level. They show up here once a coach gives you one."
+          />
+        ) : filteredMaterials.length === 0 ? (
+          <EmptyState
+            icon={Layers}
+            title={`No materials for ${levelDisplayName} yet.`}
+            hint="They show up here when a coach publishes them."
           />
         ) : (
           <>
@@ -166,14 +182,14 @@ export function LearningHubCard({
                       <StatusPill color="sky">
                         {selectedMaterial.group || levelDisplayName}
                       </StatusPill>
-                      <span className="text-xs text-gray-500 font-mono flex items-center gap-1">
+                      <span className="text-xs text-gray-500 dark:text-zinc-400 font-mono flex items-center gap-1">
                         <Calendar className="w-3 h-3" /> Week {selectedMaterial.week}
                       </span>
                     </div>
 
-                    <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                    <h3 dir="auto" className="text-lg font-bold text-gray-900 dark:text-gray-100">
                       {selectedMaterial.topic}
-                    </h4>
+                    </h3>
                   </div>
 
                   <Button
@@ -193,15 +209,20 @@ export function LearningHubCard({
 
                 {detailsOpen && (
                   <div id="learning-hub-details" className="space-y-5">
-                    <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed max-w-3xl">
-                      {selectedMaterial.description}
-                    </p>
+                    {selectedMaterial.description && (
+                      <p
+                        dir="auto"
+                        className="max-w-3xl whitespace-pre-line break-words text-xs leading-relaxed text-gray-600 dark:text-gray-300 sm:text-sm"
+                      >
+                        {selectedMaterial.description}
+                      </p>
+                    )}
 
                     {/* Simplified Learning Resources (Slides & Video Recordings Only) */}
                     <div className="space-y-2 pt-1">
-                      <h5 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
+                      <h4 className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 font-mono">
                         Session Resources
-                      </h5>
+                      </h4>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {/* Lecture Slides */}
@@ -219,7 +240,7 @@ export function LearningHubCard({
                                   Lecture Slides &amp; Handouts
                                 </div>
                                 <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                                  Google Slides presentation &amp; examples
+                                  {siteOf(selectedMaterial.slidesUrl)}
                                 </div>
                               </div>
                             </div>
@@ -250,7 +271,7 @@ export function LearningHubCard({
                                   Session Video Recording
                                 </div>
                                 <div className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                                  Full coaching walkthrough &amp; explanations
+                                  {siteOf(selectedMaterial.recordUrl)}
                                 </div>
                               </div>
                             </div>

@@ -103,7 +103,7 @@ export function AchievementMedallion({
             fontFamily="ui-monospace, monospace"
           >
             <textPath href={`#${innerRingId}`} startOffset="6%">
-              WINTER CAMP 2027 • CODEFORCES VERIFIED •
+              CODEFORCES HANDLE • VERIFIED OWNER •
             </textPath>
           </text>
           <circle cx="80" cy="80" r="30" fill="#ffffff" stroke="#cbd5e1" strokeWidth="1.5" />

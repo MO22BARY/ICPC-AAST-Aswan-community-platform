@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 const MAX_ZOOM = 3;
 
@@ -40,7 +41,8 @@ export function ImageCropDialog({
   const [encoding, setEncoding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const frameRef = useRef<HTMLDivElement>(null);
+  // The dialog puts its content on the page a moment after this component appears.
+  const [frameNode, setFrameNode] = useState<HTMLDivElement | null>(null);
   const dragRef = useRef<{ x: number; y: number; fx: number; fy: number; dw: number; dh: number } | null>(
     null
   );
@@ -52,22 +54,13 @@ export function ImageCropDialog({
   }, [file]);
 
   useEffect(() => {
-    const node = frameRef.current;
-    if (!node) return;
-    const measure = () => setFrame({ w: node.clientWidth, h: node.clientHeight });
+    if (!frameNode) return;
+    const measure = () => setFrame({ w: frameNode.clientWidth, h: frameNode.clientHeight });
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(node);
+    observer.observe(frameNode);
     return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel]);
+  }, [frameNode]);
 
   // Cover-scale the image inside the frame, then let zoom push it past the edges.
   // dx/dy are the drawn image's offsets; clamping them keeps the frame full.
@@ -130,6 +123,9 @@ export function ImageCropDialog({
       canvas.height = outH;
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("canvas unavailable");
+      // JPEG has no see-through parts: without a background they come out black.
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outW, outH);
       ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH);
       bitmap.close();
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -147,22 +143,18 @@ export function ImageCropDialog({
   const working = busy || encoding;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="crop-dialog-title"
-        className="w-full max-w-md rounded-lg border border-gray-300 bg-white p-4 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+    <Dialog open onOpenChange={(open) => !open && !working && onCancel()}>
+      <DialogContent
+        overlayClassName="bg-black/70"
+        className="block max-w-[calc(100vw-2rem)] border-gray-300 bg-white p-4 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 sm:max-w-md"
       >
-        <h2 id="crop-dialog-title" className="text-sm font-bold text-gray-900 dark:text-zinc-100">
-          {title}
-        </h2>
-        <p className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
+        <DialogTitle className="pr-6 text-sm font-bold text-gray-900 dark:text-zinc-100">{title}</DialogTitle>
+        <DialogDescription className="mt-1 text-[11px] text-gray-500 dark:text-zinc-400">
           Drag the image to choose what stays in frame, then zoom if you need a closer crop.
-        </p>
+        </DialogDescription>
 
         <div
-          ref={frameRef}
+          ref={setFrameNode}
           onPointerDown={startDrag}
           onPointerMove={moveDrag}
           onPointerUp={endDrag}
@@ -184,6 +176,7 @@ export function ImageCropDialog({
                   h: event.currentTarget.naturalHeight,
                 })
               }
+              onError={() => setError("This picture could not be opened. Try a different file.")}
               className="pointer-events-none absolute max-w-none"
               style={
                 layout
@@ -236,7 +229,7 @@ export function ImageCropDialog({
             {working ? "Saving..." : "Apply & upload"}
           </Button>
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

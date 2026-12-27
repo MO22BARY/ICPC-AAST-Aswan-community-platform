@@ -3,10 +3,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { refreshStandings } from "@/lib/standings-cache";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { findSessionOfDay, openSessionOfDay } from "@/lib/attendance-day";
-import { isCalendarDate } from "@/lib/server-time";
+import { openSessionOfDay, readAttendanceDay } from "@/lib/attendance-day";
+import { cairoDateString, isCalendarDate } from "@/lib/server-time";
 import { processSessionAttendanceBatch } from "@/lib/xp-engine";
 import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 
@@ -24,13 +25,31 @@ export async function GET(req: NextRequest) {
   }
   const date = req.nextUrl.searchParams.get("date") ?? "";
   if (!isCalendarDate(date)) return NextResponse.json({ error: "Choose a day." }, { status: 400 });
-  const day = await findSessionOfDay(prisma, date);
-  const present = day
-    ? await prisma.attendance.findMany({ where: { sessionId: day.id, present: true }, select: { userId: true } })
-    : [];
-  return NextResponse.json({ present: present.map((row) => row.userId) });
+  return NextResponse.json({ present: (await readAttendanceDay(date)).present });
 }
 
+/** A day attendance can be kept for: a real one that has already come. */
+const day = z
+  .string()
+  .refine(isCalendarDate, "Choose a day.")
+  .refine((date) => date <= cairoDateString(), "That day has not come yet.");
+
+const attendanceSchema = z.object({
+  date: day,
+  // Only used when this day has no session yet — an existing session keeps its title.
+  title: z.string().trim().max(120).optional(),
+  records: z
+    .array(z.object({ userId: z.string().min(1), present: z.boolean() }))
+    .min(1, "There is nobody to save.")
+    .refine(
+      (records) => new Set(records.map((record) => record.userId)).size === records.length,
+      "Each trainee may appear only once per update."
+    ),
+});
+
+const sessionSchema = z.object({ date: day, isBootcamp: z.boolean() });
+
+/** POST /api/attendance -> saves who was present that day, opening the day's session if it has none. */
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
@@ -47,85 +66,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let body: any;
-    try {
-      body = (await req.json()) ?? {};
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    const parsed = attendanceSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     }
-    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
-    const date =
-      typeof body.date === "string" && isCalendarDate(body.date)
-        ? body.date
-        : null;
-    const records = Array.isArray(body.records)
-      ? body.records
-      : [{ userId: body.userId, present: body.present }];
-    // Only used when this date has no session yet — an existing session keeps its title.
-    const title =
-      typeof body.title === "string" && body.title.trim().length >= 3
-        ? body.title.trim().slice(0, 120)
-        : null;
+    const { date, title, records } = parsed.data;
 
-    if (
-      (!sessionId && !date) ||
-      records.length === 0 ||
-      records.some(
-        (record: any) =>
-          typeof record?.userId !== "string" || typeof record?.present !== "boolean"
-      )
-    ) {
-      return NextResponse.json(
-        { error: "Missing required fields: sessionId (or date) and attendance records." },
-        { status: 400 }
-      );
-    }
-    const recordUserIds = records.map((record: any) => record.userId as string);
-    if (new Set(recordUserIds).size !== recordUserIds.length) {
-      return NextResponse.json({ error: "Each trainee may appear only once per update." }, { status: 400 });
-    }
-
-    // The +30/+50 tier comes from the persisted session record, never from
-    // the request body — clients must not be able to inflate bootcamp XP.
-    let communitySession = sessionId
-      ? await prisma.communitySession.findUnique({
-          where: { id: sessionId },
-          select: { id: true, title: true, isBootcamp: true },
-        })
-      : null;
-
-    if (!communitySession && date) communitySession = await openSessionOfDay(date, session.user.id, title);
-
-    if (!communitySession) {
-      return NextResponse.json({ error: "Community session not found." }, { status: 404 });
-    }
-
-    const userIds: string[] = recordUserIds;
+    const userIds = records.map((record) => record.userId);
     const trainees = await prisma.user.findMany({
       where: { AND: [{ id: { in: userIds } }, traineeWhere()] },
       select: { id: true },
     });
     if (trainees.length !== userIds.length) {
-      const traineeIds = new Set(trainees.map((trainee) => trainee.id));
-      const invalidUserIds = userIds.filter((userId) => !traineeIds.has(userId));
       return NextResponse.json(
-        {
-          error: "Attendance can only be recorded for existing trainees.",
-          invalidUserIds,
-        },
+        { error: "The list of trainees has changed. Reload the page and save again." },
         { status: 400 }
       );
     }
 
+    // The +30/+50 tier comes from the persisted session record, never from
+    // the request body — clients must not be able to inflate bootcamp XP.
+    const communitySession = await openSessionOfDay(date, session.user.id, title);
+
     const { saved, failed } = await processSessionAttendanceBatch({
-      // The date-only (room) flow has no sessionId from the client — the
-      // resolved session row is the only valid key for the attendance write.
       sessionId: communitySession.id,
       sessionTitle: communitySession.title,
-      records: records.map((record: any) => ({
-        userId: record.userId,
-        present: record.present,
-      })),
+      records,
       isBootcamp: communitySession.isBootcamp,
     });
 
@@ -169,7 +135,7 @@ export async function POST(req: NextRequest) {
   }
 }
 
-// Staff toggle: mark a session as a bootcamp (+50 XP tier) before any
+// Staff toggle: mark a day as a bootcamp (+50 XP tier) before any
 // attendance has been recorded. Blocked afterwards because the XP engine
 // derives reversal deltas from the attendance rows under a single tier.
 export async function PATCH(req: NextRequest) {
@@ -185,50 +151,31 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    let body: any;
-    try {
-      body = (await req.json()) ?? {};
-    } catch {
-      return NextResponse.json({ error: "Invalid JSON payload." }, { status: 400 });
+    const parsed = sessionSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0].message }, { status: 400 });
     }
-    const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
-    if (!sessionId || typeof body.isBootcamp !== "boolean") {
-      return NextResponse.json(
-        { error: "Missing required fields: sessionId and isBootcamp." },
-        { status: 400 }
-      );
-    }
+    const { date, isBootcamp } = parsed.data;
 
-    const communitySession = await prisma.communitySession.findUnique({
-      where: { id: sessionId },
-      select: { id: true },
-    });
-    if (!communitySession) {
-      return NextResponse.json({ error: "Community session not found." }, { status: 404 });
-    }
-
+    const { id } = await openSessionOfDay(date, session.user.id);
     const existingAttendance = await prisma.attendance.findFirst({
-      where: { sessionId },
+      where: { sessionId: id },
       select: { id: true },
     });
     if (existingAttendance) {
       return NextResponse.json(
         {
           error:
-            "Attendance is already recorded for this session. The bootcamp flag can only be changed before the first save.",
+            "Attendance is already recorded for this day. The bootcamp flag can only be changed before the first save.",
         },
         { status: 409 }
       );
     }
 
-    const updated = await prisma.communitySession.update({
-      where: { id: sessionId },
-      data: { isBootcamp: body.isBootcamp },
-      select: { id: true, isBootcamp: true },
-    });
+    await prisma.communitySession.update({ where: { id }, data: { isBootcamp } });
 
     revalidatePath("/admin/attendance");
-    return NextResponse.json({ success: true, isBootcamp: updated.isBootcamp });
+    return NextResponse.json({ success: true, isBootcamp });
   } catch (error) {
     console.error("Attendance session PATCH Error:", error);
     return NextResponse.json(

@@ -139,6 +139,21 @@ function labDayStartUtc(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month - 1, day) - offsetAtNoon);
 }
 
+/** An instant as the lab clock reads it, in the shape a `datetime-local` box holds: "2027-01-16T15:30". */
+export function labInputValue(at: Date): string {
+  const p = labClockParts(at);
+  const pad = (n: number) => n.toString().padStart(2, "0");
+  return `${p.year}-${pad(p.month)}-${pad(p.day)}T${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/** The instant such a box means on the lab clock, wherever the person typing it is. */
+export function labInputToDate(value: string): Date {
+  const wallClock = new Date(`${value}Z`);
+  // The offset is read twice: near a clock change the first reading is of the wrong side.
+  const near = new Date(wallClock.getTime() - labOffsetMs(wallClock));
+  return new Date(wallClock.getTime() - labOffsetMs(near));
+}
+
 /** "YYYY-MM-DD" naming a day that exists: 2026-02-31 is refused, not read as 3 March. */
 export function isCalendarDate(value: string): boolean {
   const at = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00Z`) : null;

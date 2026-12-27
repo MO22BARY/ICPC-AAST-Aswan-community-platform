@@ -6,7 +6,7 @@ import { createHash } from "crypto";
 import { type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { NEXTAUTH_SECRET } from "@/lib/auth-secret";
 import { LOGIN_PAUSED } from "@/lib/login-pause";
@@ -78,20 +78,22 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials, req) {
         if (!credentials?.username || !credentials?.password) return null;
         const username = credentials.username.trim();
-        const userKey = `login:user:${username.toLowerCase()}`;
-        const ipKey = `login:ip:${requestIp(req?.headers)}`;
-        const addressKey = `${userKey}|${requestIp(req?.headers)}`;
-        const userThrottled = !peekRateLimit(userKey, LOGIN_FAILURE_ALLOWANCE).ok;
+        const ip = requestIp(req?.headers);
 
         const user = await prisma.user.findFirst({
-          where: { username: { equals: username, mode: "insensitive" } },
+          where: { username: sameText(username) },
         });
         if (!user || !user.passwordHash) {
+          const ipKey = `login:ip:${ip}`;
           if (!peekRateLimit(ipKey, UNKNOWN_ACCOUNT_IP_ALLOWANCE).ok) return null;
           recordRateLimitFailure(ipKey, LOGIN_WINDOW_MS);
           return null;
         }
 
+        // Counted per password: a new one, whoever set it, is not paused for guesses at the old one.
+        const userKey = `login:user:${user.id}|${stampOf(user.passwordHash)}`;
+        const addressKey = `${userKey}|${ip}`;
+        const userThrottled = !peekRateLimit(userKey, LOGIN_FAILURE_ALLOWANCE).ok;
         // Counted before the password is checked, so guesses sent together all count.
         if (!checkRateLimit(addressKey, SAME_ADDRESS_ALLOWANCE, LOGIN_WINDOW_MS).ok) {
           throw new Error(LOGIN_PAUSED);

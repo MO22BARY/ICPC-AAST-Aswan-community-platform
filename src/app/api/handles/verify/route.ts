@@ -402,6 +402,7 @@ export async function POST(req: NextRequest) {
           handle: canonicalHandle,
           avatar,
           rating,
+          maxRating: cfUser.maxRating ?? rating,
           rank,
         },
       });

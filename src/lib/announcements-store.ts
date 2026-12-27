@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useMemo } from "react";
+import { useApi } from "@/hooks/use-api";
 
 /** The account behind an announcement's author text, when one matches. */
 export interface AnnouncementAuthor {
@@ -27,48 +28,28 @@ export interface CommunityAnnouncement {
   actionTab?: string;
 }
 
-export function useRealtimeAnnouncements() {
-  const [announcements, setAnnouncements] = useState<CommunityAnnouncement[]>([]);
-  const [people, setPeople] = useState<AnnouncementPeople>({});
-  const [isSyncing, setIsSyncing] = useState(true);
-  // Admins edit announcements from the same screen, so the list needs a way to
-  // re-read the database without a full page reload.
-  const [reloadKey, setReloadKey] = useState(0);
-  const refetch = useCallback(() => setReloadKey((key) => key + 1), []);
+const NOBODY: AnnouncementPeople = {};
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/announcements")
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Failed to load announcements");
-        const data = await response.json();
-        if (!cancelled && Array.isArray(data.announcements)) {
-          setAnnouncements(
-            data.announcements.map((announcement: CommunityAnnouncement & { createdAt: string }) => ({
-              ...announcement,
-              date: new Date(announcement.createdAt).toLocaleDateString("en-US", {
-                timeZone: "Africa/Cairo",
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              }),
-            }))
-          );
-          setPeople((data.people ?? {}) as AnnouncementPeople);
-        }
-      })
-      .catch((error) => {
-        console.error("Failed to load announcements from the database:", error);
-        if (!cancelled) setAnnouncements([]);
-      })
-      .finally(() => {
-        if (!cancelled) setIsSyncing(false);
-      });
+/** `announcements` is null until the feed has arrived. */
+export function useAnnouncements() {
+  const { data, failed, refetch } = useApi<{
+    announcements: (CommunityAnnouncement & { createdAt: string })[];
+    people?: AnnouncementPeople;
+  }>("/api/announcements");
 
-    return () => {
-      cancelled = true;
-    };
-  }, [reloadKey]);
+  const announcements = useMemo<CommunityAnnouncement[] | null>(
+    () =>
+      data?.announcements.map((announcement) => ({
+        ...announcement,
+        date: new Date(announcement.createdAt).toLocaleDateString("en-US", {
+          timeZone: "Africa/Cairo",
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        }),
+      })) ?? null,
+    [data]
+  );
 
-  return { announcements, people, isSyncing, refetch };
+  return { announcements, people: data?.people ?? NOBODY, failed, refetch };
 }

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
-import { TraineeDashboardClient, type DashboardTab } from "@/components/dashboard/TraineeDashboardClient";
+import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { roleLabel, STAFF_TOOLS, isStaff, isTrainee, toolsFor } from "@/lib/roles";
@@ -17,14 +17,13 @@ import {
   memberSince,
 } from "@/lib/profile-fields";
 import { computeAchievementCatalog, computeSolveStreak } from "@/lib/achievements";
+import { pageTitle } from "@/config/community";
+
+export const metadata = { title: pageTitle("Dashboard") };
 
 export const dynamic = "force-dynamic";
 
-export default async function TraineeDashboardPage({
-  searchParams,
-}: {
-  searchParams?: { section?: string };
-}) {
+export default async function TraineeDashboardPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
   const userId = session.user.id;
@@ -50,7 +49,7 @@ export default async function TraineeDashboardPage({
   const badgeCatalog = computeAchievementCatalog({
     solves,
     streak,
-    isHandleVerified: Boolean(user.isVerified || handle?.handle),
+    isHandleVerified: user.isVerified,
     attendedSessions,
     completedSheets,
     puzzlesSolved,
@@ -94,20 +93,14 @@ export default async function TraineeDashboardPage({
         <TraineeDashboardClient
           activityByDate={activityBySolveDay(solves)}
           recentSolves={solves}
-          initialTab={initialSection(searchParams?.section)}
           currentLevel={traineeLevel}
-          groupName={groupName}
+          groupName={user.squad?.name}
         />
       ) : null}
 
       {isStaff(user.role) ? <YourTools role={user.role} /> : null}
     </div>
   );
-}
-
-/** A bell notification names the section it opened: /trainee?section=learning. */
-function initialSection(section?: string): DashboardTab {
-  return section === "learning" || section === "activity" ? section : "sheets";
 }
 
 /**

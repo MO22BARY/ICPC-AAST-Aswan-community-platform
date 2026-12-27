@@ -19,6 +19,11 @@ interface CommunityConfig {
   fullName: string;
   motto: string;
   description: string;
+  /**
+   * What the scoreboard calls the season it counts now, and the one before it. An admin
+   * picks the day between the two in Settings.
+   */
+  season: { name: string; fullName: string; previous: string };
   /** Footer lines. An empty `supportedBy` leaves that part out. */
   copyright: string;
   supportedBy: string;
@@ -26,6 +31,8 @@ interface CommunityConfig {
   logo: string | null;
   /** The square logo shown on the two winter themes. */
   winterLogo: string;
+  /** The square picture WhatsApp, Facebook and Discord show beside a link to the site: 300 to 599 pixels wide. */
+  shareImage: string;
   /** Browser-tab icon: a square PNG, and an SVG when there is one. */
   iconPng: string;
   iconSvg: string | null;
@@ -46,10 +53,12 @@ export const COMMUNITY: CommunityConfig = {
   motto: "Don't stop trying. Sometimes you will reach.",
   description:
     "Competitive programming training hub for ICPC AAST Aswan — Level 1 and Level 2 groups with Codeforces-tracked progress.",
+  season: { name: "Winter Camp", fullName: "Winter Camp 2027", previous: "Season 2026" },
   copyright: "2027 ICPC AASTMT Aswan Community",
   supportedBy: "AASTMT Aswan Campus & Upper Egypt ICPC Hub",
   logo: null,
   winterLogo: "/images/winter-camp-logo.jpg",
+  shareImage: "/images/winter-camp-share.jpg",
   iconPng: "/images/221-icon.png",
   iconSvg: "/images/221-icon.svg",
   brandColor: "sky",

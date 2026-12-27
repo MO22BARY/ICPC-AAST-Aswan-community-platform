@@ -23,36 +23,15 @@ import {
 } from "@/components/ui/table";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
+import { useMobilePanels } from "@/components/layout/mobile-panels";
+import { useApi } from "@/hooks/use-api";
+import { useTrainingRooms } from "@/lib/rooms-store";
+import { type TraineeMasterRecord } from "@/lib/master-plan-data";
 import { formatServerTime } from "@/lib/server-time";
 
 interface CodeforcesSidebarProps {
   onNavigateTab?: (tab: NavTab) => void;
-}
-
-interface TopTrainee {
-  id: string;
-  username: string;
-  name: string;
-  image: string | null;
-  cfAvatar: string;
-  cfHandle: string;
-  /** Drives the name colour, exactly like the profile and the standings. */
-  cfRating: number | null;
-  /** The community-role colour key, when the account holds one. */
-  titleColor: string | null;
-  totalXp: number;
-}
-
-interface TrainingRoomRow {
-  id: string;
-  name: string;
-  roomNumber: string;
-  building: string;
-  days: string;
-  hours: string;
-  assignedGroupName: string;
-  isOnline: boolean;
-  meetingUrl: string | null;
 }
 
 interface AttentionRow {
@@ -68,6 +47,8 @@ interface AttentionRow {
 // many keeps it from shipping the whole roster a second time.
 const TOP_ROWS = 5;
 
+const NOTHING_AHEAD: AttentionRow[] = [];
+
 /** Codeforces' own shape: "12:26:14", and days once the wait is longer than one. */
 function formatCountdown(msLeft: number): string {
   const total = Math.max(0, Math.floor(msLeft / 1000));
@@ -82,36 +63,19 @@ function formatCountdown(msLeft: number): string {
 export function CodeforcesSidebar({
   onNavigateTab,
 }: CodeforcesSidebarProps) {
-  const [topTrainees, setTopTrainees] = useState<TopTrainee[]>([]);
-  const [rooms, setRooms] = useState<TrainingRoomRow[]>([]);
-  const [attention, setAttention] = useState<AttentionRow[]>([]);
+  // Three reads of their own, so one that fails does not empty the other two cards.
+  const board = useApi<{ trainees: TraineeMasterRecord[] }>(`/api/scoreboard?limit=${TOP_ROWS}`);
+  const { rooms, failed: roomsFailed, refetch: retryRooms } = useTrainingRooms();
+  const attention = useApi<{ items: AttentionRow[] }>("/api/attention").data?.items ?? NOTHING_AHEAD;
+  const topTrainees = board.data?.trainees ?? [];
+  const { close: closePanels } = useMobilePanels();
   // One clock for the whole column, ticking once a second, so every countdown
   // moves together instead of each row running its own timer.
   const [now, setNow] = useState(() => Date.now());
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   // The API already scopes the list — staff get every room, a trainee only his
   // own — this only decides how the card is labelled.
   const seesEveryRoom = isStaff(session?.user?.role);
-
-  useEffect(() => {
-    const fetchJson = async (url: string) => {
-      const response = await fetch(url);
-      if (!response.ok) return {};
-      return response.json().catch(() => ({}));
-    };
-
-    Promise.all([
-      fetchJson(`/api/scoreboard?limit=${TOP_ROWS}`),
-      fetchJson("/api/rooms"),
-      fetchJson("/api/attention"),
-    ])
-      .then(([scoreboard, roomData, attentionData]) => {
-        setTopTrainees(Array.isArray(scoreboard.trainees) ? scoreboard.trainees.slice(0, TOP_ROWS) : []);
-        setRooms(Array.isArray(roomData.rooms) ? roomData.rooms : []);
-        setAttention(Array.isArray(attentionData.items) ? attentionData.items : []);
-      })
-      .catch((error) => console.error("Failed to load community sidebar data:", error));
-  }, []);
 
   useEffect(() => {
     if (attention.length === 0) return;
@@ -165,7 +129,7 @@ export function CodeforcesSidebar({
                 </a>
               )}
               {item.note && (
-                <p className="text-[10px] text-gray-500 dark:text-zinc-500">{item.note}</p>
+                <p className="text-[10px] text-gray-500 dark:text-zinc-400">{item.note}</p>
               )}
             </div>
           ))}
@@ -182,7 +146,7 @@ export function CodeforcesSidebar({
             <span> Top Trainees </span>
           </span>
         }
-        aside={<span className="font-mono text-[10px] text-gray-500 dark:text-zinc-300">Top {TOP_ROWS}</span>}
+        aside={<span className="font-mono text-[10px] text-gray-600 dark:text-zinc-300">Top {TOP_ROWS}</span>}
         bodyClassName="p-0 sm:p-0"
       >
         {/* One compact line per trainee — plain rank number, small photo, user,
@@ -190,13 +154,13 @@ export function CodeforcesSidebar({
         <Table className="table-fixed text-left text-sm">
           <TableHeader>
             <TableRow className="border-gray-200 bg-gray-100/70 text-xs text-gray-500 hover:bg-gray-100/70 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-gray-400 dark:hover:bg-zinc-800/40">
-              <TableHead className="w-9 border-gray-200 px-2 py-2 text-center font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-9 border-gray-200 px-2 py-2 text-center font-mono font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 #
               </TableHead>
-              <TableHead className="border-gray-200 px-2 py-2 font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="border-gray-200 px-2 py-2 font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 User
               </TableHead>
-              <TableHead className="w-16 border-gray-200 px-2 py-2 text-right font-mono font-medium text-gray-500 dark:border-zinc-800 dark:text-gray-400">
+              <TableHead className="w-16 border-gray-200 px-2 py-2 text-right font-mono font-medium text-gray-600 dark:border-zinc-800 dark:text-gray-400">
                 XP
               </TableHead>
             </TableRow>
@@ -212,17 +176,17 @@ export function CodeforcesSidebar({
                   place === 1 && "bg-amber-50/40 dark:bg-amber-400/[0.06]"
                 )}
               >
-                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-500">
+                <TableCell className="px-2 py-2.5 text-center font-mono text-xs text-gray-500 dark:text-zinc-400">
                   {place && place <= 3 ? (
                     <span
                       className={cn(
                         "inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-extrabold",
                         place === 1 &&
-                          "bg-amber-400/25 text-amber-600 ring-1 ring-amber-400/60 dark:text-amber-300",
+                          "bg-amber-400/25 text-amber-800 ring-1 ring-amber-400/60 dark:text-amber-300",
                         place === 2 &&
                           "bg-sky-300/20 text-slate-600 ring-1 ring-sky-300/55 dark:text-cyan-200",
                         place === 3 &&
-                          "bg-orange-400/20 text-orange-700 ring-1 ring-orange-400/50 dark:text-orange-300"
+                          "bg-orange-400/20 text-orange-800 ring-1 ring-orange-400/50 dark:text-orange-300"
                       )}
                     >
                       {place}
@@ -233,10 +197,13 @@ export function CodeforcesSidebar({
                 </TableCell>
                 <TableCell className="px-2 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
+                    {/* The name beside it is the same link, so the keyboard stops there only. */}
                     <Link
                       href={`/profile/${encodeURIComponent(trainee.username)}`}
                       title={`${trainee.name}'s profile`}
-                      className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="shrink-0 rounded-full"
                     >
                       <Avatar className="h-6 w-6 border border-gray-200 dark:border-zinc-700">
                         <AvatarImage
@@ -245,7 +212,7 @@ export function CodeforcesSidebar({
                           loading="lazy"
                           decoding="async"
                         />
-                        <AvatarFallback className="bg-gray-100 font-mono text-[10px] font-bold text-gray-500 dark:bg-zinc-800 dark:text-zinc-400">
+                        <AvatarFallback className="bg-gray-100 font-mono text-[10px] font-bold text-gray-600 dark:bg-zinc-800 dark:text-zinc-400">
                           {trainee.name.slice(0, 2).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
@@ -261,21 +228,27 @@ export function CodeforcesSidebar({
                     >
                       {trainee.name}
                     </Link>
-            
                   </div>
                 </TableCell>
-                <TableCell className="px-2 py-2.5 text-right font-mono text-sm font-bold text-amber-600 dark:text-amber-400">
-                  {trainee.totalXp.toLocaleString()}
+                <TableCell className="px-2 py-2.5 text-right font-mono text-sm font-bold text-amber-700 winter:text-amber-800 dark:text-amber-400">
+                  {trainee.totalXp.toLocaleString("en")}
                 </TableCell>
               </TableRow>
               );
             })}
           </TableBody>
         </Table>
+        {board.failed && !board.data && (
+          <LoadFailed what="The top trainees" onRetry={board.refetch} className="p-3" />
+        )}
         <div className="p-2.5 bg-gray-50 dark:bg-zinc-800/30 text-center border-t border-gray-200 dark:border-zinc-800">
           <Button
             variant="link"
-            onClick={() => onNavigateTab?.("SCOREBOARD")}
+            onClick={() => {
+              // On a phone this column lies over the page it is opening.
+              closePanels();
+              onNavigateTab?.("SCOREBOARD");
+            }}
             className="h-auto p-0 text-xs font-bold text-sky-600 dark:text-sky-400"
           >
             View Full Scoreboard
@@ -294,8 +267,8 @@ export function CodeforcesSidebar({
           </span>
         }
         aside={
-          <span className="text-[10px] text-gray-500 dark:text-zinc-300">
-            {seesEveryRoom ? `${rooms.length} Rooms` : "Your room"}
+          <span className="text-[10px] text-gray-600 dark:text-zinc-300">
+            {!seesEveryRoom ? "Your room" : rooms ? `${rooms.length} ${rooms.length === 1 ? "Room" : "Rooms"}` : null}
           </span>
         }
         bodyClassName="space-y-2.5 p-3 sm:p-3 text-[11px]"
@@ -303,7 +276,7 @@ export function CodeforcesSidebar({
         {/* Staff see every group's room, so this scrolls instead of growing the
          *  column; a trainee only ever has the one card here. */}
         <div className="max-h-72 space-y-2 overflow-y-auto pr-0.5">
-          {rooms.map((room) => {
+          {rooms?.map((room) => {
             const level = deriveSquadLevel(room.assignedGroupName);
             return (
               <div
@@ -340,12 +313,15 @@ export function CodeforcesSidebar({
             );
           })}
         </div>
-        {rooms.length === 0 && (
+        {roomsFailed && !rooms && <LoadFailed what="The rooms" onRetry={retryRooms} className="p-2" />}
+        {rooms?.length === 0 && status !== "loading" && (
           <EmptyState
             title={
               seesEveryRoom
                 ? "No training rooms published."
-                : "No room is assigned to your group yet."
+                : session
+                  ? "No room is assigned to your group yet."
+                  : "Sign in to see your group's room."
             }
             className="p-2"
           />

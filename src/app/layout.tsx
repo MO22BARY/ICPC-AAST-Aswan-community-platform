@@ -10,7 +10,13 @@ const sans = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono", preload: false });
 const serif = Cinzel({ subsets: ["latin"], variable: "--font-serif", preload: false });
 
+// A link preview needs whole addresses: the one Vercel gives the site, or NEXTAUTH_URL on another host.
+const siteAddress = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.NEXTAUTH_URL;
+
 export const metadata: Metadata = {
+  metadataBase: siteAddress
+    ? new URL(siteAddress.startsWith("http") ? siteAddress : `https://${siteAddress}`)
+    : undefined,
   title: COMMUNITY.fullName,
   description: COMMUNITY.description,
   // The community emblem the navbar and the footer already carry, now on the tab
@@ -23,10 +29,14 @@ export const metadata: Metadata = {
       { url: COMMUNITY.iconPng, type: "image/png", sizes: "64x64" },
     ],
   },
+  // What a shared link shows. No title or description here, so every page sends its own.
   openGraph: {
-    title: `${COMMUNITY.fullName} Platform`,
-    description: COMMUNITY.description,
+    type: "website",
+    siteName: COMMUNITY.fullName,
+    url: "./",
+    images: [{ url: COMMUNITY.shareImage, alt: COMMUNITY.fullName }],
   },
+  twitter: { card: "summary" },
 };
 
 const THEME_BOOT_SCRIPT = `(function(){try{var t=localStorage.getItem("cf-theme");if(t!=="classic"&&t!=="dark"&&t!=="winter"&&t!=="arctic")return;var r=document.documentElement;r.classList.toggle("cf-theme-dark",t==="dark");r.classList.toggle("cf-theme-classic",t==="classic");r.classList.toggle("cf-theme-winter",t==="winter");r.classList.toggle("cf-theme-arctic",t==="arctic");if(t==="dark"||t==="arctic"){r.classList.add("dark");r.classList.remove("light");}else{r.classList.remove("dark");r.classList.add("light");}}catch(e){}})();`;

@@ -26,20 +26,24 @@ import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
+import { LoadFailed } from "@/components/feedback/load-failed";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { SectionHeader } from "@/components/layout/section-header";
 import { RowAction, RowLink, SettingsList, SettingsPanel, SettingsRow } from "@/components/layout/settings-list";
 import { EditorPanel, EditorActions } from "@/components/layout/editor-panel";
 import { type SheetTask } from "@/types";
 import { AUTHORABLE_LEVELS, LEVEL_1, levelBadgeLabel } from "@/lib/squad-level";
-import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
+import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
+import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
 
-export interface CodeforcesTaskInput {
+interface ProblemRow {
   title: string;
   problemUrl: string;
-  rating?: number;
+  rating: string;
 }
+
+const EMPTY_ROW: ProblemRow = { title: "", problemUrl: "", rating: "" };
 
 export interface SheetRecord {
   id: string;
@@ -54,32 +58,31 @@ interface AdminCodeforcesSheetsManagerProps {
   initialSheets: SheetRecord[];
 }
 
-interface Trainee {
+interface RosterUser {
   id: string;
   name: string;
   cfHandle: string | null;
-  group: string;
+  squad: { name: string } | null;
 }
 
 // `Sheet` has no sheetUrl column, so the admin pastes the Codeforces link and it is
 // stored inside `description` (see handleCreateSheet) and read back out here.
 // Returns null when the sheet genuinely has no link — never invent one.
-export function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
+function extractCodeforcesSheetUrl(sheet: SheetRecord): string | null {
   if (sheet.sheetUrl) return sheet.sheetUrl;
   return codeforcesUrlFromDescription(sheet.description);
 }
-
-const GROUP_SHEET_URL_RE =
-  /^https?:\/\/(www\.)?codeforces\.com\/group\/[A-Za-z0-9_-]+\/contest\/\d+/i;
 
 interface ImportResult {
   imported: number;
   skipped: number;
   total: number;
-  tasks: { id: string; title: string; problemUrl: string; platform: string; order: number }[];
+  tasks: SheetTask[];
 }
 
-async function runGroupImport(sheetId: string, url: string): Promise<ImportResult> {
+const problemCount = (n: number) => `${n} ${n === 1 ? "problem" : "problems"}`;
+
+async function runImport(sheetId: string, url: string): Promise<ImportResult> {
   const res = await fetch(`/api/sheets/${sheetId}/import`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -121,57 +124,58 @@ export function AdminCodeforcesSheetsManager({
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState<number>(LEVEL_1);
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
-  const [problems, setProblems] = useState<CodeforcesTaskInput[]>([
-    { title: "", problemUrl: "", rating: undefined },
-  ]);
+  const [problems, setProblems] = useState<ProblemRow[]>([EMPTY_ROW]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const showFeedback = (text: string, ok = true) => {
     setFeedback({ text, ok });
   };
 
+  /** Nothing typed for one sheet may end up in the next. */
+  const openEmptyForm = () => {
+    setTitle("");
+    setSheetUrl("");
+    setDescription("");
+    setShowOptionalProblems(false);
+    setProblems([EMPTY_ROW]);
+    setIsCreatingSheet(true);
+  };
+
   // Marking a problem solved is a coach action: pick a trainee, tick on their behalf.
-  const [trainees, setTrainees] = useState<Trainee[]>([]);
+  const roster = useApi<{ users: RosterUser[] }>("/api/users?role=TRAINEE");
+  const trainees = useMemo(
+    () =>
+      (roster.data?.users ?? [])
+        .map((u) => ({ id: u.id, name: u.name, cfHandle: u.cfHandle, group: u.squad?.name || "Unassigned" }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [roster.data]
+  );
   const [traineeId, setTraineeId] = useState("");
-  const [completedTaskIds, setCompletedTaskIds] = useState<Set<string>>(new Set());
+  /** What the picked trainee solved on the open sheet; null while it is not known. */
+  const [completedTaskIds, setCompletedTaskIds] = useState<Set<string> | null>(null);
+  const [progressFailed, setProgressFailed] = useState(false);
+  const [progressRound, setProgressRound] = useState(0);
   const [togglingTaskId, setTogglingTaskId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/users?role=TRAINEE")
-      .then((r) => (r.ok ? r.json() : { users: [] }))
-      .then((d: { users?: (Trainee & { squad?: { name?: string } | null })[] }) =>
-        setTrainees(
-          [...(d.users ?? [])]
-            .map((u) => ({
-              id: u.id,
-              name: u.name,
-              cfHandle: u.cfHandle ?? null,
-              group: u.squad?.name || "Unassigned",
-            }))
-            .sort((a, b) => a.name.localeCompare(b.name))
-        )
-      )
-      .catch(() => setTrainees([]));
-  }, []);
-
-  useEffect(() => {
-    if (!traineeId || !expandedSheetId) {
-      setCompletedTaskIds(new Set());
-      return;
-    }
+    setCompletedTaskIds(null);
+    setProgressFailed(false);
+    if (!traineeId || !expandedSheetId) return;
     let alive = true;
     fetch(`/api/sheets/${expandedSheetId}/progress?userId=${encodeURIComponent(traineeId)}`)
-      .then((r) => (r.ok ? r.json() : { completedTaskIds: [] }))
-      .then((d) => {
-        if (alive) setCompletedTaskIds(new Set<string>(d.completedTaskIds ?? []));
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const d: { completedTaskIds: string[] } = await r.json();
+        if (alive) setCompletedTaskIds(new Set(d.completedTaskIds));
       })
-      .catch(() => {
-        if (alive) setCompletedTaskIds(new Set());
+      .catch((error) => {
+        console.error("Could not load the trainee's marks:", error);
+        if (alive) setProgressFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [traineeId, expandedSheetId]);
+  }, [traineeId, expandedSheetId, progressRound]);
 
   const handleMarkSolved = async (sheet: SheetRecord, taskId: string, next: boolean) => {
     if (!traineeId || togglingTaskId) return;
@@ -189,7 +193,7 @@ export function AdminCodeforcesSheetsManager({
       }
 
       setCompletedTaskIds((prev) => {
-        const ids = new Set(prev);
+        const ids = new Set(prev ?? []);
         if (next) ids.add(taskId);
         else ids.delete(taskId);
         return ids;
@@ -215,31 +219,20 @@ export function AdminCodeforcesSheetsManager({
   };
 
   const handleAddProblemRow = () => {
-    setProblems((prev) => [
-      ...prev,
-      {
-        title: "",
-        problemUrl: "",
-        rating: undefined,
-      },
-    ]);
+    setProblems((prev) => [...prev, EMPTY_ROW]);
   };
 
   const handleRemoveProblemRow = (index: number) => {
     setProblems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleProblemChange = (
-    index: number,
-    field: keyof CodeforcesTaskInput,
-    val: any
-  ) => {
+  const handleProblemChange = (index: number, field: keyof ProblemRow, val: string) => {
     setProblems((prev) => {
       const updated = [...prev];
       updated[index] = { ...updated[index], [field]: val };
 
       // Auto-populate title if Codeforces problem URL pasted
-      if (field === "problemUrl" && typeof val === "string") {
+      if (field === "problemUrl") {
         const match =
           val.match(/problemset\/problem\/(\d+)\/([A-Za-z0-9]+)/i) ||
           val.match(/contest\/(\d+)\/problem\/([A-Za-z0-9]+)/i);
@@ -256,9 +249,20 @@ export function AdminCodeforcesSheetsManager({
     e.preventDefault();
     if (!title.trim() || isSubmitting) return;
 
-    if (!sheetUrl.trim()) {
+    const contest = parseContestLink(sheetUrl);
+    if (!contest) {
+      showFeedback("Paste the link of a Codeforces contest, gym or group contest.", false);
+      return;
+    }
+
+    // An untouched row is just spare; a half-filled one is a problem somebody meant to add.
+    const listed = showOptionalProblems
+      ? problems.filter((p) => p.title.trim() || p.problemUrl.trim() || p.rating)
+      : [];
+    const unfinished = listed.find((p) => !p.title.trim() || !p.problemUrl.trim());
+    if (unfinished) {
       showFeedback(
-        "A Codeforces sheet link is required — paste the contest, group mashup or gym URL.",
+        `Problem #${problems.indexOf(unfinished) + 1} needs ${unfinished.title.trim() ? "a link" : "a title"}.`,
         false
       );
       return;
@@ -266,11 +270,6 @@ export function AdminCodeforcesSheetsManager({
 
     setIsSubmitting(true);
     try {
-      // Optional valid problem tasks
-      const validProblems = showOptionalProblems
-        ? problems.filter((p) => p.title.trim() && p.problemUrl.trim())
-        : [];
-
       const cleanSheetUrl = sheetUrl.trim();
       const combinedDescription = description.trim()
         ? `${description.trim()}\n\nCodeforces Sheet: ${cleanSheetUrl}`
@@ -280,7 +279,7 @@ export function AdminCodeforcesSheetsManager({
         title: title.trim(),
         description: combinedDescription,
         level,
-        tasks: validProblems.map((p) => ({
+        tasks: listed.map((p) => ({
           title: p.title.trim(),
           problemUrl: p.problemUrl.trim(),
           platform: "CODEFORCES",
@@ -297,7 +296,12 @@ export function AdminCodeforcesSheetsManager({
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         showFeedback(
-          apiErrorMessage(data, "Failed to create sheet.", { title: "Sheet title" }),
+          apiErrorMessage(data, "The sheet was not created.", {
+            title: "Title",
+            description: "Description",
+            level: "Level",
+            tasks: "Problems",
+          }),
           false
         );
         return;
@@ -309,34 +313,20 @@ export function AdminCodeforcesSheetsManager({
         description: data.sheet.description,
         sheetUrl: cleanSheetUrl,
         level: data.sheet.level,
-        tasks:
-          data.sheet.tasks?.map((t: any) => ({
-            id: t.id,
-            title: t.title,
-            problemUrl: t.problemUrl,
-            platform: t.platform,
-            rating: t.rating,
-          })) ||
-          validProblems.map((p, idx) => ({
-            id: `task_${idx}`,
-            title: p.title,
-            problemUrl: p.problemUrl,
-            platform: "CODEFORCES",
-            rating: p.rating,
-          })),
+        tasks: data.sheet.tasks,
       };
 
-      // Group links are invisible to the CF API, so import their problem list
-      // immediately and let a coach mark solves for each trainee.
-      let createFeedback = `Sheet "${newSheet.title}" created with direct Codeforces link! Synced live to database.`;
+      // A list written by hand stands for the whole contest, except a group's: those problems
+      // are ticked from the contest itself, so they always come in.
+      let createFeedback = `Sheet "${newSheet.title}" is ready.`;
       let createOk = true;
-      if (GROUP_SHEET_URL_RE.test(cleanSheetUrl)) {
+      if (contest.inGroup || listed.length === 0) {
         try {
-          const imp = await runGroupImport(newSheet.id, cleanSheetUrl);
+          const imp = await runImport(newSheet.id, cleanSheetUrl);
           if (imp.tasks.length > 0) {
             newSheet.tasks = [...(newSheet.tasks ?? []), ...imp.tasks];
           }
-          createFeedback = `Sheet "${newSheet.title}" created and imported ${imp.imported} problem(s) from the group link. Mark problems solved for trainees from this panel (Codeforces can't report group solves).`;
+          createFeedback = `Sheet "${newSheet.title}" is ready with ${problemCount(imp.imported)} from the contest.`;
         } catch (err) {
           createOk = false;
           createFeedback = `Sheet "${newSheet.title}" was created, but importing its problems failed: ${err instanceof Error ? err.message : "unknown error"}. Retry with the Import button.`;
@@ -346,10 +336,6 @@ export function AdminCodeforcesSheetsManager({
       setSheets((prev) => [newSheet, ...prev]);
       setExpandedSheetId(newSheet.id);
       setIsCreatingSheet(false);
-      setTitle("");
-      setSheetUrl("");
-      setDescription("");
-      setShowOptionalProblems(false);
 
       // Force Next.js server components to re-fetch freshly updated data
       router.refresh();
@@ -374,7 +360,7 @@ export function AdminCodeforcesSheetsManager({
     setImportingSheetId(sheet.id);
     try {
       // The import route also stores the link in the sheet description when absent.
-      const imp = await runGroupImport(sheet.id, url);
+      const imp = await runImport(sheet.id, url);
       setSheets((prev) =>
         prev.map((s) =>
           s.id === sheet.id
@@ -386,7 +372,7 @@ export function AdminCodeforcesSheetsManager({
       setExpandedSheetId(sheet.id);
       router.refresh();
       showFeedback(
-        `Link added to "${sheet.title}" and imported ${imp.imported} problem(s)${imp.skipped > 0 ? ` (${imp.skipped} already present)` : ""}.`
+        `Link added to "${sheet.title}" with ${problemCount(imp.imported)}${imp.skipped > 0 ? ` (${imp.skipped} already there)` : ""}.`
       );
     } catch (err) {
       showFeedback(
@@ -404,7 +390,7 @@ export function AdminCodeforcesSheetsManager({
 
     setImportingSheetId(sheet.id);
     try {
-      const imp = await runGroupImport(sheet.id, url);
+      const imp = await runImport(sheet.id, url);
       setSheets((prev) =>
         prev.map((s) =>
           s.id === sheet.id ? { ...s, tasks: [...(s.tasks ?? []), ...imp.tasks] } : s
@@ -414,8 +400,8 @@ export function AdminCodeforcesSheetsManager({
       router.refresh();
       showFeedback(
         imp.imported > 0
-          ? `Imported ${imp.imported} problem(s) into "${sheet.title}"${imp.skipped > 0 ? ` (${imp.skipped} already present, skipped)` : ""}.`
-          : `All ${imp.total} problems from the link are already in "${sheet.title}" — nothing to import.`
+          ? `Added ${problemCount(imp.imported)} to "${sheet.title}"${imp.skipped > 0 ? ` (${imp.skipped} already there)` : ""}.`
+          : `"${sheet.title}" already has all ${problemCount(imp.total)} of the link.`
       );
     } catch (err) {
       showFeedback(
@@ -430,15 +416,13 @@ export function AdminCodeforcesSheetsManager({
   const handleDeleteSheet = async (
     sheetId: string,
     sheetTitle: string,
-    problemCount: number
+    taskCount: number
   ) => {
     // The sheet row is hard-deleted and its tasks + every trainee's progress on
     // them cascade with it, so the warning has to say exactly that.
     const confirmed = await confirmAction({
       title: `Delete "${sheetTitle}"?`,
-      body: `This removes ${problemCount} problem${
-        problemCount === 1 ? "" : "s"
-      } and every trainee's completion record on them. XP already awarded stays. This cannot be undone.`,
+      body: `This removes ${problemCount(taskCount)} and every trainee's completion record on them. XP already awarded stays. This cannot be undone.`,
       action: "Delete sheet",
     });
     if (!confirmed) return;
@@ -482,11 +466,7 @@ export function AdminCodeforcesSheetsManager({
             <Button
               variant="primaryBlue"
               size="sm"
-              onClick={() => {
-                setIsCreatingSheet(true);
-                setTitle("");
-                setSheetUrl("");
-              }}
+              onClick={openEmptyForm}
             >
               <Plus className="h-3.5 w-3.5" />
               Add sheet
@@ -598,6 +578,7 @@ export function AdminCodeforcesSheetsManager({
                       <div className="sm:col-span-4">
                         <Input
                           type="text"
+                          aria-label={`Title of problem ${idx + 1}`}
                           placeholder="Problem Title (e.g. Watermelon)"
                           value={p.title}
                           onChange={(e) => handleProblemChange(idx, "title", e.target.value)}
@@ -608,6 +589,7 @@ export function AdminCodeforcesSheetsManager({
                       <div className="sm:col-span-5">
                         <Input
                           type="url"
+                          aria-label={`Link of problem ${idx + 1}`}
                           placeholder="https://codeforces.com/problemset/problem/..."
                           value={p.problemUrl}
                           onChange={(e) => handleProblemChange(idx, "problemUrl", e.target.value)}
@@ -618,9 +600,10 @@ export function AdminCodeforcesSheetsManager({
                       <div className="sm:col-span-1">
                         <Input
                           type="number"
+                          aria-label={`Rating of problem ${idx + 1}`}
                           placeholder="Rating"
-                          value={p.rating || ""}
-                          onChange={(e) => handleProblemChange(idx, "rating", Number(e.target.value))}
+                          value={p.rating}
+                          onChange={(e) => handleProblemChange(idx, "rating", e.target.value)}
                           className="h-8 border-gray-300 bg-white px-1.5 text-center font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
                         />
                       </div>
@@ -632,7 +615,7 @@ export function AdminCodeforcesSheetsManager({
                             size="icon"
                             type="button"
                             onClick={() => handleRemoveProblemRow(idx)}
-                            aria-label="Remove this problem"
+                            aria-label={`Remove problem ${idx + 1}`}
                             className="h-7 w-7 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -705,7 +688,7 @@ export function AdminCodeforcesSheetsManager({
                 meta={
                   <>
                     <span className="shrink-0">
-                      {taskCount} {taskCount === 1 ? "problem" : "problems"}
+                      {problemCount(taskCount)}
                     </span>
                     {note && <span className="line-clamp-1">· {note}</span>}
                   </>
@@ -724,7 +707,7 @@ export function AdminCodeforcesSheetsManager({
                         }}
                       />
                     )}
-                    {cfSheetUrl && GROUP_SHEET_URL_RE.test(cfSheetUrl) && (
+                    {cfSheetUrl && parseContestLink(cfSheetUrl) && (
                       <RowAction
                         icon={Download}
                         label={`Import problems of ${sheet.title}`}
@@ -742,7 +725,7 @@ export function AdminCodeforcesSheetsManager({
                     {taskCount > 0 && (
                       <RowAction
                         icon={isExpanded ? ChevronUp : ChevronDown}
-                        label={isExpanded ? "Collapse problems" : "Expand problems"}
+                        label={`${isExpanded ? "Hide" : "Show"} the problems of ${sheet.title}`}
                         expanded={isExpanded}
                         onClick={() => toggleExpand(sheet.id)}
                       />
@@ -778,20 +761,33 @@ export function AdminCodeforcesSheetsManager({
 
                 {isExpanded && taskCount > 0 && (
                   <div className="mt-3 space-y-3 rounded-2xl bg-gray-500/[0.06] p-4 dark:bg-white/[0.04]">
-                    <TraineePicker
-                      trainees={trainees}
-                      value={traineeId}
-                      onChange={setTraineeId}
-                      size="sm"
-                      placeholder="Pick a trainee to tick problems for"
-                    />
+                    {roster.failed && !roster.data ? (
+                      <LoadFailed what="The trainees" onRetry={roster.refetch} className="p-2" />
+                    ) : (
+                      <TraineePicker
+                        trainees={trainees}
+                        value={traineeId}
+                        onChange={setTraineeId}
+                        // A tick on its way belongs to the trainee it was made for.
+                        disabled={togglingTaskId !== null}
+                        size="sm"
+                        placeholder="Pick a trainee to tick problems for"
+                      />
+                    )}
+                    {progressFailed && (
+                      <LoadFailed
+                        what="This trainee's marks"
+                        onRetry={() => setProgressRound((n) => n + 1)}
+                        className="p-2"
+                      />
+                    )}
 
                     <ul className="divide-y divide-gray-200 dark:divide-zinc-800">
                       {sheet.tasks?.map((task, idx) => {
                         // Codeforces problems are only ever marked by the handle sync;
                         // group/imported (INTERNAL) ones are what a coach can tick.
                         const isCodeforcesTask = task.platform === "CODEFORCES";
-                        const isSolved = completedTaskIds.has(task.id);
+                        const isSolved = completedTaskIds?.has(task.id) ?? false;
                         return (
                           <li
                             key={task.id || idx}
@@ -799,7 +795,8 @@ export function AdminCodeforcesSheetsManager({
                           >
                             <button
                               type="button"
-                              disabled={isCodeforcesTask || !traineeId || togglingTaskId === task.id}
+                              // Until his marks are here, a press could undo one nobody can see.
+                              disabled={isCodeforcesTask || !completedTaskIds || togglingTaskId === task.id}
                               onClick={() => handleMarkSolved(sheet, task.id, !isSolved)}
                               title={
                                 isCodeforcesTask
@@ -808,6 +805,7 @@ export function AdminCodeforcesSheetsManager({
                                     ? "Mark unsolved"
                                     : "Mark solved for the selected trainee"
                               }
+                              aria-pressed={isSolved}
                               className="flex min-w-0 flex-1 items-center gap-2.5 text-left disabled:cursor-default"
                             >
                               {isSolved ? (

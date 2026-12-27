@@ -20,7 +20,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { AlertBanner } from "@/components/feedback/alert-banner";
+import { Toast } from "@/components/feedback/toast";
 import { CfHandleLink } from "@/components/data-display/cf-handle-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,7 @@ import {
   titleColorClass,
   traineeTitleLabel,
 } from "@/lib/community-title";
+import { apiErrorMessage } from "@/lib/api-error";
 import { podiumFrameClass } from "@/lib/podium-frame";
 import {
   type AchievementBadge,
@@ -38,7 +39,6 @@ import {
 } from "@/lib/achievements";
 import { AchievementShowcase } from "@/components/dashboard/AchievementShowcase";
 import { DuelRankBadge } from "@/components/duels/DuelRankBadge";
-import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
 
 export interface TraineeProfileProps {
@@ -83,14 +83,6 @@ interface PendingCrop {
   aspect: number;
 }
 
-function readError(data: unknown, fallback: string): string {
-  const error = (data as { error?: unknown })?.error;
-  if (typeof error === "string") return error;
-  const fieldErrors = (error as { fieldErrors?: Record<string, string[]> })?.fieldErrors;
-  const first = fieldErrors && Object.values(fieldErrors).flat()[0];
-  return first ?? fallback;
-}
-
 function ProfileRow({
   icon: Icon,
   label,
@@ -102,7 +94,7 @@ function ProfileRow({
 }) {
   return (
     <div className="flex items-start gap-2 py-1">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-500" aria-hidden />
+      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-400" aria-hidden />
       <span className="text-gray-700 dark:text-gray-300">
         {label}:{" "}
         <span className="font-semibold text-gray-900 dark:text-gray-100">{children}</span>
@@ -140,8 +132,6 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
   const router = useRouter();
   const { update } = useSession();
-  const { theme } = useCFTheme();
-  const winterActive = isWinterTheme(theme);
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingKind = useRef<Kind>("avatar");
 
@@ -198,7 +188,12 @@ export function TraineeProfile(props: TraineeProfileProps) {
       const res = await fetch("/api/users/me/profile", { method: "POST", body });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Upload failed. Please try again."));
+        // The host turns an oversized file away before our own check can answer.
+        const fallback =
+          res.status === 413
+            ? "That picture is too large. Choose a smaller one."
+            : "Upload failed. Please try again.";
+        setError(apiErrorMessage(data, fallback));
         return;
       }
       router.refresh();
@@ -242,7 +237,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
       const res = await fetch(`/api/users/me/profile?kind=${kind}`, { method: "DELETE" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Could not remove the image."));
+        setError(apiErrorMessage(data, "Could not remove the image."));
         return;
       }
       router.refresh();
@@ -264,7 +259,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(readError(data, "Could not save the name."));
+        setError(apiErrorMessage(data, "Could not save the name."));
         return;
       }
       // The navbar reads the name from the JWT, so it needs an explicit refresh.
@@ -288,20 +283,9 @@ export function TraineeProfile(props: TraineeProfileProps) {
         ref={coverRef}
         className={cn(
           "h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800",
-          !coverUrl && winterActive && "border-b border-sky-200/60 dark:border-cyan-400/25"
+          !coverUrl && "winter-cover"
         )}
-        style={
-          coverUrl
-            ? { backgroundImage: `url("${coverUrl}")` }
-            : winterActive
-              ? {
-                  backgroundImage:
-                    theme === "arctic"
-                      ? `linear-gradient(135deg, rgba(8, 22, 38, 0.72) 0%, rgba(16, 48, 72, 0.55) 55%, rgba(8, 17, 29, 0.82) 100%), url("/images/winter-camp-bg.jpg")`
-                      : `linear-gradient(180deg, rgba(245, 240, 226, 0.12) 0%, rgba(220, 231, 236, 0.22) 100%), url("/images/winter-camp-bg.jpg")`,
-                }
-              : undefined
-        }
+        style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
         aria-hidden
       />
 
@@ -442,7 +426,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </ProfileRow>
 
         <ProfileRow icon={Zap} label="Community XP">
-          {totalXp.toLocaleString()} XP
+          {totalXp.toLocaleString("en")} XP
           {communityRank !== null ? (
             <span className="font-normal text-gray-500 dark:text-gray-400">
               {" "}
@@ -457,7 +441,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
         {streak && (streak.currentStreak > 0 || streak.longestStreak > 0) ? (
           <ProfileRow icon={Flame} label="Solve streak">
-            <span className="font-mono text-orange-600 dark:text-amber-300">
+            <span className="font-mono text-orange-700 dark:text-amber-300">
               {streak.currentStreak} {streak.currentStreak === 1 ? "day" : "days"}
             </span>
             {streak.longestStreak > streak.currentStreak ? (
@@ -489,7 +473,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
          *  one — a staff account that trains in no group has nothing to put here. */}
         {isTrainee ? (
           <div className="flex items-start gap-2 py-1">
-            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-500" aria-hidden />
+            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-400" aria-hidden />
             <span className={cn("font-bold", nameClass)}>
               {traineeTitleLabel(groupName, levelLabel)}
             </span>
@@ -502,7 +486,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </ProfileRow>
 
         {lastSyncedAt ? (
-          <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-500 dark:text-gray-500">
+          <div className="flex items-center gap-1.5 pt-1 text-[11px] text-gray-500 dark:text-gray-400">
             <RefreshCw className="h-3 w-3" aria-hidden />
             Handle last synced {lastSyncedAt}
           </div>
@@ -552,9 +536,9 @@ export function TraineeProfile(props: TraineeProfileProps) {
       </div>
 
       {error ? (
-        <div className="px-4 pb-4 sm:px-6">
-          <AlertBanner variant="error">{error}</AlertBanner>
-        </div>
+        <Toast variant="error" onDismiss={() => setError(null)}>
+          {error}
+        </Toast>
       ) : null}
 
       {crop ? (

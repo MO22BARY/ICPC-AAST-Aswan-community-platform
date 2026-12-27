@@ -5,7 +5,7 @@ import { pageTitle } from "@/config/community";
 export const metadata = {
   title: pageTitle("Community Scoreboard & Standings"),
   description:
-    "Live community leaderboard ranking trainees strictly by total XP earned across training sheets, lab attendance, contests, and puzzles.",
+    "Live community leaderboard ranking trainees strictly by the XP they earn from training sheets, lab attendance, duels and daily puzzles.",
 };
 
 export default function PublicScoreboardPage() {

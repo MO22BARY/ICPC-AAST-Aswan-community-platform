@@ -2,7 +2,7 @@
 // The Codeforces account behind a member: who owns a handle, and our copy of its profile.
 import { Prisma } from "@prisma/client";
 import type { CFUserInfo } from "@/lib/codeforces";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 
 /** Whether somebody else has proven that this handle is theirs. */
 export async function isHandleClaimedByAnotherUser(
@@ -13,7 +13,7 @@ export async function isHandleClaimedByAnotherUser(
   const claimed = await tx.platformHandle.findFirst({
     where: {
       platform: "CODEFORCES",
-      handle: { equals: handle, mode: "insensitive" },
+      handle: sameText(handle),
       userId: { not: currentUserId },
       // A handle somebody typed in without proving it does not keep its owner out.
       user: { isVerified: true },
@@ -25,7 +25,7 @@ export async function isHandleClaimedByAnotherUser(
   // Older rows may only live on User.cfHandle (verified via the wizard).
   const otherVerified = await tx.user.findFirst({
     where: {
-      cfHandle: { equals: handle, mode: "insensitive" },
+      cfHandle: sameText(handle),
       isVerified: true,
       NOT: { id: currentUserId },
     },
@@ -37,10 +37,10 @@ export async function isHandleClaimedByAnotherUser(
 /** Whoever had typed this handle in without proving it loses it to its owner. */
 export async function releaseHandleTo(tx: Prisma.TransactionClient, handle: string, ownerId: string) {
   await tx.platformHandle.deleteMany({
-    where: { platform: "CODEFORCES", handle: { equals: handle, mode: "insensitive" }, userId: { not: ownerId } },
+    where: { platform: "CODEFORCES", handle: sameText(handle), userId: { not: ownerId } },
   });
   await tx.user.updateMany({
-    where: { cfHandle: { equals: handle, mode: "insensitive" }, id: { not: ownerId } },
+    where: { cfHandle: sameText(handle), id: { not: ownerId } },
     data: { cfHandle: null, cfAvatar: null, cfRating: null, cfRank: null },
   });
 }

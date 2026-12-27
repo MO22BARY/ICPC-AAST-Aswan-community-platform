@@ -4,7 +4,7 @@
 import { Card, CardHeader } from "@/components/ui/card";
 import { SheetProgress, SheetProgressBar } from "@/components/data-display/sheet-progress";
 import { EmptyState } from "@/components/feedback/empty-state";
-import type { WorkspaceSheet } from "@/context/WorkspaceContext";
+import { type WorkspaceSheet } from "@/types";
 
 /**
  * The trainee's sheet cards. The problem list itself is intentionally NOT

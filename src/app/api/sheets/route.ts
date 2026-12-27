@@ -1,5 +1,5 @@
 // src/app/api/sheets/route.ts
-// Powers WorkspaceContext.fetchSheets(). The workspace is a trainee surface, so
+// Powers WorkspaceTasksView. The workspace is a trainee surface, so
 // it shows ONLY the sheets tagged with the viewer's own derived level (from their
 // squad name, e.g. "L1 sat" -> 1) — solving a problem from any other level's
 // sheet never touches their XP. Being an admin is not a reason to see all levels:
@@ -9,7 +9,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
-import { refreshStandings } from "@/lib/standings-cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -96,7 +95,6 @@ export async function GET() {
           // Auto-derived from real Codeforces submissions — solving it on CF is
           // what marks it done, not a manual click.
           isCompleted: problemId ? solvedCfProblemIds.has(problemId) : false,
-          autoTracked: true,
         };
       }
       return {
@@ -106,7 +104,6 @@ export async function GET() {
         platform: task.platform,
         rating: task.rating,
         isCompleted: task.progress[0]?.isCompleted ?? false,
-        autoTracked: false,
       };
     }),
   }));
@@ -179,7 +176,6 @@ export async function POST(request: NextRequest) {
   revalidatePath("/trainee/roadmap");
   revalidatePath("/admin");
   revalidatePath("/trainee");
-  refreshStandings();
 
   return NextResponse.json({ sheet }, { status: 201 });
 }

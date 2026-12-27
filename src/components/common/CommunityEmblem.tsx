@@ -13,6 +13,7 @@ export function CommunityEmblem({ size }: { size: number }) {
       alt={`${COMMUNITY.name} logo`}
       width={size}
       height={size}
+      loading="lazy"
       className="block object-contain"
       style={{ width: size, height: size }}
     />

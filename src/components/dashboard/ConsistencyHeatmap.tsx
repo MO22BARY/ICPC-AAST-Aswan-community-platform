@@ -1,7 +1,7 @@
 // src/components/dashboard/ConsistencyHeatmap.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { cairoDayDate, dayKeyOf } from "@/lib/server-time";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -20,6 +20,8 @@ import { type RecentSolveItem } from "@/types";
 interface ConsistencyHeatmapProps {
   activityByDate: Record<string, number>;
   recentSolves?: RecentSolveItem[];
+  /** The viewer looks at his own record, so an empty one can say how to fill it. */
+  own?: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -101,8 +103,15 @@ function longestRunThrough(cutoff: string, solvedKeys: string[]): number {
 export function ConsistencyHeatmap({
   activityByDate,
   recentSolves = [],
+  own = false,
 }: ConsistencyHeatmapProps) {
   const [year, setYear] = useState("recent");
+
+  // On a phone the year does not fit, and the end of it is the part people came to see.
+  const track = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (track.current) track.current.scrollLeft = track.current.scrollWidth;
+  }, [year]);
 
   const { cells, monthSlots, columns, years, stats } = useMemo(() => {
     const today = cairoDayDate();
@@ -190,7 +199,7 @@ export function ConsistencyHeatmap({
           </Select>
         </div>
 
-        <div className="overflow-x-auto pt-2">
+        <div ref={track} tabIndex={0} role="group" aria-label="Activity by week" className="overflow-x-auto pt-2">
           <div style={{ minWidth: GUTTER_PX + trackWidth }}>
             <div className="flex gap-1.5">
               <div className="w-6 shrink-0" />
@@ -202,7 +211,7 @@ export function ConsistencyHeatmap({
                 {monthSlots.map((label, col) => (
                   <div key={col} className="relative h-3.5 min-w-0">
                     {label ? (
-                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-zinc-500">
+                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] text-gray-500 dark:text-zinc-400">
                         {label}
                       </span>
                     ) : null}
@@ -220,7 +229,7 @@ export function ConsistencyHeatmap({
                 {ROW_LABELS.map((label, row) => (
                   <span
                     key={row}
-                    className="flex items-center justify-end text-[9px] leading-none text-gray-500 dark:text-zinc-500"
+                    className="flex items-center justify-end text-[9px] leading-none text-gray-500 dark:text-zinc-400"
                   >
                     {label}
                   </span>
@@ -267,14 +276,14 @@ export function ConsistencyHeatmap({
       <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
         <div className="flex items-center gap-2 border-b border-gray-100 pb-4 dark:border-zinc-800">
           <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden />
-          <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Recent solves</h3>
+          <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">Recent solves</h2>
           <Button
             asChild
             variant="ghost"
             size="sm"
-            className="ml-auto h-7 text-xs text-sky-600 dark:text-sky-400"
+            className="ml-auto h-7 text-xs text-sky-600 dark:text-sky-400 dark:hover:text-accent-foreground"
           >
-            <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer">
+            <a href="https://codeforces.com/problemset" target="_blank" rel="noreferrer" className="cf-nav-tab">
               <ExternalLink className="h-3.5 w-3.5" />
               Codeforces Problemset
             </a>
@@ -286,7 +295,11 @@ export function ConsistencyHeatmap({
             <EmptyState
               icon={Target}
               title="No solves recorded yet"
-              hint="Link your Codeforces handle in Settings and sync, or have your coaches tick the group-sheet problems you solved."
+              hint={
+                own
+                  ? "Link your Codeforces handle in Settings and sync, or have your coaches tick the group-sheet problems you solved."
+                  : undefined
+              }
             />
           ) : (
             displaySolves.map((solve, idx) => {
@@ -329,7 +342,7 @@ export function ConsistencyHeatmap({
                         asChild
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-gray-500 dark:text-zinc-400"
+                        className="h-7 w-7 text-gray-500 dark:text-zinc-400 dark:hover:text-accent-foreground"
                       >
                         <a
                           href={solve.problemUrl}

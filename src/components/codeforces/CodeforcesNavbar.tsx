@@ -5,6 +5,7 @@ import React from "react";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { CodeforcesBarsLogo } from "./CodeforcesBarsLogo";
+import { HeaderPeak } from "./HeaderPeak";
 import { ThemeToggle } from "./ThemeToggle";
 import { Menu, MoreVertical, Snowflake } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
@@ -16,8 +17,32 @@ import { requestIntro } from "@/lib/champions-intro";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { ChampionsTrophy } from "@/components/champions/ChampionsTrophy";
 import { NotificationsBell } from "./NotificationsBell";
-import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { type NavTab } from "@/types";
+
+// The open tab names its colours for each look: the winter looks turn a plain `bg-white` or
+// `dark:bg-zinc-900` into frosted paper, and their tabs stand on the bar with no paper at all.
+const ACTIVE_TAB = cn(
+  "classic:border-sky-600 classic:bg-white classic:text-sky-700 classic:hover:bg-white classic:hover:text-sky-700",
+  "night:border-sky-400 night:bg-zinc-900 night:text-sky-400 night:hover:bg-zinc-900 night:hover:text-sky-400",
+  "winter:border-[#4b8cb0] winter:bg-transparent winter:text-[#1f5575] winter:hover:bg-transparent winter:hover:text-[#17435e]",
+  "arctic:border-cyan-400 arctic:bg-transparent arctic:text-cyan-300 arctic:shadow-[0_6px_14px_-6px_rgba(56,189,248,0.65)] arctic:hover:bg-transparent arctic:hover:text-cyan-200"
+);
+const IDLE_ROW =
+  "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-700 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
+const IDLE_TAB = cn(
+  "winter:text-[#3a5263] winter:hover:bg-[#dcebf4]/50 winter:hover:text-[#1f5575]",
+  "arctic:text-slate-300 arctic:hover:bg-cyan-400/10 arctic:hover:text-cyan-200"
+);
+
+/** The flake on the open tab of the two winter looks. */
+const TAB_FROST = (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute -bottom-[7px] left-1/2 z-10 hidden h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full ring-1 winter:flex winter:bg-[#eef7fb] winter:text-[#3c789c] winter:shadow-[0_0_8px_rgba(94,174,214,0.85)] winter:ring-[#9ecce2] arctic:flex arctic:bg-[#0d2236] arctic:text-cyan-300 arctic:shadow-[0_0_10px_rgba(56,189,248,0.95)] arctic:ring-cyan-300/70"
+  >
+    <Snowflake className="h-2.5 w-2.5" />
+  </span>
+);
 
 interface CodeforcesNavbarProps {
   activeTab?: NavTab;
@@ -28,8 +53,7 @@ export function CodeforcesNavbar({
   activeTab,
   onTabChange,
 }: CodeforcesNavbarProps) {
-  const { data: session } = useSession();
-  const { theme } = useCFTheme();
+  const { data: session, status } = useSession();
   const serverTime = useServerClock();
   const { open: openPanel, hasSidebar, toggle: togglePanel, close: closePanels } = useMobilePanels();
 
@@ -112,36 +136,11 @@ export function CodeforcesNavbar({
           tab.id === "ATTENDANCE" ||
           tab.id === "DAILY_PUZZLE")
     );
-    const isArctic = theme === "arctic";
-    const isWinter = isWinterTheme(theme);
     const activeClasses = stacked
       ? "border-sky-600 bg-white text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400"
-      : isArctic
-        ? "border-cyan-400 bg-transparent text-cyan-300 shadow-[0_6px_14px_-6px_rgba(56,189,248,0.65)] hover:bg-transparent hover:text-cyan-200"
-        : isWinter
-          ? "border-[#4b8cb0] bg-transparent text-[#1f5575] hover:bg-transparent hover:text-[#17435e]"
-          : "border-sky-600 bg-white text-sky-700 hover:bg-white hover:text-sky-700 dark:border-sky-400 dark:bg-zinc-900 dark:text-sky-400 dark:hover:bg-zinc-900 dark:hover:text-sky-400";
-    const idleClasses = stacked
-      ? "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300"
-      : isArctic
-        ? "border-transparent text-slate-300 hover:bg-cyan-400/10 hover:text-cyan-200"
-        : isWinter
-          ? "border-transparent text-[#3a5263] hover:bg-[#dcebf4]/50 hover:text-[#1f5575]"
-          : "border-transparent text-gray-700 hover:bg-gray-200/60 hover:text-sky-600 dark:text-gray-300 dark:hover:bg-zinc-800/60 dark:hover:text-sky-300";
-
-    const winterTabFrost =
-      isWinterTheme(theme) && isActive && !stacked ? (
-        <span
-          aria-hidden="true"
-          className={
-            theme === "arctic"
-              ? "pointer-events-none absolute -bottom-[7px] left-1/2 z-10 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full bg-[#0d2236] text-cyan-300 shadow-[0_0_10px_rgba(56,189,248,0.95)] ring-1 ring-cyan-300/70"
-              : "pointer-events-none absolute -bottom-[7px] left-1/2 z-10 flex h-3.5 w-3.5 -translate-x-1/2 items-center justify-center rounded-full bg-[#eef7fb] text-[#3c789c] shadow-[0_0_8px_rgba(94,174,214,0.85)] ring-1 ring-[#9ecce2]"
-          }
-        >
-          <Snowflake className="h-2.5 w-2.5" />
-        </span>
-      ) : null;
+      : ACTIVE_TAB;
+    const idleClasses = stacked ? IDLE_ROW : cn(IDLE_ROW, IDLE_TAB);
+    const tabFrost = isActive && !stacked && TAB_FROST;
 
     if (canHandleInPage) {
       return (
@@ -154,7 +153,7 @@ export function CodeforcesNavbar({
           } ${stacked ? "w-full justify-start border-l-2 py-2.5" : "border-b-2"}`}
         >
           {tab.label}
-          {winterTabFrost}
+          {tabFrost}
         </Button>
       );
     }
@@ -196,7 +195,7 @@ export function CodeforcesNavbar({
         ) : (
           tab.label
         )}
-        {!isChampions && winterTabFrost}
+        {!isChampions && tabFrost}
       </Link>
     );
   };
@@ -208,9 +207,8 @@ export function CodeforcesNavbar({
   const handleClass =
     "h-auto w-auto cursor-pointer rounded p-2 text-gray-700 hover:bg-gray-200/70 dark:text-gray-200 dark:hover:bg-zinc-700/60";
 
-  const boxedThemeToggle = isWinterTheme(theme)
-    ? "winter-pill rounded-full border border-gray-300 bg-white px-2.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800"
-    : "rounded-full border border-gray-300 bg-white px-2.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
+  const boxedThemeToggle =
+    "winter-pill rounded-full border border-gray-300 bg-white px-2.5 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800";
 
   return (
     <header className="relative z-40 w-full bg-gray-50 dark:bg-zinc-900 border-b border-gray-300 dark:border-zinc-800 transition-colors duration-300 ease-in-out">
@@ -260,27 +258,7 @@ export function CodeforcesNavbar({
 
       {/* Upper Utility Bar */}
       <div className="relative z-20 max-w-[1240px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-        {isWinterTheme(theme) && (
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 220 44"
-            className="pointer-events-none absolute bottom-0 left-1/2 hidden h-10 w-52 -translate-x-1/2 opacity-85 lg:block"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              d="M10 44C42 40 74 22 110 4C146 22 178 40 210 44H10Z"
-              fill={theme === "arctic" ? "#1e4b6e" : "#7f9fb1"}
-              fillOpacity={theme === "arctic" ? "0.55" : "0.45"}
-              stroke={theme === "arctic" ? "#38bdf8" : "#5c7e92"}
-              strokeWidth="1"
-            />
-            <path
-              d="M110 4L92 17L101 15L107 20L114 15L121 19L128 16L110 4Z"
-              fill={theme === "arctic" ? "#cffafe" : "#fdfbf6"}
-            />
-          </svg>
-        )}
+        <HeaderPeak />
         {/* Left: the Codeforces 3-Bar logo */}
         <div className="flex items-center gap-3 sm:gap-4">
           <CodeforcesBarsLogo />
@@ -302,7 +280,10 @@ export function CodeforcesNavbar({
 
           {/* Auth Pill: User | Logout or Enter | Register */}
           <div className="winter-pill flex items-center gap-2 rounded-full border border-gray-200/80 bg-white/70 px-3 py-1 dark:border-zinc-700/80 dark:bg-zinc-800/70">
-            {session?.user ? (
+            {status === "loading" ? (
+              // Not a guest and not a member until the session answers.
+              <span className="h-4 w-24 animate-pulse rounded bg-gray-200 dark:bg-zinc-700" aria-hidden="true" />
+            ) : session?.user ? (
               <div className="flex items-center gap-2.5">
                 {/* The account names itself with its username and opens his own
                  *  profile — the dashboard has its own tab for every role now. */}
@@ -313,7 +294,7 @@ export function CodeforcesNavbar({
                       : roleHome(role)
                   }
                   className={cn(
-                    "cf-nav-tab flex items-center gap-1 font-bold hover:underline",
+                    "cf-nav-tab -mx-1 -my-1 flex items-center gap-1 px-1 py-1 font-bold hover:underline",
                     // The colour the founder painted his community role with names him
                     // here too; without one the navbar keeps its own CF link blue.
                     // `cf-nav-tab` is what stops the classic theme's global anchor rule
@@ -327,7 +308,7 @@ export function CodeforcesNavbar({
                 <Button
                   onClick={() => signOut({ callbackUrl: "/" })}
                   variant="ghost"
-                  className="h-auto cursor-pointer bg-transparent px-0 py-0 font-normal text-gray-600 hover:bg-transparent hover:text-red-600 dark:text-gray-400"
+                  className="-mx-1 -my-1 h-auto cursor-pointer bg-transparent px-1 py-1 font-normal text-gray-600 hover:bg-transparent hover:text-red-600 dark:text-gray-400"
                   title="Sign out"
                 >
                   Logout
@@ -337,14 +318,14 @@ export function CodeforcesNavbar({
               <div className="flex items-center gap-1.5 font-bold">
                 <Link
                   href="/login"
-                  className="text-sky-700 dark:text-sky-400 hover:underline"
+                  className="-mx-1 -my-1 px-1 py-1 text-sky-700 hover:underline dark:text-sky-400"
                 >
                   Enter
                 </Link>
                 <span className="text-gray-500 dark:text-gray-400 font-normal">|</span>
                 <Link
                   href="/register"
-                  className="text-sky-700 dark:text-sky-400 hover:underline"
+                  className="-mx-1 -my-1 px-1 py-1 text-sky-700 hover:underline dark:text-sky-400"
                 >
                   Register
                 </Link>
@@ -358,7 +339,7 @@ export function CodeforcesNavbar({
        *  screen reads under the logo; a phone folds the same tabs into ☰. */}
       <div className="hidden border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:block">
         <div className="mx-auto max-w-[1240px] px-4">
-          <nav className="flex items-center gap-0.5 overflow-visible py-1.5">
+          <nav aria-label="Site navigation" className="flex items-center gap-0.5 overflow-visible py-1.5">
             {navTabs.map((tab) => renderTab(tab, false))}
           </nav>
         </div>

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, UserCog } from "lucide-react";
+import { apiErrorMessage } from "@/lib/api-error";
 import { roleLabel, STAFF_ROLES, STAFF_TOOLS, toolsFor } from "@/lib/roles";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { FOUNDER_USERNAME } from "@/lib/founder";
@@ -52,13 +53,13 @@ export function AdminStaffRolesManager({
 }: AdminStaffRolesManagerProps) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
   const [traineeId, setTraineeId] = useState("");
   const [grantRole, setGrantRole] = useState("OPERATION");
 
   async function saveRole(id: string, name: string, role: string): Promise<boolean> {
     setPendingId(id);
-    setError(null);
+    setFeedback(null);
     try {
       const res = await fetch(`/api/users/${id}`, {
         method: "PATCH",
@@ -67,13 +68,14 @@ export function AdminStaffRolesManager({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setError(typeof data.error === "string" ? data.error : `Could not update ${name}.`);
+        setFeedback({ text: apiErrorMessage(data, `Could not update ${name}.`), ok: false });
         return false;
       }
       router.refresh();
+      setFeedback({ text: `${name}: ${roleLabel(role)} from now on.`, ok: true });
       return true;
     } catch {
-      setError("Network error updating role.");
+      setFeedback({ text: "Network error updating role.", ok: false });
       return false;
     } finally {
       setPendingId(null);
@@ -88,9 +90,9 @@ export function AdminStaffRolesManager({
         subtitle={canAssign ? "Each role opens its own tools." : `Only ${FOUNDER_USERNAME} changes these.`}
       />
 
-      {error && (
-        <Toast variant="error" onDismiss={() => setError(null)}>
-          {error}
+      {feedback && (
+        <Toast variant={feedback.ok ? "success" : "error"} onDismiss={() => setFeedback(null)}>
+          {feedback.text}
         </Toast>
       )}
 
@@ -154,7 +156,7 @@ export function AdminStaffRolesManager({
             />
             <div className="flex shrink-0 items-center gap-2">
               <Select value={grantRole} onValueChange={setGrantRole} disabled={pendingId !== null}>
-                <SelectTrigger className="h-9 w-[130px] text-xs">
+                <SelectTrigger aria-label="Staff role to give" className="h-9 w-[130px] text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

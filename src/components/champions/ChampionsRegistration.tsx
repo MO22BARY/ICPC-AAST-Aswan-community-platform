@@ -58,9 +58,11 @@ export function ChampionsRegistration(props: RegistrationProps) {
               <ConfirmButton label="Leave" confirmLabel="Leave the cup" disabled={busy} onConfirm={() => run({ action: "leave" })} />
             )
           ) : !verified ? (
-            <Link href="/settings" className={cn("cf-nav-tab inline-flex h-9 items-center text-sm", primaryButton)}>
-              Verify your handle to join
-            </Link>
+            waitingFor && (
+              <Link href="/settings" className={cn("cf-nav-tab inline-flex h-9 items-center text-sm", primaryButton)}>
+                Verify your handle to join
+              </Link>
+            )
           ) : (
             !teams &&
             missing > 0 && (

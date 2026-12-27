@@ -1,55 +1,10 @@
 // src/components/dashboard/SettingsAppearanceCard.tsx
 "use client";
 
-import { Check, CloudSnow, Keyboard, Moon, Snowflake, Sun } from "lucide-react";
-import {
-  isWinterTheme,
-  useCFTheme,
-  type CFTheme,
-} from "@/context/CodeforcesThemeContext";
+import { Check, Keyboard, Snowflake } from "lucide-react";
+import { THEME_OPTIONS } from "@/components/codeforces/theme-options";
+import { isWinterTheme, useCFTheme } from "@/context/CodeforcesThemeContext";
 import { cn } from "@/lib/utils";
-
-const THEME_CARDS: {
-  id: CFTheme;
-  label: string;
-  subtitle: string;
-  Icon: typeof Snowflake;
-  swatchBg: string;
-  swatchAccent: string;
-}[] = [
-  {
-    id: "winter",
-    label: "Winter Camp",
-    subtitle: "The standard look",
-    Icon: Snowflake,
-    swatchBg: "#faf6ec",
-    swatchAccent: "#4b84a6",
-  },
-  {
-    id: "arctic",
-    label: "Arctic Night",
-    subtitle: "Frosted ice glass",
-    Icon: CloudSnow,
-    swatchBg: "#0b1929",
-    swatchAccent: "#38bdf8",
-  },
-  {
-    id: "dark",
-    label: "Dark",
-    subtitle: "Codeforces dark",
-    Icon: Sun,
-    swatchBg: "#121214",
-    swatchAccent: "#0ea5e9",
-  },
-  {
-    id: "classic",
-    label: "Classic",
-    subtitle: "Codeforces light",
-    Icon: Moon,
-    swatchBg: "#f7f7f7",
-    swatchAccent: "#0000ee",
-  },
-];
 
 export function SettingsAppearanceCard() {
   const { theme, setTheme, snowEnabled, toggleSnow } = useCFTheme();
@@ -57,7 +12,7 @@ export function SettingsAppearanceCard() {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        {THEME_CARDS.map((option) => {
+        {THEME_OPTIONS.map((option) => {
           const Icon = option.Icon;
           const selected = theme === option.id;
           return (
@@ -99,7 +54,8 @@ export function SettingsAppearanceCard() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200/80 pt-3 dark:border-zinc-800/80">
-        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+        {/* Only where there is a keyboard to press it on. */}
+        <div className="hidden items-center gap-2 text-xs text-gray-600 dark:text-gray-400 lg:flex">
           <Keyboard className="h-3.5 w-3.5 text-sky-600 dark:text-cyan-300" aria-hidden="true" />
           <span>
             Tip: press{" "}
@@ -125,7 +81,7 @@ export function SettingsAppearanceCard() {
                 "rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold",
                 snowEnabled
                   ? "bg-sky-100 text-sky-700 dark:bg-cyan-500/20 dark:text-cyan-200"
-                  : "bg-gray-200 text-gray-500 dark:bg-zinc-700 dark:text-gray-400"
+                  : "bg-gray-200 text-gray-700 dark:bg-zinc-700 dark:text-zinc-200"
               )}
             >
               {snowEnabled ? "ON" : "OFF"}

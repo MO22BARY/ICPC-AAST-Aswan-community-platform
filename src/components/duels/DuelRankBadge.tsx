@@ -47,7 +47,7 @@ export function DuelRankCard({ rating }: { rating: number | null | undefined }) 
             {next ? `${next.minRating - rating} to ${next.name}` : "Top rank"}
           </p>
         ) : (
-          <p className="mt-0.5 text-xs text-gray-600 dark:text-zinc-300">Play your first duel</p>
+          <p className="mt-0.5 text-xs text-gray-600 dark:text-zinc-300">Play your first rated duel</p>
         )}
       </div>
     </div>

@@ -3,8 +3,8 @@
 // autocomplete, the server's account lookup and the feed's renderer, so the three
 // cannot disagree about where a username starts and stops.
 
-/** A username is what the platform allows one to be: letters, digits, . _ - */
-const NAME = "[a-zA-Z0-9_.-]";
+/** What registration allows in a username, so the dot after "@omar." ends the sentence, not the name. */
+const NAME = "[a-zA-Z0-9_]";
 
 /** Splitting with this capture group yields the @tokens as their own parts. */
 export const MENTION_SPLIT = new RegExp(`(@${NAME}{2,})`, "g");

@@ -59,7 +59,10 @@ export interface AchievementBadge {
   tagline: string;
   description: string;
   milestone: string;
-  /** Real Cairo calendar date (YYYY-MM-DD) when the qualifying record occurred, or null. */
+  /**
+   * Real Cairo calendar date (YYYY-MM-DD) when the qualifying record occurred, or null when
+   * no record holds it: a place on the scoreboard is what is true now, not an event.
+   */
   earnedOn: string | null;
   ringText: string;
   centerLabel?: string;
@@ -89,7 +92,6 @@ export interface AchievementInput {
     firstPuzzleSolvedAt?: Date | null;
     fourthAttendanceAt?: Date | null;
     handleVerifiedAt?: Date | null;
-    accountCreatedAt?: Date | null;
     firstDuelWinAt?: Date | null;
     fifthDuelWinAt?: Date | null;
   };
@@ -191,14 +193,14 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
           : "Top 3 Podium",
     tagline:
       input.communityRank === 1
-        ? "Leading the pack at the summit of Winter Camp."
+        ? "Leading the whole community at the top of the scoreboard."
         : "Standing among the top three competitors in the community.",
     description: isTop3
       ? `Currently ranked #${input.communityRank} on the community XP scoreboard.`
       : "Reach Top 3 on the community XP scoreboard.",
     milestone: isTop3 ? `Rank #${input.communityRank}` : "Top 3 Required",
-    earnedOn: isTop3 ? cairoDateString(new Date()) : null,
-    ringText: `${COMMUNITY.name.toUpperCase()} • WINTER CAMP CHAMPION •`,
+    earnedOn: null,
+    ringText: `${COMMUNITY.name.toUpperCase()} • COMMUNITY TOP THREE •`,
     centerLabel: isTop3 ? `#${input.communityRank}` : "TOP 3",
     tone: "gold",
     icon: "trophy",
@@ -379,19 +381,16 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
     earned: Boolean(firstNightSolve),
   };
 
-  const verifiedDate =
-    input.isHandleVerified && (ts?.handleVerifiedAt || ts?.accountCreatedAt)
-      ? cairoDateString((ts.handleVerifiedAt ?? ts.accountCreatedAt)!)
-      : null;
   const verifiedBadge: AchievementBadge = {
     id: "cf_verified",
     label: "CF Verified",
-    tagline: "Here from the start — Codeforces handle verified and synced.",
+    tagline: "The Codeforces handle behind this name is proven to be theirs.",
     description: input.isHandleVerified
       ? "Verified Codeforces handle linked for automatic solve sync."
       : "Verify your Codeforces handle in Settings.",
     milestone: input.isHandleVerified ? "Verified" : "Unlinked",
-    earnedOn: verifiedDate,
+    earnedOn:
+      input.isHandleVerified && ts?.handleVerifiedAt ? cairoDateString(ts.handleVerifiedAt) : null,
     ringText: `${COMMUNITY.name.toUpperCase()} • ALL YOU NEED IS CODING •`,
     centerLabel: "CF",
     tone: "sky",

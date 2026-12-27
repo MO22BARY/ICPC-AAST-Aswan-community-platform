@@ -3,10 +3,10 @@ import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma, sameText } from "@/lib/prisma";
 import { mentionedNames } from "@/lib/mentions";
 import { canManage } from "@/lib/roles";
-import { Prisma } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { COMMUNITY } from "@/config/community";
 
 export const dynamic = "force-dynamic";
@@ -55,8 +55,9 @@ export async function GET() {
           where: {
             OR: [
               ...authorNames.flatMap((name) => [
-                { username: { equals: name, mode: "insensitive" as const } },
-                { name: { equals: name, mode: "insensitive" as const } },
+                { username: sameText(name) },
+                // Staff write the notices: a member who picks the same display name is not the author.
+                { name: sameText(name), role: { not: Role.TRAINEE } },
               ]),
               ...(mentioned.length
                 ? [{ username: { in: mentioned, mode: "insensitive" as const } }]

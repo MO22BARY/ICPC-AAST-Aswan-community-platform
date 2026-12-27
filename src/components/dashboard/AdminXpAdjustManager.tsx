@@ -11,6 +11,7 @@ import { FormField } from "@/components/forms/form-field";
 import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { apiErrorMessage } from "@/lib/api-error";
 
 export interface XpTraineeRecord {
   id: string;
@@ -35,7 +36,7 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
     [trainees]
   );
   const pickerOptions = useMemo(
-    () => sorted.map((t) => ({ ...t, detail: `${t.totalXp.toLocaleString()} XP` })),
+    () => sorted.map((t) => ({ ...t, detail: `${t.totalXp.toLocaleString("en")} XP` })),
     [sorted]
   );
 
@@ -78,15 +79,16 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const message =
-          typeof data.error === "string" ? data.error : `${selected.name}'s XP could not be adjusted.`;
-        setFeedback({ msg: message, tone: "error" });
+        setFeedback({
+          msg: apiErrorMessage(data, `${selected.name}'s XP could not be adjusted.`),
+          tone: "error",
+        });
         return;
       }
       setAmount("");
       setReason("");
       setFeedback({
-        msg: `${selected.name}: ${delta > 0 ? "+" : ""}${delta} XP — new total ${Number(data.totalXp).toLocaleString()} XP.`,
+        msg: `${selected.name}: ${delta > 0 ? "+" : ""}${delta} XP — new total ${Number(data.totalXp).toLocaleString("en")} XP.`,
         tone: "success",
       });
       router.refresh();
@@ -146,7 +148,7 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
         <div className="flex items-center justify-between gap-3">
           <span className="text-[11px] text-gray-500 dark:text-gray-400">
             {selected
-              ? `${selected.name} • ${selected.group} • ${selected.totalXp.toLocaleString()} XP now`
+              ? `${selected.name} • ${selected.group} • ${selected.totalXp.toLocaleString("en")} XP now`
               : `Up to ${MAX_ADJUSTMENT} XP at a time`}
           </span>
           <Button

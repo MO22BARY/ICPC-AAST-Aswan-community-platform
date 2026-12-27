@@ -42,7 +42,7 @@ export function EditorPanel({
           size="icon"
           onClick={onClose}
           aria-label="Close editor"
-          className="h-6 w-6 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+          className="h-6 w-6 text-gray-500 dark:text-gray-400 dark:hover:text-accent-foreground"
         >
           <X className="h-4 w-4" />
         </Button>
@@ -74,7 +74,7 @@ export function EditorActions({
         variant="outline"
         size="sm"
         onClick={onCancel}
-        className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300"
+        className="border-gray-300 text-gray-600 dark:border-zinc-700 dark:text-gray-300 dark:hover:text-accent-foreground"
       >
         {cancelLabel}
       </Button>

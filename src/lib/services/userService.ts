@@ -3,7 +3,6 @@
 // Single Source of Truth for Admin member management and Trainee dashboards.
 
 import { prisma } from "@/lib/prisma";
-import { Role } from "@prisma/client";
 import { traineeWhere } from "@/lib/roles";
 import { loadAssignedProblemIds, loadTickedCfSolves } from "@/lib/sheet-assignment";
 import { type TraineeSolve } from "@/types";
@@ -11,9 +10,8 @@ import { type TraineeSolve } from "@/types";
 /**
  * Fetch all users for Admin management.
  */
-export async function getAllUsers(roleFilter?: Role) {
+export async function getAllUsers() {
   return prisma.user.findMany({
-    where: roleFilter ? { role: roleFilter } : undefined,
     select: {
       id: true,
       username: true,
@@ -32,28 +30,11 @@ export async function getAllUsers(roleFilter?: Role) {
       isVerified: true,
       createdAt: true,
       squad: { select: { id: true, name: true } },
-      _count: { select: { attendances: true } },
     },
     orderBy: { createdAt: "desc" },
   });
 }
 
-/**
- * Fetch a single user by ID.
- */
-export async function getUserById(id: string) {
-  return prisma.user.findUnique({
-    where: { id },
-    include: {
-      squad: true,
-      platformHandles: true,
-    },
-  });
-}
-
-/**
- * Fetch complete dashboard data for a trainee.
- */
 /**
  * Fetch complete dashboard data for a trainee.
  * Solve activity is scoped to the trainee's curriculum: only accepted solves of
@@ -113,8 +94,7 @@ export async function getTraineeDashboardData(userId: string) {
     firstSheetCompletedAt: sheetRows[0]?.createdAt ?? null,
     firstPuzzleSolvedAt: puzzleRows[0]?.createdAt ?? null,
     fourthAttendanceAt: presentAttendances[3]?.markedAt ?? null,
-    handleVerifiedAt: verifiedRow?.createdAt ?? handle?.lastSyncedAt ?? null,
-    accountCreatedAt: user?.createdAt ?? null,
+    handleVerifiedAt: verifiedRow?.createdAt ?? null,
     firstDuelWinAt: wonDuels[0]?.completedAt ?? wonDuels[0]?.updatedAt ?? null,
     fifthDuelWinAt: wonDuels[4]?.completedAt ?? wonDuels[4]?.updatedAt ?? null,
   };
@@ -162,28 +142,4 @@ export async function getTraineeDashboardData(userId: string) {
     duelWins,
     achievementTimestamps,
   };
-}
-
-/**
- * Update user role or squad assignment.
- */
-export async function updateUser(
-  id: string,
-  data: {
-    role?: Role;
-    squadId?: string | null;
-  }
-) {
-  return prisma.user.update({
-    where: { id },
-    data,
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      squadId: true,
-      squad: { select: { id: true, name: true } },
-    },
-  });
 }

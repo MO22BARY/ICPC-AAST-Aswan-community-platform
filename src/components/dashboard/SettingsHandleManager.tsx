@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { HandleVerificationWizard } from "@/components/master-plan/HandleVerificationWizard";
@@ -8,12 +8,12 @@ import { AlertBanner } from "@/components/feedback/alert-banner";
 import { Toast } from "@/components/feedback/toast";
 import { Button } from "@/components/ui/button";
 import { SyncButton } from "@/components/data-display/sync-button";
+import { apiErrorMessage } from "@/lib/api-error";
 
 interface HandleSummary {
   handle: string;
   currentRating: number | null;
   maxRating: number | null;
-  lastSyncedAt: string | null;
 }
 
 interface SettingsHandleManagerProps {
@@ -33,6 +33,12 @@ export function SettingsHandleManager({
   const [unlinking, setUnlinking] = useState(false);
   const [syncMessage, setSyncMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
+  // A sync can bring a new rating, or a new name after a rename on Codeforces.
+  useEffect(() => {
+    setCurrentHandle(initialHandle);
+    setVerified(isVerified);
+  }, [initialHandle, isVerified]);
+
   async function syncSolvedProblems() {
     setSyncing(true);
     setSyncMessage(null);
@@ -41,7 +47,7 @@ export function SettingsHandleManager({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setSyncMessage({
-          text: typeof data.error === "string" ? data.error : "Could not sync Codeforces submissions.",
+          text: apiErrorMessage(data, "Could not sync Codeforces submissions."),
           ok: false,
         });
         return;
@@ -74,7 +80,7 @@ export function SettingsHandleManager({
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         setSyncMessage({
-          text: typeof data.error === "string" ? data.error : "Could not remove Codeforces handle.",
+          text: apiErrorMessage(data, "Could not remove Codeforces handle."),
           ok: false,
         });
         return;
@@ -199,15 +205,14 @@ export function SettingsHandleManager({
       )}
 
       <HandleVerificationWizard
-        onVerificationComplete={(handle, _avatar, rating) => {
-          setCurrentHandle({
-            handle,
-            currentRating: rating,
-            maxRating: rating,
-            lastSyncedAt: new Date().toISOString(),
-          });
+        onVerified={({ handle, rating, maxRating, xpAwarded, syncError }) => {
+          setCurrentHandle({ handle, currentRating: rating, maxRating });
           setVerified(true);
-          setSyncMessage(null);
+          setSyncMessage(
+            syncError
+              ? { text: syncError, ok: false }
+              : { text: `Handle verified.${xpAwarded > 0 ? ` +${xpAwarded} XP` : ""}`, ok: true }
+          );
           router.refresh();
         }}
       />

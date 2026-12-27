@@ -25,7 +25,7 @@ export default function PageError({ error, reset }: { error: Error & { digest?: 
     <CfPage>
       <div className="flex items-center justify-center py-12">
         <div className="w-full max-w-xl">
-          <Roundbox title="This page could not be loaded" bodyClassName="space-y-4 p-6 sm:p-6 text-center">
+          <Roundbox isPage title="This page could not be loaded" bodyClassName="space-y-4 p-6 sm:p-6 text-center">
             <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
               Something went wrong on our side. It is usually gone in a moment.
             </p>

@@ -1,11 +1,12 @@
 // src/components/codeforces/NotificationsBell.tsx
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Bell, BookOpen, Check, FileSpreadsheet, Puzzle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useDismiss } from "@/hooks/use-dismiss";
 import { cn } from "@/lib/utils";
 import {
   hideRead,
@@ -38,15 +39,17 @@ function fetchNotificationsShared(): Promise<NotificationsPayload> {
   if (sharedFetch && now - sharedFetch.at < DEDUP_MS) {
     return sharedFetch.promise;
   }
-  const promise = fetch("/api/notifications", { cache: "no-store" })
-    .then((response) => (response.ok ? response.json().catch(() => ({})) : {}))
-    .then((data: { items?: unknown; readKeys?: unknown }) => ({
-      items: Array.isArray(data.items) ? (data.items as NotificationItem[]) : [],
-      readKeys: Array.isArray(data.readKeys)
-        ? data.readKeys.filter((k): k is string => typeof k === "string")
-        : [],
-    }));
+  const promise = fetch("/api/notifications", { cache: "no-store" }).then(
+    (response): Promise<NotificationsPayload> => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    }
+  );
   sharedFetch = { at: now, promise };
+  // A failure is not worth sharing: the next bell to ask tries again.
+  promise.catch(() => {
+    if (sharedFetch?.promise === promise) sharedFetch = null;
+  });
   return promise;
 }
 
@@ -66,7 +69,7 @@ const GLYPHS: Record<NotificationKind, typeof Bell> = {
   puzzle: Puzzle,
 };
 
-/** The rows this account dismissed in this browser. Malformed storage means none. */
+/** The rows this account dismissed in this browser. Malformed or blocked storage means none. */
 function readKeys(userId: string): string[] {
   try {
     const stored = JSON.parse(localStorage.getItem(`${READ_PREFIX}${userId}`) ?? "[]");
@@ -77,7 +80,11 @@ function readKeys(userId: string): string[] {
 }
 
 function writeReadKeys(userId: string, keys: string[]) {
-  localStorage.setItem(`${READ_PREFIX}${userId}`, JSON.stringify(keys));
+  try {
+    localStorage.setItem(`${READ_PREFIX}${userId}`, JSON.stringify(keys));
+  } catch {
+    // The account keeps its own copy; this browser only forgets.
+  }
 }
 
 interface NotificationsBellProps {
@@ -91,6 +98,8 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [read, setRead] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const area = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
     if (!userId) return;
@@ -98,6 +107,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
     setRead(localKeys);
     try {
       const payload = await fetchNotificationsShared();
+      setFailed(false);
       setItems(payload.items);
       // Merge server-persisted read keys with any local keys so read state survives
       // across logins, devices, and browsers.
@@ -110,7 +120,9 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
       }
       setRead(merged);
     } catch (error) {
+      // What the bell already shows stays: an empty panel would say there is no news.
       console.error("Failed to load notifications:", error);
+      setFailed(true);
     }
   }, [userId]);
 
@@ -133,14 +145,9 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
   }, [userId, load]);
 
   useEffect(() => {
-    if (!open) return;
-    load();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    if (open) load();
   }, [open, load]);
+  useDismiss(area, open, () => setOpen(false));
 
   if (!userId) return null;
 
@@ -149,7 +156,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
   const visible = hideRead(items, read);
   const unread = visible.length;
 
-  /** Row gone from the panel and from the badge, and it stays gone on this device.
+  /** Row gone from the panel and from the badge, here and on his other devices.
    *  Merging off the stored list, not off this render's copy, so two marks clicked
    *  one after another cannot overwrite each other. */
   const markRead = (item: NotificationItem) => {
@@ -187,7 +194,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
     "winter-pill h-auto w-auto cursor-pointer rounded-full border border-gray-300 bg-white p-1.5 text-gray-700 hover:border-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-200";
 
   return (
-    <div className={cn("relative", tone === "strip" ? "lg:hidden" : "hidden lg:block")}>
+    <div ref={area} className={cn("relative", tone === "strip" ? "lg:hidden" : "hidden lg:block")}>
       <Button
         onClick={() => setOpen(!open)}
         variant="ghost"
@@ -215,75 +222,75 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
       </Button>
 
       {open && (
-        <>
-          <div className="fixed inset-0 z-[90]" aria-hidden="true" onClick={() => setOpen(false)} />
-          <div
-            id={`cf-notifications-panel-${tone}`}
-            aria-label="New sheets, puzzles and materials"
-            className="winter-popover absolute right-0 top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-300 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            {visible.length === 0 ? (
-              <p className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
-                No new sheets, puzzles or materials.
-              </p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2 dark:border-zinc-800">
-                  <span className="text-[11px] font-bold text-gray-700 dark:text-zinc-200">
-                    Notifications ({unread})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={markAllRead}
-                    className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-cyan-300 cursor-pointer"
-                  >
-                    Mark all read
-                  </button>
-                </div>
-                <ul className="max-h-80 overflow-y-auto py-1">
-                {visible.map((item) => {
-                  const Glyph = GLYPHS[item.kind];
-                  return (
-                    // The row itself navigates, so the mark sits beside the link, not
-                    // inside it — a button cannot live in an anchor. Stretching it to
-                    // the full row height keeps a real touch target on a phone.
-                    <li key={notificationKey(item)} className="flex">
-                      <Link
-                        href={item.href}
-                        onClick={() => {
-                          markRead(item);
-                          setOpen(false);
-                        }}
-                        className="cf-nav-tab flex min-w-0 flex-1 items-start gap-2 px-3 py-2 hover:bg-gray-100 dark:hover:bg-zinc-800"
-                      >
-                        <Glyph className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
-                        <span className="min-w-0">
-                          <span className="block break-words text-xs font-bold text-gray-800 dark:text-gray-100">
-                            {item.title}
-                          </span>
-                          <span className="block text-[11px] text-gray-500 dark:text-gray-400">
-                            {item.detail} · {notificationAge(item.createdAt)}
-                          </span>
+        <div
+          id={`cf-notifications-panel-${tone}`}
+          role="region"
+          aria-label="New sheets, puzzles and materials"
+          className="winter-popover absolute right-0 top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-300 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          {visible.length === 0 ? (
+            <p className="px-3 py-3 text-xs text-gray-500 dark:text-gray-400">
+              {failed
+                ? "The news could not be loaded. Close this and open it again to retry."
+                : "No new sheets, puzzles or materials."}
+            </p>
+          ) : (
+            <>
+              <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2 dark:border-zinc-800">
+                <span className="text-[11px] font-bold text-gray-700 dark:text-zinc-200">
+                  Notifications ({unread})
+                </span>
+                <button
+                  type="button"
+                  onClick={markAllRead}
+                  className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-cyan-300 cursor-pointer"
+                >
+                  Mark all read
+                </button>
+              </div>
+              <ul className="max-h-80 overflow-y-auto py-1">
+              {visible.map((item) => {
+                const Glyph = GLYPHS[item.kind];
+                return (
+                  // The row itself navigates, so the mark sits beside the link, not
+                  // inside it — a button cannot live in an anchor. Stretching it to
+                  // the full row height keeps a real touch target on a phone.
+                  <li key={notificationKey(item)} className="flex">
+                    <Link
+                      href={item.href}
+                      onClick={() => {
+                        markRead(item);
+                        setOpen(false);
+                      }}
+                      className="cf-nav-tab flex min-w-0 flex-1 items-start gap-2 px-3 py-2 hover:bg-gray-100 dark:hover:bg-zinc-800"
+                    >
+                      <Glyph className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                      <span className="min-w-0">
+                        <span className="block break-words text-xs font-bold text-gray-800 dark:text-gray-100">
+                          {item.title}
                         </span>
-                      </Link>
-                      <Button
-                        onClick={() => markRead(item)}
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Mark as read: ${item.title}`}
-                        title="Mark as read"
-                        className="h-auto w-9 shrink-0 self-stretch rounded-none text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
-                      >
-                        <Check className="h-4 w-4" />
-                      </Button>
-                    </li>
-                  );
-                })}
-                </ul>
-              </>
-            )}
-          </div>
-        </>
+                        <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+                          {item.detail} · {notificationAge(item.createdAt)}
+                        </span>
+                      </span>
+                    </Link>
+                    <Button
+                      onClick={() => markRead(item)}
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Mark as read: ${item.title}`}
+                      title="Mark as read"
+                      className="h-auto w-9 shrink-0 self-stretch rounded-none text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-500 dark:hover:bg-zinc-800 dark:hover:text-gray-200"
+                    >
+                      <Check className="h-4 w-4" />
+                    </Button>
+                  </li>
+                );
+              })}
+              </ul>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

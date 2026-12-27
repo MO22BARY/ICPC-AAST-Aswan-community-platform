@@ -119,10 +119,13 @@ export function XpPodiumCard({
 
       <div className={cn("relative shrink-0", first && "sm:my-3")}>
         {first && <Laurel />}
+        {/* The name below is the same link, so the keyboard stops there only. */}
         <Link
           href={profile}
           title={`${name}'s profile`}
-          className="podium-metal relative block rounded-full p-[3px] shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="podium-metal relative block rounded-full p-[3px] shadow-md"
         >
           <Avatar
             className={cn(
@@ -172,7 +175,7 @@ export function XpPodiumCard({
           className="mx-auto mb-2.5 hidden h-px w-4/5 bg-gradient-to-r from-transparent via-[color:var(--podium-line)] to-transparent sm:block"
         />
         <span className={cn("font-mono font-extrabold tabular-nums", first ? "text-lg sm:text-2xl" : "text-base sm:text-xl", INK[rank])}>
-          {xp.toLocaleString()}
+          {xp.toLocaleString("en")}
           <span className="ml-1 text-xs font-bold">XP</span>
         </span>
       </div>

@@ -72,16 +72,23 @@ export function useTeamDuels(live: boolean, linkedId: string | null) {
     [reload]
   );
 
-  const close = useCallback((duelId: string) => {
-    setOpened(null);
-    showInAddress(null);
-    setClosed(duelId);
-    try {
-      window.localStorage.setItem(CLOSED_KEY, duelId);
-    } catch {
-      // Closed until the next visit.
-    }
-  }, []);
+  const resultId = result?.id;
+  const close = useCallback(
+    (duelId: string) => {
+      setOpened(null);
+      showInAddress(null);
+      // Only the viewer's own result comes back by itself. Remembering another duel here would
+      // forget which one they closed.
+      if (duelId !== resultId) return;
+      setClosed(duelId);
+      try {
+        window.localStorage.setItem(CLOSED_KEY, duelId);
+      } catch {
+        // Closed until the next visit.
+      }
+    },
+    [resultId]
+  );
 
   return {
     duels,
