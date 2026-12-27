@@ -113,7 +113,7 @@ export function ChampionsLeagueClient() {
 
   const loading = useRef(false);
   const failures = useRef(0);
-  const retry = useRef<number>();
+  const retry = useRef<number | undefined>(undefined);
   const load = useCallback(async (sync = false) => {
     if (loading.current) return;
     loading.current = true;

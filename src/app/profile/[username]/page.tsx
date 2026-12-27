@@ -24,10 +24,11 @@ import { COMMUNITY, pageTitle } from "@/config/community";
 export const dynamic = "force-dynamic";
 
 interface PublicProfilePageProps {
-  params: { username: string };
+  params: Promise<{ username: string }>;
 }
 
-export async function generateMetadata({ params }: PublicProfilePageProps): Promise<Metadata> {
+export async function generateMetadata(props: PublicProfilePageProps): Promise<Metadata> {
+  const params = await props.params;
   const user = await prisma.user.findFirst({
     where: { username: sameText(params.username) },
     select: { name: true, username: true },
@@ -39,7 +40,8 @@ export async function generateMetadata({ params }: PublicProfilePageProps): Prom
   };
 }
 
-export default async function PublicProfilePage({ params }: PublicProfilePageProps) {
+export default async function PublicProfilePage(props: PublicProfilePageProps) {
+  const params = await props.params;
   const account = await prisma.user.findFirst({
     where: { username: sameText(params.username) },
     select: { id: true },

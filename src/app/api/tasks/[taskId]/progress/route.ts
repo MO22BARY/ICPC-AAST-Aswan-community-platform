@@ -19,7 +19,8 @@ const bodySchema = z.object({
   targetUserId: z.string().min(1),
 });
 
-export async function PATCH(request: NextRequest, { params }: { params: { taskId: string } }) {
+export async function PATCH(request: NextRequest, props: { params: Promise<{ taskId: string }> }) {
+  const params = await props.params;
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (!canManage(session.user.role, "sheets")) {
