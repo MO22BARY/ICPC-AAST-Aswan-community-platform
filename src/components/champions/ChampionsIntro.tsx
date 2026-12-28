@@ -8,14 +8,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { playTheme, stopTheme } from "@/lib/champions-intro";
 import { ChampionsTrophy } from "./ChampionsTrophy";
-import { CAPTIONS, ROOT_AT, SETTLED, drawIntro } from "./intro-scene";
+import { CAPTIONS, CHOIR_AT, SETTLED, drawIntro, prepareIntro } from "./intro-scene";
 import { CUP_NAME } from "@/lib/champions-league";
 import { COMMUNITY } from "@/config/community";
 
 const END_AT = 8;
 const FADE_MS = 700;
-/** The gem's middle, as a share of the trophy's height. The root lands behind it. */
-const GEM = 0.24;
+/** The middle of the cup's body, as a share of the trophy's height. The last star breaks behind it. */
+const HEART = 0.42;
 
 interface ChampionsIntroProps {
   /** True when the browser needs a click before it will allow sound. */
@@ -64,7 +64,7 @@ export function ChampionsIntro({
 
     const draw = (t: number) => {
       const trophy = trophyRef.current;
-      const focus = trophy ? (trophy.offsetTop + trophy.offsetHeight * GEM) / window.innerHeight : undefined;
+      const focus = trophy ? (trophy.offsetTop + trophy.offsetHeight * HEART) / window.innerHeight : undefined;
       drawIntro(ctx, window.innerWidth, window.innerHeight, t, focus);
     };
     const resize = () => {
@@ -72,10 +72,11 @@ export function ChampionsIntro({
       canvas.width = window.innerWidth * ratio;
       canvas.height = window.innerHeight * ratio;
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      // Behind the Enter button the tree already stands; otherwise the floor is still dark.
+      // Behind the Enter button the lamps are already lit; otherwise the ground is still dark.
       if (startedAt === null) draw(gate ? SETTLED : 0);
     };
     resize();
+    prepareIntro(window.innerWidth, window.innerHeight);
     window.addEventListener("resize", resize);
 
     const tick = (now: number) => {
@@ -88,8 +89,8 @@ export function ChampionsIntro({
         resize();
       }
       draw(t);
-      setCaption(t >= ROOT_AT - 0.15 ? -1 : CAPTIONS.filter(([at]) => t >= at).length - 1);
-      if (t >= ROOT_AT) setRevealed(true);
+      setCaption(t >= CHOIR_AT - 0.15 ? -1 : CAPTIONS.filter(([at]) => t >= at).length - 1);
+      if (t >= CHOIR_AT) setRevealed(true);
       if (t >= END_AT) setLeaving(true);
       if (t < END_AT + FADE_MS / 1000) frame = requestAnimationFrame(tick);
     };
@@ -149,7 +150,7 @@ export function ChampionsIntro({
     <section
       aria-label={`${CUP_NAME} opening`}
       className={cn(
-        "fixed inset-0 z-[200] overflow-hidden bg-[#030705] font-sans text-white transition-opacity duration-700",
+        "fixed inset-0 z-[200] overflow-hidden bg-[#020617] font-sans text-white transition-opacity duration-700",
         leaving && "pointer-events-none opacity-0"
       )}
     >
@@ -157,12 +158,12 @@ export function ChampionsIntro({
       <div
         aria-hidden="true"
         className={cn(
-          "absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#030705] via-[#030705]/60 to-transparent transition-opacity duration-1000",
+          "absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-[#020617] via-[#020617]/60 to-transparent transition-opacity duration-1000",
           shown ? "opacity-100" : "opacity-0"
         )}
       />
 
-      {/* What the climbing light has reached */}
+      {/* What the stars have reached */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[13%] text-center">
         {CAPTIONS.map(([, text], i) => (
           <p
@@ -182,14 +183,14 @@ export function ChampionsIntro({
         <div ref={trophyRef}>
           <ChampionsTrophy
             className={cn(
-              "h-[46vh] max-h-[460px] origin-[50%_24%] transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.2,1.3,0.4,1)]",
+              "h-[46vh] max-h-[460px] origin-[50%_42%] transition-[transform,opacity] duration-1000 ease-[cubic-bezier(0.2,1.3,0.4,1)]",
               shown ? "scale-100 opacity-100" : "scale-[0.15] opacity-0"
             )}
           />
         </div>
         <p
           className={cn(
-            "mt-[min(1.5rem,3vh)] bg-[linear-gradient(100deg,#fff_0%,#d9ffe8_38%,#ffd75e_50%,#d9ffe8_62%,#fff_100%)] bg-[length:300%_100%] bg-clip-text text-[clamp(2.25rem,min(10vw,9vh),4.5rem)] font-extrabold uppercase leading-none tracking-[0.06em] text-transparent delay-200 ease-out [transition-duration:900ms,900ms,2400ms] [transition-property:opacity,transform,background-position]",
+            "mt-[min(1.5rem,3vh)] bg-[linear-gradient(100deg,#fff_0%,#cfdfff_38%,#6f9dff_50%,#cfdfff_62%,#fff_100%)] bg-[length:300%_100%] bg-clip-text text-[clamp(2.25rem,min(10vw,9vh),4.5rem)] font-extrabold uppercase leading-none tracking-[0.06em] text-transparent delay-200 ease-out [transition-duration:900ms,900ms,2400ms] [transition-property:opacity,transform,background-position]",
             shown ? "translate-y-0 opacity-100 [background-position:0%_0]" : "translate-y-6 opacity-0 [background-position:100%_0]"
           )}
         >
@@ -197,7 +198,7 @@ export function ChampionsIntro({
         </p>
         <p
           className={cn(
-            "mt-[min(0.75rem,1.5vh)] text-sm font-medium text-emerald-100 transition-opacity delay-500 duration-1000 sm:text-lg",
+            "mt-[min(0.75rem,1.5vh)] text-sm font-medium text-blue-100 transition-opacity delay-500 duration-1000 sm:text-lg",
             shown ? "opacity-100" : "opacity-0"
           )}
         >
@@ -208,7 +209,7 @@ export function ChampionsIntro({
             <Button
               ref={skipRef}
               onClick={onEnter}
-              className="h-12 rounded-full bg-emerald-300 px-8 text-base font-bold text-[#04150c] hover:bg-emerald-200"
+              className="h-12 rounded-full bg-[#ffffff] px-8 text-base font-bold text-[#071033] hover:bg-[#dbe7ff]"
             >
               Enter
             </Button>

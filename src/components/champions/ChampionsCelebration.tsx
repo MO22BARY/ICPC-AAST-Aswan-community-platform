@@ -1,6 +1,6 @@
 // src/components/champions/ChampionsCelebration.tsx
-// The lift: the stage goes dark, the cup rises into the light, and the name lands at the
-// root of the tree, on the theme's last great entry, under a fall of green and gold.
+// The lift: the ground goes dark, the cup rises into the floodlights, and the name lands as
+// the choir enters, under a fall of silver, blue and gold.
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -8,14 +8,14 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { playTheme, stopTheme } from "@/lib/champions-intro";
 import { cn } from "@/lib/utils";
-import { RootTree } from "./RootTree";
+import { ChampionsStadium } from "./ChampionsStadium";
 import { ChampionsTrophy } from "./ChampionsTrophy";
 import { primaryButton } from "./ui";
-import { FINALE_AT } from "./intro-scene";
+import { CHOIR_AT } from "./intro-scene";
 
-/** The cup starts to rise this long before the theme's finale. */
+/** The cup starts to rise this long before the choir enters. */
 const RISE_S = 1.9;
-const COLOURS = ["#f7fff9", "#b9f6cf", "#4ade80", "#fcd34d", "#fbbf24", "#22c55e"];
+const COLOURS = ["#ffffff", "#dbe7ff", "#9dbcff", "#3b6cff", "#fcd34d", "#8b5cf6"];
 
 interface Paper {
   x: number;
@@ -119,7 +119,7 @@ export function ChampionsCelebration({
       return;
     }
     // Without a click first the browser may refuse the sound; the show goes on.
-    playTheme(FINALE_AT - RISE_S - 0.5).catch(() => undefined);
+    playTheme(CHOIR_AT - RISE_S - 0.5).catch(() => undefined);
     const timers = [
       window.setTimeout(() => setAct("rising"), 500),
       window.setTimeout(() => setAct("lifted"), 500 + RISE_S * 1000),
@@ -155,20 +155,20 @@ export function ChampionsCelebration({
   return createPortal(
     <section
       aria-label="Champion"
-      className="cup-night fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#17492f_0%,#0a2015_40%,#030705_82%)] px-6 text-center font-sans text-white"
+      className="cup-night fixed inset-0 z-[210] flex flex-col items-center justify-center overflow-hidden bg-[radial-gradient(ellipse_at_50%_42%,#1c3fae_0%,#0a1650_40%,#020617_82%)] px-6 text-center font-sans text-white"
     >
-      <RootTree
-        focus={0.13}
+      <ChampionsStadium
+        focus={0.45}
         className={cn("transition-opacity [transition-duration:1500ms]", lifted ? "opacity-100" : "opacity-40")}
       />
-      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#030705] via-[#030705]/75 to-transparent" />
+      <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#020617] via-[#020617]/75 to-transparent" />
 
       <canvas ref={canvas} aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 h-full w-full" />
 
-      {/* The champion's name stands where the root is, above the cup. */}
+      {/* The champion's name stands above the cup. */}
       <p
         className={cn(
-          "relative mb-5 max-w-full break-words text-4xl font-black leading-[1.05] drop-shadow-[0_4px_30px_rgba(3,7,5,0.9)] transition-all duration-700 ease-out sm:text-7xl",
+          "relative mb-5 max-w-full break-words text-4xl font-black leading-[1.05] drop-shadow-[0_4px_30px_rgba(2,6,23,0.9)] transition-all duration-700 ease-out sm:text-7xl",
           lifted ? "translate-y-0 scale-100 opacity-100" : "translate-y-6 scale-125 opacity-0"
         )}
       >
@@ -180,7 +180,7 @@ export function ChampionsCelebration({
           act === "dark" && "translate-y-[70vh] scale-75 brightness-50",
           up && "translate-y-0 transition-all [transition-duration:1900ms]",
           up && !lifted && "scale-90 brightness-75",
-          lifted && "scale-100 brightness-110 drop-shadow-[0_0_60px_rgba(255,210,90,0.7)] ![transition-duration:500ms]"
+          lifted && "scale-100 brightness-110 drop-shadow-[0_0_60px_rgba(150,190,255,0.75)] ![transition-duration:500ms]"
         )}
       />
       <div
@@ -192,7 +192,7 @@ export function ChampionsCelebration({
         <p className="text-xl font-bold text-amber-200 sm:text-3xl">
           {isMe ? `You are the champion${isTeam ? "s" : ""}` : isTeam ? "Champions" : "Champion"}
         </p>
-        <p className="mt-1 text-sm text-emerald-100 sm:text-lg">{title}</p>
+        <p className="mt-1 text-sm text-blue-100 sm:text-lg">{title}</p>
       </div>
       <Button ref={close} onClick={onDone} className={cn("relative z-20 mt-8", primaryButton)}>
         {lifted ? "Continue" : "Skip"}

@@ -1,9 +1,9 @@
-// src/app/(dashboard)/root-cup/page.tsx
+// src/app/(dashboard)/champions/page.tsx
 import { ChampionsLeagueClient } from "@/components/champions/ChampionsLeagueClient";
 import { pageTitle } from "@/config/community";
 
 export const metadata = {
-  title: pageTitle("Root Cup"),
+  title: pageTitle("Champions League"),
   description: "One league, one bracket and one cup, judged live by Codeforces.",
 };
 

@@ -1,8 +1,8 @@
 // src/lib/champions-league.ts
-// Root Cup format and draw: a league with one shared table, then a knockout tree, sized to our
+// Champions League format and draw: a league with one shared table, then a knockout tree, sized to our
 // community. Pure functions only, shared by the API, the page and the test suite.
 
-export const CUP_NAME = "Root Cup";
+export const CUP_NAME = "Champions League";
 
 /** What the host chooses. Everything else about the league follows from it. */
 export interface LeagueSettings {

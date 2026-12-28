@@ -1,18 +1,22 @@
 // src/lib/champions-intro.ts
-// Browser-side state shared by the ROOT CUP tab and its opening: one audio
+// Browser-side state shared by the CHAMPIONS LEAGUE tab and its opening: one audio
 // element, the visitor's sound choice, and whether the tab has just been pressed.
 
 const SOUND_KEY = "champions-sound";
 const SEEN_KEY = "champions-intro-seen";
 export const INTRO_EVENT = "champions-intro";
 
+// Handel's "Zadok the Priest" (1727), played by St Matthew's Concert Choir and Orchestra under
+// Damien Giromella: https://archive.org/details/QueenElizabethIIDiamondJubileeCoronationConcert
+// CC BY 3.0, so the Rules page names them. The file is 91.89 s to 127.49 s of it, with the strings
+// raised a little. The well-known football anthem is a protected recording: it cannot be used here.
 let theme: HTMLAudioElement | null = null;
 let requested = false;
 let fadeTimer: number | undefined;
 
 function getTheme(): HTMLAudioElement {
   if (!theme) {
-    theme = new Audio("/audio/a-legend-will-rise.mp3");
+    theme = new Audio("/audio/zadok-the-priest.mp3");
     theme.preload = "auto";
     theme.muted = !isSoundOn();
   }

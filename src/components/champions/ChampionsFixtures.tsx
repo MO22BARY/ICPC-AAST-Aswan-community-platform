@@ -108,7 +108,7 @@ export function ChampionsFixtures({ edition, myEntryId, selectedId, onSelect }: 
                 className={cn(
                   "min-w-12 rounded-md px-1.5 py-1 text-center font-mono text-sm font-bold tabular-nums",
                   m.status === "LIVE"
-                    ? "bg-amber-300 text-[#04150c]"
+                    ? "bg-amber-300 text-[#071033]"
                     : scoreOf(m)
                       ? "bg-cup-tint text-cup-ink"
                       : "font-normal text-cup-soft"
@@ -170,7 +170,7 @@ export function MyMatches({ edition, myEntryId, selectedId, onSelect }: Fixtures
                 <span
                   className={cn(
                     "w-14 rounded-full text-center text-xs font-bold leading-6",
-                    result?.look ?? "bg-amber-300 text-[#04150c]"
+                    result?.look ?? "bg-amber-300 text-[#071033]"
                   )}
                 >
                   {result?.word ?? "Live"}

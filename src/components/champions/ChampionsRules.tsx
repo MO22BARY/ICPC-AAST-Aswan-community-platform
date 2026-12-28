@@ -56,6 +56,18 @@ export function ChampionsRules({ settings }: { settings: EditionSettings }) {
         <RuleList title="Match" rules={match} />
         <RuleList title="Knockouts" rules={knockouts} />
       </div>
+      {/* The recording's licence asks for this. */}
+      <p className="text-xs text-cup-soft">
+        Music: Handel, Zadok the Priest, by St Matthew&apos;s Concert Choir, conducted by Damien Giromella.{" "}
+        <a href="https://archive.org/details/QueenElizabethIIDiamondJubileeCoronationConcert" target="_blank" rel="noopener noreferrer" className="cf-nav-tab underline">
+          Recording
+        </a>
+        ,{" "}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer" className="cf-nav-tab underline">
+          CC BY 3.0
+        </a>
+        , shortened.
+      </p>
     </div>
   );
 }

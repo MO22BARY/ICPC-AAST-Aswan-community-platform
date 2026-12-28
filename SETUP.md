@@ -71,5 +71,5 @@ site is ours.
 ## What is still the same in every copy
 
 Clocks run on Cairo time (`src/lib/server-time.ts`), there are two training levels
-(`src/lib/squad-level.ts`), and the winter themes and the Root Cup keep their names.
+(`src/lib/squad-level.ts`), and the winter themes and the Champions League keep their names.
 Changing those means changing code.

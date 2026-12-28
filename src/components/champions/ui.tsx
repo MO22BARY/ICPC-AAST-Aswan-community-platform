@@ -14,7 +14,7 @@ export const primaryButton =
 export const quietButton =
   "rounded-full bg-cup-tint px-4 font-semibold text-cup-ink hover:bg-cup-press hover:text-cup-ink";
 export const goldButton =
-  "rounded-full bg-amber-300 px-5 font-bold text-[#04150c] shadow-[0_8px_18px_-12px_#b7791f] hover:bg-amber-200 hover:text-[#04150c]";
+  "rounded-full bg-amber-300 px-5 font-bold text-[#071033] shadow-[0_8px_18px_-12px_#b7791f] hover:bg-amber-200 hover:text-[#071033]";
 export const iconButton =
   "h-9 w-9 shrink-0 rounded-full text-cup-ink hover:bg-cup-press hover:text-cup-ink";
 

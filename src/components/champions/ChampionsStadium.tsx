@@ -1,13 +1,13 @@
-// src/components/champions/RootTree.tsx
-// The tree of the opening standing still, drawn once per size.
+// src/components/champions/ChampionsStadium.tsx
+// The ground of the opening standing still, with every lamp lit, drawn once per size.
 "use client";
 
 import React, { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { SETTLED, drawIntro } from "./intro-scene";
 
-/** `focus` is how far down the screen the root stands, 0 to 1. */
-export function RootTree({ className, focus }: { className?: string; focus?: number }) {
+/** `focus` is how far down the screen the light behind the cup stands, 0 to 1. */
+export function ChampionsStadium({ className, focus }: { className?: string; focus?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
