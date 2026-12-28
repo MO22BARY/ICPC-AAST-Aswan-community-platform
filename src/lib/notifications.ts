@@ -2,13 +2,13 @@
 // The whole model behind the top-bar bell: "what has landed this week, and which
 // of those rows have I not read yet?"
 //
-// The feed itself is not stored. A sheet, a material and a daily puzzle are each
-// dated the moment they are created, so it is a date-window query, and a duel challenge
-// shows for as long as it can still be accepted. A row counts
+// The feed itself is not stored. An announcement, a sheet, a material and a daily puzzle are
+// each dated the moment they are created, so it is a date-window query; a duel challenge shows
+// for as long as it can still be accepted, and a Champions League match while it can be played. A row counts
 // as read exactly when the member says so. His marks are kept with his account
 // (`NotificationRead`), with a copy in the browser so the bell is right at once.
 
-export type NotificationKind = "sheet" | "puzzle" | "material" | "duel";
+export type NotificationKind = "announcement" | "sheet" | "puzzle" | "material" | "duel" | "match";
 
 export interface NotificationItem {
   id: string;
@@ -34,16 +34,18 @@ export const MAX_READ_KEYS = 300;
 /** Marks kept per account. A week never brings this many rows, and only a week is shown. */
 export const MAX_STORED_READS = 100;
 /** `kind:id`, the only thing a mark can be. */
-export const NOTIFICATION_KEY = /^(sheet|material|puzzle|duel):[\w-]{1,60}$/;
+export const NOTIFICATION_KEY = /^(announcement|sheet|material|puzzle|duel|match):[\w-]{1,60}$/;
 
 // Where each kind opens. Sheets and materials are tabs of the trainee's own
-// dashboard; the puzzle is a tab of the feed; a duel has its own page. All are routes every signed-in
+// dashboard; the puzzle is a tab of the feed; duels and the league have their own pages. All are routes every signed-in
 // role may reach (see src/middleware.ts).
 const HREFS: Record<NotificationKind, string> = {
+  announcement: "/",
   sheet: "/trainee",
   material: "/trainee?section=learning",
   puzzle: "/?tab=daily_puzzle",
   duel: "/duels",
+  match: "/champions",
 };
 
 export function notificationHref(kind: NotificationKind): string {

@@ -5,8 +5,11 @@ import React, { Suspense, useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type NavTab } from "@/types";
-import { canTakeAttendance } from "@/lib/roles";
-import { CodeforcesSidebar } from "./CodeforcesSidebar";
+import { canTakeAttendance, isStaff } from "@/lib/roles";
+import { useApi } from "@/hooks/use-api";
+import { useTrainingRooms } from "@/lib/rooms-store";
+import { CodeforcesSidebar, type AttentionRow } from "./CodeforcesSidebar";
+import { NextUpLine } from "./NextUpLine";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
 import { WinterCampBanner } from "./WinterCampBanner";
 import { CfPage } from "@/components/layout/cf-page";
@@ -19,6 +22,8 @@ const ROUTE_TABS: Partial<Record<NavTab, string>> = {
   SETTINGS: "/settings",
   ATTENDANCE: "/admin/attendance",
 };
+
+const NOTHING_AHEAD: AttentionRow[] = [];
 
 /** Reads ?tab= on its own, so the rest of the page is ready-made HTML that any server can hand out. */
 function TabParam({ onChange }: { onChange: (tab: string | null) => void }) {
@@ -33,6 +38,8 @@ export function CodeforcesApp() {
   const pathname = usePathname();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<NavTab>("HOME");
+  const attention = useApi<{ items: AttentionRow[] }>("/api/attention").data?.items ?? NOTHING_AHEAD;
+  const trainingRooms = useTrainingRooms();
 
   // Support ?tab=scoreboard, ?tab=attendance, etc. in URL. Anything
   // unrecognised or unavailable for this user falls back to HOME.
@@ -95,9 +102,23 @@ export function CodeforcesApp() {
       <WinterCampBanner />
       <CfTwoColumn
         main={
-          <CodeforcesMainStream activeTab={activeTab} onTabChange={handleTabChange} />
+          <>
+            {activeTab === "HOME" && (
+              <NextUpLine
+                attention={attention}
+                rooms={session?.user && !isStaff(session.user.role) ? trainingRooms.rooms : null}
+              />
+            )}
+            <CodeforcesMainStream activeTab={activeTab} onTabChange={handleTabChange} />
+          </>
         }
-        sidebar={<CodeforcesSidebar onNavigateTab={handleTabChange} />}
+        sidebar={
+          <CodeforcesSidebar
+            onNavigateTab={handleTabChange}
+            attention={attention}
+            trainingRooms={trainingRooms}
+          />
+        }
       />
     </CfPage>
   );
