@@ -47,6 +47,8 @@ import { sameSitePath } from "../src/lib/safe-url";
 import { COMMUNITY } from "../src/config/community";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
+  answerDailyPuzzle,
+  dailyPuzzleXp,
   awardFinishedSheetsTx,
   awardSheetProblemSolveTx,
   executeXpTransaction,
@@ -119,6 +121,7 @@ import { newAccountSchema } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
 import { xpHistoryRow } from "../src/lib/xp-history";
 import { joinSync, parseLastSync } from "../src/lib/last-sync";
+import { MAX_DAYS_AHEAD, scheduleDays } from "../src/lib/puzzle-schedule";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1988,6 +1991,23 @@ async function runLogicSuites() {
     );
   }
 
+  {
+    assert(
+      dailyPuzzleXp(20, false) === 20 && dailyPuzzleXp(20, true) === 10 && dailyPuzzleXp(15, true) === 8 &&
+        dailyPuzzleXp(900, false) === 20 && dailyPuzzleXp(0, true) === 5,
+      "Daily puzzle",
+      "A wrong answer halves what the puzzle pays, inside the allowed band"
+    );
+    // 23:30 in Cairo on the last day of the year, which is still that day in the lab.
+    const week = scheduleDays(3, new Date("2026-12-31T21:30:00Z"));
+    assert(
+      week.join() === "2026-12-31,2027-01-01,2027-01-02" &&
+        new Set(scheduleDays(MAX_DAYS_AHEAD, new Date("2027-04-28T10:00:00Z"))).size === MAX_DAYS_AHEAD,
+      "Daily puzzle",
+      `Puzzles are written for lab days, across a new year and a clock change (got ${week.join()})`
+    );
+  }
+
   console.log("Suite 8: Submission-Based Handle Verification");
   {
     const challenge = { contestId: 4, index: "A", issuedAt: 1_700_000_000, expiresAt: 1_700_000_300 };
@@ -2882,6 +2902,74 @@ async function runDatabaseSuites() {
     } finally {
       // The attendance on it goes with it.
       await prisma.communitySession.deleteMany({ where: { ...onThatDay, instructorId: attUser.id } });
+    }
+  }
+
+  console.log("\nSuite 5b: Daily Puzzle Answers");
+  {
+    const member = async (tag: string) => {
+      const uid = `${tag}_${Date.now()}`;
+      const user = await prisma.user.create({
+        data: { username: uid, name: tag, email: `${uid}@icpc-aast.com`, passwordHash: testHash, role: Role.TRAINEE },
+      });
+      createdUserIds.push(user.id);
+      return user.id;
+    };
+    const [clean, wrongFirst, allAtOnce] = [await member("pzl_a"), await member("pzl_b"), await member("pzl_c")];
+    const options = ["O(1)", "O(n)", "O(n log n)", "O(n^2)"];
+    const puzzle = await prisma.dailyPuzzle.create({
+      data: {
+        // A day nobody writes a puzzle for, so a real one is never in the way.
+        date: `test-${Date.now()}`,
+        title: "Halving",
+        category: "TIME_COMPLEXITY",
+        question: "?",
+        options,
+        correctAnswer: "O(n)",
+        explanation: "!",
+        xpReward: 20,
+      },
+    });
+    const paid = async (userId: string) => {
+      const [user, rows] = await Promise.all([
+        prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totalXp: true } }),
+        prisma.xpTransaction.findMany({ where: { userId }, select: { amount: true } }),
+      ]);
+      return `${user.totalXp} in ${rows.length}`;
+    };
+    try {
+      await answerDailyPuzzle(clean, puzzle, "O(n)");
+      const again = await answerDailyPuzzle(clean, puzzle, "O(n)");
+      // A wrong answer after the solve takes nothing back.
+      await answerDailyPuzzle(clean, puzzle, "O(1)");
+      const cleanPay = await paid(clean);
+      assert(
+        again.outcome === "already_solved" && cleanPay === "20 in 1",
+        "Daily puzzle",
+        `A first right answer pays in full, once (got ${cleanPay})`
+      );
+
+      const first = await answerDailyPuzzle(wrongFirst, puzzle, "O(1)");
+      await answerDailyPuzzle(wrongFirst, puzzle, "O(n^2)");
+      await answerDailyPuzzle(wrongFirst, puzzle, "O(n)");
+      const halfPay = await paid(wrongFirst);
+      assert(
+        first.outcome === "wrong" && first.xpNow === 10 && halfPay === "10 in 1",
+        "Daily puzzle",
+        `After wrong answers the right one pays half (got ${halfPay})`
+      );
+
+      const answers = await Promise.all(options.map((option) => answerDailyPuzzle(allAtOnce, puzzle, option)));
+      const missed = await prisma.puzzleMiss.count({ where: { puzzleId: puzzle.id, userId: allAtOnce } });
+      const solved = answers.find((answer) => answer.outcome === "solved");
+      const pay = await paid(allAtOnce);
+      assert(
+        solved?.outcome === "solved" && pay === (missed ? "10 in 1" : "20 in 1"),
+        "Daily puzzle",
+        `Every option sent at once pays once, and in full only when the right one was first (got ${pay}, missed ${missed})`
+      );
+    } finally {
+      await prisma.dailyPuzzle.delete({ where: { id: puzzle.id } });
     }
   }
 }

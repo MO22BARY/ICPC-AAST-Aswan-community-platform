@@ -9,7 +9,7 @@ import { authOptions } from "@/lib/auth";
 import { DUEL_RULES } from "@/lib/duel-rules";
 import { lobbyOpenSince } from "@/lib/duel-store";
 import { prisma } from "@/lib/prisma";
-import { cairoDateString } from "@/lib/server-time";
+import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import {
   MAX_NOTIFICATIONS,
@@ -27,6 +27,8 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const since = feedWindowStart();
+  const today = cairoDateString();
+  const todayStart = labDayRangeUtc(today).start;
 
   // Cohort content is scoped to the viewer's own derived level, exactly as
   // /api/sheets and the learning hub scope it: an account with no squad level is
@@ -61,7 +63,7 @@ export async function GET() {
     // The daily puzzle carries no level — every signed-in member sees it. Only today's:
     // a day that is over has no page left to open.
     prisma.dailyPuzzle.findMany({
-      where: { date: cairoDateString(), solves: { none: { userId: session.user.id } } },
+      where: { date: today, solves: { none: { userId: session.user.id } } },
       select: { id: true, title: true, createdAt: true },
     }),
     prisma.duel.findMany({
@@ -114,7 +116,8 @@ export async function GET() {
         title: puzzle.title,
         detail: "Daily puzzle",
         href: notificationHref("puzzle"),
-        createdAt: puzzle.createdAt.toISOString(),
+        // It may have been written days ago; for the member it began when its day did.
+        createdAt: new Date(Math.max(+puzzle.createdAt, +todayStart)).toISOString(),
       })
     ),
     challenges.map(

@@ -179,6 +179,7 @@ model User {
   xpTransactions    XpTransaction[]
   attendances       Attendance[]
   puzzleSolves      PuzzleSolve[]
+  puzzleMisses      PuzzleMiss[]
   materialSolves    MaterialSolve[]
   notificationReads NotificationRead[]
 
@@ -387,6 +388,7 @@ model DailyPuzzle {
   xpReward      Int            @default(15)
 
   solves PuzzleSolve[]
+  misses PuzzleMiss[]
 
   createdAt DateTime @default(now())
 }
@@ -398,6 +400,19 @@ model PuzzleSolve {
   userId   String
   user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   solvedAt DateTime    @default(now())
+
+  @@unique([puzzleId, userId])
+  @@index([userId])
+}
+
+/// Answered this puzzle wrong before solving it, which halves what the solve pays.
+model PuzzleMiss {
+  id       String      @id @default(cuid())
+  puzzleId String
+  puzzle   DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  missedAt DateTime    @default(now())
 
   @@unique([puzzleId, userId])
   @@index([userId])
