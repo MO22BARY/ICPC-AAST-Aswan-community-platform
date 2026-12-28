@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Bell, BookOpen, Check, FileSpreadsheet, Puzzle, Swords } from "lucide-react";
+import { Bell, BookOpen, Check, FileSpreadsheet, Megaphone, Puzzle, Swords, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDismiss } from "@/hooks/use-dismiss";
 import { cn } from "@/lib/utils";
@@ -64,10 +64,12 @@ function persistReadKeysToServer(keys: string[]) {
 }
 
 const GLYPHS: Record<NotificationKind, typeof Bell> = {
+  announcement: Megaphone,
   sheet: FileSpreadsheet,
   material: BookOpen,
   puzzle: Puzzle,
   duel: Swords,
+  match: Trophy,
 };
 
 /** The rows this account dismissed in this browser. Malformed or blocked storage means none. */
@@ -203,7 +205,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
         aria-label={unread > 0 ? `Notifications, ${unread} new` : "Notifications"}
         aria-expanded={open}
         aria-controls={`cf-notifications-panel-${tone}`}
-        title="New sheets, puzzles, materials and duel challenges"
+        title="What is new for you"
         className={tone === "strip" ? stripButton : boxedButton}
       >
         <Bell
@@ -226,7 +228,7 @@ export function NotificationsBell({ tone }: NotificationsBellProps) {
         <div
           id={`cf-notifications-panel-${tone}`}
           role="region"
-          aria-label="New sheets, puzzles, materials and duel challenges"
+          aria-label="What is new for you"
           className="winter-popover absolute right-0 top-full z-[100] mt-1.5 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-300 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900"
         >
           {visible.length === 0 ? (

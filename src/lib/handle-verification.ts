@@ -2,7 +2,7 @@
 // Submission-based Codeforces handle verification.
 //
 // Instead of asking trainees to edit their Codeforces First Name, the server
-// assigns a random classic public problem and a 5-minute window. The trainee
+// assigns a random classic public problem and a short window. The trainee
 // submits intentionally invalid code to that exact problem to trigger a
 // COMPILATION_ERROR, and the server confirms ownership via the official
 // Codeforces `user.status` API. No HTML scraping, no extra database columns.
@@ -22,8 +22,13 @@ export interface VerificationChallenge {
   expiresAt: number; // unix seconds
 }
 
-/** How long a trainee has to submit a Compilation Error to the assigned problem. */
-export const VERIFICATION_WINDOW_SECONDS = 5 * 60;
+/**
+ * How long somebody has to submit a Compilation Error to the assigned problem. Linking a handle
+ * often means signing in to Codeforces on a phone first; a password reset stays short, since it
+ * opens an account.
+ */
+export const LINK_WINDOW_SECONDS = 15 * 60;
+export const RESET_WINDOW_SECONDS = 5 * 60;
 
 /** Small clock-skew cushion between our server clock and Codeforces' creationTimeSeconds. */
 export const VERIFICATION_CLOCK_SKEW_SECONDS = 30;

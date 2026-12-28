@@ -69,6 +69,8 @@
   }
   code, pre, .font-mono {
     font-family: var(--font-mono), monospace;
+    /* The font draws "<=" and "<<" as one sign; whoever is learning to type them needs both. */
+    font-variant-ligatures: none;
   }
 }
 

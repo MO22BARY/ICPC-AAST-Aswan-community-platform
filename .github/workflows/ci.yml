@@ -15,6 +15,16 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    # A database that lives only as long as this job; the suites below write to it.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: icpc_aast
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/icpc_aast?schema=public
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/icpc_aast?schema=public
@@ -42,14 +52,19 @@ jobs:
       - name: Validate Prisma schema
         run: bun run db:validate
 
+      - name: Apply every migration to an empty database
+        run: bun run db:migrate:deploy
+
       - name: Type-check
         run: bun run typecheck
 
       - name: Lint
         run: bun run lint
 
-      - name: Run codebase tests
+      - name: Run codebase and database tests
         run: bun run test
+        env:
+          RUN_DB_INTEGRATION: "1"
 
       - name: Build application
         run: bun run build

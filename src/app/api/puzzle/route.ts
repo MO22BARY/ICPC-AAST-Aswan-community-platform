@@ -4,22 +4,25 @@
 // The client only tells us WHICH puzzle was attempted and WHICH option was
 // picked. The correct answer and the XP amount are resolved server-side from
 // the canonical puzzle catalog — never from the request body — and the award
-// is idempotent per (user, puzzle, day).
+// is idempotent per (user, puzzle, day). Staff write puzzles for today and for
+// the days after it; nobody else hears of those before their day.
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { refreshStandings } from "@/lib/standings-cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { processDailyPuzzleSolve, XP_CONFIG } from "@/lib/xp-engine";
+import { answerDailyPuzzle, dailyPuzzleXp } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
 import { PuzzleCategory } from "@prisma/client";
 import { canManage } from "@/lib/roles";
+import { MAX_DAYS_AHEAD, scheduleDays } from "@/lib/puzzle-schedule";
 import { cairoDateString } from "@/lib/server-time";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
 const puzzlePayloadSchema = z.object({
+  date: z.string().optional(),
   title: z.string().trim().min(2, "Title must contain at least 2 characters").max(160),
   category: z.nativeEnum(PuzzleCategory),
   question: z.string().trim().min(2, "Question must contain at least 2 characters").max(10000),
@@ -51,13 +54,15 @@ function serializePuzzle(
     explanation: string;
     xpReward: number;
   },
-  opts: { revealAnswer: boolean; solvedByMe?: boolean }
+  opts: { revealAnswer: boolean; solvedByMe?: boolean; missedByMe?: boolean }
 ) {
   const { correctAnswer, explanation, ...publicFields } = puzzle;
   return {
     ...publicFields,
     codeSnippet: puzzle.codeSnippet || undefined,
     solvedByMe: opts.solvedByMe ?? false,
+    missedByMe: opts.missedByMe ?? false,
+    xpNow: dailyPuzzleXp(puzzle.xpReward, opts.missedByMe ?? false),
     ...(opts.revealAnswer ? { correctAnswer, explanation } : {}),
   };
 }
@@ -69,18 +74,24 @@ export async function GET() {
   const session = await getServerSession(authOptions);
   const mayEdit = canManage(session?.user.role, "puzzle");
   let solvedByMe = false;
+  let missedByMe = false;
   if (session?.user?.id) {
-    const solve = await prisma.puzzleSolve.findUnique({
+    const mine = {
       where: { puzzleId_userId: { puzzleId: puzzle.id, userId: session.user.id } },
       select: { id: true },
-    });
-    solvedByMe = Boolean(solve);
+    };
+    const [solve, miss] = await Promise.all([
+      prisma.puzzleSolve.findUnique(mine),
+      prisma.puzzleMiss.findUnique(mine),
+    ]);
+    solvedByMe = solve !== null;
+    missedByMe = miss !== null;
   }
 
   // Answers only ship to admins (editing) or users who already solved it —
   // never to the general client, which could farm XP by posting the answer.
   return NextResponse.json({
-    puzzle: serializePuzzle(puzzle, { revealAnswer: mayEdit || solvedByMe, solvedByMe }),
+    puzzle: serializePuzzle(puzzle, { revealAnswer: mayEdit || solvedByMe, solvedByMe, missedByMe }),
   });
 }
 
@@ -111,35 +122,49 @@ export async function PUT(req: NextRequest) {
       { status: 400 }
     );
   }
-  const date = todayKey();
-  const puzzle = await prisma.dailyPuzzle.upsert({
-    where: { date },
-    update: {
-      title: payload.title,
-      category: payload.category,
-      question: payload.question,
-      codeSnippet: payload.codeSnippet || null,
-      options: payload.options,
-      correctAnswer: payload.correctAnswer,
-      explanation: payload.explanation,
-      xpReward: payload.xpReward,
-    },
-    create: {
-      date,
-      title: payload.title,
-      category: payload.category,
-      question: payload.question,
-      codeSnippet: payload.codeSnippet || null,
-      options: payload.options,
-      correctAnswer: payload.correctAnswer,
-      explanation: payload.explanation,
-      xpReward: payload.xpReward,
-    },
+  const date = payload.date ?? todayKey();
+  if (!scheduleDays(MAX_DAYS_AHEAD).includes(date)) {
+    return NextResponse.json(
+      { error: "Choose today or one of the days ahead. A puzzle whose day is over stays as it was." },
+      { status: 400 }
+    );
+  }
+  const fields = {
+    title: payload.title,
+    category: payload.category,
+    question: payload.question,
+    codeSnippet: payload.codeSnippet || null,
+    options: payload.options,
+    correctAnswer: payload.correctAnswer,
+    explanation: payload.explanation,
+    xpReward: payload.xpReward,
+  };
+  const puzzle = await prisma.$transaction(async (tx) => {
+    const before = await tx.dailyPuzzle.findUnique({ where: { date }, select: { id: true, correctAnswer: true } });
+    // Whoever was marked wrong by an answer key that has been corrected loses nothing for it.
+    if (before && before.correctAnswer !== payload.correctAnswer) {
+      await tx.puzzleMiss.deleteMany({ where: { puzzleId: before.id } });
+    }
+    return tx.dailyPuzzle.upsert({ where: { date }, update: fields, create: { date, ...fields } });
   });
   revalidatePath("/", "layout");
   revalidatePath("/admin");
   revalidatePath("/trainee");
   return NextResponse.json({ puzzle: serializePuzzle(puzzle, { revealAnswer: true }) });
+}
+
+// DELETE /api/puzzle?date=YYYY-MM-DD -> drops a puzzle written for a day that has not begun.
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user || !canManage(session.user.role, "puzzle")) {
+    return NextResponse.json({ error: "Forbidden — Admin and Training only" }, { status: 403 });
+  }
+  const date = req.nextUrl.searchParams.get("date") ?? "";
+  if (date <= todayKey()) {
+    return NextResponse.json({ error: "Trainees already have this puzzle. Edit it instead." }, { status: 400 });
+  }
+  await prisma.dailyPuzzle.deleteMany({ where: { date } });
+  return NextResponse.json({ ok: true });
 }
 
 export async function POST(req: NextRequest) {
@@ -177,53 +202,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "That puzzle is over. Answer today's one." }, { status: 404 });
     }
 
-    const isCorrect =
-      typeof selectedOption === "string" &&
-      selectedOption.trim() === puzzle.correctAnswer.trim();
-
-    if (!isCorrect) {
+    const answer = await answerDailyPuzzle(session.user.id, puzzle, String(selectedOption));
+    if (answer.outcome === "wrong") {
       return NextResponse.json({
         success: false,
         isCorrect: false,
-        message: "Incorrect answer. Analyze the code trace or algorithm complexity and try again!",
-      });
-    }
-
-    // Server clock decides the "day" so clients can't farm by faking dates.
-    const today = puzzle.date;
-
-    // Clamp to the configured daily-puzzle XP band — never trust a client amount.
-    const xpReward = Math.min(
-      Math.max(Number(puzzle.xpReward) || XP_CONFIG.DAILY_PUZZLE_MIN, XP_CONFIG.DAILY_PUZZLE_MIN),
-      XP_CONFIG.DAILY_PUZZLE_MAX
-    );
-
-    // Record the solve row so GET /api/puzzle returns solvedByMe: true across reloads.
-    await prisma.puzzleSolve.createMany({
-      data: { puzzleId: puzzle.id, userId: session.user.id },
-      skipDuplicates: true,
-    });
-
-    const result = await processDailyPuzzleSolve({
-      userId: session.user.id,
-      puzzleTitle: puzzle.title,
-      date: today,
-      xpReward,
-      idempotencyKey: `${puzzle.id} @ ${today}`,
-    });
-
-    if ((result as { alreadyAwarded?: boolean }).alreadyAwarded) {
-      revalidatePath("/", "layout");
-      revalidatePath("/trainee");
-      refreshStandings();
-      return NextResponse.json({
-        success: true,
-        isCorrect: true,
-        alreadyAwarded: true,
-        message: `Correct answer! You already earned the XP for "${puzzle.title}" today.`,
-        correctAnswer: puzzle.correctAnswer,
-        explanation: puzzle.explanation,
-        data: result,
+        xpNow: answer.xpNow,
+        message: `Not this one. Read it again: the right answer now pays +${answer.xpNow} XP.`,
       });
     }
 
@@ -233,11 +218,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       isCorrect: true,
-      message: `Correct answer! +${xpReward} XP awarded to your profile.`,
+      message:
+        answer.outcome === "solved"
+          ? `Correct answer! +${answer.xpAwarded} XP awarded to your profile.`
+          : `Correct answer! You already earned the XP for "${puzzle.title}" today.`,
       // The solve row now exists, so revealing the answer here is safe.
       correctAnswer: puzzle.correctAnswer,
       explanation: puzzle.explanation,
-      data: result,
     });
   } catch (error) {
     console.error("Daily Puzzle API Error:", error);

@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { AdminDashboardTabs } from "@/components/dashboard/AdminDashboardTabs";
 import { AdminSyncSolvesButton } from "@/components/dashboard/AdminSyncSolvesButton";
+import { LastSyncNote } from "@/components/dashboard/LastSyncNote";
+import { readLastSync } from "@/lib/last-sync";
 import { isTrainee, canManage, isStaff, roleHome, STAFF_ROLES } from "@/lib/roles";
 import { isFounder } from "@/lib/founder";
 import {
@@ -27,7 +29,7 @@ export default async function AdminCommunitySettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const [accounts, squads, sheets, viewer] = await Promise.all([
+  const [accounts, squads, sheets, viewer, lastSync] = await Promise.all([
     getAllUsers(),
     prisma.squad.findMany({
       select: { id: true, name: true, description: true },
@@ -40,6 +42,7 @@ export default async function AdminCommunitySettingsPage() {
       where: { id: session.user.id },
       select: { username: true, role: true },
     }),
+    readLastSync(),
   ]);
 
   // The middleware only sees the role baked into the session cookie, which a
@@ -80,6 +83,7 @@ export default async function AdminCommunitySettingsPage() {
         {/* The solve sweep moves sheet XP, so it stays in reach of every section. */}
         {canManage(role, "sheets") && <AdminSyncSolvesButton />}
       </div>
+      {canManage(role, "sheets") && lastSync && <LastSyncNote sync={lastSync} />}
 
       <AdminDashboardTabs
         role={role}

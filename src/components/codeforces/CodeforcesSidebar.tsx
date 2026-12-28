@@ -26,15 +26,18 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { LoadFailed } from "@/components/feedback/load-failed";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import { useApi } from "@/hooks/use-api";
-import { useTrainingRooms } from "@/lib/rooms-store";
+import { type useTrainingRooms } from "@/lib/rooms-store";
 import { type TraineeMasterRecord } from "@/lib/master-plan-data";
 import { formatServerTime } from "@/lib/server-time";
 
 interface CodeforcesSidebarProps {
   onNavigateTab?: (tab: NavTab) => void;
+  /** Read by the page, which shows both on the phone's feed as well. */
+  attention: AttentionRow[];
+  trainingRooms: ReturnType<typeof useTrainingRooms>;
 }
 
-interface AttentionRow {
+export interface AttentionRow {
   id: string;
   label: string;
   title: string;
@@ -46,8 +49,6 @@ interface AttentionRow {
 // Rows in the sidebar's "Top rated"-style card. Asking the feed for exactly this
 // many keeps it from shipping the whole roster a second time.
 const TOP_ROWS = 5;
-
-const NOTHING_AHEAD: AttentionRow[] = [];
 
 /** Codeforces' own shape: "12:26:14", and days once the wait is longer than one. */
 function formatCountdown(msLeft: number): string {
@@ -62,11 +63,12 @@ function formatCountdown(msLeft: number): string {
 
 export function CodeforcesSidebar({
   onNavigateTab,
+  attention,
+  trainingRooms,
 }: CodeforcesSidebarProps) {
-  // Three reads of their own, so one that fails does not empty the other two cards.
+  // Every card has a read of its own, so one that fails does not empty the others.
   const board = useApi<{ trainees: TraineeMasterRecord[] }>(`/api/scoreboard?limit=${TOP_ROWS}`);
-  const { rooms, failed: roomsFailed, refetch: retryRooms } = useTrainingRooms();
-  const attention = useApi<{ items: AttentionRow[] }>("/api/attention").data?.items ?? NOTHING_AHEAD;
+  const { rooms, failed: roomsFailed, refetch: retryRooms } = trainingRooms;
   const topTrainees = board.data?.trainees ?? [];
   const { close: closePanels } = useMobilePanels();
   // One clock for the whole column, ticking once a second, so every countdown

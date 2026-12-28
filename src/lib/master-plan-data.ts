@@ -40,4 +40,7 @@ export interface MasterDailyPuzzle {
   explanation: string;
   xpReward: number;
   solvedByMe?: boolean;
+  /** A wrong answer was given, so a solve pays `xpNow` and not the whole `xpReward`. */
+  missedByMe?: boolean;
+  xpNow?: number;
 }

@@ -1,7 +1,7 @@
 // src/components/master-plan/HandleVerificationWizard.tsx
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { apiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +34,22 @@ export function HandleVerificationWizard({ onVerified }: HandleVerificationWizar
   const secondsLeft = useSecondsLeft(challenge);
   const [phase, setPhase] = useState<"idle" | "generating" | "verifying">("idle");
   const [error, setError] = useState<string | null>(null);
+
+  // Going to Codeforces and back can reload this page on a phone; the open problem is still theirs.
+  useEffect(() => {
+    let current = true;
+    fetch("/api/handles/verify")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!current || !data?.challenge) return;
+        setHandle((typed) => typed || data.challenge.handle);
+        setChallenge((shown) => shown ?? { handle: data.challenge.handle, ...assignedProblem(data.challenge) });
+      })
+      .catch(() => undefined); // Without it the wizard simply starts from its first step.
+    return () => {
+      current = false;
+    };
+  }, []);
 
   const startChallenge = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -114,7 +130,7 @@ export function HandleVerificationWizard({ onVerified }: HandleVerificationWizar
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
             <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 2</span>
             <div className="font-semibold text-gray-800 dark:text-gray-200">Get Assigned Problem</div>
-            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Receive a random problem &amp; 5-minute window</p>
+            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Receive a random problem &amp; 15-minute window</p>
           </div>
 
           <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">

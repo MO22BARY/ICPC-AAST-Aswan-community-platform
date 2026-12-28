@@ -3,6 +3,7 @@
 
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
+import { type AttendanceRecordInput } from "@/lib/attendance-records";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
@@ -155,11 +156,6 @@ async function findExistingAward(
  * another award. Attendance pays one flat tier (+30, or +50 for a bootcamp).
  * `isBootcamp` must come from the persisted session record, never the client.
  */
-type AttendanceRecordInput = {
-  userId: string;
-  present: boolean;
-};
-
 export interface AttendanceRecordResult {
   userId: string;
   delta: number;
@@ -241,8 +237,9 @@ async function saveAttendanceChunk(
           for (const userId of userIds) {
             // The last record for a trainee wins, and the change is still derived
             // from the stored row, so a repeat save pays nothing twice.
-            const present = lastRecordByUser.get(userId)!.present;
             const wasPresent = priorPresent.get(userId) === true;
+            // A name nobody touched keeps its row, and is noted as absent if it has none yet.
+            const present = lastRecordByUser.get(userId)!.present ?? wasPresent;
             if (!priorPresent.has(userId)) toCreate.push({ sessionId, userId, present });
             else if (present !== wasPresent) (present ? toMark : toUnmark).push(userId);
             if (present !== wasPresent) (present ? awarded : takenBack).push(userId);
@@ -536,38 +533,53 @@ export async function markSheetTaskTx(
   return transaction.amount;
 }
 
+/** What a daily puzzle pays now: its own XP inside the allowed band, and half of it after a wrong answer. */
+export function dailyPuzzleXp(xpReward: number, missed: boolean): number {
+  const full = Math.min(Math.max(xpReward, XP_CONFIG.DAILY_PUZZLE_MIN), XP_CONFIG.DAILY_PUZZLE_MAX);
+  return missed ? Math.ceil(full / 2) : full;
+}
+
+export type PuzzleAnswer =
+  | { outcome: "wrong"; xpNow: number }
+  | { outcome: "solved"; xpAwarded: number }
+  | { outcome: "already_solved" };
+
 /**
- * Daily Challenge Solve:
- * Awards +10 to +20 XP upon the first successful solve of the daily challenge.
- * `idempotencyKey` (e.g. "puz_today @ 2026-10-04") is embedded in the ledger
- * reason so the same solve can never be awarded twice.
+ * One answer to the daily puzzle. A solve pays once; a wrong answer before it halves the pay.
+ * The answer and what it changes are one serializable transaction, so sending every option at
+ * the same moment is worth no more than guessing them one after the other.
  */
-export async function processDailyPuzzleSolve({
-  userId,
-  puzzleTitle,
-  date,
-  xpReward = XP_CONFIG.DAILY_PUZZLE_MIN + 5,
-  idempotencyKey = "",
-}: {
-  userId: string;
-  puzzleTitle: string;
-  date: string;
-  xpReward?: number;
-  idempotencyKey?: string;
-}) {
-  return serializable(async (tx) => {
-    const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "DAILY_PUZZLE");
-    if (alreadyAwarded) {
-      return { alreadyAwarded: true, transaction: alreadyAwarded };
+export async function answerDailyPuzzle(
+  userId: string,
+  puzzle: { id: string; date: string; title: string; correctAnswer: string; xpReward: number },
+  option: string
+): Promise<PuzzleAnswer> {
+  const isCorrect = option.trim() === puzzle.correctAnswer.trim();
+  const mine = { puzzleId_userId: { puzzleId: puzzle.id, userId } };
+
+  return serializable<PuzzleAnswer>(async (tx) => {
+    const key = `${puzzle.id} @ ${puzzle.date}`;
+    const paid = await findExistingAward(tx, userId, key, "DAILY_PUZZLE");
+    if (!isCorrect) {
+      if (!paid) {
+        await tx.puzzleMiss.createMany({ data: { puzzleId: puzzle.id, userId }, skipDuplicates: true });
+      }
+      return { outcome: "wrong", xpNow: dailyPuzzleXp(puzzle.xpReward, true) };
     }
-    return executeXpTransactionTx(tx, {
+
+    // The solve row is what the page reads after a reload.
+    await tx.puzzleSolve.createMany({ data: { puzzleId: puzzle.id, userId }, skipDuplicates: true });
+    if (paid) return { outcome: "already_solved" };
+
+    const missed = (await tx.puzzleMiss.findUnique({ where: mine, select: { id: true } })) !== null;
+    const amount = dailyPuzzleXp(puzzle.xpReward, missed);
+    await executeXpTransactionTx(tx, {
       userId,
-      amount: xpReward,
+      amount,
       type: "DAILY_PUZZLE",
-      reason: `Daily Challenge Solved: "${puzzleTitle}" for ${date} (+${xpReward} XP)${
-        idempotencyKey ? ` [${idempotencyKey}]` : ""
-      }`,
+      reason: `Daily Challenge Solved: "${puzzle.title}" for ${puzzle.date} (+${amount} XP) [${key}]`,
     });
+    return { outcome: "solved", xpAwarded: amount };
   });
 }
 

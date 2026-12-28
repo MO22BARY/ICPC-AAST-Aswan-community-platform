@@ -15,8 +15,8 @@ export interface ToastProps {
   children: string;
 }
 
-/** An error has something to read and act on, so it stays a little longer. */
-const VISIBLE_MS: Record<ToastVariant, number> = { success: 2000, info: 2000, error: 3000 };
+/** An error has something to read and act on, so it stays long enough to look up. */
+const VISIBLE_MS: Record<ToastVariant, number> = { success: 2000, info: 2000, error: 6000 };
 /** A long message needs the time to read it. */
 const READING_MS_PER_LETTER = 50;
 

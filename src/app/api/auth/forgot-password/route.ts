@@ -20,7 +20,7 @@ import { z } from "zod";
 import { prisma, sameText } from "@/lib/prisma";
 import { fetchRecentUserStatus } from "@/lib/codeforces";
 import {
-  VERIFICATION_WINDOW_SECONDS,
+  RESET_WINDOW_SECONDS,
   buildVerificationProblemUrl,
   buildVerificationSubmitUrl,
   decodeVerificationChallenge,
@@ -109,7 +109,7 @@ export async function POST(request: NextRequest) {
 
       const problem = pickVerificationProblem();
       const issuedAt = Math.floor(Date.now() / 1000);
-      const expiresAt = issuedAt + VERIFICATION_WINDOW_SECONDS;
+      const expiresAt = issuedAt + RESET_WINDOW_SECONDS;
       const encoded = encodeVerificationChallenge(
         { contestId: problem.contestId, index: problem.index, issuedAt, expiresAt },
         "PWV1"
@@ -138,7 +138,7 @@ export async function POST(request: NextRequest) {
         },
         sampleSnippet: SAMPLE_RESET_SNIPPET,
         expiresAt: new Date(expiresAt * 1000).toISOString(),
-        windowMinutes: Math.round(VERIFICATION_WINDOW_SECONDS / 60),
+        windowMinutes: Math.round(RESET_WINDOW_SECONDS / 60),
       });
     }
 

@@ -6,7 +6,7 @@ export function HeaderPeak() {
     <svg
       aria-hidden="true"
       viewBox="0 0 220 44"
-      className="pointer-events-none absolute bottom-0 left-1/2 hidden h-10 w-52 -translate-x-1/2 opacity-85 winter:lg:block arctic:lg:block"
+      className="pointer-events-none absolute bottom-0 left-1/2 hidden h-10 w-52 -translate-x-1/2 opacity-85 winter:xl:block arctic:xl:block"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
     >

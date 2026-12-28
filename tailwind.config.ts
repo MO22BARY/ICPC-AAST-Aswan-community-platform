@@ -20,6 +20,8 @@ const config: Config = {
     },
     extend: {
       fontFamily: {
+        sans: ["var(--font-sans)", "system-ui", "-apple-system", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
         serif: ["var(--font-serif)", "Playfair Display", "Georgia", "serif"],
       },
       colors: {

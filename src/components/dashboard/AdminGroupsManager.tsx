@@ -95,6 +95,7 @@ export function AdminGroupsManager({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [deletingSquadId, setDeletingSquadId] = useState<string | null>(null);
   const [groupQuery, setGroupQuery] = useState("");
+  const [showWaiting, setShowWaiting] = useState(false);
 
   const [targetSquad, setTargetSquad] = useState<SquadRecord | null>(null);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -394,6 +395,15 @@ export function AdminGroupsManager({
 
   const searchedName = groupQuery.trim().toLowerCase();
 
+  // Trainees nobody has put in a group: they see no sheets until somebody does.
+  const waiting = userList
+    .filter((u) => u.role === "TRAINEE" && !u.squadId)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const waitingFound = searchedName
+    ? waiting.filter((u) => [u.name, u.username, u.cfHandle ?? ""].some((text) => text.toLowerCase().includes(searchedName)))
+    : [];
+  const waitingListed = showWaiting && !searchedName ? waiting : waitingFound;
+
   return (
     <SettingsPanel>
       <SectionHeader
@@ -637,10 +647,40 @@ export function AdminGroupsManager({
             className="w-full sm:w-72"
           />
 
-          {filteredSquads.length === 0 ? (
+          {filteredSquads.length === 0 && waitingFound.length === 0 ? (
             <EmptyState icon={Users} title="No group or trainee matches that search" />
           ) : (
             <SettingsList>
+              {waiting.length > 0 && (!searchedName || waitingFound.length > 0) && (
+                <SettingsRow
+                  title="Waiting for a group"
+                  badges={<StatusPill color="amber">{waiting.length}</StatusPill>}
+                  meta="They see no sheets yet. Use the add button of a group below."
+                  actions={
+                    !searchedName && (
+                      <RowAction
+                        icon={showWaiting ? ChevronUp : ChevronDown}
+                        label={showWaiting ? "Hide who is waiting" : "Show who is waiting"}
+                        expanded={showWaiting}
+                        onClick={() => setShowWaiting((open) => !open)}
+                      />
+                    )
+                  }
+                >
+                  {waitingListed.length > 0 && (
+                    <ul className="mt-3 grid gap-x-6 gap-y-1.5 rounded-2xl bg-gray-500/[0.06] p-3 text-xs dark:bg-white/[0.04] sm:grid-cols-2">
+                      {waitingListed.map((u) => (
+                        <li key={u.id} className="truncate">
+                          <span className="font-bold text-gray-900 dark:text-gray-100">{u.name}</span>
+                          <span className="ml-1.5 font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                            {u.cfHandle ? `@${u.cfHandle}` : u.username}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </SettingsRow>
+              )}
               {filteredSquads.map((squad) => {
                 const members = userList
                   .filter((u) => u.squadId === squad.id || u.squad?.id === squad.id)
@@ -679,6 +719,7 @@ export function AdminGroupsManager({
                           onClick={() => {
                             setTargetSquad(squad);
                             setSelectedUserIds([]);
+                            setCandidateScope(waiting.length > 0 ? "unassigned" : "all");
                           }}
                         />
                         <RowAction

@@ -16,7 +16,7 @@ import { canTakeAttendance, traineeWhere } from "@/lib/roles";
 // default and a long save is killed mid-write, after some chunks already landed.
 export const maxDuration = 300;
 
-/** GET /api/attendance?date=YYYY-MM-DD -> who is already marked present on that Cairo day. */
+/** GET /api/attendance?date=YYYY-MM-DD -> what that Cairo day already has. */
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   }
   const date = req.nextUrl.searchParams.get("date") ?? "";
   if (!isCalendarDate(date)) return NextResponse.json({ error: "Choose a day." }, { status: 400 });
-  return NextResponse.json({ present: (await readAttendanceDay(date)).present });
+  return NextResponse.json(await readAttendanceDay(date));
 }
 
 /** A day attendance can be kept for: a real one that has already come. */
@@ -39,7 +39,8 @@ const attendanceSchema = z.object({
   // Only used when this day has no session yet — an existing session keeps its title.
   title: z.string().trim().max(120).optional(),
   records: z
-    .array(z.object({ userId: z.string().min(1), present: z.boolean() }))
+    // Without `present` the name was on the list but not touched, so its row stays as it is.
+    .array(z.object({ userId: z.string().min(1), present: z.boolean().optional() }))
     .min(1, "There is nobody to save.")
     .refine(
       (records) => new Set(records.map((record) => record.userId)).size === records.length,

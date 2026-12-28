@@ -1,5 +1,6 @@
 // src/components/layout/staff-tool-glyphs.ts
 import {
+  Activity,
   BellRing,
   BookOpen,
   Building2,
@@ -32,4 +33,5 @@ export const STAFF_TOOL_GLYPHS: Record<StaffTool, { Icon: LucideIcon; tone: stri
   // The one section that undoes an account, so it is drawn in the delete red.
   accounts: { Icon: UserX, tone: "text-red-600 dark:text-red-400" },
   attention: { Icon: BellRing, tone: "text-amber-500" },
+  progress: { Icon: Activity, tone: "text-teal-600 dark:text-teal-400" },
 };

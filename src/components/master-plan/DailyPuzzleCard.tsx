@@ -8,6 +8,7 @@ import {
   MasterDailyPuzzle,
   PUZZLE_CATEGORY_LABELS,
 } from "@/lib/master-plan-data";
+import { PastPuzzles } from "@/components/master-plan/PastPuzzles";
 import { useDailyPuzzle } from "@/lib/daily-puzzle-store";
 import { apiErrorMessage } from "@/lib/api-error";
 import { getTimeUntilLabMidnight, labOffsetLabel } from "@/lib/server-time";
@@ -58,13 +59,25 @@ function ResetCountdown() {
 export function DailyPuzzleCard() {
   const { puzzle, failed, refetch } = useDailyPuzzle();
 
-  // Keyed by the puzzle: the next day's starts with nothing picked and nothing answered.
-  if (puzzle) return <TodaysPuzzle key={puzzle.id} puzzle={puzzle} onEnded={refetch} />;
-  if (failed) return <LoadFailed what="Today's puzzle" onRetry={refetch} className={PANEL} />;
   if (puzzle === undefined) {
-    return <div className={cn(PANEL, "p-5 text-muted-foreground")}>Loading today&apos;s puzzle...</div>;
+    return failed ? (
+      <LoadFailed what="Today's puzzle" onRetry={refetch} className={PANEL} />
+    ) : (
+      <div className={cn(PANEL, "p-5 text-muted-foreground")}>Loading today&apos;s puzzle...</div>
+    );
   }
-  return <EmptyState icon={Sparkles} title="No puzzle has been published for today yet." className={PANEL} />;
+  return (
+    <div className="space-y-4">
+      {puzzle ? (
+        // Keyed by the puzzle: the next day's starts with nothing picked and nothing answered.
+        <TodaysPuzzle key={puzzle.id} puzzle={puzzle} onEnded={refetch} />
+      ) : (
+        <EmptyState icon={Sparkles} title="No puzzle has been published for today yet." className={PANEL} />
+      )}
+      {/* Keyed by the day too: at midnight today's puzzle joins the list. */}
+      <PastPuzzles key={puzzle?.date ?? "none"} />
+    </div>
+  );
 }
 
 function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded: () => void }) {
@@ -81,6 +94,10 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
   // The GET no longer ships the answer key to trainees; it is revealed by the
   // graded POST (or by GET once the user has already solved today's puzzle).
   const [reveal, setReveal] = useState<{ correctAnswer?: string; explanation?: string }>({});
+
+  // What the right answer pays: half after a wrong one, also when it was given before a reload.
+  const [xpNow, setXpNow] = useState(puzzle.xpNow ?? puzzle.xpReward);
+  const halved = xpNow < puzzle.xpReward;
 
   const isAlreadySolved = Boolean(puzzle.solvedByMe);
 
@@ -105,10 +122,11 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
       if (data.isCorrect) {
         setFeedback("correct");
         setReveal({ correctAnswer: data.correctAnswer, explanation: data.explanation });
-        setApiFeedback(data.message || `Correct answer! +${puzzle.xpReward} XP awarded!`);
+        setApiFeedback(data.message || "Correct answer!");
       } else {
         // An error means the answer was never graded, so it must not read as a wrong one.
         setFeedback(res.ok ? "incorrect" : "failed");
+        if (res.ok) setXpNow(data.xpNow ?? xpNow);
         setApiFeedback(res.ok ? data.message : apiErrorMessage(data, "Your answer could not be checked. Try again."));
         // 404: the day turned while this page was open, and today has a puzzle of its own.
         if (res.status === 404) onEnded();
@@ -185,8 +203,12 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
           <div className="flex items-center gap-3 text-xs font-mono">
             <ResetCountdown />
 
-            <StatusPill tone="translucent" color="emerald" className="rounded px-2 py-0.5 text-xs font-extrabold">
-              +{puzzle.xpReward} XP
+            <StatusPill
+              tone="translucent"
+              color={halved ? "amber" : "emerald"}
+              className="rounded px-2 py-0.5 text-xs font-extrabold"
+            >
+              +{xpNow} XP
             </StatusPill>
           </div>
         </div>
@@ -281,7 +303,7 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
               className="rounded font-sans text-emerald-900 dark:text-emerald-300"
             >
               <div className="font-bold text-sm">
-                {apiFeedback || `Correct Answer! You earned +${puzzle.xpReward} XP!`}
+                {apiFeedback}
               </div>
               <p dir="auto" className="mt-1.5 whitespace-pre-line text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-400">
                 <strong>Explanation:</strong> {reveal.explanation ?? puzzle.explanation}
@@ -332,7 +354,9 @@ function TodaysPuzzle({ puzzle, onEnded }: { puzzle: MasterDailyPuzzle; onEnded:
             <span className="text-[11px] text-gray-500 dark:text-zinc-400">
               {previewAnswerKey
                 ? "Trainees answer it here • Staff edit it in Community Settings"
-                : "XP is paid once per puzzle • A new day starts at 12:00 AM Cairo time."}
+                : halved
+                  ? "A wrong answer halved the XP. More of them change nothing."
+                  : "A wrong answer halves the XP. A new puzzle opens at 12:00 AM Cairo time."}
             </span>
 
             {previewAnswerKey ? (

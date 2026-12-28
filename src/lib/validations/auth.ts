@@ -10,16 +10,27 @@ const username = z
 
 const password = z.string().min(8, "Password must be at least 8 characters.");
 
+/** The name coaches read on attendance and group lists. */
+export const fullNameField = z
+  .string()
+  .trim()
+  .min(2, "Full name needs at least 2 characters.")
+  .max(60, "Full name must be 60 characters or fewer.")
+  .regex(
+    /^[\p{L}\p{M}\p{N}\s.'()-]+$/u,
+    "Full name can only contain letters, digits and basic punctuation."
+  );
+
 export const loginSchema = z.object({ username, password });
 
 /** What the server accepts for a new account; the form below asks for a little more. */
-export const newAccountSchema = z.object({ username, password: password.max(100) });
+export const newAccountSchema = z.object({ name: fullNameField, username, password: password.max(100) });
 
 export const registerSchema = newAccountSchema
   .extend({
     confirmPassword: z.string(),
     agreed: z.literal(true, {
-      errorMap: () => ({ message: "You must agree to the community terms and conditions." }),
+      errorMap: () => ({ message: "Please agree to this before you register." }),
     }),
   })
   .refine((data) => data.password === data.confirmPassword, {

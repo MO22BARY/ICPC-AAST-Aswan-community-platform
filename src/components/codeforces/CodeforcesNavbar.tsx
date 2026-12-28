@@ -10,7 +10,7 @@ import { ThemeToggle } from "./ThemeToggle";
 import { Menu, MoreVertical, Snowflake } from "lucide-react";
 import { useServerClock } from "@/hooks/use-server-clock";
 import { Button } from "@/components/ui/button";
-import { canManage, isStaff, roleHome, settingsHome } from "@/lib/roles";
+import { canManage, isStaff, isTrainee, roleHome, settingsHome } from "@/lib/roles";
 import { titleColorClass } from "@/lib/community-title";
 import { cn } from "@/lib/utils";
 import { requestIntro } from "@/lib/champions-intro";
@@ -107,6 +107,10 @@ export function CodeforcesNavbar({
           },
           ...(canManage(role, "attendance")
             ? [{ id: "ATTENDANCE" as NavTab, label: "ATTENDANCE", href: "/admin/attendance" }]
+            : []),
+          // Staff who train in a group play the puzzle like everybody in it.
+          ...(isTrainee(session.user) && !canManage(role, "puzzle")
+            ? [{ id: "DAILY_PUZZLE" as NavTab, label: "DAILY PUZZLE" }]
             : []),
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ]
@@ -339,7 +343,7 @@ export function CodeforcesNavbar({
        *  screen reads under the logo; a phone folds the same tabs into ☰. */}
       <div className="hidden border-t border-gray-300 bg-gray-100 transition-colors duration-300 ease-in-out dark:border-zinc-800 dark:bg-zinc-800 lg:block">
         <div className="mx-auto max-w-[1240px] px-4">
-          <nav aria-label="Site navigation" className="flex items-center gap-0.5 overflow-visible py-1.5">
+          <nav aria-label="Site navigation" className="flex flex-wrap items-center gap-0.5 overflow-visible py-1.5">
             {navTabs.map((tab) => renderTab(tab, false))}
           </nav>
         </div>

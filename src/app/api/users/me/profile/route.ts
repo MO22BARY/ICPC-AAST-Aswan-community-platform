@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { refreshStandings } from "@/lib/standings-cache";
 import { del, put } from "@vercel/blob";
 import { z } from "zod";
+import { fullNameField } from "@/lib/validations/auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -31,16 +32,6 @@ const MAX_BYTES: Record<Kind, number> = {
   avatar: 2 * 1024 * 1024,
   cover: 4 * 1024 * 1024,
 };
-
-const fullNameField = z
-  .string()
-  .trim()
-  .min(2, "Full name needs at least 2 characters.")
-  .max(60, "Full name must be 60 characters or fewer.")
-  .regex(
-    /^[\p{L}\p{M}\p{N}\s.'()-]+$/u,
-    "Full name can only contain letters, digits and basic punctuation."
-  );
 
 const profileSchema = z
   .object({ name: fullNameField })

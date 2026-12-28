@@ -12,7 +12,7 @@
 import bcrypt from "bcryptjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
+import { Platform, Prisma, Role, SubmissionVerdict, type XpType } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import {
   parseCfProblemUrl,
@@ -47,6 +47,8 @@ import { sameSitePath } from "../src/lib/safe-url";
 import { COMMUNITY } from "../src/config/community";
 import { loginSchema } from "../src/lib/validations/auth";
 import {
+  answerDailyPuzzle,
+  dailyPuzzleXp,
   awardFinishedSheetsTx,
   awardSheetProblemSolveTx,
   executeXpTransaction,
@@ -115,6 +117,13 @@ import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
+import { newAccountSchema } from "../src/lib/validations/auth";
+import { groupProgress } from "../src/lib/group-progress";
+import { xpHistoryRow } from "../src/lib/xp-history";
+import { joinSync, parseLastSync } from "../src/lib/last-sync";
+import { MAX_DAYS_AHEAD, scheduleDays } from "../src/lib/puzzle-schedule";
+import tailwindConfig from "../tailwind.config";
+import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -728,6 +737,17 @@ async function runLogicSuites() {
     } finally {
       prisma.$transaction = realTransaction;
     }
+  }
+
+  {
+    const [ticks, saved] = [new Set(["came", "stays"]), new Set(["stays", "left"])];
+    const sent = attendanceRecords(["came", "stays", "left", "never"], (id) => ticks.has(id), (id) => saved.has(id));
+    assert(
+      JSON.stringify(sent) ===
+        JSON.stringify([{ userId: "came", present: true }, { userId: "stays" }, { userId: "left", present: false }, { userId: "never" }]),
+      "Attendance Records",
+      "A save says who came or left on this list, and only names the others"
+    );
   }
 
   // 2e-ter. The author of an announcement is matched by text, and only a username is unique.
@@ -1358,10 +1378,11 @@ async function runLogicSuites() {
         "staff",
         "accounts",
         "attention",
+        "progress",
       ],
-      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts"],
-      TRAINING: ["learning", "puzzle"],
-      SCIENTIFIC: ["sheets", "attention"],
+      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts", "progress"],
+      TRAINING: ["learning", "puzzle", "progress"],
+      SCIENTIFIC: ["sheets", "attention", "progress"],
       TRAINEE: [],
     };
     assert(
@@ -1602,8 +1623,9 @@ async function runLogicSuites() {
       "A sheet and a puzzle sharing an id stay two different rows"
     );
     assert(
-      NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
-        NOTIFICATION_KEY.test(notificationKey({ kind: "duel", id: "cmg3x9k2h0001abcd" })) &&
+      (["announcement", "sheet", "material", "puzzle", "duel", "match"] as const).every((kind) =>
+        NOTIFICATION_KEY.test(notificationKey({ kind, id: "cmg3x9k2h0001abcd" }))
+      ) &&
         !NOTIFICATION_KEY.test("anything else") &&
         !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
       "Notifications",
@@ -1859,6 +1881,142 @@ async function runLogicSuites() {
         `${file.split("/").pop()} derives the offset instead of typing UTC+3`
       );
     }
+  }
+
+  {
+    const account = { username: "new_member", password: "long-enough" };
+    const names = ["  Ahmed Mohamed  ", "محمد عبد الرحمن", "", "A", "<b>x</b>"].map(
+      (name) => newAccountSchema.safeParse({ ...account, name }).data?.name ?? null
+    );
+    assert(
+      JSON.stringify(names) === JSON.stringify(["Ahmed Mohamed", "محمد عبد الرحمن", null, null, null]) &&
+        !newAccountSchema.safeParse(account).success,
+      "Registration",
+      `A new account needs a readable full name, in any alphabet (got ${JSON.stringify(names)})`
+    );
+  }
+
+  {
+    const at = (day: string) => new Date(`2026-12-${day}T16:00:00Z`);
+    const member = (id: string, handle: string | null = id, joined = "01") => ({
+      id, username: id, name: id, handle, createdAt: at(joined),
+    });
+    const { problems, members } = groupProgress({
+      now: at("28"),
+      members: [member("steady"), member("away"), member("silent"), member("fresh", null, "26")],
+      sessions: [
+        { date: at("27"), present: ["steady", "silent", "fresh"] },
+        { date: at("26"), present: ["visitor_of_another_group"] },
+        { date: at("20"), present: ["steady", "silent"] },
+        { date: at("13"), present: ["steady", "silent", "away"] },
+      ],
+      problems: ["1A", "2B", "1A"],
+      solves: [
+        { userId: "steady", problem: "1A", at: at("27") },
+        { userId: "steady", problem: "2B", at: at("10") },
+        { userId: "away", problem: "1A", at: at("20") },
+        { userId: "silent", problem: "1A", at: at("05") },
+        // Not on their sheets, so it is no sign of work.
+        { userId: "silent", problem: "9Z", at: at("27") },
+      ],
+    });
+    const seen = Object.fromEntries(
+      members.map((m) => [m.id, `${m.sessions.filter((s) => s.present).length}/${m.sessions.length} ${m.solved} ${m.concerns}`])
+    );
+    assert(
+      problems === 2 &&
+        seen.steady === "3/3 2 " &&
+        seen.away === "1/3 1 sessions" &&
+        seen.silent === "3/3 1 solves" &&
+        seen.fresh === "1/1 0 handle" &&
+        members[0].id === "away" &&
+        members[3].id === "steady",
+      "Group Progress",
+      `Days before joining and other groups' days are not missed, and whoever needs a word comes first (got ${JSON.stringify(seen)})`
+    );
+  }
+
+  {
+    const told = (type: XpType, amount: number, reason: string, staff = false) => {
+      const row = xpHistoryRow({ id: "x", type, amount, reason, createdAt: new Date() }, staff);
+      return [row.title, row.detail, row.by].join(" | ");
+    };
+    const manual = 'Manual adjustment by Omar for Sara: "Late to the lab" (-5 XP)';
+    const lines = [
+      told("ATTENDANCE_SESSION", 30, "Awarded attendance for Training Session — 2026-12-23 [abc] (+30 XP)"),
+      told("ATTENDANCE_SESSION", -30, "Reversed attendance for Training Session — 2026-12-23 [abc] (-30 XP)"),
+      told("SHEET_REGULAR", 10, 'Solved Sheet Problem: [4A] Watermelon in "Week 1" (+10 XP) [sheet:s problem:4A]'),
+      told("SHEET_REGULAR", 10, 'Solved Sheet Task: "A. Sum" in "Week 1" (+10 XP) [sheet:s task:t]'),
+      told("DUEL_WIN", 15, "1v1 ICPC Duel Victory vs @rival (+15 XP) [duel:d] [opp:o]"),
+      told("MANUAL_ADJUSTMENT", -5, manual),
+      told("MANUAL_ADJUSTMENT", -5, manual, true),
+      told("DAILY_PUZZLE", 15, "demo"),
+    ];
+    assert(
+      JSON.stringify(lines) ===
+        JSON.stringify([
+          "Attended a session | 2026-12-23 | ",
+          "Attendance corrected | 2026-12-23 | ",
+          "Solved a sheet problem | 4A Watermelon · Week 1 | ",
+          "Solved a sheet problem | A. Sum · Week 1 | ",
+          "Won a duel | @rival | ",
+          "Adjusted by staff | Late to the lab | ",
+          "Adjusted by staff | Late to the lab | Omar",
+          "Solved the daily puzzle |  | ",
+        ]),
+      "XP History",
+      `A ledger row reads as a sentence, without its keys, and only staff see who adjusted it (got ${JSON.stringify(lines)})`
+    );
+  }
+
+  {
+    const run = (from: string, to: string, done: number, left: number, failed: string[]) => ({
+      startedAt: `2026-12-28T${from}:00.000Z`,
+      finishedAt: `2026-12-28T${to}:00.000Z`,
+      done,
+      left,
+      failures: failed.map((handle) => ({ handle, error: "x" })),
+    });
+    const night = run("02:00", "02:04", 100, 30, ["old_name"]);
+    const first = joinSync(night, run("09:00", "09:01", 40, 0, ["ratings", "gone"]));
+    const both = joinSync(first, run("09:01", "09:02", 12, 0, ["ratings"]));
+    assert(
+      first.done === 40 &&
+        both.done === 52 &&
+        both.startedAt === first.startedAt &&
+        both.failures.map((failure) => failure.handle).join() === "ratings,gone" &&
+        JSON.stringify(parseLastSync(JSON.stringify(both))) === JSON.stringify(both) &&
+        parseLastSync("not json") === null &&
+        parseLastSync("{}") === null,
+      "Last Sync",
+      "Batches of one press add up, the night's run stays apart, and a broken note shows nothing"
+    );
+  }
+
+  {
+    assert(
+      dailyPuzzleXp(20, false) === 20 && dailyPuzzleXp(20, true) === 10 && dailyPuzzleXp(15, true) === 8 &&
+        dailyPuzzleXp(900, false) === 20 && dailyPuzzleXp(0, true) === 5,
+      "Daily puzzle",
+      "A wrong answer halves what the puzzle pays, inside the allowed band"
+    );
+    // 23:30 in Cairo on the last day of the year, which is still that day in the lab.
+    const week = scheduleDays(3, new Date("2026-12-31T21:30:00Z"));
+    assert(
+      week.join() === "2026-12-31,2027-01-01,2027-01-02" &&
+        new Set(scheduleDays(MAX_DAYS_AHEAD, new Date("2027-04-28T10:00:00Z"))).size === MAX_DAYS_AHEAD,
+      "Daily puzzle",
+      `Puzzles are written for lab days, across a new year and a clock change (got ${week.join()})`
+    );
+  }
+
+  {
+    const fonts = tailwindConfig.theme?.extend?.fontFamily as Record<string, string[]>;
+    assert(
+      fonts.sans[0] === "var(--font-sans)" && fonts.mono[0] === "var(--font-mono)",
+      "Look and feel",
+      "font-sans and font-mono are the platform's own fonts, not whatever the device has"
+    );
   }
 
   console.log("Suite 8: Submission-Based Handle Verification");
@@ -2657,6 +2815,36 @@ async function runDatabaseSuites() {
         "Un-marking attendance takes the +30 back, as attendance XP"
       );
 
+      // Two staff members open the same empty list; the first marks this trainee, the second
+      // marks nobody and saves after them.
+      const opened = new Set<string>();
+      for (const ticked of [new Set([attUser.id]), new Set<string>()]) {
+        await processSessionAttendanceBatch({
+          sessionId: session.id,
+          sessionTitle: session.title,
+          records: attendanceRecords([attUser.id], (id) => ticked.has(id), (id) => opened.has(id)),
+        });
+      }
+      const kept = await prisma.attendance.findMany({ where: { sessionId: session.id } });
+      assert(
+        kept.length === 1 && kept[0].present && (await ledger()).length === 3,
+        "Attendance XP",
+        "A list opened earlier does not take back what a colleague saved meanwhile"
+      );
+      await prisma.attendance.deleteMany({ where: { sessionId: session.id } });
+      await prisma.xpTransaction.deleteMany({ where: { userId: attUser.id, amount: 30 } });
+      await processSessionAttendanceBatch({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id }],
+      });
+      const noted = await prisma.attendance.findMany({ where: { sessionId: session.id } });
+      assert(
+        noted.length === 1 && !noted[0].present && (await ledger()).length === 1,
+        "Attendance XP",
+        "A listed trainee nobody ticked is noted as absent, for no XP"
+      );
+
       const bootcamp = await prisma.communitySession.update({
         where: { id: session.id },
         data: { isBootcamp: true },
@@ -2671,9 +2859,9 @@ async function runDatabaseSuites() {
       const afterBootcampAward = await ledger();
       assert(
         bootcampAward[0].delta === 50 &&
-          afterBootcampAward.length === 3 &&
-          afterBootcampAward[2].amount === 50 &&
-          afterBootcampAward[2].type === "ATTENDANCE_BOOTCAMP",
+          afterBootcampAward.length === 2 &&
+          afterBootcampAward[1].amount === 50 &&
+          afterBootcampAward[1].type === "ATTENDANCE_BOOTCAMP",
         "Attendance XP",
         "A bootcamp session pays the +50 tier"
       );
@@ -2718,13 +2906,81 @@ async function runDatabaseSuites() {
       await prisma.attendance.create({ data: { sessionId: first.id, userId: attUser.id, present: true } });
       const reread = await readAttendanceDay(day);
       assert(
-        reread.present.length === 1 && reread.present[0] === attUser.id,
+        !looked.recorded && reread.recorded && reread.present.length === 1 && reread.present[0] === attUser.id,
         "Attendance day",
         "A saved day comes back with who was there"
       );
     } finally {
       // The attendance on it goes with it.
       await prisma.communitySession.deleteMany({ where: { ...onThatDay, instructorId: attUser.id } });
+    }
+  }
+
+  console.log("\nSuite 5b: Daily Puzzle Answers");
+  {
+    const member = async (tag: string) => {
+      const uid = `${tag}_${Date.now()}`;
+      const user = await prisma.user.create({
+        data: { username: uid, name: tag, email: `${uid}@icpc-aast.com`, passwordHash: testHash, role: Role.TRAINEE },
+      });
+      createdUserIds.push(user.id);
+      return user.id;
+    };
+    const [clean, wrongFirst, allAtOnce] = [await member("pzl_a"), await member("pzl_b"), await member("pzl_c")];
+    const options = ["O(1)", "O(n)", "O(n log n)", "O(n^2)"];
+    const puzzle = await prisma.dailyPuzzle.create({
+      data: {
+        // A day nobody writes a puzzle for, so a real one is never in the way.
+        date: `test-${Date.now()}`,
+        title: "Halving",
+        category: "TIME_COMPLEXITY",
+        question: "?",
+        options,
+        correctAnswer: "O(n)",
+        explanation: "!",
+        xpReward: 20,
+      },
+    });
+    const paid = async (userId: string) => {
+      const [user, rows] = await Promise.all([
+        prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { totalXp: true } }),
+        prisma.xpTransaction.findMany({ where: { userId }, select: { amount: true } }),
+      ]);
+      return `${user.totalXp} in ${rows.length}`;
+    };
+    try {
+      await answerDailyPuzzle(clean, puzzle, "O(n)");
+      const again = await answerDailyPuzzle(clean, puzzle, "O(n)");
+      // A wrong answer after the solve takes nothing back.
+      await answerDailyPuzzle(clean, puzzle, "O(1)");
+      const cleanPay = await paid(clean);
+      assert(
+        again.outcome === "already_solved" && cleanPay === "20 in 1",
+        "Daily puzzle",
+        `A first right answer pays in full, once (got ${cleanPay})`
+      );
+
+      const first = await answerDailyPuzzle(wrongFirst, puzzle, "O(1)");
+      await answerDailyPuzzle(wrongFirst, puzzle, "O(n^2)");
+      await answerDailyPuzzle(wrongFirst, puzzle, "O(n)");
+      const halfPay = await paid(wrongFirst);
+      assert(
+        first.outcome === "wrong" && first.xpNow === 10 && halfPay === "10 in 1",
+        "Daily puzzle",
+        `After wrong answers the right one pays half (got ${halfPay})`
+      );
+
+      const answers = await Promise.all(options.map((option) => answerDailyPuzzle(allAtOnce, puzzle, option)));
+      const missed = await prisma.puzzleMiss.count({ where: { puzzleId: puzzle.id, userId: allAtOnce } });
+      const solved = answers.find((answer) => answer.outcome === "solved");
+      const pay = await paid(allAtOnce);
+      assert(
+        solved?.outcome === "solved" && pay === (missed ? "10 in 1" : "20 in 1"),
+        "Daily puzzle",
+        `Every option sent at once pays once, and in full only when the right one was first (got ${pay}, missed ${missed})`
+      );
+    } finally {
+      await prisma.dailyPuzzle.delete({ where: { id: puzzle.id } });
     }
   }
 }

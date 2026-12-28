@@ -37,6 +37,7 @@ import { saveCfProfile } from "@/lib/cf-profile";
 import { fetchProfiles, hasCfApiAccess, CF_REQUEST_SPACING_MS } from "@/lib/codeforces";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
+import { noteSync } from "@/lib/last-sync";
 import { closeForgottenDuels } from "@/lib/duel-cleanup";
 import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { canManage } from "@/lib/roles";
@@ -167,6 +168,14 @@ async function executeSolveSync(
     failures: [] as { handle: string; error: string }[],
   };
   const startedAt = Date.now();
+  const noteRun = () =>
+    noteSync({
+      startedAt: new Date(startedAt).toISOString(),
+      finishedAt: new Date().toISOString(),
+      done: summary.handlesProcessed,
+      left: summary.handlesDeferred,
+      failures: summary.failures,
+    });
 
   try {
     // Never-synced handles go first, but only for their share of the batch: the
@@ -309,6 +318,7 @@ async function executeSolveSync(
     }
 
     summary.elapsedMs = Date.now() - startedAt;
+    await noteRun();
 
     // Invalidate only the pages that show synced data. Revalidating the root
     // layout marks every page in the app stale, which at a full roster means
@@ -336,6 +346,8 @@ async function executeSolveSync(
 
     return NextResponse.json({ ok: true, summary });
   } catch (err) {
+    summary.failures.push({ handle: "sync", error: (err as Error).message });
+    await noteRun();
     return NextResponse.json({ ok: false, error: (err as Error).message }, { status: 500 });
   }
 }

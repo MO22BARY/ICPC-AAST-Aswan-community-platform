@@ -196,7 +196,7 @@ export function CodeforcesMainStream({
                         href={`/profile/${encodeURIComponent(tag.username)}`}
                         title={`${tag.username}'s profile`}
                         className={cn(
-                          "cf-nav-tab font-mono font-bold hover:underline",
+                          "cf-nav-tab -my-1.5 inline-block py-1.5 font-mono font-bold hover:underline",
                           displayNameClass(tag.username, tag.cfRating, tag.titleColor)
                         )}
                       >

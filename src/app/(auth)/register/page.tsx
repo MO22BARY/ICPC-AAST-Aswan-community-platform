@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { apiErrorMessage } from "@/lib/api-error";
 import { registerSchema, RegisterFormValues } from "@/lib/validations/auth";
@@ -21,7 +21,6 @@ import { useServerClock } from "@/hooks/use-server-clock";
 import { COMMUNITY } from "@/config/community";
 
 export default function RegisterPage() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const serverTime = useServerClock();
 
@@ -31,22 +30,22 @@ export default function RegisterPage() {
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormValues>({
     resolver: zodResolver(registerSchema),
-    defaultValues: { agreed: true },
   });
 
-  async function onSubmit({ username, password }: RegisterFormValues) {
+  async function onSubmit({ name, username, password }: RegisterFormValues) {
     setError(null);
 
     try {
       const res = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ name, username, password }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
         setError(
           apiErrorMessage(data, "Registration failed. Please try again.", {
+            name: "Full name",
             username: "Username",
             password: "Password",
           })
@@ -58,7 +57,10 @@ export default function RegisterPage() {
       return;
     }
 
-    router.push("/login?registered=true");
+    // The account is there either way; without a session the sign-in page takes over.
+    const entered = await signIn("credentials", { redirect: false, username, password }).catch(() => null);
+    // A full load, so the server components see the new session.
+    window.location.href = entered && !entered.error ? "/trainee" : "/login?registered=true";
   }
 
   return (
@@ -69,6 +71,17 @@ export default function RegisterPage() {
             {error && <AlertBanner variant="error">{error}</AlertBanner>}
 
             <Form onSubmit={handleSubmit(onSubmit)} className="space-y-4 text-xs">
+              <FormField layout="grid" label="Full name:" error={errors.name?.message}>
+                <Input
+                  type="text"
+                  placeholder="e.g. Ahmed Mohamed Ali"
+                  autoComplete="name"
+                  maxLength={60}
+                  {...register("name")}
+                  className="h-auto border-gray-300 bg-white py-2.5 text-base dark:border-zinc-700 dark:bg-zinc-950 sm:py-1.5 sm:text-xs"
+                />
+              </FormField>
+
               <FormField layout="grid" label="Username:" error={errors.username?.message}>
                 <Input
                   type="text"
@@ -102,7 +115,7 @@ export default function RegisterPage() {
               <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-3">
                 <ChoiceInput
                   id="agreed"
-                  label={`I agree to the ${COMMUNITY.name} community rules, Codeforces terms of service, and anti-impersonation honor code.`}
+                  label="I will link only my own Codeforces handle and submit only code I wrote."
                   wrapperClassName="gap-2 items-start sm:col-span-2 sm:col-start-2"
                   controlClassName="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-sky-600 focus:ring-0 sm:h-3.5 sm:w-3.5"
                   labelClassName="text-[11px] leading-tight text-gray-600 dark:text-gray-400"
@@ -143,9 +156,9 @@ export default function RegisterPage() {
             title="Pay attention"
             bodyClassName="space-y-2 p-3 sm:p-3 text-[11px] leading-relaxed text-gray-700 dark:text-gray-300"
           >
-            <p>Choose a unique username and strong password to create your account.</p>
+            <p>Write your real name. Coaches take attendance by it.</p>
             <div className="border-t border-gray-100 pt-1 text-[10px] text-gray-500 dark:border-zinc-800 dark:text-zinc-300">
-              You can connect your Codeforces handle later from Settings.
+              You link your Codeforces handle after this, from your dashboard.
             </div>
           </Roundbox>
 

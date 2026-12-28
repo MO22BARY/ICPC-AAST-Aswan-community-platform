@@ -1,5 +1,5 @@
 // src/app/api/users/[userId]/xp/route.ts
-// Admin-only manual XP correction for one trainee. The amount is never written
+// One trainee's XP ledger to read, and a manual correction to it for staff. The amount is never written
 // straight onto User: it goes through the XP ledger, so the scoreboard
 // breakdown, the audit trail, and the atomic increment all stay truthful.
 import { NextRequest, NextResponse } from "next/server";
@@ -11,6 +11,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isTrainee, canManage } from "@/lib/roles";
 import { executeXpTransaction } from "@/lib/xp-engine";
+import { XP_HISTORY_PAGE, xpHistoryRow } from "@/lib/xp-history";
 
 const MAX_ADJUSTMENT = 1000;
 
@@ -29,6 +30,31 @@ const xpAdjustmentSchema = z.object({
     .min(3, "Say why — the reason is stored in the XP ledger.")
     .max(200, "Keep the reason under 200 characters."),
 });
+
+// GET /api/users/[userId]/xp?after=<id of the last row seen> -> newest first. Your own, or
+// anybody's for the staff who handle XP.
+export async function GET(request: NextRequest, props: { params: Promise<{ userId: string }> }) {
+  const { userId } = await props.params;
+  const session = await getServerSession(authOptions);
+  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const handlesXp = canManage(session.user.role, "xp");
+  if (userId !== session.user.id && !handlesXp) {
+    return NextResponse.json({ error: "This XP history is private." }, { status: 403 });
+  }
+
+  const after = request.nextUrl.searchParams.get("after");
+  const rows = await prisma.xpTransaction.findMany({
+    where: { userId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: XP_HISTORY_PAGE + 1,
+    ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+    select: { id: true, amount: true, type: true, reason: true, createdAt: true },
+  });
+  return NextResponse.json({
+    rows: rows.slice(0, XP_HISTORY_PAGE).map((row) => xpHistoryRow(row, handlesXp)),
+    hasMore: rows.length > XP_HISTORY_PAGE,
+  });
+}
 
 // POST /api/users/[userId]/xp -> { amount, reason }
 export async function POST(request: NextRequest, props: { params: Promise<{ userId: string }> }) {

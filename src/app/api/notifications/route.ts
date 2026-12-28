@@ -1,7 +1,8 @@
 // src/app/api/notifications/route.ts
-// The top-bar bell's feed: the sheets and learning materials of the last week, today's
-// puzzle until it is solved, duel challenges still waiting for an answer, and which of them this account has already dismissed. Open
-// to anybody signed in.
+// The top-bar bell's feed: the announcements, sheets and learning materials of the last week,
+// today's puzzle until it is solved, duel challenges still waiting for an answer, Champions
+// League matches open to be played, and which of them this account has already dismissed.
+// Open to anybody signed in.
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -9,7 +10,8 @@ import { authOptions } from "@/lib/auth";
 import { DUEL_RULES } from "@/lib/duel-rules";
 import { lobbyOpenSince } from "@/lib/duel-store";
 import { prisma } from "@/lib/prisma";
-import { cairoDateString } from "@/lib/server-time";
+import { formatCairoDay } from "@/lib/profile-fields";
+import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import {
   MAX_NOTIFICATIONS,
@@ -20,6 +22,8 @@ import {
   type NotificationItem,
 } from "@/lib/notifications";
 
+const DAY_MS = 86_400_000;
+
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -27,6 +31,8 @@ export async function GET() {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const since = feedWindowStart();
+  const today = cairoDateString();
+  const todayStart = labDayRangeUtc(today).start;
 
   // Cohort content is scoped to the viewer's own derived level, exactly as
   // /api/sheets and the learning hub scope it: an account with no squad level is
@@ -41,7 +47,16 @@ export async function GET() {
   // Only the columns the panel shows are selected. A material row holds the MCQ
   // answer and a puzzle holds the correct option, and neither belongs in a feed
   // whose only job is to announce that something new exists.
-  const [sheets, materials, puzzles, challenges, readRows] = await Promise.all([
+  const now = new Date();
+  const mine = { members: { some: { userId: session.user.id } } };
+  const side = { select: { name: true, user: { select: { name: true } }, members: { select: { userId: true } } } };
+  const [announcements, sheets, materials, puzzles, challenges, matches, readRows] = await Promise.all([
+    prisma.announcement.findMany({
+      where: { createdAt: { gt: since } },
+      orderBy: { createdAt: "desc" },
+      take: MAX_NOTIFICATIONS,
+      select: { id: true, title: true, category: true, createdAt: true },
+    }),
     cohortWhere
       ? prisma.sheet.findMany({
           where: cohortWhere,
@@ -61,7 +76,7 @@ export async function GET() {
     // The daily puzzle carries no level — every signed-in member sees it. Only today's:
     // a day that is over has no page left to open.
     prisma.dailyPuzzle.findMany({
-      where: { date: cairoDateString(), solves: { none: { userId: session.user.id } } },
+      where: { date: today, solves: { none: { userId: session.user.id } } },
       select: { id: true, title: true, createdAt: true },
     }),
     prisma.duel.findMany({
@@ -76,6 +91,17 @@ export async function GET() {
         challenger: { select: { name: true } },
       },
     }),
+    prisma.championsMatch.findMany({
+      where: {
+        status: "SCHEDULED",
+        playBy: { gt: now },
+        edition: { calendarAt: { not: null } },
+        OR: [{ home: mine }, { away: mine }],
+      },
+      orderBy: { playBy: "asc" },
+      take: MAX_NOTIFICATIONS,
+      select: { id: true, playBy: true, home: side, away: side, edition: { select: { roundDays: true } } },
+    }),
     prisma.notificationRead
       .findMany({
         where: { userId: session.user.id },
@@ -87,6 +113,16 @@ export async function GET() {
   ]);
 
   const items = mergeNotifications([
+    announcements.map(
+      (announcement): NotificationItem => ({
+        id: announcement.id,
+        kind: "announcement",
+        title: announcement.title,
+        detail: "Announcement",
+        href: notificationHref("announcement"),
+        createdAt: announcement.createdAt.toISOString(),
+      })
+    ),
     sheets.map(
       (sheet): NotificationItem => ({
         id: sheet.id,
@@ -114,7 +150,8 @@ export async function GET() {
         title: puzzle.title,
         detail: "Daily puzzle",
         href: notificationHref("puzzle"),
-        createdAt: puzzle.createdAt.toISOString(),
+        // It may have been written days ago; for the member it began when its day did.
+        createdAt: new Date(Math.max(+puzzle.createdAt, +todayStart)).toISOString(),
       })
     ),
     challenges.map(
@@ -127,6 +164,27 @@ export async function GET() {
         createdAt: duel.createdAt.toISOString(),
       })
     ),
+    matches.flatMap((match): NotificationItem[] => {
+      const playBy = match.playBy!;
+      // A deadline is the end of a lab day, so the first matchday opens the day it is published.
+      const opened = new Date(+playBy - (match.edition.roundDays + 1) * DAY_MS);
+      // The matchdays after this one are on the calendar, but nobody has to play them yet.
+      if (opened > now) return [];
+      const rival = match.home.members.some((member) => member.userId === session.user.id)
+        ? match.away
+        : match.home;
+      return [
+        {
+          id: match.id,
+          kind: "match",
+          // The deadline is the midnight that ends its day, so that day is the one to name.
+          title: `Play ${rival.name ?? rival.user.name} by ${formatCairoDay(new Date(+playBy - 60_000))}`,
+          detail: "Champions League",
+          href: notificationHref("match"),
+          createdAt: opened.toISOString(),
+        },
+      ];
+    }),
   ]);
 
   return NextResponse.json({
