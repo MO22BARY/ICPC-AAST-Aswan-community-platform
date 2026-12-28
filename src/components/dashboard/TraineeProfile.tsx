@@ -93,7 +93,7 @@ function ProfileRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-start gap-2 py-1">
+    <div className="flex items-start gap-2 py-0.5 sm:py-1">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-400" aria-hidden />
       <span className="text-gray-700 dark:text-gray-300">
         {label}:{" "}
@@ -219,11 +219,10 @@ export function TraineeProfile(props: TraineeProfileProps) {
       return;
     }
 
-    // Crop to the frame the profile actually shows: a square avatar, or the
-    // cover strip as it renders on this screen. Client size, not the bounding
-    // box — the 1px border is not part of the picture.
-    const strip = coverRef.current;
-    const rendered = strip && strip.clientHeight > 0 ? strip.clientWidth / strip.clientHeight : 0;
+    // Crop to the frame the profile will show: a square avatar, or the cover strip
+    // as wide as it is on this screen and as high as it is once it has a picture.
+    const height = Math.min(320, Math.max(160, window.innerWidth * 0.18));
+    const rendered = (coverRef.current?.clientWidth ?? 0) / height;
     setError(null);
     setCrop({
       file,
@@ -280,18 +279,19 @@ export function TraineeProfile(props: TraineeProfileProps) {
       {/* A cover is a wide strip, so a fixed height crops it by however wide the
        * viewer's screen happens to be — 128px on a big monitor left barely a quarter
        * of the picture. The band now grows with the viewport, from a phone's 160px
-       * up to 320px, and the avatar still straddles the edge. */}
+       * up to 320px, and the avatar still straddles the edge. Without a picture there is
+       * nothing to show, so a phone gets a thin band and reaches the sheets sooner. */}
       <div
         ref={coverRef}
         className={cn(
           "h-[clamp(10rem,18vw,20rem)] bg-gray-100 bg-cover bg-center dark:bg-zinc-800",
-          !coverUrl && "winter-cover"
+          !coverUrl && "winter-cover max-sm:h-16"
         )}
         style={coverUrl ? { backgroundImage: `url("${coverUrl}")` } : undefined}
         aria-hidden
       />
 
-      <div className="flex flex-col gap-4 px-4 pb-4 sm:flex-row sm:items-start sm:gap-6 sm:px-6">
+      <div className="flex items-start gap-4 px-4 pb-2 sm:gap-6 sm:px-6 sm:pb-4">
         <div className="relative z-10 -mt-10 flex shrink-0 flex-col items-center gap-2 sm:-mt-14">
           {showAvatarImage ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -353,7 +353,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         </div>
 
         <div className="min-w-0 flex-1 space-y-1 pt-1">
-          <h1 className={cn("text-2xl font-bold tracking-tight", nameClass)}>
+          <h1 className={cn("break-words text-xl font-bold tracking-tight sm:text-2xl", nameClass)}>
             {username}
             {title ? (
               <span className={cn("whitespace-nowrap", titleClass)}> · {title}</span>
@@ -401,7 +401,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
                     setDraftName(fullName);
                     setEditingName(true);
                   }}
-                  className="h-auto p-0 text-[11px] font-bold text-sky-700 dark:text-sky-400"
+                  className="h-auto p-0 py-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-400"
                 >
                   <Pencil className="mr-1 inline h-3 w-3" />
                   Edit full name
@@ -412,11 +412,9 @@ export function TraineeProfile(props: TraineeProfileProps) {
 
         </div>
 
-        <div className="shrink-0 space-y-2 pt-1 sm:w-44">
-          {busy ? (
-            <p className="text-[11px] text-gray-500 dark:text-gray-400">Saving…</p>
-          ) : null}
-        </div>
+        {busy ? (
+          <p className="shrink-0 pt-1 text-[11px] text-gray-500 dark:text-gray-400">Saving…</p>
+        ) : null}
       </div>
 
       <div className="space-y-0.5 px-4 pb-4 text-xs sm:px-6">
@@ -485,7 +483,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
         {/* The squad row says where a trainee trains, so it only ever shows for
          *  one — a staff account that trains in no group has nothing to put here. */}
         {isTrainee ? (
-          <div className="flex items-start gap-2 py-1">
+          <div className="flex items-start gap-2 py-0.5 sm:py-1">
             <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500 dark:text-zinc-400" aria-hidden />
             <span className={cn("font-bold", nameClass)}>
               {traineeTitleLabel(groupName, levelLabel)}
@@ -516,7 +514,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
           <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-bold">
             <Link
               href="/settings"
-              className="cf-nav-tab flex items-center gap-1 text-sky-700 hover:underline dark:text-sky-400"
+              className="cf-nav-tab flex items-center gap-1 py-1.5 text-sky-700 hover:underline dark:text-sky-400"
             >
               <Settings2 className="h-3.5 w-3.5" aria-hidden />
               Change settings
@@ -526,7 +524,7 @@ export function TraineeProfile(props: TraineeProfileProps) {
               variant="link"
               disabled={busy !== null}
               onClick={() => openPicker("cover")}
-              className="h-auto p-0 text-xs font-bold text-sky-700 dark:text-sky-400"
+              className="h-auto p-0 py-1.5 text-xs font-bold text-sky-700 dark:text-sky-400"
             >
               <ImagePlus className="mr-1 h-3.5 w-3.5" />
               {coverUrl ? "Change background" : "Add background"}
