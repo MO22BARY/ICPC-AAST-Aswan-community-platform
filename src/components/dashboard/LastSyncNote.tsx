@@ -13,9 +13,9 @@ export function LastSyncNote({ sync }: { sync: LastSync }) {
     ...(sync.left > 0 ? [`${sync.left} left for the next one`] : []),
   ].join(" · ");
 
-  if (failed === 0) return <p className="text-xs text-gray-500 dark:text-gray-400">{summary}</p>;
+  if (failed === 0) return <p className="scenery-heading text-xs text-gray-500 dark:text-gray-400">{summary}</p>;
   return (
-    <details className="text-xs text-gray-500 dark:text-gray-400">
+    <details className="scenery-heading text-xs text-gray-500 dark:text-gray-400">
       <summary className="cursor-pointer">
         {summary} · <b className="text-red-700 dark:text-red-400">{failed} failed</b>
       </summary>

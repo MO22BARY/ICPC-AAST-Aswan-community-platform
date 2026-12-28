@@ -122,6 +122,7 @@ import { groupProgress } from "../src/lib/group-progress";
 import { xpHistoryRow } from "../src/lib/xp-history";
 import { joinSync, parseLastSync } from "../src/lib/last-sync";
 import { MAX_DAYS_AHEAD, scheduleDays } from "../src/lib/puzzle-schedule";
+import tailwindConfig from "../tailwind.config";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1622,8 +1623,9 @@ async function runLogicSuites() {
       "A sheet and a puzzle sharing an id stay two different rows"
     );
     assert(
-      NOTIFICATION_KEY.test(notificationKey({ kind: "material", id: "cmg3x9k2h0001abcd" })) &&
-        NOTIFICATION_KEY.test(notificationKey({ kind: "duel", id: "cmg3x9k2h0001abcd" })) &&
+      (["announcement", "sheet", "material", "puzzle", "duel", "match"] as const).every((kind) =>
+        NOTIFICATION_KEY.test(notificationKey({ kind, id: "cmg3x9k2h0001abcd" }))
+      ) &&
         !NOTIFICATION_KEY.test("anything else") &&
         !NOTIFICATION_KEY.test(`sheet:${"x".repeat(200)}`),
       "Notifications",
@@ -2005,6 +2007,15 @@ async function runLogicSuites() {
         new Set(scheduleDays(MAX_DAYS_AHEAD, new Date("2027-04-28T10:00:00Z"))).size === MAX_DAYS_AHEAD,
       "Daily puzzle",
       `Puzzles are written for lab days, across a new year and a clock change (got ${week.join()})`
+    );
+  }
+
+  {
+    const fonts = tailwindConfig.theme?.extend?.fontFamily as Record<string, string[]>;
+    assert(
+      fonts.sans[0] === "var(--font-sans)" && fonts.mono[0] === "var(--font-mono)",
+      "Look and feel",
+      "font-sans and font-mono are the platform's own fonts, not whatever the device has"
     );
   }
 

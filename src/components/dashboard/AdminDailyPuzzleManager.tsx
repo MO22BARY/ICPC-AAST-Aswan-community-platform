@@ -79,7 +79,7 @@ export function AdminDailyPuzzleManager() {
         title="Daily puzzle"
         subtitle={
           days
-            ? `${written} of the next ${days.length} days have one. Each opens at midnight, Cairo time.`
+            ? `${written} of the next ${days.length} days ${written === 1 ? "has" : "have"} a puzzle. Each opens at midnight, Cairo time.`
             : "The question trainees answer each day for XP."
         }
       />
