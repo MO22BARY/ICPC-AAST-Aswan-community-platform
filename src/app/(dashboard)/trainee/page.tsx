@@ -8,7 +8,6 @@ import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { roleLabel, STAFF_TOOLS, isStaff, isTrainee, toolsFor } from "@/lib/roles";
 import { STAFF_TOOL_GLYPHS } from "@/components/layout/staff-tool-glyphs";
-import { Button } from "@/components/ui/button";
 import { deriveSquadLevel, levelBadgeLabel } from "@/lib/squad-level";
 import {
   activityBySolveDay,
@@ -121,18 +120,23 @@ function YourTools({ role }: { role: string }) {
         Your tools
       </h2>
       <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-        {roleLabel(role)} access — community settings opens on these sections.
+        What your {roleLabel(role)} role opens in community settings.
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {links.map(({ label, href, Icon, tone }) => (
-          <Button key={href} asChild size="sm" variant="outline" className="h-9 text-xs">
-            <Link href={href} className="flex items-center gap-1.5">
-              <Icon className={`h-3.5 w-3.5 ${tone}`} />
-              <span>{label}</span>
+          <li key={href}>
+            <Link
+              href={href}
+              className="cf-nav-tab group flex h-full items-center gap-2.5 rounded-lg border border-gray-200 bg-white p-2.5 text-xs font-semibold text-gray-800 transition-colors hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:border-sky-500/60 dark:hover:bg-sky-950/40"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-zinc-800">
+                <Icon aria-hidden="true" className={`h-4 w-4 ${tone}`} />
+              </span>
+              <span className="min-w-0">{label}</span>
             </Link>
-          </Button>
+          </li>
         ))}
-      </div>
+      </ul>
     </section>
   );
 }

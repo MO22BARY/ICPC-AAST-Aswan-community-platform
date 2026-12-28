@@ -1,8 +1,8 @@
 // src/components/dashboard/TaskList.tsx
 "use client";
 
-import { Card, CardHeader } from "@/components/ui/card";
-import { SheetProgress, SheetProgressBar } from "@/components/data-display/sheet-progress";
+import { Card } from "@/components/ui/card";
+import { SheetProgress } from "@/components/data-display/sheet-progress";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { type WorkspaceSheet } from "@/types";
 
@@ -24,26 +24,19 @@ export function TaskList({ sheets, hasGroup }: { sheets: WorkspaceSheet[]; hasGr
   }
 
   return (
-    <div className="space-y-6">
-      {sheets.map((sheet) => {
-        const completed = sheet.tasks.filter((t) => t.isCompleted).length;
-
-        return (
-          <Card key={sheet.id} className="overflow-hidden">
-            <CardHeader className="pb-4">
-              <SheetProgress
-                title={sheet.title}
-                level={sheet.level}
-                solved={completed}
-                total={sheet.tasks.length}
-                xpEarned={sheet.xpEarned}
-                sheetUrl={sheet.sheetUrl}
-              />
-            </CardHeader>
-            <SheetProgressBar solved={completed} total={sheet.tasks.length} title={sheet.title} />
-          </Card>
-        );
-      })}
+    <div className="space-y-3">
+      {sheets.map((sheet) => (
+        <Card key={sheet.id} className="p-4 sm:p-5">
+          <SheetProgress
+            title={sheet.title}
+            level={sheet.level}
+            solved={sheet.tasks.filter((t) => t.isCompleted).length}
+            total={sheet.tasks.length}
+            xpEarned={sheet.xpEarned}
+            sheetUrl={sheet.sheetUrl}
+          />
+        </Card>
+      ))}
     </div>
   );
 }
