@@ -1,10 +1,11 @@
 // src/components/data-display/sheet-progress.tsx
 "use client";
 
-import { CheckCircle2, ExternalLink } from "lucide-react";
+import { Check, ExternalLink, FileSpreadsheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
 import { AUTHORABLE_LEVELS, levelBadgeLabel } from "@/lib/squad-level";
+import { cn } from "@/lib/utils";
 
 interface SheetProgressProps {
   title: string;
@@ -21,40 +22,55 @@ function sheetLevelLabel(level: number): string {
   return authorable !== undefined ? levelBadgeLabel(authorable) : `Level ${level}`;
 }
 
+/** One sheet: its picture, its name, how much of it is solved and the way to Codeforces. */
 export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl }: SheetProgressProps) {
   const complete = total > 0 && solved >= total;
-  const percent = total > 0 ? Math.round((solved / total) * 100) : 0;
 
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="truncate text-base font-bold text-gray-900 dark:text-gray-100">{title}</h2>
-          {typeof level === "number" && <StatusPill color="sky">{sheetLevelLabel(level)}</StatusPill>}
-          {total > 0 && (
-            <StatusPill color={complete ? "emerald" : "neutral"} className="font-mono">
-              {percent}%
-            </StatusPill>
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+      <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
+            complete
+              ? "bg-emerald-500 text-white ring-emerald-600/30"
+              : total === 0
+                ? "bg-gray-100 text-gray-400 ring-gray-200 dark:bg-zinc-800 dark:text-zinc-500 dark:ring-zinc-700"
+                : "bg-sky-50 text-sky-600 ring-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-800/60"
           )}
-          {complete && (
-            <StatusPill color="emerald" icon={<CheckCircle2 className="h-3 w-3" />}>
-              Complete
-            </StatusPill>
-          )}
-        </div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        >
+          {complete ? <Check className="h-5 w-5" strokeWidth={3} /> : <FileSpreadsheet className="h-5 w-5" />}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="min-w-0 break-words text-base font-bold leading-snug text-gray-900 dark:text-gray-100">
+              <bdi>{title}</bdi>
+            </h2>
+            {typeof level === "number" && <StatusPill color="sky">{sheetLevelLabel(level)}</StatusPill>}
+            {complete && <StatusPill color="emerald">Complete</StatusPill>}
+          </div>
+
           {total === 0 ? (
-            <span>No problems listed yet — they appear here once the coach imports the sheet.</span>
+            <p className="mt-1 text-xs text-muted-foreground">No problems yet. The coach will add them.</p>
           ) : (
             <>
-              <span className="font-mono font-semibold text-gray-700 dark:text-zinc-200">
-                {solved} / {total} solved
-              </span>
-              {xpEarned > 0 && (
-                <span className="font-mono text-[11px] font-bold text-amber-700 dark:text-amber-400">
-                  +{xpEarned.toLocaleString("en")} XP earned
+              <SheetProgressBar solved={solved} total={total} title={title} />
+              <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground">
+                <span>
+                  <b className="text-sm text-gray-900 dark:text-gray-100">{solved}</b> / {total} solved
                 </span>
-              )}
+                {xpEarned > 0 && (
+                  <span className="font-bold text-amber-700 dark:text-amber-400">
+                    +{xpEarned.toLocaleString("en")} XP earned
+                  </span>
+                )}
+                <span className="ml-auto font-bold text-gray-700 dark:text-zinc-200">
+                  {/* Rounded down, so 100% is only ever a finished sheet. */}
+                  {Math.floor((solved / total) * 100)}%
+                </span>
+              </p>
             </>
           )}
         </div>
@@ -78,17 +94,18 @@ export function SheetProgress({ title, level, solved, total, xpEarned, sheetUrl 
   );
 }
 
-/** Thin flush-to-edge progress bar for the bottom of the sheet card. */
-export function SheetProgressBar({
-  solved,
-  total,
-  title,
-}: {
-  solved: number;
-  total: number;
-  title: string;
-}) {
-  const percent = total > 0 ? Math.round((solved / total) * 100) : 0;
+/** More problems than this and the pieces of the bar would be too thin to tell apart. */
+const MAX_PIECES = 30;
+const GAP_PX = 3;
+
+/** The bar is cut into one piece for each problem of the sheet. */
+function SheetProgressBar({ solved, total, title }: { solved: number; total: number; title: string }) {
+  const percent = (solved / total) * 100;
+  const piece = `((100% + ${GAP_PX}px) / ${total})`;
+  const mask =
+    total > 1 && total <= MAX_PIECES
+      ? `repeating-linear-gradient(90deg, #000 0 calc(${piece} - ${GAP_PX}px), transparent calc(${piece} - ${GAP_PX}px) calc(${piece}))`
+      : undefined;
 
   return (
     <div
@@ -97,12 +114,14 @@ export function SheetProgressBar({
       aria-valuenow={solved}
       aria-valuemin={0}
       aria-valuemax={total}
-      className="winter-progress-track h-2 w-full overflow-hidden bg-gray-200 dark:bg-zinc-800"
+      className="winter-progress-track mt-2.5 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-zinc-800"
+      style={{ maskImage: mask, WebkitMaskImage: mask }}
     >
       <div
-        className={`winter-progress-fill h-full bg-emerald-500 transition-[width] duration-500 ease-out${
-          percent >= 100 ? " winter-progress-complete" : ""
-        }`}
+        className={cn(
+          "winter-progress-fill h-full bg-emerald-500 transition-[width] duration-500 ease-out",
+          solved >= total && "winter-progress-complete"
+        )}
         style={{ width: `${percent}%` }}
       />
     </div>
