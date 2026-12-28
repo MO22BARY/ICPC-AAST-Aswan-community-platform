@@ -3,6 +3,7 @@
 
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { DUEL_RULES, type DuelRulesKey } from "@/lib/duel-rules";
+import { type AttendanceRecordInput } from "@/lib/attendance-records";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
@@ -155,11 +156,6 @@ async function findExistingAward(
  * another award. Attendance pays one flat tier (+30, or +50 for a bootcamp).
  * `isBootcamp` must come from the persisted session record, never the client.
  */
-type AttendanceRecordInput = {
-  userId: string;
-  present: boolean;
-};
-
 export interface AttendanceRecordResult {
   userId: string;
   delta: number;
@@ -241,8 +237,9 @@ async function saveAttendanceChunk(
           for (const userId of userIds) {
             // The last record for a trainee wins, and the change is still derived
             // from the stored row, so a repeat save pays nothing twice.
-            const present = lastRecordByUser.get(userId)!.present;
             const wasPresent = priorPresent.get(userId) === true;
+            // A name nobody touched keeps its row, and is noted as absent if it has none yet.
+            const present = lastRecordByUser.get(userId)!.present ?? wasPresent;
             if (!priorPresent.has(userId)) toCreate.push({ sessionId, userId, present });
             else if (present !== wasPresent) (present ? toMark : toUnmark).push(userId);
             if (present !== wasPresent) (present ? awarded : takenBack).push(userId);

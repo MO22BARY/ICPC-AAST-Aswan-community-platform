@@ -29,6 +29,7 @@ import { SearchInput } from "@/components/forms/search-input";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { TableEmptyRow } from "@/components/feedback/empty-state";
+import { attendanceRecords } from "@/lib/attendance-records";
 import { type AttendanceTrainee } from "@/types";
 
 interface InstructorAttendanceProps {
@@ -41,8 +42,8 @@ interface InstructorAttendanceProps {
   /** Who the day already has as present. */
   present: string[];
   isBootcamp: boolean;
-  /** Only admins may flip the bootcamp tier (it changes the XP of a day). */
-  canEditSession: boolean;
+  /** Something is saved for the day already, so what it pays can no longer change. */
+  recorded: boolean;
 }
 
 // The years a date box passes through while one is typed: 0002, 0020, 0202, then 2026.
@@ -56,7 +57,7 @@ export function InstructorAttendance({
   groups,
   present,
   isBootcamp: savedBootcamp,
-  canEditSession,
+  recorded,
 }: InstructorAttendanceProps) {
   const router = useRouter();
   const [day, setDay] = useState(date);
@@ -168,7 +169,7 @@ export function InstructorAttendance({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           date,
-          records: groupTrainees.map((t) => ({ userId: t.id, present: isPresent(t.id) })),
+          records: attendanceRecords(groupTrainees.map((t) => t.id), isPresent, (id) => saved.has(id)),
         }),
       });
       const body = await response.json().catch(() => null);
@@ -184,10 +185,16 @@ export function InstructorAttendance({
         showNotification(body.message, false);
         return;
       }
-      const group = new Set(groupTrainees.map((t) => t.id));
-      const here = groupTrainees.filter((t) => isPresent(t.id)).map((t) => t.id);
-      setSaved((before) => new Set([...[...before].filter((id) => !group.has(id)), ...here]));
-      showNotification(`Attendance saved for this group. ${presentCount} present.`);
+      const changed = groupTrainees.filter((t) => isPresent(t.id) !== saved.has(t.id)).map((t) => t.id);
+      setSaved((before) => {
+        const next = new Set(before);
+        for (const id of changed) if (!next.delete(id)) next.add(id);
+        return next;
+      });
+      // No count of who is present: a colleague may have saved others since this list was opened.
+      showNotification(
+        `Attendance saved for this group. ${changed.length} ${changed.length === 1 ? "change" : "changes"}.`
+      );
     } catch {
       showNotification("Network error. The attendance was not saved.", false);
     } finally {
@@ -237,7 +244,11 @@ export function InstructorAttendance({
             </FormField>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
-            {canEditSession && (
+            {recorded ? (
+              <span title="What a day pays is settled by its first save.">
+                {isBootcamp ? "Bootcamp day, +50 XP" : "Regular day, +30 XP"}
+              </span>
+            ) : (
               <label className="flex items-center gap-1.5 cursor-pointer select-none" title="Bootcamp sessions award +50 XP for attendance instead of +30.">
                 <ChoiceInput
                   type="checkbox"

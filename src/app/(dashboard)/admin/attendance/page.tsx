@@ -113,7 +113,7 @@ export default async function AdminAttendancePage({
         groups={squads.map((squad) => squad.name)}
         present={day.present}
         isBootcamp={day.isBootcamp}
-        canEditSession={isAdmin}
+        recorded={day.recorded}
       />
     </div>
   );

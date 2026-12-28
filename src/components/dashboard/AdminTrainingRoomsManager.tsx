@@ -29,6 +29,8 @@ import { Form } from "@/components/forms/form";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
+import type { AttendanceDay } from "@/lib/attendance-day";
+import { attendanceRecords } from "@/lib/attendance-records";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { LoadFailed } from "@/components/feedback/load-failed";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -84,6 +86,7 @@ export function AdminTrainingRoomsManager({
   const [attendeeMap, setAttendeeMap] = useState<Record<string, boolean>>({});
   /** Who the chosen day already has as present; null until that is known. */
   const [savedPresent, setSavedPresent] = useState<Set<string> | null>(null);
+  const [isBootcampDay, setIsBootcampDay] = useState(false);
   const [feedback, setFeedbackState] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
   const setFeedback = (msg: string, tone: "success" | "error" = "success") => {
     setFeedbackState({ msg, tone });
@@ -255,8 +258,7 @@ export function AdminTrainingRoomsManager({
 
   const displayTrainees = activeSessionRoom ? rosterForRoom(activeSessionRoom) : [];
 
-  // Saving writes every name on the list, so the list opens with what the day already has:
-  // starting from "all absent" would take back the attendance saved earlier that day.
+  // The list opens with what the day already has, and saving sends what was changed from there.
   const sessionRoomId = activeSessionRoom?.id;
   useEffect(() => {
     if (!sessionRoomId || !sessionDate) return;
@@ -266,8 +268,9 @@ export function AdminTrainingRoomsManager({
     fetch(`/api/attendance?date=${sessionDate}`)
       .then(async (response) => {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const { present }: { present: string[] } = await response.json();
+        const { present, isBootcamp }: AttendanceDay = await response.json();
         if (!current) return;
+        setIsBootcampDay(isBootcamp);
         setSavedPresent(new Set(present));
         setAttendeeMap(Object.fromEntries(present.map((id) => [id, true])));
       })
@@ -319,7 +322,11 @@ export function AdminTrainingRoomsManager({
         body: JSON.stringify({
           date: sessionDate,
           title: sessionTopic.trim() || undefined,
-          records: displayTrainees.map((t) => ({ userId: t.id, present: attendeeMap[t.id] === true })),
+          records: attendanceRecords(
+            displayTrainees.map((t) => t.id),
+            (id) => attendeeMap[id] === true,
+            (id) => savedPresent.has(id)
+          ),
         }),
       });
       const responseBody = await response.json().catch(() => ({}));
@@ -342,7 +349,7 @@ export function AdminTrainingRoomsManager({
       }
 
       setFeedback(
-        `Session saved in ${sessionRoomName} on ${sessionDate}: ${presentCount} present, ${xpAwarded < 0 ? xpAwarded : `+${xpAwarded}`} XP.`
+        `Session saved in ${sessionRoomName} on ${sessionDate}: ${xpAwarded < 0 ? xpAwarded : `+${xpAwarded}`} XP.`
       );
       setActiveSessionRoom(null);
     } catch {
@@ -657,7 +664,9 @@ export function AdminTrainingRoomsManager({
           {/* Commit Session Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-mono text-gray-500 dark:text-zinc-400">
-              {savedPresent ? `${presentCount} of ${displayTrainees.length} present` : "Reading that day..."}
+              {savedPresent
+                ? `${presentCount} of ${displayTrainees.length} present, +${isBootcampDay ? "50 XP (bootcamp)" : "30 XP"} each`
+                : "Reading that day..."}
             </span>
 
             <div className="flex items-center gap-2">

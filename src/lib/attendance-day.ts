@@ -12,15 +12,26 @@ function findSessionOfDay(db: Prisma.TransactionClient, date: string) {
   });
 }
 
+export interface AttendanceDay {
+  isBootcamp: boolean;
+  /** Something is saved already, so what the day pays is settled. */
+  recorded: boolean;
+  present: string[];
+}
+
 /** What the day already has. Looking opens nothing: a day gets its session on the first save. */
-export async function readAttendanceDay(date: string): Promise<{ isBootcamp: boolean; present: string[] }> {
+export async function readAttendanceDay(date: string): Promise<AttendanceDay> {
   const session = await findSessionOfDay(prisma, date);
-  if (!session) return { isBootcamp: false, present: [] };
+  if (!session) return { isBootcamp: false, recorded: false, present: [] };
   const rows = await prisma.attendance.findMany({
-    where: { sessionId: session.id, present: true },
-    select: { userId: true },
+    where: { sessionId: session.id },
+    select: { userId: true, present: true },
   });
-  return { isBootcamp: session.isBootcamp, present: rows.map((row) => row.userId) };
+  return {
+    isBootcamp: session.isBootcamp,
+    recorded: rows.length > 0,
+    present: rows.filter((row) => row.present).map((row) => row.userId),
+  };
 }
 
 /**

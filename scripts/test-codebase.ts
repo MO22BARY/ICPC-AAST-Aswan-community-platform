@@ -115,6 +115,7 @@ import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
+import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
   TITLE_COLORS,
@@ -728,6 +729,17 @@ async function runLogicSuites() {
     } finally {
       prisma.$transaction = realTransaction;
     }
+  }
+
+  {
+    const [ticks, saved] = [new Set(["came", "stays"]), new Set(["stays", "left"])];
+    const sent = attendanceRecords(["came", "stays", "left", "never"], (id) => ticks.has(id), (id) => saved.has(id));
+    assert(
+      JSON.stringify(sent) ===
+        JSON.stringify([{ userId: "came", present: true }, { userId: "stays" }, { userId: "left", present: false }, { userId: "never" }]),
+      "Attendance Records",
+      "A save says who came or left on this list, and only names the others"
+    );
   }
 
   // 2e-ter. The author of an announcement is matched by text, and only a username is unique.
@@ -2657,6 +2669,36 @@ async function runDatabaseSuites() {
         "Un-marking attendance takes the +30 back, as attendance XP"
       );
 
+      // Two staff members open the same empty list; the first marks this trainee, the second
+      // marks nobody and saves after them.
+      const opened = new Set<string>();
+      for (const ticked of [new Set([attUser.id]), new Set<string>()]) {
+        await processSessionAttendanceBatch({
+          sessionId: session.id,
+          sessionTitle: session.title,
+          records: attendanceRecords([attUser.id], (id) => ticked.has(id), (id) => opened.has(id)),
+        });
+      }
+      const kept = await prisma.attendance.findMany({ where: { sessionId: session.id } });
+      assert(
+        kept.length === 1 && kept[0].present && (await ledger()).length === 3,
+        "Attendance XP",
+        "A list opened earlier does not take back what a colleague saved meanwhile"
+      );
+      await prisma.attendance.deleteMany({ where: { sessionId: session.id } });
+      await prisma.xpTransaction.deleteMany({ where: { userId: attUser.id, amount: 30 } });
+      await processSessionAttendanceBatch({
+        sessionId: session.id,
+        sessionTitle: session.title,
+        records: [{ userId: attUser.id }],
+      });
+      const noted = await prisma.attendance.findMany({ where: { sessionId: session.id } });
+      assert(
+        noted.length === 1 && !noted[0].present && (await ledger()).length === 1,
+        "Attendance XP",
+        "A listed trainee nobody ticked is noted as absent, for no XP"
+      );
+
       const bootcamp = await prisma.communitySession.update({
         where: { id: session.id },
         data: { isBootcamp: true },
@@ -2671,9 +2713,9 @@ async function runDatabaseSuites() {
       const afterBootcampAward = await ledger();
       assert(
         bootcampAward[0].delta === 50 &&
-          afterBootcampAward.length === 3 &&
-          afterBootcampAward[2].amount === 50 &&
-          afterBootcampAward[2].type === "ATTENDANCE_BOOTCAMP",
+          afterBootcampAward.length === 2 &&
+          afterBootcampAward[1].amount === 50 &&
+          afterBootcampAward[1].type === "ATTENDANCE_BOOTCAMP",
         "Attendance XP",
         "A bootcamp session pays the +50 tier"
       );
@@ -2718,7 +2760,7 @@ async function runDatabaseSuites() {
       await prisma.attendance.create({ data: { sessionId: first.id, userId: attUser.id, present: true } });
       const reread = await readAttendanceDay(day);
       assert(
-        reread.present.length === 1 && reread.present[0] === attUser.id,
+        !looked.recorded && reread.recorded && reread.present.length === 1 && reread.present[0] === attUser.id,
         "Attendance day",
         "A saved day comes back with who was there"
       );
