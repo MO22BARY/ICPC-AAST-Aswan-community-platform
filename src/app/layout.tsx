@@ -33,7 +33,6 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: COMMUNITY.fullName,
-    url: "./",
     images: [{ url: COMMUNITY.shareImage, alt: COMMUNITY.fullName }],
   },
   twitter: { card: "summary" },
