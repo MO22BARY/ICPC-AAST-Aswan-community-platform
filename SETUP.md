@@ -57,7 +57,8 @@ database: `cle1` is for a Neon database in US East (Ohio).
 
 To appear on Google, add the site to [Search Console](https://search.google.com/search-console) with
 its HTML tag method, put the tag's code in `GOOGLE_SITE_VERIFICATION`, deploy again, press Verify,
-and submit `sitemap.xml`.
+and submit `sitemap.xml`. Delete `public/google83ed5b00b97fb263.html` from your copy: it proves the Aswan
+site is ours.
 
 ## 6. First day
 
