@@ -99,6 +99,7 @@ export default async function TraineeDashboardPage() {
       {trainsHere ? (
         /* Trainee Interactive Workspace Tabs (Solve Activity, Learning Hub) */
         <TraineeDashboardClient
+          userId={userId}
           activityByDate={activityBySolveDay(solves)}
           recentSolves={solves}
           currentLevel={traineeLevel}

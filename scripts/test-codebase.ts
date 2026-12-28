@@ -12,7 +12,7 @@
 import bcrypt from "bcryptjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Platform, Prisma, Role, SubmissionVerdict } from "@prisma/client";
+import { Platform, Prisma, Role, SubmissionVerdict, type XpType } from "@prisma/client";
 import { prisma } from "../src/lib/prisma";
 import {
   parseCfProblemUrl,
@@ -117,6 +117,7 @@ import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { newAccountSchema } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
+import { xpHistoryRow } from "../src/lib/xp-history";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1926,6 +1927,39 @@ async function runLogicSuites() {
         members[3].id === "steady",
       "Group Progress",
       `Days before joining and other groups' days are not missed, and whoever needs a word comes first (got ${JSON.stringify(seen)})`
+    );
+  }
+
+  {
+    const told = (type: XpType, amount: number, reason: string, staff = false) => {
+      const row = xpHistoryRow({ id: "x", type, amount, reason, createdAt: new Date() }, staff);
+      return [row.title, row.detail, row.by].join(" | ");
+    };
+    const manual = 'Manual adjustment by Omar for Sara: "Late to the lab" (-5 XP)';
+    const lines = [
+      told("ATTENDANCE_SESSION", 30, "Awarded attendance for Training Session — 2026-12-23 [abc] (+30 XP)"),
+      told("ATTENDANCE_SESSION", -30, "Reversed attendance for Training Session — 2026-12-23 [abc] (-30 XP)"),
+      told("SHEET_REGULAR", 10, 'Solved Sheet Problem: [4A] Watermelon in "Week 1" (+10 XP) [sheet:s problem:4A]'),
+      told("SHEET_REGULAR", 10, 'Solved Sheet Task: "A. Sum" in "Week 1" (+10 XP) [sheet:s task:t]'),
+      told("DUEL_WIN", 15, "1v1 ICPC Duel Victory vs @rival (+15 XP) [duel:d] [opp:o]"),
+      told("MANUAL_ADJUSTMENT", -5, manual),
+      told("MANUAL_ADJUSTMENT", -5, manual, true),
+      told("DAILY_PUZZLE", 15, "demo"),
+    ];
+    assert(
+      JSON.stringify(lines) ===
+        JSON.stringify([
+          "Attended a session | 2026-12-23 | ",
+          "Attendance corrected | 2026-12-23 | ",
+          "Solved a sheet problem | 4A Watermelon · Week 1 | ",
+          "Solved a sheet problem | A. Sum · Week 1 | ",
+          "Won a duel | @rival | ",
+          "Adjusted by staff | Late to the lab | ",
+          "Adjusted by staff | Late to the lab | Omar",
+          "Solved the daily puzzle |  | ",
+        ]),
+      "XP History",
+      `A ledger row reads as a sentence, without its keys, and only staff see who adjusted it (got ${JSON.stringify(lines)})`
     );
   }
 

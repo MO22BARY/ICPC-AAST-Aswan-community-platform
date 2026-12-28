@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Coins, Loader2 } from "lucide-react";
 import { SectionHeader } from "@/components/layout/section-header";
 import { SettingsPanel } from "@/components/layout/settings-list";
+import { XpHistory } from "@/components/dashboard/XpHistory";
 import { Toast } from "@/components/feedback/toast";
 import { FormField } from "@/components/forms/form-field";
 import { TraineePicker } from "@/components/forms/trainee-picker";
@@ -45,6 +46,9 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
   const [reason, setReason] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ msg: string; tone: "success" | "error" } | null>(null);
+
+  // A saved change shows up in the history under the form.
+  const [saves, setSaves] = useState(0);
 
   const selected = sorted.find((t) => t.id === userId) || null;
 
@@ -87,6 +91,7 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
       }
       setAmount("");
       setReason("");
+      setSaves((count) => count + 1);
       setFeedback({
         msg: `${selected.name}: ${delta > 0 ? "+" : ""}${delta} XP — new total ${Number(data.totalXp).toLocaleString("en")} XP.`,
         tone: "success",
@@ -162,6 +167,13 @@ export function AdminXpAdjustManager({ trainees }: { trainees: XpTraineeRecord[]
           </Button>
         </div>
       </form>
+
+      {selected && (
+        <div className="border-t border-gray-200 pt-4 dark:border-zinc-800">
+          <h3 className="mb-1 text-sm font-bold text-gray-900 dark:text-gray-100">Recent XP</h3>
+          <XpHistory key={`${selected.id}:${saves}`} userId={selected.id} />
+        </div>
+      )}
 
       {feedback && (
         <Toast
