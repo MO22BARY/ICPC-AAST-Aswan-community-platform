@@ -1,6 +1,6 @@
 // src/app/api/handles/verify/route.ts
 // Anti-impersonation handle verification (submission-based):
-//   1. `generate` picks a random classic Codeforces problem + 5-minute window
+//   1. `generate` picks a random classic Codeforces problem + 15-minute window
 //      and stores the signed challenge server-side in `User.verificationCode`.
 //   2. The user submits intentionally invalid code to that exact problem on
 //      Codeforces to trigger a `COMPILATION_ERROR`.
@@ -31,7 +31,7 @@ import {
   fetchUserInfo,
 } from "@/lib/codeforces";
 import {
-  VERIFICATION_WINDOW_SECONDS,
+  LINK_WINDOW_SECONDS,
   buildVerificationProblemUrl,
   buildVerificationSubmitUrl,
   decodeVerificationChallenge,
@@ -39,6 +39,7 @@ import {
   findVerificationProblem,
   matchVerificationSubmission,
   pickVerificationProblem,
+  type VerificationChallenge,
 } from "@/lib/handle-verification";
 import { awardHandleVerifiedOnce } from "@/lib/xp-engine";
 import { syncHandleSubmissions } from "@/lib/syncSubmissions";
@@ -57,6 +58,39 @@ HANDLE_VERIFY_COMPILE_ERROR;`;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 class HandleClaimedError extends Error {}
+
+/** What the wizard needs to show a challenge, from the moment it is asked for. */
+function assignment(handle: string, challenge: VerificationChallenge) {
+  const { contestId, index, expiresAt } = challenge;
+  return {
+    handle,
+    problem: {
+      contestId,
+      index,
+      name: findVerificationProblem(contestId, index)?.name ?? "",
+      code: `${contestId}${index}`,
+      url: buildVerificationProblemUrl(contestId, index),
+      submitUrl: buildVerificationSubmitUrl(contestId, index),
+    },
+    requiredVerdict: "COMPILATION_ERROR",
+    sampleSnippet: SAMPLE_CE_SNIPPET,
+    expiresAt: new Date(expiresAt * 1000).toISOString(),
+    windowMinutes: (expiresAt - Date.now() / 1000) / 60,
+  };
+}
+
+/** The challenge this member already has open: a phone may drop the page while they are on Codeforces. */
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { verificationCode: true, verificationHandle: true },
+  });
+  const challenge = decodeVerificationChallenge(user?.verificationCode);
+  const open = challenge && user?.verificationHandle && challenge.expiresAt > Date.now() / 1000;
+  return NextResponse.json({ challenge: open ? assignment(user.verificationHandle!, challenge) : null });
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -95,7 +129,7 @@ export async function POST(req: NextRequest) {
     if (locked) return NextResponse.json({ error: locked }, { status: 409 });
 
     // ========================================================
-    // ACTION 1: ASSIGN A RANDOM PROBLEM + 5-MINUTE WINDOW
+    // ACTION 1: ASSIGN A RANDOM PROBLEM + 15-MINUTE WINDOW
     // ========================================================
     if (action === "generate") {
       if (await isHandleClaimedByAnotherUser(cleanHandle, session.user.id)) {
@@ -132,20 +166,19 @@ export async function POST(req: NextRequest) {
       const canonicalHandle = cfUser.handle || cleanHandle;
       const problem = pickVerificationProblem();
       const issuedAt = Math.floor(Date.now() / 1000);
-      const expiresAt = issuedAt + VERIFICATION_WINDOW_SECONDS;
-      const encodedChallenge = encodeVerificationChallenge({
+      const challenge: VerificationChallenge = {
         contestId: problem.contestId,
         index: problem.index,
         issuedAt,
-        expiresAt,
-      });
+        expiresAt: issuedAt + LINK_WINDOW_SECONDS,
+      };
 
       // Persist BEFORE returning it — a challenge we never stored can never be confirmed.
       try {
         await prisma.user.update({
           where: { id: session.user.id },
           data: {
-            verificationCode: encodedChallenge,
+            verificationCode: encodeVerificationChallenge(challenge),
             verificationHandle: canonicalHandle,
           },
         });
@@ -157,26 +190,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const problemCode = `${problem.contestId}${problem.index}`;
-      const problemUrl = buildVerificationProblemUrl(problem.contestId, problem.index);
-      const submitUrl = buildVerificationSubmitUrl(problem.contestId, problem.index);
-
-      return NextResponse.json({
-        success: true,
-        handle: canonicalHandle,
-        problem: {
-          contestId: problem.contestId,
-          index: problem.index,
-          name: problem.name,
-          code: problemCode,
-          url: problemUrl,
-          submitUrl,
-        },
-        requiredVerdict: "COMPILATION_ERROR",
-        sampleSnippet: SAMPLE_CE_SNIPPET,
-        expiresAt: new Date(expiresAt * 1000).toISOString(),
-        windowMinutes: Math.round(VERIFICATION_WINDOW_SECONDS / 60),
-      });
+      return NextResponse.json({ success: true, ...assignment(canonicalHandle, challenge) });
     }
 
     // ========================================================
