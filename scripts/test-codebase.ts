@@ -118,6 +118,7 @@ import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { newAccountSchema } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
 import { xpHistoryRow } from "../src/lib/xp-history";
+import { joinSync, parseLastSync } from "../src/lib/last-sync";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1960,6 +1961,30 @@ async function runLogicSuites() {
         ]),
       "XP History",
       `A ledger row reads as a sentence, without its keys, and only staff see who adjusted it (got ${JSON.stringify(lines)})`
+    );
+  }
+
+  {
+    const run = (from: string, to: string, done: number, left: number, failed: string[]) => ({
+      startedAt: `2026-12-28T${from}:00.000Z`,
+      finishedAt: `2026-12-28T${to}:00.000Z`,
+      done,
+      left,
+      failures: failed.map((handle) => ({ handle, error: "x" })),
+    });
+    const night = run("02:00", "02:04", 100, 30, ["old_name"]);
+    const first = joinSync(night, run("09:00", "09:01", 40, 0, ["ratings", "gone"]));
+    const both = joinSync(first, run("09:01", "09:02", 12, 0, ["ratings"]));
+    assert(
+      first.done === 40 &&
+        both.done === 52 &&
+        both.startedAt === first.startedAt &&
+        both.failures.map((failure) => failure.handle).join() === "ratings,gone" &&
+        JSON.stringify(parseLastSync(JSON.stringify(both))) === JSON.stringify(both) &&
+        parseLastSync("not json") === null &&
+        parseLastSync("{}") === null,
+      "Last Sync",
+      "Batches of one press add up, the night's run stays apart, and a broken note shows nothing"
     );
   }
 

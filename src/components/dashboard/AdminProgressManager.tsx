@@ -29,7 +29,7 @@ function daysAgo(at: string): string {
 }
 
 function concernLabel(concern: MemberProgress["concerns"][number], member: MemberProgress): string {
-  if (concern === "handle") return "No Codeforces handle";
+  if (concern === "handle") return "No handle";
   if (concern === "solves") return member.lastSolvedAt ? "Stopped solving" : "Never solved";
   const back = member.sessions.findIndex((session) => session.present);
   return back === -1 ? `Missed all ${member.sessions.length} sessions` : `Missed the last ${back} sessions`;

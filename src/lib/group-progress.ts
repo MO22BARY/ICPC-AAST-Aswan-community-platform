@@ -23,7 +23,7 @@ export interface MemberProgress {
   name: string;
   /** null when no Codeforces handle is linked. */
   handle: string | null;
-  /** The group's latest training days since this member registered, newest first. */
+  /** The group's latest training days since this member joined, newest first. */
   sessions: { day: string; present: boolean }[];
   lastSolvedAt: string | null;
   solved: number;
@@ -73,7 +73,7 @@ export function groupProgress({ now, members, sessions, problems, solves }: Prog
   const rows = members.map((member) => {
     const joined = cairoDateString(member.createdAt);
     const attended = days
-      .filter((session) => session.day >= joined)
+      .filter((session) => session.day >= joined || session.present.has(member.id))
       .slice(0, SESSIONS_SHOWN)
       .map((session) => ({ day: session.day, present: session.present.has(member.id) }));
     const done = solved.get(member.id)?.size ?? 0;
