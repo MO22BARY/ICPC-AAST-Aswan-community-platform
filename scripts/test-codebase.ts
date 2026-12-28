@@ -116,6 +116,7 @@ import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { newAccountSchema } from "../src/lib/validations/auth";
+import { groupProgress } from "../src/lib/group-progress";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1371,10 +1372,11 @@ async function runLogicSuites() {
         "staff",
         "accounts",
         "attention",
+        "progress",
       ],
-      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts"],
-      TRAINING: ["learning", "puzzle"],
-      SCIENTIFIC: ["sheets", "attention"],
+      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts", "progress"],
+      TRAINING: ["learning", "puzzle", "progress"],
+      SCIENTIFIC: ["sheets", "attention", "progress"],
       TRAINEE: [],
     };
     assert(
@@ -1884,6 +1886,46 @@ async function runLogicSuites() {
         !newAccountSchema.safeParse(account).success,
       "Registration",
       `A new account needs a readable full name, in any alphabet (got ${JSON.stringify(names)})`
+    );
+  }
+
+  {
+    const at = (day: string) => new Date(`2026-12-${day}T16:00:00Z`);
+    const member = (id: string, handle: string | null = id, joined = "01") => ({
+      id, username: id, name: id, handle, createdAt: at(joined),
+    });
+    const { problems, members } = groupProgress({
+      now: at("28"),
+      members: [member("steady"), member("away"), member("silent"), member("fresh", null, "26")],
+      sessions: [
+        { date: at("27"), present: ["steady", "silent", "fresh"] },
+        { date: at("26"), present: ["visitor_of_another_group"] },
+        { date: at("20"), present: ["steady", "silent"] },
+        { date: at("13"), present: ["steady", "silent", "away"] },
+      ],
+      problems: ["1A", "2B", "1A"],
+      solves: [
+        { userId: "steady", problem: "1A", at: at("27") },
+        { userId: "steady", problem: "2B", at: at("10") },
+        { userId: "away", problem: "1A", at: at("20") },
+        { userId: "silent", problem: "1A", at: at("05") },
+        // Not on their sheets, so it is no sign of work.
+        { userId: "silent", problem: "9Z", at: at("27") },
+      ],
+    });
+    const seen = Object.fromEntries(
+      members.map((m) => [m.id, `${m.sessions.filter((s) => s.present).length}/${m.sessions.length} ${m.solved} ${m.concerns}`])
+    );
+    assert(
+      problems === 2 &&
+        seen.steady === "3/3 2 " &&
+        seen.away === "1/3 1 sessions" &&
+        seen.silent === "3/3 1 solves" &&
+        seen.fresh === "1/1 0 handle" &&
+        members[0].id === "away" &&
+        members[3].id === "steady",
+      "Group Progress",
+      `Days before joining and other groups' days are not missed, and whoever needs a word comes first (got ${JSON.stringify(seen)})`
     );
   }
 

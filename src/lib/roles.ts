@@ -28,7 +28,8 @@ export type StaffTool =
   | "attendance"
   | "staff"
   | "accounts"
-  | "attention";
+  | "attention"
+  | "progress";
 
 interface StaffToolInfo {
   /** The words the settings page and the dashboard cards both show for this tool. */
@@ -52,6 +53,8 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   accounts: { label: "Accounts", href: "/admin?tab=accounts", roles: ["ADMIN", "OPERATION"] },
   // The sidebar's countdown block. Whoever runs the competitive calendar owns it.
   attention: { label: "Pay attention", href: "/admin?tab=attention", roles: ["ADMIN", "SCIENTIFIC"] },
+  // Read only: whoever trains, teaches or runs the lab follows the same trainees.
+  progress: { label: "Progress", href: "/admin?tab=progress", roles: STAFF_ROLES },
 };
 
 /**
