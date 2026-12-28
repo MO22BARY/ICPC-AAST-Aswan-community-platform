@@ -9,11 +9,11 @@ follow their own progress.
 
 <p align="center">
   <a href="https://icpc-aast-aswan-community.vercel.app/videos/platform-tour-en.mp4">
-    <img src="public/images/platform-tour-poster.jpg" alt="Watch the platform tour: 1 minute 38 seconds, in English" width="800" />
+    <img src="public/images/platform-tour-poster.jpg" alt="Watch the platform tour: 2 minutes 14 seconds, in English" width="800" />
   </a>
 </p>
 
-<p align="center">Click the picture to watch the tour (1:38, English). The members and scores in it are samples.</p>
+<p align="center">Click the picture to watch the tour (2:14, English). The last part shows how to make your own copy.<br />The members and scores in it are samples.</p>
 
 ## How it works
 
