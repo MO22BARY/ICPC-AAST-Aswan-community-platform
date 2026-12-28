@@ -1012,9 +1012,9 @@ async function runLogicSuites() {
 
     const guardSource = readFileSync(join(process.cwd(), "src/middleware.ts"), "utf8");
     assert(
-      guardSource.includes('"/root-cup": ALL_ROLES') &&
-        guardSource.includes('"/root-cup/:path*"'),
-      "Root Cup",
+      guardSource.includes('"/champions": ALL_ROLES') &&
+        guardSource.includes('"/champions/:path*"'),
+      "Champions League",
       "The tab is guarded for signed-in accounts and open to every role"
     );
     // The host picks any size, so every league the form offers is drawn and checked.
@@ -1050,7 +1050,7 @@ async function runLogicSuites() {
     }
     assert(
       badDraws.size === 0,
-      "Root Cup",
+      "Champions League",
       `Every league of 4 to 36 players is drawn fairly: full, balanced, no rematch ${[...badDraws].slice(0, 5).join("; ")}`
     );
     const four = championsFormat(defaultSettings(4));
@@ -1060,14 +1060,14 @@ async function runLogicSuites() {
         !validSettings({ ...defaultSettings(4), bracket: 8 }) &&
         four.totalMatches === 6 &&
         four.directRound === "Final",
-      "Root Cup",
+      "Champions League",
       "Every size has a sound default; four players all meet and the top two play the final"
     );
     assert(
       canHostChampions("ADMIN") &&
         canHostChampions("SCIENTIFIC") &&
         ALL_ROLES.filter((role) => canHostChampions(role)).length === 2,
-      "Root Cup",
+      "Champions League",
       "Only ADMIN and SCIENTIFIC run the league"
     );
     // Six groups of three, one member per pot: keeping every groupmate apart is possible.
@@ -1079,7 +1079,7 @@ async function runLogicSuites() {
         Array.from({ length: 40 }).every(() =>
           drawLeague(inThreePots, squadIds, Math.random, squadOf).every((m) => squadOf(m.home) !== squadOf(m.away))
         ),
-      "Root Cup",
+      "Champions League",
       "Groupmates are not drawn against each other when the pots allow it"
     );
     assert(
@@ -1088,7 +1088,7 @@ async function runLogicSuites() {
         { name: "high", xp: 90, seed: null },
         { name: "manual", xp: 0, seed: 0 },
       ]).map((e) => e.name).join() === "manual,high,low",
-      "Root Cup",
+      "Champions League",
       "Pots follow the host's order first, then XP"
     );
 
@@ -1281,7 +1281,7 @@ async function runLogicSuites() {
       ["Wrong attempts are the cards; compile errors are not",
         judge([cfSub(1, 5, "A", "WRONG_ANSWER"), cfSub(2, 6, "A", "COMPILATION_ERROR")], [], 20), "--- 1:0 on"],
     ];
-    for (const [name, got, want] of MATCH_CASES) assert(got === want, "Root Cup", `${name} ${got === want ? "" : got}`);
+    for (const [name, got, want] of MATCH_CASES) assert(got === want, "Champions League", `${name} ${got === want ? "" : got}`);
 
     const level = { homeGoals: 1, awayGoals: 1, homePens: 0, awayPens: 0, penaltiesTaken: 0 };
     const route = (o: Partial<Parameters<typeof afterPeriod>[0]>) =>
@@ -1294,7 +1294,7 @@ async function runLogicSuites() {
         route({ period: "PENALTIES", penaltiesTaken: 2 }) === '[false,"PENALTIES"]' &&
         route({ period: "PENALTIES", penaltiesTaken: 1, awayPens: 1 }) === '[true,"away","PENALTIES"]' &&
         route({ period: "PENALTIES", penaltiesTaken: 3 }) === '[true,"home","RANK"]',
-      "Root Cup",
+      "Champions League",
       "A league draw stands; a knockout goes to extra time, penalties, then league place"
     );
 
@@ -1311,7 +1311,7 @@ async function runLogicSuites() {
         order([result("a", "b", 1, 1, { homeCards: 2 })], "ab") === "b1 a1" &&
         order([result("a", "b", 0, 0, { decidedBy: "VOID" })], "ab") === "a0 b0" &&
         order([result("a", "b", 0, 1, { status: "LIVE" })], "ab") === "a0 b0",
-      "Root Cup",
+      "Champions League",
       "The table follows points, goal difference, away goals, discipline and seeding, finished matches only"
     );
 
@@ -1334,7 +1334,7 @@ async function runLogicSuites() {
       const rounds = knockoutRounds({ bracket, playoffs });
       assert(
         !broken && 2 ** (rounds.length - (playoffs ? 1 : 0)) === bracket && rounds[rounds.length - 1] === "FINAL",
-        "Root Cup",
+        "Champions League",
         `Bracket of ${bracket}${playoffs ? " with play-offs" : ""}: every qualifier once, neighbours in opposite halves ${broken}`
       );
     }

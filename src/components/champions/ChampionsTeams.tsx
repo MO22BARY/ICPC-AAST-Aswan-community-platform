@@ -26,7 +26,7 @@ export function ChampionsTeams({ edition, myEntryId, verified, busy, run }: Regi
   if (mine) {
     const free = edition.teamSize - mine.members.length;
     const iAmCaptain = mine.userId === session?.user?.id;
-    const link = `${window.location.origin}/root-cup?team=${mine.id}`;
+    const link = `${window.location.origin}/champions?team=${mine.id}`;
     return (
       <section aria-label="Your team" className={box}>
         <div className="flex flex-wrap items-center justify-between gap-3">

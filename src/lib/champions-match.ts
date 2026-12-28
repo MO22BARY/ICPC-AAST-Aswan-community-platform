@@ -1,5 +1,5 @@
 // src/lib/champions-match.ts
-// How a Root Cup match is judged, how the table is ranked and how the
+// How a Champions League match is judged, how the table is ranked and how the
 // bracket is laid out. Pure functions only: Codeforces and the database stay outside.
 import type {
   ChampionsDecision,

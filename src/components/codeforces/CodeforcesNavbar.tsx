@@ -74,7 +74,7 @@ export function CodeforcesNavbar({
       case "DUELS":
         return "/duels";
       case "CHAMPIONS_LEAGUE":
-        return "/root-cup";
+        return "/champions";
       case "SETTINGS":
         return "/settings";
       default:
@@ -97,7 +97,7 @@ export function CodeforcesNavbar({
           // Staff has a dashboard too — it just shows his profile and his tools.
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CHAMPIONS_LEAGUE", label: "ROOT CUP", href: "/root-cup" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions" },
           // Community settings opens on the viewer's own section: an Operation,
           // Training or Scientific account never sees a tab it cannot run.
           {
@@ -115,7 +115,7 @@ export function CodeforcesNavbar({
           { id: "SCOREBOARD", label: "SCOREBOARD" },
           { id: "MY_DASHBOARD", label: "MY DASHBOARD", href: "/trainee" },
           { id: "DUELS", label: "DUELS", href: "/duels" },
-          { id: "CHAMPIONS_LEAGUE", label: "ROOT CUP", href: "/root-cup" },
+          { id: "CHAMPIONS_LEAGUE", label: "CHAMPIONS LEAGUE", href: "/champions" },
           { id: "DAILY_PUZZLE", label: "DAILY PUZZLE" },
           { id: "SETTINGS", label: "SETTINGS", href: "/settings" },
         ];
@@ -158,12 +158,12 @@ export function CodeforcesNavbar({
       );
     }
 
-    // The Root Cup tab wears its own dark green in every theme.
+    // The Champions League tab wears its own night blue in every theme.
     const isChampions = tab.id === "CHAMPIONS_LEAGUE";
     const championsClasses = cn(
-      "group/cup overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#1d7a4a_0%,#0c3320_45%,#06120b_100%)] text-white hover:text-white",
+      "group/cup overflow-hidden bg-[radial-gradient(circle_at_80%_-20%,#2f5fe0_0%,#0f2578_45%,#050b2e_100%)] text-white hover:text-white",
       stacked ? "border-l-4" : "mx-1 rounded-md",
-      isActive ? "border-emerald-300 shadow-[0_0_14px_rgba(52,211,153,0.6)]" : "border-transparent"
+      isActive ? "border-blue-300 shadow-[0_0_14px_rgba(96,150,255,0.65)]" : "border-transparent"
     );
 
     return (

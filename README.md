@@ -36,7 +36,7 @@ is made up: if you have no rating there, you see no rating here.
 | Read the weekly materials and watch the recordings | Share materials and recordings |
 | Solve the daily puzzle | Write the daily puzzle |
 | Challenge a teammate to a duel | Post announcements |
-| Play in the Root Cup, the community tournament | Run the Root Cup |
+| Play in the Champions League, our own tournament | Run the Champions League |
 
 Staff have four roles: Admin, Scientific, Training and Operation. Each role sees only its own tools.
 
@@ -111,3 +111,8 @@ GitHub runs all the checks on every pull request.
 
 [MIT](LICENSE): use it, change it, build on it. The ICPC name and this community's emblem belong to
 their owners, so keep them, and the tour video that shows them, out of any copy you publish.
+
+The cup's music is Handel's *Zadok the Priest* by St Matthew's Concert Choir, conducted by Damien Giromella
+([recording](https://archive.org/details/QueenElizabethIIDiamondJubileeCoronationConcert),
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), shortened). The cup is a student tournament and has
+no connection with UEFA.

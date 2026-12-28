@@ -6,8 +6,10 @@ const nextConfig = {
   // Pictures are plain <img>; without this /_next/image stays open for anybody to spend.
   images: { unoptimized: true },
   serverExternalPackages: ["@prisma/client", "bcryptjs"],
-  // The cup used to live at this address, and team invitations carry it.
-  redirects: async () => [{ source: "/champions-league", destination: "/root-cup", permanent: true }],
+  // The cup used to live at these addresses, and team invitations carry them. Browsers still
+  // remember that the first one led to the second, so the cup must not move back to either.
+  redirects: async () =>
+    ["/champions-league", "/root-cup"].map((source) => ({ source, destination: "/champions", permanent: false })),
   headers: async () => [
     {
       source: "/:path*",

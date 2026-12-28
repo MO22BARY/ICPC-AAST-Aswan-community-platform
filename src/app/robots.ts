@@ -5,7 +5,7 @@ import { COMMUNITY } from "@/config/community";
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/trainee", "/duels", "/root-cup", "/settings"] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/admin", "/trainee", "/duels", "/champions", "/settings"] },
     sitemap: `${COMMUNITY.address}/sitemap.xml`,
   };
 }
