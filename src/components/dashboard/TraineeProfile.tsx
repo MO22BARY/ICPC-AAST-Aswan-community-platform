@@ -139,8 +139,10 @@ export function TraineeProfile(props: TraineeProfileProps) {
   const [busy, setBusy] = useState<Kind | "name" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [crop, setCrop] = useState<PendingCrop | null>(null);
-  const [editingName, setEditingName] = useState(false);
-  const [draftName, setDraftName] = useState(fullName);
+  // Accounts made before the form asked for a name carry their username as one: the box is open.
+  const unnamed = canEdit && isTrainee && fullName === username;
+  const [editingName, setEditingName] = useState(unnamed);
+  const [draftName, setDraftName] = useState(unnamed ? "" : fullName);
 
   // The community role sits beside the username, in the colour the owner picked
   // for it; without one the name stands alone and keeps his tier colour.
@@ -361,7 +363,8 @@ export function TraineeProfile(props: TraineeProfileProps) {
           {canEdit && editingName ? (
             <div className="flex flex-wrap items-center gap-2 py-1">
               <Input
-                autoFocus
+                autoFocus={!unnamed}
+                placeholder="Your full name"
                 value={draftName}
                 maxLength={60}
                 onChange={(e) => setDraftName(e.target.value)}
@@ -421,7 +424,17 @@ export function TraineeProfile(props: TraineeProfileProps) {
           {cfHandle ? (
             <CfHandleLink handle={cfHandle} className="text-sky-700 dark:text-sky-400" />
           ) : (
-            <span className="font-normal text-gray-500 dark:text-gray-400">Not linked</span>
+            <span className="font-normal text-gray-500 dark:text-gray-400">
+              Not linked
+              {canEdit && (
+                <>
+                  {" · "}
+                  <Link href="/settings" className="cf-nav-tab font-bold text-sky-700 hover:underline dark:text-sky-400">
+                    Link it
+                  </Link>
+                </>
+              )}
+            </span>
           )}
         </ProfileRow>
 

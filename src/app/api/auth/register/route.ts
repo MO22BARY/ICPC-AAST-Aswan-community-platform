@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const { username, password } = parsed.data;
+    const { name, username, password } = parsed.data;
     // Sign-in ignores case, so "Omar" and "omar" would share one door.
     const taken = await prisma.user.findFirst({
       where: { username: sameText(username) },
@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const user = await prisma.user.create({
       data: {
         username,
-        name: username,
+        name,
         email: `${username.toLowerCase()}@local.icpc-aast.invalid`,
         passwordHash: await bcrypt.hash(password, 12),
         role: "TRAINEE",

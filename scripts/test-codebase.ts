@@ -115,6 +115,7 @@ import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
+import { newAccountSchema } from "../src/lib/validations/auth";
 import { attendanceRecords } from "../src/lib/attendance-records";
 import { FOUNDER_TEXT_CLASS, FOUNDER_TITLE, FOUNDER_USERNAME } from "../src/lib/founder";
 import {
@@ -1871,6 +1872,19 @@ async function runLogicSuites() {
         `${file.split("/").pop()} derives the offset instead of typing UTC+3`
       );
     }
+  }
+
+  {
+    const account = { username: "new_member", password: "long-enough" };
+    const names = ["  Ahmed Mohamed  ", "محمد عبد الرحمن", "", "A", "<b>x</b>"].map(
+      (name) => newAccountSchema.safeParse({ ...account, name }).data?.name ?? null
+    );
+    assert(
+      JSON.stringify(names) === JSON.stringify(["Ahmed Mohamed", "محمد عبد الرحمن", null, null, null]) &&
+        !newAccountSchema.safeParse(account).success,
+      "Registration",
+      `A new account needs a readable full name, in any alphabet (got ${JSON.stringify(names)})`
+    );
   }
 
   console.log("Suite 8: Submission-Based Handle Verification");

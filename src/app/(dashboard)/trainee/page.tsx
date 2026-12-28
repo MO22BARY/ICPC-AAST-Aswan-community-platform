@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
+import { SetupSteps } from "@/components/dashboard/SetupSteps";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { roleLabel, STAFF_TOOLS, isStaff, isTrainee, toolsFor } from "@/lib/roles";
 import { STAFF_TOOL_GLYPHS } from "@/components/layout/staff-tool-glyphs";
@@ -86,6 +87,14 @@ export default async function TraineeDashboardPage() {
         badges={badges}
         badgeCatalog={badgeCatalog}
       />
+
+      {trainsHere ? (
+        <SetupSteps
+          hasName={user.name !== user.username}
+          handleVerified={user.isVerified && handle !== null}
+          hasGroup={user.squad !== null}
+        />
+      ) : null}
 
       {trainsHere ? (
         /* Trainee Interactive Workspace Tabs (Solve Activity, Learning Hub) */
