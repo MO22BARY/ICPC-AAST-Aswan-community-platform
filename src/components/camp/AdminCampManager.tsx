@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Settings2, Snowflake } from "lucide-react";
+import { CampMissing } from "@/components/camp/CampMissing";
 import { CampRequestCard, type Leaving } from "@/components/camp/CampRequestCard";
 import { CampSettingsEditor } from "@/components/camp/CampSettingsEditor";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
@@ -20,9 +21,11 @@ import { COMMUNITY } from "@/config/community";
 import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
 import {
+  CAMP_REGISTER_PATH,
   closingTime,
   isCampOpen,
   isReady,
+  type CampMissingRow,
   type CampRequestRow,
   type CampSettings,
   type CampStatusName,
@@ -33,13 +36,15 @@ import { LEVEL_1, LEVEL_2 } from "@/lib/squad-level";
 import { cn } from "@/lib/utils";
 
 const CAMP = COMMUNITY.season.name;
-const REGISTER_LINK = `${COMMUNITY.address}/?camp=register`;
+const REGISTER_LINK = `${COMMUNITY.address}${CAMP_REGISTER_PATH}`;
 /** The seal falls and the card folds away before the list is read again. */
 const LEAVING_MS = 1400;
 
 interface CampAdmin {
   settings: CampSettings;
   requests: CampRequestRow[];
+  /** Members who never asked. */
+  missing: CampMissingRow[];
 }
 
 type Answer =
@@ -47,6 +52,7 @@ type Answer =
   | { action: "reject"; id: string; reason: string }
   | { action: "reopen"; id: string };
 
+type Shown = CampStatusName | "MISSING";
 type View = "all" | "ready" | "look";
 
 interface Feedback {
@@ -55,16 +61,17 @@ interface Feedback {
   undo?: string;
 }
 
-const STATUSES: { key: CampStatusName; label: string }[] = [
+const TILES: { key: Shown; label: string }[] = [
   { key: "PENDING", label: "Waiting" },
   { key: "ACCEPTED", label: "Accepted" },
   { key: "REJECTED", label: "Rejected" },
+  { key: "MISSING", label: "Not registered" },
 ];
 
 /** Everybody who asked to join the camp, and the switch that opens registration. */
 export function AdminCampManager() {
   const { data, setData, failed, refetch } = useApi<CampAdmin>("/api/camp/registrations");
-  const [shown, setShown] = useState<CampStatusName>("PENDING");
+  const [shown, setShown] = useState<Shown>("PENDING");
   const [view, setView] = useState<View>("all");
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
@@ -78,7 +85,9 @@ export function AdminCampManager() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const count = (status: CampStatusName) => requests.filter((row) => row.status === status).length;
+  const missing = data?.missing ?? [];
+  const count = (key: Shown) =>
+    key === "MISSING" ? missing.length : requests.filter((row) => row.status === key).length;
   const ready = requests.filter(isReady);
   const wanted = query.trim().toLowerCase();
   const listed = requests.filter(
@@ -248,8 +257,8 @@ export function AdminCampManager() {
             />
           )}
 
-          <div role="group" aria-label="Requests" className="grid grid-cols-3 gap-2 sm:gap-3">
-            {STATUSES.map(({ key, label }) => {
+          <div role="group" aria-label="Requests" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            {TILES.map(({ key, label }) => {
               const total = count(key);
               return (
                 <button
@@ -278,7 +287,9 @@ export function AdminCampManager() {
 
           {shown === "ACCEPTED" && count("ACCEPTED") > 0 && <LevelSplit requests={requests} />}
 
-          {requests.length === 0 ? (
+          {shown === "MISSING" ? (
+            <CampMissing members={missing} closesOn={open ? data.settings.closesOn : null} link={REGISTER_LINK} />
+          ) : requests.length === 0 ? (
             <EmptyState
               icon={Snowflake}
               title="No requests yet"

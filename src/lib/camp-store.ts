@@ -4,12 +4,16 @@
 import { Platform, Prisma } from "@prisma/client";
 import { COMMUNITY } from "@/config/community";
 import {
+  campReminder,
   chatFor,
   checkLevel2,
   closingTime,
   isCampOpen,
   parseCampSettings,
+  withOpening,
   type CampAnswer,
+  type CampMissingRow,
+  type CampReminder,
   type CampRequestRow,
   type CampSettings,
   type MyCamp,
@@ -17,6 +21,7 @@ import {
 } from "@/lib/camp";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { prisma } from "@/lib/prisma";
+import { traineeWhere } from "@/lib/roles";
 import { getWinterCampStartDate } from "@/lib/season";
 import { cairoDateString } from "@/lib/server-time";
 import { deriveSquadLevel, LEVEL_1, LEVEL_2, type AuthorableLevel } from "@/lib/squad-level";
@@ -30,7 +35,7 @@ export async function readCampSettings(): Promise<CampSettings | null> {
 }
 
 export async function saveCampSettings(settings: CampSettings): Promise<void> {
-  const value = JSON.stringify(settings);
+  const value = JSON.stringify(withOpening(settings, await readCampSettings()));
   await prisma.platformSetting.upsert({
     where: { key: CAMP_SETTINGS_KEY },
     create: { key: CAMP_SETTINGS_KEY, value },
@@ -254,6 +259,40 @@ export async function listCampRequests(settings: CampSettings): Promise<CampRequ
     sentAt: row.createdAt.toISOString(),
     reviewedBy: row.reviewedBy?.name ?? null,
   }));
+}
+
+/** Whoever trains here and is not in a camp group, however they would get into one. */
+const outsideCamp = {
+  AND: [traineeWhere(), { OR: [{ squadId: null }, { squad: { campLevel: null } }] }],
+} satisfies Prisma.UserWhereInput;
+
+export async function listNotRegistered(): Promise<CampMissingRow[]> {
+  const users = await prisma.user.findMany({
+    where: { ...outsideCamp, campRegistration: null },
+    orderBy: { name: "asc" },
+    select: { ...memberSelect, username: true },
+  });
+  return users.map((user) => ({
+    username: user.username,
+    name: user.name,
+    handle: user.cfHandle,
+    handleVerified: user.isVerified && !!user.cfHandle,
+    group: user.squad?.name ?? null,
+  }));
+}
+
+/** The reminder this member's bell shows now, if they still have to send a request. */
+export async function dueCampReminder(
+  userId: string,
+  settings: CampSettings | null,
+  now: Date = new Date()
+): Promise<CampReminder | null> {
+  if (!isCampOpen(settings, now)) return null;
+  const user = await prisma.user.findFirst({
+    where: { ...outsideCamp, id: userId },
+    select: { campRegistration: { select: { status: true } } },
+  });
+  return user && campReminder(settings, user.campRegistration?.status ?? null, now);
 }
 
 /** The camp's group of a level. A group staff already made under its name is taken as it is. */

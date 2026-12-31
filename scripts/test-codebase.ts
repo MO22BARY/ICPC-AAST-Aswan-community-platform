@@ -124,19 +124,23 @@ import { boardXp } from "../src/lib/season";
 import { loadTrainingScope, scopeOf } from "../src/lib/training-scope";
 import { xpHistoryRow } from "../src/lib/xp-history";
 import {
+  campReminder,
   campRequestSchema,
   campSettingsSchema,
   checkLevel2,
   isCampOpen,
   NEW_CAMP_SETTINGS,
   parseCampSettings,
+  withOpening,
   whatsappNumber,
   type CampSettings,
 } from "../src/lib/camp";
 import {
   acceptCampRequests,
   CampError,
+  dueCampReminder,
   listCampRequests,
+  listNotRegistered,
   readCamp,
   rejectCampRequest,
   reopenCampRequest,
@@ -2549,6 +2553,41 @@ async function runLogicSuites() {
       "Camp",
       "Opening needs a last day, and a chat link leads to WhatsApp only"
     );
+    // The bell's reminders: one at a time, and only for whoever still has something to send.
+    const opened = withOpening(settings, null, new Date("2027-01-02T10:00:00Z"));
+    const told = (at: string, request: Parameters<typeof campReminder>[1] = null, from = opened) =>
+      campReminder(from, request, new Date(at))?.id ?? "";
+    assert(
+      told("2027-01-03T10:00:00Z") === "open-2027-01-14" &&
+        told("2027-01-11T21:59:00Z") === "open-2027-01-14" &&
+        told("2027-01-11T22:00:00Z") === "soon-2027-01-14" &&
+        told("2027-01-13T22:00:00Z") === "last-2027-01-14" &&
+        told("2027-01-14T22:00:00Z") === "",
+      "Camp",
+      "The bell reminds when registration opens, in its last three days and on its last day, Cairo time"
+    );
+    assert(
+      told("2027-01-13T23:00:00Z", "PENDING") === "" &&
+        told("2027-01-13T23:00:00Z", "ACCEPTED") === "" &&
+        told("2027-01-03T10:00:00Z", "REJECTED") === "" &&
+        told("2027-01-13T23:00:00Z", "REJECTED") === "last-2027-01-14",
+      "Camp",
+      "Whoever sent a request is left alone, and a rejected one is reminded before the end only"
+    );
+    assert(
+      ["open", "soon", "last"].every((stage) => NOTIFICATION_KEY.test(`camp:${stage}-2027-01-14`)),
+      "Camp",
+      "A reminder can be dismissed like any other row"
+    );
+    const edited = withOpening({ ...settings, openedAt: "2020-01-01T00:00:00Z" }, opened, new Date("2027-01-05T10:00:00Z"));
+    const reopened = withOpening(settings, { ...opened, open: false }, new Date("2027-01-05T10:00:00Z"));
+    assert(
+      edited.openedAt === opened.openedAt &&
+        reopened.openedAt === "2027-01-05T10:00:00.000Z" &&
+        withOpening({ ...settings, open: false }, opened).openedAt === undefined,
+      "Camp",
+      "The opening moment is the server's own, and an edit does not move it"
+    );
     assert(parseCampSettings("{broken") === null && parseCampSettings(null) === null, "Camp", "Unreadable settings mean closed");
 
     const typed = ["01012345678", "+20 101 234 5678", "0020-1012345678", "201012345678", "٠١٠١٢٣٤٥٦٧٨"];
@@ -3218,6 +3257,24 @@ async function runDatabaseSuites() {
         make("unverified", null, false),
       ]);
       const admin = await make("admin", null);
+      const notRegistered = async (userId: string) => {
+        const { username } = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+        return (await listNotRegistered()).find((row) => row.username === username);
+      };
+      const lastDay = new Date("2099-01-01T10:00:00Z");
+      const reminded = async (userId: string) => (await dueCampReminder(userId, settings, lastDay))?.stage ?? null;
+      const coach = await make("coach", null);
+      await prisma.user.update({ where: { id: coach }, data: { role: Role.TRAINING } });
+
+      assert(
+        (await notRegistered(member))?.group === home.name &&
+          (await notRegistered(unverified))?.handleVerified === false &&
+          (await notRegistered(coach)) === undefined &&
+          (await reminded(member)) === "last" &&
+          (await reminded(coach)) === null,
+        "Camp",
+        "Every trainee with no request is listed and reminded, and a coach who trains nowhere is not"
+      );
 
       assert(
         await refused(sendCampRequest(unverified, { ...details, level: 1 }, settings)),
@@ -3249,6 +3306,11 @@ async function runDatabaseSuites() {
         waiting.state === "pending" && waiting.group === null && waiting.name === "Camp Test Member",
         "Camp",
         "A waiting member sees no group and no WhatsApp link, and the full name is saved"
+      );
+      assert(
+        (await notRegistered(member)) === undefined && (await reminded(member)) === null,
+        "Camp",
+        "Sending a request takes the member off the list and stops the reminders"
       );
 
       await sendCampRequest(fresh, { ...details, level: 2 }, settings);

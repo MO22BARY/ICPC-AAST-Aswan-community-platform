@@ -1,9 +1,9 @@
 // src/components/camp/CampStatus.tsx
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ArrowRight, MessageCircle, Snowflake } from "lucide-react";
 import { CampDialog } from "@/components/camp/CampDialog";
@@ -15,15 +15,13 @@ import { Button } from "@/components/ui/button";
 import { COMMUNITY } from "@/config/community";
 import { useApi } from "@/hooks/use-api";
 import { apiErrorMessage } from "@/lib/api-error";
-import type { CampAnswer, MyCamp } from "@/lib/camp";
+import { CAMP_REGISTER_PATH, type CampAnswer, type MyCamp } from "@/lib/camp";
 import { formatCairoDay } from "@/lib/profile-fields";
 import { isStaff } from "@/lib/roles";
 import { waitLabel } from "@/lib/server-time";
 import { cn } from "@/lib/utils";
 
 const { name: CAMP, fullName: CAMP_YEAR } = COMMUNITY.season;
-/** The link staff share opens the form itself: /?camp=register */
-const ASKS_TO_REGISTER = "register";
 /** The group whose seal this browser already saw fall. */
 const SEALED_KEY = "camp-sealed";
 
@@ -48,6 +46,21 @@ function ChatButton({ url, className }: { url: string; className?: string }) {
       </a>
     </Button>
   );
+}
+
+/**
+ * Whoever followed the shared link or the bell came to register. The address is cleaned at once,
+ * so following it a second time from this page asks again.
+ */
+function RegisterLink({ onFollow }: { onFollow: () => void }) {
+  // By its own name: an app that shares the link may add parameters of its own.
+  const followed = useSearchParams().get("camp") === "register";
+  useEffect(() => {
+    if (!followed) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    onFollow();
+  }, [followed, onFollow]);
+  return null;
 }
 
 /** One quiet line, for what needs no pass. */
@@ -115,17 +128,6 @@ export function CampStatus({ className, full }: { className?: string; full?: boo
       // Then it falls again next time.
     }
   }, [group]);
-
-  // Whoever followed the shared link came to register, so the form is already up.
-  const [followedLink, setFollowedLink] = useState(false);
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("camp") === ASKS_TO_REGISTER) setFollowedLink(true);
-  }, []);
-  useEffect(() => {
-    if (!followedLink || !canSend) return;
-    setFollowedLink(false);
-    setFormOpen(true);
-  }, [followedLink, canSend]);
 
   if (!data || status === "loading") return null;
   // A coach who trains in no group runs the camp from the settings instead of joining it.
@@ -200,6 +202,11 @@ export function CampStatus({ className, full }: { className?: string; full?: boo
     <>
       {content}
       {me && (
+        <Suspense>
+          <RegisterLink onFollow={() => canSend && setFormOpen(true)} />
+        </Suspense>
+      )}
+      {me && (
         <CampDialog
           open={formOpen}
           onOpenChange={setFormOpen}
@@ -252,7 +259,7 @@ function Pass({
     </Button>
   ) : (
     <Button asChild variant="primaryBlue" className={mainButton}>
-      <Link href={`/login?callbackUrl=${encodeURIComponent(`/?camp=${ASKS_TO_REGISTER}`)}`} className="cf-nav-tab">
+      <Link href={`/login?callbackUrl=${encodeURIComponent(CAMP_REGISTER_PATH)}`} className="cf-nav-tab">
         Register for {CAMP}
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
