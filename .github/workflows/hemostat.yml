@@ -1,0 +1,74 @@
+# Records traffic on the base branch and sends it again to the pull request's build. The job summary
+# lists every answer that changed; the check fails only when something that worked is now an error.
+# The same comparison runs on a laptop with scripts/hemostat/compare.sh.
+name: Hemostat
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hemostat-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: icpc_aast
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Only the builds read this one. The comparison makes two databases of its own.
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/icpc_aast?schema=public
+      DIRECT_URL: postgresql://postgres:postgres@127.0.0.1:5432/icpc_aast?schema=public
+      NEXTAUTH_SECRET: ci-only-nextauth-secret
+      NEXTAUTH_URL: http://localhost:3000
+      CRON_SECRET: ci-only-cron-secret
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - name: Check out the pull request, merged into its base
+        uses: actions/checkout@v4
+        with:
+          path: head
+          fetch-depth: 2
+
+      - name: Put the base branch next to it
+        run: git -C head worktree add --detach "$GITHUB_WORKSPACE/base" HEAD^1
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: for build in base head; do (cd $build && bun install --frozen-lockfile); done
+
+      - name: Build both
+        run: |
+          (cd head && bun run db:migrate:deploy)
+          (cd base && bun run build) > base.log 2>&1 & base=$!
+          (cd head && bun run build) > head.log 2>&1 & head=$!
+          wait $base || { cat base.log; exit 1; }
+          wait $head || { cat head.log; exit 1; }
+
+      - name: Record on the base, replay on the pull request
+        run: head/scripts/hemostat/compare.sh base head hemostat
+
+      - name: Keep the full report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hemostat-report
+          path: |
+            hemostat/*.log
+            hemostat/report.jsonl
+          if-no-files-found: ignore

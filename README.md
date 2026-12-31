@@ -92,6 +92,7 @@ Vercel.
 | `bun run typecheck` | Checks the types |
 | `bun run lint` | Checks the code style |
 | `bun run test` | Runs the tests |
+| `scripts/hemostat/compare.sh BASE HEAD OUT` | Records traffic on one build and replays it on another with [Hemostat](https://github.com/MO22BARY/hemostat). GitHub runs it on every pull request |
 | `bun run build` | Builds the site for production |
 | `bun run db:studio` | Opens the database in your browser |
 
