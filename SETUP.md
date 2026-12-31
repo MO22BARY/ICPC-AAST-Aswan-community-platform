@@ -69,6 +69,8 @@ site is ours.
 4. Staff add the first sheet and take the first attendance.
 5. For a camp, an Admin or Operation account opens registration in Community Settings and shares the
    link shown there. Accepting a request puts the member in the camp group of that level.
+   Sheets and materials made for the camp open to those groups on its first day, which an Admin sets
+   under XP & Season.
 
 ## What is still the same in every copy
 

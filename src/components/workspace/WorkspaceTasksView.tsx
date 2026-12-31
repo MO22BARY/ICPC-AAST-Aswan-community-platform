@@ -13,12 +13,12 @@ import { apiErrorMessage } from "@/lib/api-error";
 import { type WorkspaceSheet } from "@/types";
 
 /**
- * The trainee's sheets page. /api/sheets already filters down to the sheets
- * tagged with the trainee's own level, so this view just renders what arrives.
+ * The trainee's sheets page. /api/sheets already filters down to the trainee's
+ * own sheets, so this view just renders what arrives.
  */
 export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean }) {
   const { data: session } = useSession();
-  const { data, failed, refetch } = useApi<{ sheets: WorkspaceSheet[] }>("/api/sheets");
+  const { data, failed, refetch } = useApi<{ sheets: WorkspaceSheet[]; totalOnly: boolean }>("/api/sheets");
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ text: string; ok: boolean } | null>(null);
 
@@ -74,7 +74,7 @@ export function WorkspaceTasksView({ hideTitle = false }: { hideTitle?: boolean 
       )}
 
       {data ? (
-        <TaskList sheets={data.sheets} hasGroup={!!session?.user?.squadId} />
+        <TaskList sheets={data.sheets} hasGroup={!!session?.user?.squadId} totalOnly={data.totalOnly} />
       ) : failed ? (
         <LoadFailed
           what="Your sheets"

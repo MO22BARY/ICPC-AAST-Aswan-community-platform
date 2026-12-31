@@ -66,6 +66,7 @@ export function XpHistory({ userId }: { userId: string }) {
                 )}
                 {row.by && <>by {row.by} · </>}
                 {formatCairoDay(new Date(row.at))}
+                {row.totalOnly && <> · total XP only</>}
               </p>
             </div>
             <span

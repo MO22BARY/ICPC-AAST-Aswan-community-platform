@@ -14,6 +14,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { COMMUNITY } from "@/config/community";
 import { AUTHORABLE_LEVELS, levelBadgeLabel, levelGroupLabel } from "@/lib/squad-level";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/data-display/status-pill";
@@ -40,7 +41,7 @@ export function LearningHubCard({
   groupName,
   showLevelSelector = false,
 }: LearningHubCardProps) {
-  const { topics, failed, refetch } = useLearningMaterials();
+  const { topics, failed, refetch } = useLearningMaterials(showLevelSelector ? "all" : "mine");
 
   // If level selector is enabled (e.g. for admin preview), allow switching;
   // otherwise lock to currentLevel. Keep the local selection in sync with the
@@ -57,11 +58,15 @@ export function LearningHubCard({
   // Determine active level filter
   const activeLevel = showLevelSelector ? selectedLevel : currentLevel;
 
-  // Filter materials strictly for the current level (unless admin explicitly switched to "all")
+  // A member's own topics arrive as they are, and may hold two levels: the camp's and the one
+  // trained at before it. Only the staff preview picks among all of them.
   const filteredMaterials = useMemo(
-    () => (topics ?? []).filter((m) => activeLevel === "all" || m.level === activeLevel),
-    [topics, activeLevel]
+    () => (topics ?? []).filter((m) => !showLevelSelector || activeLevel === "all" || m.level === activeLevel),
+    [topics, activeLevel, showLevelSelector]
   );
+  const seasons = [true, false]
+    .map((camp) => ({ camp, materials: filteredMaterials.filter((m) => m.camp === camp) }))
+    .filter((season) => season.materials.length > 0);
 
   // Selected topic within the filtered materials
   const selectedMaterial: LearningTopic | undefined = useMemo(() => {
@@ -149,29 +154,34 @@ export function LearningHubCard({
         ) : (
           <>
             {/* Week Selector Pills */}
-            <div className="px-4 py-2.5 border-b border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex items-center gap-2 overflow-x-auto text-[11px] font-mono no-scrollbar">
-              <span className="text-[10px] font-sans font-semibold text-gray-500 dark:text-gray-400 shrink-0 uppercase tracking-wider">
-                Sessions:
-              </span>
-              {filteredMaterials.map((m) => {
-                const isSelected = selectedMaterial?.id === m.id;
-                return (
-                  <Button
-                    key={m.id}
-                    onClick={() => setSelectedMaterialId(m.id)}
-                    variant={isSelected ? "primaryBlue" : "outline"}
-                    className={cn(
-                      "h-auto rounded-md px-3 py-1.5 text-xs shrink-0 cursor-pointer",
-                      isSelected
-                        ? "font-bold"
-                        : "border-gray-200 bg-white font-medium text-gray-700 hover:border-sky-400 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-gray-300"
-                    )}
-                  >
-                    Week {m.week}: {m.topic}
-                  </Button>
-                );
-              })}
-            </div>
+            {seasons.map(({ camp, materials }) => (
+              <div
+                key={String(camp)}
+                className="px-4 py-2.5 border-b border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-900/50 flex items-center gap-2 overflow-x-auto text-[11px] font-mono no-scrollbar"
+              >
+                <span className="text-[10px] font-sans font-semibold text-gray-500 dark:text-gray-400 shrink-0 uppercase tracking-wider">
+                  {seasons.length === 1 ? "Sessions" : camp ? COMMUNITY.season.name : COMMUNITY.season.previous}:
+                </span>
+                {materials.map((m) => {
+                  const isSelected = selectedMaterial?.id === m.id;
+                  return (
+                    <Button
+                      key={m.id}
+                      onClick={() => setSelectedMaterialId(m.id)}
+                      variant={isSelected ? "primaryBlue" : "outline"}
+                      className={cn(
+                        "h-auto rounded-md px-3 py-1.5 text-xs shrink-0 cursor-pointer",
+                        isSelected
+                          ? "font-bold"
+                          : "border-gray-200 bg-white font-medium text-gray-700 hover:border-sky-400 hover:bg-white hover:text-gray-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-gray-300 dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-gray-300"
+                      )}
+                    >
+                      Week {m.week}: {m.topic}
+                    </Button>
+                  );
+                })}
+              </div>
+            ))}
 
             {/* Selected Topic Content */}
             {selectedMaterial && (

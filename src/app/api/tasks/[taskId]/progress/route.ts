@@ -59,7 +59,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ tas
 
   const task = await prisma.task.findUnique({
     where: { id: params.taskId },
-    include: { sheet: { select: { id: true, title: true } } },
+    include: { sheet: { select: { id: true, title: true, camp: true } } },
   });
   if (!task) return NextResponse.json({ error: "Task not found" }, { status: 404 });
 
@@ -79,6 +79,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ tas
       userId: target.id,
       sheetId: task.sheet.id,
       sheetTitle: task.sheet.title,
+      camp: task.sheet.camp,
       taskId: task.id,
       taskTitle: task.title,
       isChallenge: isChallengeTask(task.title),

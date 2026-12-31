@@ -24,6 +24,7 @@ import { FormField } from "@/components/forms/form-field";
 import { TraineePicker } from "@/components/forms/trainee-picker";
 import { Form } from "@/components/forms/form";
 import { SearchInput } from "@/components/forms/search-input";
+import { SeasonField, SeasonPill } from "@/components/forms/season-field";
 import { SegmentedToggle } from "@/components/forms/segmented-toggle";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
@@ -54,11 +55,14 @@ export interface SheetRecord {
   description?: string | null;
   sheetUrl?: string | null;
   level?: number | null;
+  camp: boolean;
   tasks?: SheetTask[];
 }
 
 interface AdminCodeforcesSheetsManagerProps {
   initialSheets: SheetRecord[];
+  /** The camp's first day, or null in a community that runs none. */
+  campStartsOn: string | null;
 }
 
 interface RosterUser {
@@ -102,6 +106,7 @@ async function runImport(sheetId: string, url: string): Promise<ImportResult> {
 
 export function AdminCodeforcesSheetsManager({
   initialSheets,
+  campStartsOn,
 }: AdminCodeforcesSheetsManagerProps) {
   const router = useRouter();
   const [sheets, setSheets] = useState<SheetRecord[]>(initialSheets);
@@ -130,6 +135,7 @@ export function AdminCodeforcesSheetsManager({
   const [sheetUrl, setSheetUrl] = useState("");
   const [description, setDescription] = useState("");
   const [level, setLevel] = useState<number>(LEVEL_1);
+  const [camp, setCamp] = useState(campStartsOn !== null);
   const [showOptionalProblems, setShowOptionalProblems] = useState(false);
   const [problems, setProblems] = useState<ProblemRow[]>([EMPTY_ROW]);
   /** Problems of the sheet being edited that go when it is saved. */
@@ -146,6 +152,7 @@ export function AdminCodeforcesSheetsManager({
     setSheetUrl((sheet && extractCodeforcesSheetUrl(sheet)) ?? "");
     setDescription(noteFromDescription(sheet?.description));
     if (sheet) setLevel(sheet.level ?? LEVEL_1);
+    setCamp(sheet ? sheet.camp : campStartsOn !== null);
     setShowOptionalProblems(false);
     setProblems([EMPTY_ROW]);
     setRemovedIds(new Set());
@@ -297,6 +304,7 @@ export function AdminCodeforcesSheetsManager({
           title: title.trim(),
           description: describeSheet(description, link),
           level,
+          camp,
           addTasks,
           removeTaskIds: [...removedIds],
         }),
@@ -341,6 +349,7 @@ export function AdminCodeforcesSheetsManager({
         title: title.trim(),
         description: describeSheet(description, cleanSheetUrl),
         level,
+        camp,
         tasks: listed,
       };
 
@@ -365,6 +374,7 @@ export function AdminCodeforcesSheetsManager({
         description: data.sheet.description,
         sheetUrl: cleanSheetUrl,
         level: data.sheet.level,
+        camp: data.sheet.camp,
         tasks: data.sheet.tasks,
       };
 
@@ -548,7 +558,7 @@ export function AdminCodeforcesSheetsManager({
             }}
             className="space-y-4 text-xs"
           >
-            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+            <div className={cn("grid grid-cols-1 gap-3 text-xs", campStartsOn ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
               <FormField label="Title">
                 <Input
                   type="text"
@@ -576,6 +586,8 @@ export function AdminCodeforcesSheetsManager({
                   </SelectContent>
                 </Select>
               </FormField>
+
+              {campStartsOn && <SeasonField value={camp} onChange={setCamp} campStartsOn={campStartsOn} />}
             </div>
 
             <FormField
@@ -793,9 +805,12 @@ export function AdminCodeforcesSheetsManager({
                 key={sheet.id}
                 title={sheet.title}
                 badges={
-                  <StatusPill color="teal">
-                    {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
-                  </StatusPill>
+                  <>
+                    <StatusPill color="teal">
+                      {typeof sheet.level === "number" ? `Level ${sheet.level}` : "No level"}
+                    </StatusPill>
+                    {campStartsOn && <SeasonPill camp={sheet.camp} />}
+                  </>
                 }
                 meta={
                   <>

@@ -3,7 +3,8 @@
 //
 // XP is never deleted or reset on User. Instead, the ledger (`XpTransaction`)
 // is partitioned by Cairo midnight of `winter_camp_start_date`:
-//   - "winter"   -> XP earned on or after the cutoff
+//   - "winter"   -> XP earned on or after the cutoff, except on sheets and materials from
+//                   before it (`pastSeason`): those pay the total only
 //   - "previous" -> frozen standings from before the cutoff
 // "week" stands apart from the cutoff: XP earned since the lab week opened on Saturday.
 import { Prisma } from "@prisma/client";
@@ -42,4 +43,19 @@ export async function getWinterCampStartDate(): Promise<string | null> {
 export function getWinterCampCutoffUtc(dateStr: string | null): Date | null {
   if (!isValidSeasonDate(dateStr)) return null;
   return labDayRangeUtc(dateStr).start;
+}
+
+/**
+ * The ledger rows a board adds up; undefined when it shows the total itself. Once the camp
+ * starts, a sheet or material from before it pays the total and no board.
+ */
+export function boardXp(
+  season: ScoreboardSeason,
+  cutoff: Date | null,
+  weekStart: Date | null
+): Prisma.XpTransactionWhereInput | undefined {
+  const onBoards = cutoff ? { NOT: { pastSeason: true, createdAt: { gte: cutoff } } } : {};
+  if (weekStart) return { createdAt: { gte: weekStart }, ...onBoards };
+  if (!cutoff) return undefined;
+  return season === "previous" ? { createdAt: { lt: cutoff } } : { createdAt: { gte: cutoff }, ...onBoards };
 }

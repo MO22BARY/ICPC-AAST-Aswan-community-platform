@@ -1,8 +1,7 @@
 // src/app/api/sheets/route.ts
 // Powers WorkspaceTasksView. The workspace is a trainee surface, so
-// it shows ONLY the sheets tagged with the viewer's own derived level (from their
-// squad name, e.g. "L1 sat" -> 1) — solving a problem from any other level's
-// sheet never touches their XP. Being an admin is not a reason to see all levels:
+// it shows ONLY the viewer's own sheets (`loadTrainingScope`: their group's level, and the
+// camp's for its groups) — solving a problem from any other sheet never touches their XP. Being an admin is not a reason to see all levels:
 // an admin who trains in Lvl 2 sees level 2, and the sheet managers read their
 // full list straight from the database on the admin page.
 
@@ -14,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import { Platform, XpType } from "@prisma/client";
 import { canManage } from "@/lib/roles";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { loadTrainingScope } from "@/lib/training-scope";
 import { codeforcesUrlFromDescription } from "@/lib/sheet-link";
 import { badProblemLink, createSheetSchema } from "@/lib/validations/sheet";
 
@@ -27,24 +26,15 @@ export async function GET() {
 
   const userId = session.user.id;
 
-  // The level comes from the viewer's own squad name — the same rule the
-  // scoreboard and the solve sync use. Read back from the database, because the
-  // squad in the token is whatever it was when they last signed in.
-  const viewer = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { squad: { select: { name: true } } },
-  });
-  const viewerLevel = deriveSquadLevel(viewer?.squad?.name);
-
-  // No squad, or a squad name with no level marker, means no visible sheets; the
-  // where-clause below matches no row in that case.
-  const sheetsWhere = viewerLevel === null ? { id: "__no_visible_sheets__" } : { level: viewerLevel };
+  // Read back from the database, because the squad in the token is whatever it was when they
+  // last signed in.
+  const { parts, campStarted, campOpensAt } = await loadTrainingScope(userId);
 
   const [levelSheets, solvedCfProblemIds, sheetXpRows] = await Promise.all([
     prisma.sheet.findMany({
-      where: sheetsWhere,
+      where: { OR: parts },
       include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
-      orderBy: [{ level: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ camp: "desc" }, { createdAt: "asc" }],
     }),
     // The trainee's real, synced Codeforces AC submissions — the single source of
     // truth for whether a CODEFORCES task is "solved". A task is NEVER manually
@@ -79,6 +69,7 @@ export async function GET() {
     id: sheet.id,
     title: sheet.title,
     level: sheet.level,
+    camp: sheet.camp,
     // Lets trainees jump straight to the sheet on Codeforces ("Open Sheet" button).
     sheetUrl: codeforcesUrlFromDescription(sheet.description),
     xpEarned: xpEarnedBySheet.get(sheet.id) ?? 0,
@@ -107,7 +98,7 @@ export async function GET() {
     }),
   }));
 
-  return NextResponse.json({ sheets });
+  return NextResponse.json({ sheets, totalOnly: campStarted && campOpensAt !== null });
 }
 
 // POST /api/sheets — Admin and Scientific. Every sheet is tagged with the level it belongs to.
@@ -133,6 +124,7 @@ export async function POST(request: NextRequest) {
       title: data.title,
       description: data.description,
       level: data.level,
+      camp: data.camp,
       createdById: session.user.id,
       tasks: {
         create: data.tasks.map((t, index) => ({

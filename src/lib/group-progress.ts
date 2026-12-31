@@ -4,7 +4,7 @@ import { Platform } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { buildProblemIdFromUrl } from "@/lib/codeforces";
 import { cairoDateString } from "@/lib/server-time";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { campOpensAt, scopeOf } from "@/lib/training-scope";
 
 /** Training days a coach sees at once. */
 export const SESSIONS_SHOWN = 6;
@@ -32,7 +32,7 @@ export interface MemberProgress {
 }
 
 export interface GroupProgress {
-  /** Problems on the sheets of the group's level. */
+  /** Problems on the group's own sheets. For a camp group those are the camp's, once it starts. */
   problems: number;
   members: MemberProgress[];
 }
@@ -122,13 +122,18 @@ export async function loadGroupProgress(squadId: string): Promise<GroupProgress 
     where: { id: squadId },
     select: {
       name: true,
+      campLevel: true,
       members: { select: { id: true, username: true, name: true, createdAt: true, cfHandle: true } },
     },
   });
   if (!squad) return null;
 
   const inSquad = { squadId };
-  const level = deriveSquadLevel(squad.name);
+  // A camp group's coach follows the camp; the older sheets came at different levels.
+  const opensAt = squad.campLevel === null ? null : await campOpensAt();
+  const parts = scopeOf({ squad }, opensAt === null || new Date() >= opensAt).filter(
+    (part) => part.camp === (squad.campLevel !== null)
+  );
   const [sessions, tasks, submissions] = await Promise.all([
     prisma.communitySession.findMany({
       where: { attendances: { some: { present: true, user: inSquad } } },
@@ -139,20 +144,18 @@ export async function loadGroupProgress(squadId: string): Promise<GroupProgress 
         attendances: { where: { present: true, user: inSquad }, select: { userId: true } },
       },
     }),
-    level === null
-      ? []
-      : prisma.task.findMany({
-          where: { sheet: { level } },
-          select: {
-            id: true,
-            platform: true,
-            problemUrl: true,
-            progress: {
-              where: { isCompleted: true, user: inSquad },
-              select: { userId: true, completedAt: true },
-            },
-          },
-        }),
+    prisma.task.findMany({
+      where: { sheet: { OR: parts } },
+      select: {
+        id: true,
+        platform: true,
+        problemUrl: true,
+        progress: {
+          where: { isCompleted: true, user: inSquad },
+          select: { userId: true, completedAt: true },
+        },
+      },
+    }),
     prisma.submission.findMany({
       where: { platform: Platform.CODEFORCES, user: inSquad },
       select: { userId: true, problemId: true, solvedAt: true },

@@ -7,11 +7,13 @@ export interface SheetTask {
   rating?: number | null;
 }
 
-/** A sheet of the trainee's own level, as /api/sheets sends it. */
+/** One of the trainee's own sheets, as /api/sheets sends it. */
 export interface WorkspaceSheet {
   id: string;
   title: string;
   level?: number | null;
+  /** One of the camp's, or from before it. */
+  camp: boolean;
   /** Direct link to the whole sheet on Codeforces (from the stored description). */
   sheetUrl?: string | null;
   /** XP this sheet has actually paid out, summed from the ledger. */

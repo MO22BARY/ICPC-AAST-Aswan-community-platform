@@ -13,7 +13,7 @@ import { lobbyOpenSince } from "@/lib/duel-store";
 import { prisma } from "@/lib/prisma";
 import { formatCairoDay } from "@/lib/profile-fields";
 import { cairoDateString, labDayRangeUtc } from "@/lib/server-time";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { loadTrainingScope } from "@/lib/training-scope";
 import {
   MAX_NOTIFICATIONS,
   MAX_STORED_READS,
@@ -35,15 +35,19 @@ export async function GET() {
   const today = cairoDateString();
   const todayStart = labDayRangeUtc(today).start;
 
-  // Cohort content is scoped to the viewer's own derived level, exactly as
-  // /api/sheets and the learning hub scope it: an account with no squad level is
-  // told about no sheet and no material, because none of it would be his to open.
-  const viewer = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { squad: { select: { name: true } } },
-  });
-  const level = deriveSquadLevel(viewer?.squad?.name);
-  const cohortWhere = level === null ? null : { level, createdAt: { gt: since } };
+  // Cohort content is scoped exactly as /api/sheets and the learning hub scope it: an account
+  // with no squad level is told about no sheet and no material, because none of it would be
+  // his to open.
+  const { parts, campOpensAt } = await loadTrainingScope(session.user.id);
+  // What was prepared for the camp is news on the camp's first day, not on the day it was written.
+  const newsAt = (row: { camp: boolean; createdAt: Date }) =>
+    row.camp && campOpensAt && campOpensAt > row.createdAt ? campOpensAt : row.createdAt;
+  const cohortWhere = {
+    AND: [
+      { OR: parts },
+      { OR: [{ createdAt: { gt: since } }, ...(campOpensAt && campOpensAt > since ? [{ camp: true }] : [])] },
+    ],
+  };
 
   // Only the columns the panel shows are selected. A material row holds the MCQ
   // answer and a puzzle holds the correct option, and neither belongs in a feed
@@ -58,22 +62,18 @@ export async function GET() {
       take: MAX_NOTIFICATIONS,
       select: { id: true, title: true, category: true, createdAt: true },
     }),
-    cohortWhere
-      ? prisma.sheet.findMany({
-          where: cohortWhere,
-          orderBy: { createdAt: "desc" },
-          take: MAX_NOTIFICATIONS,
-          select: { id: true, title: true, level: true, createdAt: true },
-        })
-      : Promise.resolve([]),
-    cohortWhere
-      ? prisma.material.findMany({
-          where: cohortWhere,
-          orderBy: { createdAt: "desc" },
-          take: MAX_NOTIFICATIONS,
-          select: { id: true, title: true, week: true, level: true, createdAt: true },
-        })
-      : Promise.resolve([]),
+    prisma.sheet.findMany({
+      where: cohortWhere,
+      orderBy: { createdAt: "desc" },
+      take: MAX_NOTIFICATIONS,
+      select: { id: true, title: true, level: true, camp: true, createdAt: true },
+    }),
+    prisma.material.findMany({
+      where: cohortWhere,
+      orderBy: { createdAt: "desc" },
+      take: MAX_NOTIFICATIONS,
+      select: { id: true, title: true, week: true, level: true, camp: true, createdAt: true },
+    }),
     // The daily puzzle carries no level — every signed-in member sees it. Only today's:
     // a day that is over has no page left to open.
     prisma.dailyPuzzle.findMany({
@@ -135,7 +135,7 @@ export async function GET() {
         title: sheet.title,
         detail: `Level ${sheet.level} sheet`,
         href: notificationHref("sheet"),
-        createdAt: sheet.createdAt.toISOString(),
+        createdAt: newsAt(sheet).toISOString(),
       })
     ),
     materials.map(
@@ -145,7 +145,7 @@ export async function GET() {
         title: material.title,
         detail: `Week ${material.week} · Level ${material.level}`,
         href: notificationHref("material"),
-        createdAt: material.createdAt.toISOString(),
+        createdAt: newsAt(material).toISOString(),
       })
     ),
     puzzles.map(

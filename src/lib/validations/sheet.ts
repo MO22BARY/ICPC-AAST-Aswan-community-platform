@@ -18,6 +18,8 @@ const about = {
   title: z.string().trim().min(2).max(120),
   description: z.string().max(500).optional(),
   level: z.number().refine(isAuthorableLevel, "Level must be 1 or 2"),
+  /** One of the camp's sheets, or from before it. */
+  camp: z.boolean(),
 };
 
 export const createSheetSchema = z.object({ ...about, tasks: problems });

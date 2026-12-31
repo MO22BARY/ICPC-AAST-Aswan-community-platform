@@ -6,7 +6,10 @@ import { Prisma } from "@prisma/client";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage, isStaff } from "@/lib/roles";
-import { deriveSquadLevel, isAuthorableLevel } from "@/lib/squad-level";
+import { isAuthorableLevel } from "@/lib/squad-level";
+import { refreshStandings } from "@/lib/standings-cache";
+import { loadTrainingScope } from "@/lib/training-scope";
+import { moveMaterialXpTx } from "@/lib/xp-engine";
 import { isHttpUrl } from "@/lib/safe-url";
 
 // An empty string means "no link"; anything else must be http(s) because the
@@ -24,6 +27,7 @@ export const dynamic = "force-dynamic";
 const materialSchema = z.object({
   group: z.string().min(2).max(120),
   level: z.number().refine(isAuthorableLevel, "Level must be 1 or 2"),
+  camp: z.boolean(),
   week: z.number().int().positive(),
   topic: z.string().min(2).max(200),
   description: z.string().max(5000).optional(),
@@ -45,6 +49,7 @@ function serialize(
     id: string;
     group: string;
     level: number;
+    camp: boolean;
     week: number;
     title: string;
     description: string | null;
@@ -68,6 +73,7 @@ function serialize(
     id: material.id,
     group: material.group,
     level: material.level,
+    camp: material.camp,
     week: material.week,
     topic: material.title,
     description: material.description || "",
@@ -87,7 +93,8 @@ async function requireLearningStaff() {
   return canManage(session?.user.role, "learning") ? session : null;
 }
 
-export async function GET() {
+// GET /api/materials — a trainee's own topics; every topic for staff, unless they ask for `mine`.
+export async function GET(request: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user) {
     return NextResponse.json({ materials: [], total: 0 });
@@ -95,21 +102,13 @@ export async function GET() {
 
   const maySeeAnswers = canManage(session.user.role, "learning");
   let where: Prisma.MaterialWhereInput = {};
-  if (!isStaff(session.user.role)) {
-    const viewer = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { squad: { select: { name: true } } },
-    });
-    const viewerLevel = deriveSquadLevel(viewer?.squad?.name);
-    if (viewerLevel === null) {
-      return NextResponse.json({ materials: [], total: 0 });
-    }
-    where = { level: viewerLevel };
+  if (!isStaff(session.user.role) || request.nextUrl.searchParams.has("mine")) {
+    where = { OR: (await loadTrainingScope(session.user.id)).parts };
   }
 
   const materials = await prisma.material.findMany({
     where,
-    orderBy: [{ level: "asc" }, { week: "asc" }],
+    orderBy: [{ camp: "desc" }, { level: "asc" }, { week: "asc" }],
   });
   return NextResponse.json({
     materials: materials.map((m) => serialize(m, maySeeAnswers)),
@@ -129,6 +128,7 @@ export async function POST(request: NextRequest) {
       data: {
         group: data.group,
         level: data.level,
+        camp: data.camp,
         week: data.week,
         title: data.topic,
         description: data.description,
@@ -148,7 +148,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return NextResponse.json(
-        { error: `Week ${data.week} for Level ${data.level} already exists.` },
+        { error: `Week ${data.week} for Level ${data.level} already exists in that season.` },
         { status: 409 }
       );
     }
@@ -170,23 +170,31 @@ export async function PUT(request: NextRequest) {
   }
   const data = parsed.data;
   try {
-    const material = await prisma.material.update({
-      where: { id },
-      data: {
-        ...(data.group !== undefined ? { group: data.group } : {}),
-        ...(data.level !== undefined ? { level: data.level } : {}),
-        ...(data.week !== undefined ? { week: data.week } : {}),
-        ...(data.topic !== undefined ? { title: data.topic } : {}),
-        ...(data.description !== undefined ? { description: data.description } : {}),
-        ...(data.slidesUrl !== undefined ? { slidesUrl: data.slidesUrl } : {}),
-        ...(data.recordUrl !== undefined ? { recordUrl: data.recordUrl } : {}),
-        ...(data.tips !== undefined ? { tips: JSON.stringify(data.tips) } : {}),
-        ...(data.mcqQuestion !== undefined ? { mcqQuestion: data.mcqQuestion } : {}),
-        ...(data.mcqOptions !== undefined ? { mcqOptions: data.mcqOptions } : {}),
-        ...(data.mcqAnswer !== undefined ? { mcqAnswer: data.mcqAnswer } : {}),
-        ...(data.xpReward !== undefined ? { xpReward: data.xpReward } : {}),
-      },
+    const material = await prisma.$transaction(async (tx) => {
+      const before = await tx.material.findUnique({ where: { id }, select: { camp: true } });
+      if (before && data.camp !== undefined && data.camp !== before.camp) {
+        await moveMaterialXpTx(tx, id, data.camp);
+      }
+      return tx.material.update({
+        where: { id },
+        data: {
+          ...(data.group !== undefined ? { group: data.group } : {}),
+          ...(data.level !== undefined ? { level: data.level } : {}),
+          ...(data.camp !== undefined ? { camp: data.camp } : {}),
+          ...(data.week !== undefined ? { week: data.week } : {}),
+          ...(data.topic !== undefined ? { title: data.topic } : {}),
+          ...(data.description !== undefined ? { description: data.description } : {}),
+          ...(data.slidesUrl !== undefined ? { slidesUrl: data.slidesUrl } : {}),
+          ...(data.recordUrl !== undefined ? { recordUrl: data.recordUrl } : {}),
+          ...(data.tips !== undefined ? { tips: JSON.stringify(data.tips) } : {}),
+          ...(data.mcqQuestion !== undefined ? { mcqQuestion: data.mcqQuestion } : {}),
+          ...(data.mcqOptions !== undefined ? { mcqOptions: data.mcqOptions } : {}),
+          ...(data.mcqAnswer !== undefined ? { mcqAnswer: data.mcqAnswer } : {}),
+          ...(data.xpReward !== undefined ? { xpReward: data.xpReward } : {}),
+        },
+      });
     });
+    if (data.camp !== undefined) refreshStandings();
     revalidatePath("/", "layout");
     revalidatePath("/admin");
     revalidatePath("/trainee");
@@ -197,7 +205,7 @@ export async function PUT(request: NextRequest) {
     }
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
       return NextResponse.json(
-        { error: "Another material already uses that level and week." },
+        { error: "Another material of that season already uses that level and week." },
         { status: 409 }
       );
     }
