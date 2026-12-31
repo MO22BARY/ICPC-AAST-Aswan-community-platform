@@ -6,6 +6,9 @@ import { isCalendarDate, labDayRangeUtc } from "@/lib/server-time";
 import { isAuthorableLevel, LEVEL_1, LEVEL_2, type SquadLevel } from "@/lib/squad-level";
 import { fullNameField } from "@/lib/validations/auth";
 
+/** The link staff share and the bell follows: it opens the form itself. */
+export const CAMP_REGISTER_PATH = "/?camp=register";
+
 export const STUDY_YEARS = ["School", "Year 1", "Year 2", "Year 3", "Year 4", "Year 5", "Graduate"] as const;
 
 /** "0101" from "٠١٠١": what an Arabic keyboard types, as a phone number is read. */
@@ -69,6 +72,8 @@ export const campSettingsSchema = z
       fromLevel1: z.number().int().min(0).max(1000),
       fromLevel2: z.number().int().min(0).max(1000),
     }),
+    /** When registration last opened. The server writes it, whatever the form sends. */
+    openedAt: z.string().datetime().optional(),
   })
   .refine((settings) => !settings.open || settings.closesOn !== null, {
     message: "Pick the last day before you open registration.",
@@ -102,6 +107,49 @@ export const closingTime = (closesOn: string): Date => labDayRangeUtc(closesOn).
 
 export function isCampOpen(settings: CampSettings | null, now: Date = new Date()): boolean {
   return !!settings?.open && settings.closesOn !== null && now < closingTime(settings.closesOn);
+}
+
+/** The same settings with the moment they opened registration, which a later edit does not move. */
+export function withOpening(next: CampSettings, before: CampSettings | null, now: Date = new Date()): CampSettings {
+  if (!isCampOpen(next, now)) return { ...next, openedAt: undefined };
+  return { ...next, openedAt: (isCampOpen(before, now) && before?.openedAt) || now.toISOString() };
+}
+
+const SOON_DAYS = 3;
+
+export interface CampReminder {
+  stage: "open" | "soon" | "last";
+  /** Another stage, or another last day, is news again to whoever dismissed the one before. */
+  id: string;
+  closesOn: string;
+  since: Date;
+}
+
+/**
+ * What the bell tells a member who still has to send a request: that registration opened, that
+ * it closes in a few days, and that today is the last day. Only the latest of the three.
+ */
+export function campReminder(
+  settings: CampSettings | null,
+  request: CampStatusName | null,
+  now: Date = new Date()
+): CampReminder | null {
+  if (!isCampOpen(settings, now) || request === "PENDING" || request === "ACCEPTED") return null;
+  const closesOn = settings!.closesOn!;
+  const lastDay = labDayRangeUtc(closesOn).start;
+  const soon = new Date(+lastDay - (SOON_DAYS - 1) * 86_400_000);
+  const opened = settings!.openedAt ? new Date(settings!.openedAt) : null;
+  const at = (stage: CampReminder["stage"], start: Date): CampReminder => ({
+    stage,
+    id: `${stage}-${closesOn}`,
+    closesOn,
+    since: opened && opened > start ? opened : start,
+  });
+
+  if (now >= lastDay) return at("last", lastDay);
+  if (now >= soon) return at("soon", soon);
+  // Somebody rejected already knows it is open.
+  return opened && request === null ? at("open", opened) : null;
 }
 
 /** Problems solved on the sheets of each level. */
@@ -172,6 +220,15 @@ export interface CampRequestRow {
   rejectReason: string | null;
   sentAt: string;
   reviewedBy: string | null;
+}
+
+/** A member who trains here and has not asked to join the camp. */
+export interface CampMissingRow {
+  username: string;
+  name: string;
+  handle: string | null;
+  handleVerified: boolean;
+  group: string | null;
 }
 
 /** Accepting this one needs no second look: Level 1, or a Level 2 they earned. */

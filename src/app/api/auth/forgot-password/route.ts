@@ -30,6 +30,7 @@ import {
   pickVerificationProblem,
 } from "@/lib/handle-verification";
 import { checkRateLimit, clientKey } from "@/lib/rate-limit";
+import { passwordText } from "@/lib/validations/auth";
 import { COMMUNITY } from "@/config/community";
 
 const SAMPLE_RESET_SNIPPET = `// ${COMMUNITY.name} — password reset verification
@@ -45,7 +46,7 @@ const confirmSchema = z.object({
   action: z.literal("confirm"),
   username: z.string().trim().min(3).max(30),
   resetKey: z.string().max(100),
-  newPassword: z.string().min(8, "Password must be at least 8 characters.").max(100),
+  newPassword: passwordText.min(8, "Password must be at least 8 characters.").max(100),
 });
 
 const hashKey = (key: string) => crypto.createHash("sha256").update(key).digest("hex");

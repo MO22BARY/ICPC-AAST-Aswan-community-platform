@@ -11,6 +11,7 @@ import {
   CampError,
   forgetCampNumbers,
   listCampRequests,
+  listNotRegistered,
   readCampSettings,
   rejectCampRequest,
   reopenCampRequest,
@@ -47,7 +48,8 @@ const forbidden = () => NextResponse.json({ error: "Forbidden — Admin and Oper
 export async function GET() {
   if (!(await reviewerId())) return forbidden();
   const settings = (await readCampSettings()) ?? NEW_CAMP_SETTINGS;
-  return NextResponse.json({ settings, requests: await listCampRequests(settings) });
+  const [requests, missing] = await Promise.all([listCampRequests(settings), listNotRegistered()]);
+  return NextResponse.json({ settings, requests, missing });
 }
 
 export async function PATCH(request: NextRequest) {

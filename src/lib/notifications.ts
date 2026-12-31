@@ -5,7 +5,8 @@
 // The feed itself is not stored. An announcement, a sheet, a material and a daily puzzle are
 // each dated the moment they are created, so it is a date-window query; a duel challenge shows
 // for as long as it can still be accepted, a Champions League match while it can be played, and
-// the answer to a camp request for a week. A row counts
+// the answer to a camp request for a week, and the reminder to register while registration is
+// open. A row counts
 // as read exactly when the member says so. His marks are kept with his account
 // (`NotificationRead`), with a copy in the browser so the bell is right at once.
 
