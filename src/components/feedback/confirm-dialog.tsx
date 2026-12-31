@@ -17,6 +17,8 @@ interface Question {
   /** What is lost, in full: this is the last thing read before it happens. */
   body?: string;
   action: string;
+  /** For a big step that loses nothing, so its button is not drawn in red. */
+  safe?: boolean;
 }
 
 let ask: ((question: Question, answer: (yes: boolean) => void) => void) | null = null;
@@ -62,7 +64,7 @@ export function ConfirmDialogHost() {
           <Button variant="outline" size="sm" onClick={() => close(false)}>
             Cancel
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => close(true)}>
+          <Button variant={current?.question.safe ? "primaryBlue" : "destructive"} size="sm" onClick={() => close(true)}>
             {current?.question.action}
           </Button>
         </DialogFooter>

@@ -187,6 +187,112 @@
       radial-gradient(10px at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat;
   }
 
+  /* The camp pass: a mountain lift ticket in each theme's own paper, stamped in green or red. */
+  .camp {
+    --camp-face: 251 248 239;
+    --camp-stub: 241 234 217;
+    --camp-ink: 31 41 51;
+    --camp-soft: 78 91 104;
+    --camp-main: 47 94 122;
+    --camp-far: 211 224 230;
+    --camp-near: 128 163 183;
+    --camp-snow: 255 255 255;
+    --camp-line: 203 185 148;
+    --camp-yes: 21 108 58;
+    --camp-no: 184 28 28;
+    --camp-shade: 45 70 88;
+  }
+  .cf-theme-classic .camp {
+    --camp-face: 255 255 255;
+    --camp-stub: 243 247 251;
+    --camp-ink: 17 24 39;
+    --camp-soft: 75 85 99;
+    --camp-main: 2 112 172;
+    --camp-far: 224 236 246;
+    --camp-near: 142 183 212;
+    --camp-line: 203 211 220;
+    --camp-shade: 30 58 88;
+  }
+  .cf-theme-dark .camp {
+    --camp-face: 24 24 27;
+    --camp-stub: 34 34 38;
+    --camp-ink: 244 244 245;
+    --camp-soft: 170 170 180;
+    --camp-main: 56 189 248;
+    --camp-far: 38 44 53;
+    --camp-near: 48 76 98;
+    --camp-snow: 214 230 242;
+    --camp-line: 72 72 80;
+    --camp-yes: 74 222 128;
+    --camp-no: 248 113 113;
+    --camp-shade: 0 0 0;
+  }
+  .cf-theme-arctic .camp {
+    --camp-face: 10 27 46;
+    --camp-stub: 16 41 67;
+    --camp-ink: 230 244 251;
+    --camp-soft: 164 200 224;
+    --camp-main: 86 204 252;
+    --camp-far: 21 50 79;
+    --camp-near: 38 90 130;
+    --camp-snow: 224 242 254;
+    --camp-line: 96 156 192;
+    --camp-yes: 94 234 152;
+    --camp-no: 255 128 128;
+    --camp-shade: 1 8 18;
+  }
+  /* Two sheets that meet at a perforation. The outline follows the bites, which a border cannot. */
+  .camp-pass {
+    filter: drop-shadow(0 0 0.75px rgb(var(--camp-line))) drop-shadow(0 10px 18px rgb(var(--camp-shade) / 0.14));
+  }
+  .camp-sheet {
+    mask:
+      radial-gradient(9px at 0 100%, transparent 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(9px at 100% 100%, transparent 97%, #000) right / 51% 100% no-repeat;
+  }
+  .camp-stub {
+    mask:
+      radial-gradient(9px at 0 0, transparent 97%, #000) left / 51% 100% no-repeat,
+      radial-gradient(9px at 100% 0, transparent 97%, #000) right / 51% 100% no-repeat;
+  }
+  @media (min-width: 640px) {
+    .camp-wide .camp-sheet {
+      mask:
+        radial-gradient(9px at 100% 0, transparent 97%, #000) top / 100% 51% no-repeat,
+        radial-gradient(9px at 100% 100%, transparent 97%, #000) bottom / 100% 51% no-repeat;
+    }
+    .camp-wide .camp-stub {
+      mask:
+        radial-gradient(9px at 0 0, transparent 97%, #000) top / 100% 51% no-repeat,
+        radial-gradient(9px at 0 100%, transparent 97%, #000) bottom / 100% 51% no-repeat;
+    }
+  }
+  /* The seal falls on the paper, and the paper gives a little under it. */
+  .camp-print { transform: rotate(-9deg); }
+  .camp-press { animation: camp-press 520ms 260ms cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+  .camp-splash { animation: camp-splash 340ms cubic-bezier(0.1, 0.8, 0.3, 1) both; }
+  .camp-thud { animation: camp-thud 420ms 480ms ease-out; }
+  @keyframes camp-press {
+    0% { opacity: 0; transform: rotate(-24deg) scale(2.4); }
+    45% { opacity: 1; transform: rotate(-7deg) scale(0.9); }
+    70% { transform: rotate(-9deg) scale(1.05); }
+    100% { opacity: 1; transform: rotate(-9deg) scale(1); }
+  }
+  @keyframes camp-splash {
+    0% { opacity: 0; transform: scale(0.3); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes camp-thud {
+    0%, 100% { transform: none; }
+    30% { transform: translateY(3px) rotate(0.25deg); }
+  }
+  .camp-here { animation: camp-here 2.2s ease-out infinite; }
+  @keyframes camp-here {
+    0% { box-shadow: 0 0 0 0 rgb(var(--camp-main) / 0.45); }
+    70%, 100% { box-shadow: 0 0 0 9px rgb(var(--camp-main) / 0); }
+  }
+
   /* =========================================================================
    * Winter Camp — Premium Ukiyo-e snowy mountain & frosted parchment theme.
    * Warm rice-paper frosted glass (#faf6ec), sumi-ink text (#1f2933, >13:1),
@@ -1019,7 +1125,11 @@
     .winter-snowburst {
       display: none !important;
     }
-    .arctic-campfire-flame {
+    .arctic-campfire-flame,
+    .camp-press,
+    .camp-splash,
+    .camp-thud,
+    .camp-here {
       animation: none !important;
     }
     .cf-theme-winter button::after,

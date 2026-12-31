@@ -1,11 +1,12 @@
 // src/app/api/notifications/route.ts
 // The top-bar bell's feed: the announcements, sheets and learning materials of the last week,
 // today's puzzle until it is solved, duel challenges still waiting for an answer, Champions
-// League matches open to be played, and which of them this account has already dismissed.
+// League matches open to be played, the answer to a camp request, and which of them this account has already dismissed.
 // Open to anybody signed in.
 
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { COMMUNITY } from "@/config/community";
 import { authOptions } from "@/lib/auth";
 import { DUEL_RULES } from "@/lib/duel-rules";
 import { lobbyOpenSince } from "@/lib/duel-store";
@@ -50,7 +51,7 @@ export async function GET() {
   const now = new Date();
   const mine = { members: { some: { userId: session.user.id } } };
   const side = { select: { name: true, user: { select: { name: true } }, members: { select: { userId: true } } } };
-  const [announcements, sheets, materials, puzzles, challenges, matches, readRows] = await Promise.all([
+  const [announcements, sheets, materials, puzzles, challenges, matches, campAnswer, readRows] = await Promise.all([
     prisma.announcement.findMany({
       where: { createdAt: { gt: since } },
       orderBy: { createdAt: "desc" },
@@ -101,6 +102,10 @@ export async function GET() {
       orderBy: { playBy: "asc" },
       take: MAX_NOTIFICATIONS,
       select: { id: true, playBy: true, home: side, away: side, edition: { select: { roundDays: true } } },
+    }),
+    prisma.campRegistration.findFirst({
+      where: { userId: session.user.id, status: { not: "PENDING" }, reviewedAt: { gt: since } },
+      select: { id: true, status: true, reviewedAt: true },
     }),
     prisma.notificationRead
       .findMany({
@@ -185,6 +190,22 @@ export async function GET() {
         },
       ];
     }),
+    campAnswer
+      ? [
+          {
+            // A second answer to the same request is news again.
+            id: `${campAnswer.id}-${+campAnswer.reviewedAt!}`,
+            kind: "camp",
+            title:
+              campAnswer.status === "ACCEPTED"
+                ? `You are in ${COMMUNITY.season.name}. Join your group`
+                : `Your ${COMMUNITY.season.name} request needs a change`,
+            detail: COMMUNITY.season.name,
+            href: notificationHref("camp"),
+            createdAt: campAnswer.reviewedAt!.toISOString(),
+          },
+        ]
+      : [],
   ]);
 
   return NextResponse.json({

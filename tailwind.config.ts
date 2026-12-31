@@ -32,6 +32,13 @@ const config: Config = {
             (name) => [name, `rgb(var(--cup-${name}) / <alpha-value>)`]
           )
         ),
+        // The camp pass has its own as well.
+        camp: Object.fromEntries(
+          ["face", "stub", "ink", "soft", "main", "far", "near", "snow", "line", "yes", "no"].map((name) => [
+            name,
+            `rgb(var(--camp-${name}) / <alpha-value>)`,
+          ])
+        ),
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: brand ? brand[500] : "hsl(var(--ring))",

@@ -8,6 +8,7 @@ import {
   Coins,
   FileSpreadsheet,
   Megaphone,
+  Snowflake,
   Sparkles,
   UserCog,
   UserX,
@@ -34,4 +35,5 @@ export const STAFF_TOOL_GLYPHS: Record<StaffTool, { Icon: LucideIcon; tone: stri
   accounts: { Icon: UserX, tone: "text-red-600 dark:text-red-400" },
   attention: { Icon: BellRing, tone: "text-amber-500" },
   progress: { Icon: Activity, tone: "text-teal-600 dark:text-teal-400" },
+  camp: { Icon: Snowflake, tone: "text-sky-600 dark:text-sky-400" },
 };

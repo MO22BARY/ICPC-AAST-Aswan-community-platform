@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Bell, BookOpen, Check, FileSpreadsheet, Megaphone, Puzzle, Swords, Trophy } from "lucide-react";
+import { Bell, BookOpen, Check, FileSpreadsheet, Megaphone, Puzzle, Snowflake, Swords, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDismiss } from "@/hooks/use-dismiss";
 import { cn } from "@/lib/utils";
@@ -70,6 +70,7 @@ const GLYPHS: Record<NotificationKind, typeof Bell> = {
   puzzle: Puzzle,
   duel: Swords,
   match: Trophy,
+  camp: Snowflake,
 };
 
 /** The rows this account dismissed in this browser. Malformed or blocked storage means none. */

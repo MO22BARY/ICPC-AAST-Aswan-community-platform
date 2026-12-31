@@ -14,6 +14,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { AlertBanner } from "@/components/feedback/alert-banner";
 import { SyncButton } from "@/components/data-display/sync-button";
+import { cn } from "@/lib/utils";
 
 export interface VerifiedHandle {
   handle: string;
@@ -26,9 +27,11 @@ export interface VerifiedHandle {
 
 interface HandleVerificationWizardProps {
   onVerified: (result: VerifiedHandle) => void;
+  /** Without the four boxes that explain it, where the page around it already does. */
+  compact?: boolean;
 }
 
-export function HandleVerificationWizard({ onVerified }: HandleVerificationWizardProps) {
+export function HandleVerificationWizard({ onVerified, compact }: HandleVerificationWizardProps) {
   const [handle, setHandle] = useState("");
   const [challenge, setChallenge] = useState<(AssignedProblem & { handle: string }) | null>(null);
   const secondsLeft = useSecondsLeft(challenge);
@@ -118,36 +121,43 @@ export function HandleVerificationWizard({ onVerified }: HandleVerificationWizar
 
   return (
     <div className="space-y-4 font-sans">
-      <div className="rounded border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 space-y-4">
+      <div
+        className={cn(
+          "space-y-4",
+          !compact && "rounded border border-gray-300 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900"
+        )}
+      >
         {/* 4 Steps Visual Guide */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 1</span>
-            <div className="font-semibold text-gray-800 dark:text-gray-200">Enter Handle</div>
-            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Provide your official CF username</p>
-          </div>
+        {!compact && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 1</span>
+              <div className="font-semibold text-gray-800 dark:text-gray-200">Enter Handle</div>
+              <p className="text-[10px] text-gray-500 dark:text-zinc-400">Provide your official CF username</p>
+            </div>
 
-          <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 2</span>
-            <div className="font-semibold text-gray-800 dark:text-gray-200">Get Assigned Problem</div>
-            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Receive a random problem &amp; 15-minute window</p>
-          </div>
+            <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 2</span>
+              <div className="font-semibold text-gray-800 dark:text-gray-200">Get Assigned Problem</div>
+              <p className="text-[10px] text-gray-500 dark:text-zinc-400">Receive a random problem &amp; 15-minute window</p>
+            </div>
 
-          <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 3</span>
-            <div className="font-semibold text-gray-800 dark:text-gray-200">Submit Compile Error</div>
-            <p className="text-[10px] text-gray-500 dark:text-zinc-400">Submit the invalid snippet to trigger CE</p>
-          </div>
+            <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 3</span>
+              <div className="font-semibold text-gray-800 dark:text-gray-200">Submit Compile Error</div>
+              <p className="text-[10px] text-gray-500 dark:text-zinc-400">Submit the invalid snippet to trigger CE</p>
+            </div>
 
-          <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
-            <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 4</span>
-            <div className="font-semibold text-gray-800 dark:text-gray-200">Verify Submission</div>
-            <p className="text-[10px] text-gray-500 dark:text-zinc-400">We check CF API &amp; sync your solves</p>
+            <div className="p-2.5 rounded border border-gray-200 dark:border-zinc-800 bg-gray-50/50 dark:bg-zinc-950/40 space-y-1">
+              <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-[10px]">STEP 4</span>
+              <div className="font-semibold text-gray-800 dark:text-gray-200">Verify Submission</div>
+              <p className="text-[10px] text-gray-500 dark:text-zinc-400">We check CF API &amp; sync your solves</p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Input & Challenge Generation */}
-        <div className="space-y-3 pt-2">
+        <div className={cn("space-y-3", !compact && "pt-2")}>
           <FormField
             label="Your Codeforces Handle:"
             htmlFor="wizard-cf-handle"

@@ -4,11 +4,12 @@
 //
 // The feed itself is not stored. An announcement, a sheet, a material and a daily puzzle are
 // each dated the moment they are created, so it is a date-window query; a duel challenge shows
-// for as long as it can still be accepted, and a Champions League match while it can be played. A row counts
+// for as long as it can still be accepted, a Champions League match while it can be played, and
+// the answer to a camp request for a week. A row counts
 // as read exactly when the member says so. His marks are kept with his account
 // (`NotificationRead`), with a copy in the browser so the bell is right at once.
 
-export type NotificationKind = "announcement" | "sheet" | "puzzle" | "material" | "duel" | "match";
+export type NotificationKind = "announcement" | "sheet" | "puzzle" | "material" | "duel" | "match" | "camp";
 
 export interface NotificationItem {
   id: string;
@@ -34,7 +35,7 @@ export const MAX_READ_KEYS = 300;
 /** Marks kept per account. A week never brings this many rows, and only a week is shown. */
 export const MAX_STORED_READS = 100;
 /** `kind:id`, the only thing a mark can be. */
-export const NOTIFICATION_KEY = /^(announcement|sheet|material|puzzle|duel|match):[\w-]{1,60}$/;
+export const NOTIFICATION_KEY = /^(announcement|sheet|material|puzzle|duel|match|camp):[\w-]{1,60}$/;
 
 // Where each kind opens. Sheets and materials are tabs of the trainee's own
 // dashboard; the puzzle is a tab of the feed; duels and the league have their own pages. All are routes every signed-in
@@ -46,6 +47,7 @@ const HREFS: Record<NotificationKind, string> = {
   puzzle: "/?tab=daily_puzzle",
   duel: "/duels",
   match: "/champions",
+  camp: "/trainee",
 };
 
 export function notificationHref(kind: NotificationKind): string {
