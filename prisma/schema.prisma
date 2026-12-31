@@ -284,8 +284,11 @@ model Sheet {
 
   // Float, not Int, so historical 0.5-tier rows stay valid. Levels are 1 and 2.
   // A trainee sees (and earns XP on) exactly the sheets tagged with their
-  // own derived level — see src/lib/squad-level.ts + /api/sheets.
+  // own derived level — see src/lib/training-scope.ts + /api/sheets.
   level Float
+
+  /// Of the camp: only its groups see it, from its first day. false for all that came before it.
+  camp Boolean @default(false)
 
   createdById String
   createdBy   User   @relation("SheetAuthor", fields: [createdById], references: [id])
@@ -342,6 +345,9 @@ model XpTransaction {
   amount    Int
   type      XpType
   reason    String
+  /// Paid for a sheet or material from before the camp. Once the camp starts it counts in the
+  /// total only, never on the camp's board.
+  pastSeason Boolean @default(false)
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
@@ -436,6 +442,8 @@ model Material {
   id          String   @id @default(cuid())
   group       String
   level       Float    // 1 or 2
+  /// As on a sheet: of the camp, or from before it.
+  camp        Boolean  @default(false)
   week        Int      // 1, 2, 3...
   title       String
   description String?
@@ -451,7 +459,7 @@ model Material {
 
   createdAt DateTime @default(now())
 
-  @@unique([level, week])
+  @@unique([camp, level, week])
 }
 
 model MaterialSolve {

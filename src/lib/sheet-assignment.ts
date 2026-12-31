@@ -1,59 +1,31 @@
 // src/lib/sheet-assignment.ts
 // The single place that answers "which Codeforces problems is this trainee
-// assigned?" — the set of CF task problem ids on sheets tagged with the
-// trainee's derived level (same rule /api/sheets and the solve sync use).
+// assigned?" — the set of CF task problem ids on the sheets that are theirs
+// (`loadTrainingScope`, the same rule /api/sheets and the solve sync use).
 // Anything outside this set is public Codeforces activity and must not be
 // counted as community progress.
 import { prisma } from "@/lib/prisma";
 import { Platform } from "@prisma/client";
 import { buildProblemIdFromAnyUrl, buildProblemIdFromUrl } from "@/lib/codeforces";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import type { ScopePart } from "@/lib/training-scope";
 
-/** The level a trainee is assigned to, inferred from their squad name. */
-async function loadUserLevel(userId: string): Promise<number | null> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { squad: { select: { name: true } } },
+export async function loadAssignedProblemIds(parts: ScopePart[]): Promise<string[]> {
+  const tasks = await prisma.task.findMany({
+    where: { platform: Platform.CODEFORCES, sheet: { OR: parts } },
+    select: { problemUrl: true },
   });
-  return deriveSquadLevel(user?.squad?.name);
-}
-
-/** Map of sheet level -> every CF problem id assigned at that level. */
-async function loadProblemIdsByLevel(): Promise<Map<number, Set<string>>> {
-  const sheets = await prisma.sheet.findMany({
-    where: { tasks: { some: { platform: Platform.CODEFORCES } } },
-    select: { level: true, tasks: { where: { platform: Platform.CODEFORCES }, select: { problemUrl: true } } },
-  });
-
-  const byLevel = new Map<number, Set<string>>();
-  for (const sheet of sheets) {
-    if (sheet.level == null) continue;
-    const ids = byLevel.get(sheet.level) ?? new Set<string>();
-    for (const task of sheet.tasks) {
-      const problemId = buildProblemIdFromUrl(task.problemUrl);
-      if (problemId) ids.add(problemId);
-    }
-    byLevel.set(sheet.level, ids);
-  }
-  return byLevel;
-}
-
-export async function loadAssignedProblemIds(userId: string): Promise<string[]> {
-  const level = await loadUserLevel(userId);
-  if (level === null) return [];
-
-  const byLevel = await loadProblemIdsByLevel();
-  return [...(byLevel.get(level) ?? [])];
+  return [...new Set(tasks.flatMap((task) => buildProblemIdFromUrl(task.problemUrl) ?? []))];
 }
 
 /**
- * Codeforces problems at this trainee's level that a coach ticked by hand.
+ * Codeforces problems on this trainee's sheets that a coach ticked by hand.
  * Group-sheet tasks are stored as INTERNAL because the public API cannot see
  * private-group solves, so a tick is the only record that they happened — an
  * activity view built from submissions alone would look empty forever.
  */
 export async function loadTickedCfSolves(
-  userId: string
+  userId: string,
+  parts: ScopePart[]
 ): Promise<
   {
     taskId: string;
@@ -64,11 +36,8 @@ export async function loadTickedCfSolves(
     solvedAt: Date;
   }[]
 > {
-  const level = await loadUserLevel(userId);
-  if (level === null) return [];
-
   const tasks = await prisma.task.findMany({
-    where: { sheet: { level }, progress: { some: { userId, isCompleted: true } } },
+    where: { sheet: { OR: parts }, progress: { some: { userId, isCompleted: true } } },
     select: {
       id: true,
       title: true,

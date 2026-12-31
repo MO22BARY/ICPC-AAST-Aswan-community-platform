@@ -41,6 +41,7 @@ import {
 import { FormField } from "@/components/forms/form-field";
 import { Form } from "@/components/forms/form";
 import { SearchInput } from "@/components/forms/search-input";
+import { SeasonField, SeasonPill } from "@/components/forms/season-field";
 import { confirmAction } from "@/components/feedback/confirm-dialog";
 import { Toast } from "@/components/feedback/toast";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -54,6 +55,7 @@ type TopicForm = Omit<LearningTopic, "id">;
 
 const EMPTY_TOPIC: TopicForm = {
   level: LEVEL_1,
+  camp: false,
   week: 1,
   group: levelGroupLabel(LEVEL_1),
   topic: "",
@@ -62,9 +64,10 @@ const EMPTY_TOPIC: TopicForm = {
   recordUrl: "",
 };
 
-export function AdminLearningHubManager() {
+/** `campStartsOn` is the camp's first day, or null in a community that runs none. */
+export function AdminLearningHubManager({ campStartsOn }: { campStartsOn: string | null }) {
   const router = useRouter();
-  const { topics, failed, refetch, saveTopic, deleteTopic } = useLearningMaterials();
+  const { topics, failed, refetch, saveTopic, deleteTopic } = useLearningMaterials("all");
 
   const [selectedLevel, setSelectedLevel] = useState<"all" | AuthorableLevel>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,21 +93,26 @@ export function AdminLearningHubManager() {
   const shownTopics = (topics ?? [])
     .filter((m) => selectedLevel === "all" || m.level === selectedLevel)
     .filter((m) => [m.topic, m.description, m.group, `week ${m.week}`].some((text) => text.toLowerCase().includes(query)))
-    .sort((a, b) => a.level - b.level || a.week - b.week);
+    .sort((a, b) => Number(b.camp) - Number(a.camp) || a.level - b.level || a.week - b.week);
 
   const showFeedback = (msg: string, tone: "success" | "error" = "success") => {
     setFeedback({ msg, tone });
   };
 
+  /** The week after the last one this level has in that season. */
+  const nextWeek = (level: number, camp: boolean) =>
+    Math.max(0, ...(topics ?? []).filter((m) => m.level === level && m.camp === camp).map((m) => m.week)) + 1;
+
   const handleOpenAdd = () => {
     setEditingId(null);
     const levelForNewTopic = selectedLevel === "all" ? LEVEL_1 : selectedLevel;
-    const weeks = (topics ?? []).filter((m) => m.level === levelForNewTopic).map((m) => m.week);
+    const camp = campStartsOn !== null;
     setFormData({
       ...EMPTY_TOPIC,
       level: levelForNewTopic,
       group: levelGroupLabel(levelForNewTopic),
-      week: Math.max(0, ...weeks) + 1,
+      camp,
+      week: nextWeek(levelForNewTopic, camp),
     });
     setIsFormOpen(true);
   };
@@ -125,6 +133,7 @@ export function AdminLearningHubManager() {
 
     const topic: TopicForm = {
       level: formData.level,
+      camp: formData.camp,
       week: formData.week,
       group: formData.group.trim() || `Level ${formData.level}`,
       topic: formData.topic.trim(),
@@ -244,6 +253,7 @@ export function AdminLearningHubManager() {
                       <>
                         <StatusPill color="sky">{m.group}</StatusPill>
                         <StatusPill color="neutral">Week {m.week}</StatusPill>
+                        {campStartsOn && <SeasonPill camp={m.camp} />}
                       </>
                     }
                     actions={
@@ -337,6 +347,7 @@ export function AdminLearningHubManager() {
                       ...formData,
                       level: newLvl,
                       group: matchingPreset ? matchingPreset.group : formData.group,
+                      ...(editingId ? {} : { week: nextWeek(newLvl, formData.camp) }),
                     });
                   }}
                 >
@@ -379,6 +390,17 @@ export function AdminLearningHubManager() {
                 />
               </FormField>
             </div>
+
+            {campStartsOn && (
+              <SeasonField
+                value={formData.camp}
+                onChange={(camp) =>
+                  setFormData({ ...formData, camp, ...(editingId ? {} : { week: nextWeek(formData.level, camp) }) })
+                }
+                campStartsOn={campStartsOn}
+                labelClassName="text-xs font-bold"
+              />
+            )}
 
             {/* Topic Title */}
             <FormField label="Title" labelClassName="text-xs font-bold">

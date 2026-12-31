@@ -13,7 +13,7 @@ import { authOptions } from "@/lib/auth";
 import { processLearningHubCheckIn, XP_CONFIG } from "@/lib/xp-engine";
 import { prisma } from "@/lib/prisma";
 import { isStaff } from "@/lib/roles";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { loadTrainingScope } from "@/lib/training-scope";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
       ? {
           id: stored.id,
           level: stored.level,
+          camp: stored.camp,
           week: stored.week,
           topic: stored.title,
           mcqAnswer: stored.mcqAnswer,
@@ -54,16 +55,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unknown learning material." }, { status: 404 });
     }
 
-    // Enforce level scoping: non-staff trainees can only check in on their own level's materials.
+    // Enforce scoping: non-staff trainees can only check in on their own materials.
     if (!isStaff(session.user.role)) {
-      const viewer = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { squad: { select: { name: true } } },
-      });
-      const viewerLevel = deriveSquadLevel(viewer?.squad?.name);
-      if (viewerLevel === null || viewerLevel !== material.level) {
+      const { parts } = await loadTrainingScope(session.user.id);
+      if (!parts.some((part) => part.camp === material.camp && part.level === material.level)) {
         return NextResponse.json(
-          { error: "Forbidden — this material belongs to a different training level." },
+          { error: "Forbidden — this material is not one of yours." },
           { status: 403 }
         );
       }
@@ -98,6 +95,7 @@ export async function POST(req: NextRequest) {
       level: material.level,
       week: material.week,
       topic: material.topic,
+      camp: material.camp,
       xpReward,
       idempotencyKey: material.id,
     });

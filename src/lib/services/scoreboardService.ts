@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { type TraineeMasterRecord } from "@/lib/master-plan-data";
 import { traineeWhere } from "@/lib/roles";
-import { getWinterCampCutoffUtc, getWinterCampStartDate, type ScoreboardSeason } from "@/lib/season";
+import { boardXp, getWinterCampCutoffUtc, getWinterCampStartDate, type ScoreboardSeason } from "@/lib/season";
 import { labDayRangeUtc, labWeekStart } from "@/lib/server-time";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { keepStandings } from "@/lib/standings-cache";
@@ -14,13 +14,7 @@ const MAX_ROWS = 1000;
 async function readScoreboard(season: ScoreboardSeason, weekStart: string | null) {
   const winterCampStartDate = await getWinterCampStartDate();
   const cutoff = getWinterCampCutoffUtc(winterCampStartDate);
-  const dateFilter: { gte?: Date; lt?: Date } | undefined = weekStart
-    ? { gte: labDayRangeUtc(weekStart).start }
-    : cutoff
-      ? season === "previous"
-        ? { lt: cutoff }
-        : { gte: cutoff }
-      : undefined;
+  const paidIn = boardXp(season, cutoff, weekStart ? labDayRangeUtc(weekStart).start : null);
 
   const [users, paid] = await Promise.all([
     prisma.user.findMany({
@@ -41,10 +35,10 @@ async function readScoreboard(season: ScoreboardSeason, weekStart: string | null
       take: MAX_ROWS,
     }),
     // Inside a season or a week the total is what the ledger paid in it.
-    dateFilter
+    paidIn
       ? prisma.xpTransaction.groupBy({
           by: ["userId"],
-          where: { createdAt: dateFilter },
+          where: paidIn,
           _sum: { amount: true },
         })
       : [],
@@ -54,14 +48,14 @@ async function readScoreboard(season: ScoreboardSeason, weekStart: string | null
   const trainees = users.map(
     ({ squad, ...user }): TraineeMasterRecord => ({
       ...user,
-      totalXp: dateFilter ? Math.max(0, paidTo.get(user.id) ?? 0) : user.totalXp,
+      totalXp: paidIn ? Math.max(0, paidTo.get(user.id) ?? 0) : user.totalXp,
       group: squad?.name || "Unassigned",
       level: deriveSquadLevel(squad?.name),
       cfHandle: user.cfHandle || "",
       cfAvatar: user.cfAvatar || "",
     })
   );
-  if (dateFilter) trainees.sort((a, b) => b.totalXp - a.totalXp || a.name.localeCompare(b.name));
+  if (paidIn) trainees.sort((a, b) => b.totalXp - a.totalXp || a.name.localeCompare(b.name));
 
   return {
     // The week lists who scored in it; the seasons list everyone who trains here.

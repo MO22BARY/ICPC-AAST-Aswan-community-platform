@@ -11,6 +11,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isTrainee, canManage } from "@/lib/roles";
 import { executeXpTransaction } from "@/lib/xp-engine";
+import { campOpensAt } from "@/lib/training-scope";
 import { XP_HISTORY_PAGE, xpHistoryRow } from "@/lib/xp-history";
 
 const MAX_ADJUSTMENT = 1000;
@@ -43,15 +44,18 @@ export async function GET(request: NextRequest, props: { params: Promise<{ userI
   }
 
   const after = request.nextUrl.searchParams.get("after");
-  const rows = await prisma.xpTransaction.findMany({
-    where: { userId },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: XP_HISTORY_PAGE + 1,
-    ...(after ? { cursor: { id: after }, skip: 1 } : {}),
-    select: { id: true, amount: true, type: true, reason: true, createdAt: true },
-  });
+  const [campStart, rows] = await Promise.all([
+    campOpensAt(),
+    prisma.xpTransaction.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: XP_HISTORY_PAGE + 1,
+      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+      select: { id: true, amount: true, type: true, reason: true, pastSeason: true, createdAt: true },
+    }),
+  ]);
   return NextResponse.json({
-    rows: rows.slice(0, XP_HISTORY_PAGE).map((row) => xpHistoryRow(row, handlesXp)),
+    rows: rows.slice(0, XP_HISTORY_PAGE).map((row) => xpHistoryRow(row, handlesXp, campStart)),
     hasMore: rows.length > XP_HISTORY_PAGE,
   });
 }

@@ -15,6 +15,7 @@ import {
 
 import { getAllUsers } from "@/lib/services/userService";
 import { getAllSheets } from "@/lib/services/sheetService";
+import { getWinterCampStartDate } from "@/lib/season";
 import { deriveSquadLevel } from "@/lib/squad-level";
 import { pageTitle } from "@/config/community";
 
@@ -29,7 +30,7 @@ export default async function AdminCommunitySettingsPage() {
   const session = await getServerSession(authOptions);
   if (!session) redirect("/login");
 
-  const [accounts, squads, sheets, viewer, lastSync] = await Promise.all([
+  const [accounts, squads, sheets, viewer, lastSync, campStartsOn] = await Promise.all([
     getAllUsers(),
     prisma.squad.findMany({
       select: { id: true, name: true, description: true },
@@ -43,6 +44,7 @@ export default async function AdminCommunitySettingsPage() {
       select: { username: true, role: true },
     }),
     readLastSync(),
+    getWinterCampStartDate(),
   ]);
 
   // The middleware only sees the role baked into the session cookie, which a
@@ -92,6 +94,7 @@ export default async function AdminCommunitySettingsPage() {
         squadOptions={squads}
         trainees={dbTrainees}
         sheets={sheets}
+        campStartsOn={campStartsOn}
         // Only staff hold a community role; a trainee's word is "Trainee".
         communityRoles={users.filter((u) => isStaff(u.role))}
         canManageRoles={canManageRoles}

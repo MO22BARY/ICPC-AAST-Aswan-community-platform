@@ -13,6 +13,8 @@ export interface XpHistoryRow {
   detail: string | null;
   /** Who changed it by hand. Only staff who handle XP are told. */
   by: string | null;
+  /** Paid during the camp for a sheet from before it: in the total, not on the camp's board. */
+  totalOnly: boolean;
   at: string;
 }
 
@@ -79,8 +81,9 @@ function detailOf(type: XpType, reason: string): string | null {
 }
 
 export function xpHistoryRow(
-  row: { id: string; amount: number; type: XpType; reason: string; createdAt: Date },
-  showStaff: boolean
+  row: { id: string; amount: number; type: XpType; reason: string; pastSeason: boolean; createdAt: Date },
+  showStaff: boolean,
+  campStart: Date | null
 ): XpHistoryRow {
   return {
     id: row.id,
@@ -91,6 +94,7 @@ export function xpHistoryRow(
       showStaff && row.type === "MANUAL_ADJUSTMENT"
         ? (row.reason.match(/^Manual adjustment by (.+?) for /)?.[1] ?? null)
         : null,
+    totalOnly: row.pastSeason && campStart !== null && row.createdAt >= campStart,
     at: row.createdAt.toISOString(),
   };
 }

@@ -51,6 +51,7 @@ import {
   dailyPuzzleXp,
   awardFinishedSheetsTx,
   awardSheetProblemSolveTx,
+  moveSheetXpTx,
   executeXpTransaction,
   markSheetTaskTx,
   processSessionAttendanceBatch,
@@ -119,6 +120,8 @@ import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { newAccountSchema } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
+import { boardXp } from "../src/lib/season";
+import { loadTrainingScope, scopeOf } from "../src/lib/training-scope";
 import { xpHistoryRow } from "../src/lib/xp-history";
 import {
   campRequestSchema,
@@ -1959,7 +1962,7 @@ async function runLogicSuites() {
 
   {
     const told = (type: XpType, amount: number, reason: string, staff = false) => {
-      const row = xpHistoryRow({ id: "x", type, amount, reason, createdAt: new Date() }, staff);
+      const row = xpHistoryRow({ id: "x", type, amount, reason, pastSeason: false, createdAt: new Date() }, staff, null);
       return [row.title, row.detail, row.by].join(" | ");
     };
     const manual = 'Manual adjustment by Omar for Sara: "Late to the lab" (-5 XP)';
@@ -2499,6 +2502,31 @@ async function runLogicSuites() {
     );
   }
 
+  // Two seasons side by side: whose sheets are whose, and from when
+  console.log("\nSuite: Seasons");
+  {
+    const seen = (squad: { name: string; campLevel: number | null } | null, previousLevel: number | null, started: boolean) =>
+      scopeOf({ squad, previousLevel }, started).map((part) => `${part.camp ? "camp" : "old"}${part.level}`).join(" ");
+    const campGroup = { name: "Lvl 2 Winter Camp", campLevel: 2 };
+    assert(
+      seen(campGroup, 1, false) === "old1" && seen(campGroup, 1, true) === "camp2 old1",
+      "Season",
+      "A camp member keeps the old sheets of the old level, and gets the camp's on its first day"
+    );
+    assert(
+      seen(campGroup, null, true) === "camp2 old2" && seen({ ...campGroup, name: "Renamed" }, null, true) === "camp2 old2",
+      "Season",
+      "A newcomer sees the older sheets of the camp level, whatever the group is called"
+    );
+    assert(
+      seen({ name: "Lvl 1 Saturday", campLevel: null }, null, true) === "old1" &&
+        seen({ name: "Friends", campLevel: null }, null, true) === "" &&
+        seen(null, 1, true) === "",
+      "Season",
+      "Whoever is not in a camp group never sees its sheets, and no group means no sheets"
+    );
+  }
+
   // Camp registration: when it is open, what a request says, and who may ask for Level 2
   console.log("\nSuite: Camp registration");
   {
@@ -2762,6 +2790,7 @@ async function runDatabaseSuites() {
           userId: xpUser.id,
           sheetId: mixed.id,
           sheetTitle: mixed.title,
+          camp: mixed.camp,
           taskId: task.id,
           taskTitle: task.title,
           isCompleted,
@@ -2776,6 +2805,7 @@ async function runDatabaseSuites() {
             userId: xpUser.id,
             sheetId: synced.id,
             sheetTitle: synced.title,
+            camp: synced.camp,
             problemId: "1850A",
             problemName: "To My Critics",
           })
@@ -2824,6 +2854,28 @@ async function runDatabaseSuites() {
       const later = await makeSheet("Made Of Old Solves", [problem]);
       sheets.push(later);
       assert((await finish()) === 50, "XP Engine", "A sheet made of problems solved long ago pays its bonus too");
+
+      const paid = async (where: Prisma.XpTransactionWhereInput | undefined) =>
+        (await prisma.xpTransaction.aggregate({ where: { userId: xpUser.id, ...where }, _sum: { amount: true } }))._sum.amount ?? 0;
+      const total = await paid(undefined);
+      const started = new Date(Date.now() - 86_400_000);
+      const notYet = new Date(Date.now() + 86_400_000);
+      assert(
+        (await paid(boardXp("winter", started, null))) === 0 &&
+          (await paid(boardXp("week", started, started))) === 0 &&
+          (await paid(boardXp("previous", notYet, null))) === total &&
+          (await paid(boardXp("week", notYet, started))) === total &&
+          (await prisma.user.findUniqueOrThrow({ where: { id: xpUser.id } })).totalXp === total,
+        "Season",
+        "An old sheet pays its season's board until the camp starts, and only the total after"
+      );
+
+      await prisma.$transaction((tx) => moveSheetXpTx(tx, later.id, true));
+      assert(
+        (await paid(boardXp("winter", started, null))) === 50 && (await paid(undefined)) === total,
+        "Season",
+        "A sheet moved into the camp brings the XP it paid, and only its own"
+      );
     } finally {
       await prisma.sheet.deleteMany({ where: { id: { in: sheets.map((sheet) => sheet.id) } } });
     }
@@ -3212,6 +3264,13 @@ async function runDatabaseSuites() {
           (await refused(withdrawCampRequest(member))),
         "Camp",
         "An accepted member can neither send nor withdraw a request"
+      );
+
+      const theirs = await loadTrainingScope(member, new Date("2000-01-01"));
+      assert(
+        theirs.parts.some((part) => !part.camp && part.level === 1) && theirs.parts.every((part) => part.level === 1),
+        "Season",
+        "An accepted member still sees the sheets of the group they came from"
       );
 
       await reopenCampRequest(first.id);

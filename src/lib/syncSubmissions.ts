@@ -6,7 +6,7 @@
 //      verification (/api/handles/verify confirm) — verified handles only.
 //
 // STRICT ASSIGNMENT FILTER: only AC submissions whose problem is explicitly
-// assigned to the user (via a sheet tagged with the user's own derived level)
+// assigned to the user (via a sheet that is theirs, see training-scope.ts)
 // are recorded and awarded XP. Random solves outside the curriculum are
 // ignored completely.
 import { prisma } from "@/lib/prisma";
@@ -24,7 +24,7 @@ import {
   isChallengeTask,
   markSheetTaskTx,
 } from "@/lib/xp-engine";
-import { deriveSquadLevel } from "@/lib/squad-level";
+import { loadTrainingScope, type ScopePart } from "@/lib/training-scope";
 import { fetchGroupContestSolves } from "@/lib/cf-group-sync";
 import { codeforcesUrlFromDescription, parseContestLink } from "@/lib/sheet-link";
 import { Platform, Prisma, SubmissionVerdict } from "@prisma/client";
@@ -49,36 +49,30 @@ function mapVerdict(cfVerdict?: string): SubmissionVerdict {
 interface AssignedTaskRef {
   sheetId: string;
   sheetTitle: string;
+  camp: boolean;
   isChallenge: boolean;
 }
 
 /**
- * Builds the set of Codeforces problems explicitly assigned to a user: the
- * sheets tagged with the user's own derived level (inferred from their squad
- * name — the same rule /api/sheets uses). Problem identifiers are derived from
+ * Builds the set of Codeforces problems explicitly assigned to a user: those on
+ * the sheets of their scope, the same rule /api/sheets uses. The camp's sheets come
+ * first, so a problem on one of them and on an older sheet pays as the camp's.
+ * Problem identifiers are derived from
  * each task's CF URL via buildProblemIdFromUrl, matching the `problemId`
  * format stored on Submission rows (O(1) Set lookup).
  *
  * A trainee whose squad carries no level marker is assigned nothing: random
  * solves outside their level's sheets are never recorded or awarded.
  */
-async function loadAssignedTasks(userId: string): Promise<{
+async function loadAssignedTasks(parts: ScopePart[]): Promise<{
   byProblemId: Map<string, AssignedTaskRef>;
   sheetIds: string[];
 }> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { squad: { select: { name: true } } },
+  const assignedSheets = await prisma.sheet.findMany({
+    where: { OR: parts },
+    include: { tasks: { where: { platform: Platform.CODEFORCES } } },
+    orderBy: [{ camp: "desc" }, { createdAt: "asc" }],
   });
-  const level = deriveSquadLevel(user?.squad?.name);
-
-  const assignedSheets =
-    level === null
-      ? []
-      : await prisma.sheet.findMany({
-          where: { level },
-          include: { tasks: { where: { platform: Platform.CODEFORCES } } },
-        });
 
   // A problem on two sheets pays once, on the first, and counts as done on both.
   const byProblemId = new Map<string, AssignedTaskRef>();
@@ -89,6 +83,7 @@ async function loadAssignedTasks(userId: string): Promise<{
       byProblemId.set(problemId, {
         sheetId: sheet.id,
         sheetTitle: sheet.title,
+        camp: sheet.camp,
         isChallenge: isChallengeTask(task.title),
       });
     }
@@ -112,20 +107,14 @@ export function taskProblemIndex(url: string, contestId: number): string | null 
  */
 async function syncGroupSheetSolves(
   userId: string,
-  handle: string
+  handle: string,
+  parts: ScopePart[]
 ): Promise<{ groupSolvesSynced: number; xpAwarded: number }> {
   const result = { groupSolvesSynced: 0, xpAwarded: 0 };
   if (!hasCfApiAccess()) return result;
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { squad: { select: { name: true } } },
-  });
-  const level = deriveSquadLevel(user?.squad?.name);
-  if (level === null) return result;
-
   const sheets = await prisma.sheet.findMany({
-    where: { level },
+    where: { OR: parts },
     include: { tasks: { include: { progress: { where: { userId } } }, orderBy: { order: "asc" } } },
   });
 
@@ -159,6 +148,7 @@ async function syncGroupSheetSolves(
           userId,
           sheetId: sheet.id,
           sheetTitle: sheet.title,
+          camp: sheet.camp,
           taskId: task.id,
           taskTitle: task.title,
           isChallenge: isChallengeTask(task.title),
@@ -194,7 +184,8 @@ export async function syncHandleSubmissions(
   xpAwarded: number;
   groupSolvesSynced: number;
 }> {
-  const assigned = await loadAssignedTasks(handleRecord.userId);
+  const { parts } = await loadTrainingScope(handleRecord.userId);
+  const assigned = await loadAssignedTasks(parts);
   // Only solves of assigned public problems are kept. Without any, there is nothing to
   // look for in the handle's history; group sheets are read from their contest below.
   let submissions: CFSubmission[] = [];
@@ -289,7 +280,7 @@ export async function syncHandleSubmissions(
   // Private-group sheets are not visible to user.status (it only reports
   // problemset submissions), so their solves come from a signed contest.status
   // pass and pay XP through the manual tick keys.
-  const groupSync = await syncGroupSheetSolves(handleRecord.userId, handleRecord.handle);
+  const groupSync = await syncGroupSheetSolves(handleRecord.userId, handleRecord.handle, parts);
 
   // Last, once every solve is on record. Asked on every sync, not only after a new solve: a
   // sheet can also be finished by a coach's tick, or be made of problems solved long ago.

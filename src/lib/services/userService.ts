@@ -5,6 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { traineeWhere } from "@/lib/roles";
 import { loadAssignedProblemIds, loadTickedCfSolves } from "@/lib/sheet-assignment";
+import { loadTrainingScope } from "@/lib/training-scope";
 import { type TraineeSolve } from "@/types";
 
 /**
@@ -38,7 +39,7 @@ export async function getAllUsers() {
 /**
  * Fetch complete dashboard data for a trainee.
  * Solve activity is scoped to the trainee's curriculum: only accepted solves of
- * problems assigned through their level's sheets count — public Codeforces
+ * problems assigned through their own sheets count — public Codeforces
  * activity outside the curriculum is ignored, matching the XP rules.
  *
  * A curriculum solve arrives two ways and both belong in the activity record:
@@ -46,6 +47,7 @@ export async function getAllUsers() {
  * problem the public API cannot see.
  */
 export async function getTraineeDashboardData(userId: string) {
+  const scope = loadTrainingScope(userId);
   const [user, handle, assignedProblemIds, allUsers, presentAttendances, ledgerRows, wonDuels] =
     await Promise.all([
       prisma.user.findUnique({
@@ -55,7 +57,7 @@ export async function getTraineeDashboardData(userId: string) {
       prisma.platformHandle.findUnique({
         where: { userId_platform: { userId, platform: "CODEFORCES" } },
       }),
-      loadAssignedProblemIds(userId),
+      scope.then(({ parts }) => loadAssignedProblemIds(parts)),
       prisma.user.findMany({
         // Everyone who trains here, so the dashboard rank and the public standings
         // count the same population — including staff put in a training group.
@@ -112,7 +114,7 @@ export async function getTraineeDashboardData(userId: string) {
         solvedAt: true,
       },
     }),
-    loadTickedCfSolves(userId),
+    scope.then(({ parts }) => loadTickedCfSolves(userId, parts)),
   ]);
 
   const syncedProblemIds = new Set(submissions.map((s) => s.problemId));

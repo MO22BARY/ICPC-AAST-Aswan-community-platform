@@ -40,6 +40,8 @@ export interface CreateXpTransactionInput {
   amount: number;
   type: XpEventType;
   reason: string;
+  /** For a sheet or material from before the camp: see `XpTransaction.pastSeason`. */
+  pastSeason?: boolean;
 }
 
 /**
@@ -75,7 +77,7 @@ async function applyXpDelta(
  */
 async function executeXpTransactionTx(
   tx: Prisma.TransactionClient,
-  { userId, amount, type, reason }: CreateXpTransactionInput
+  { userId, amount, type, reason, pastSeason = false }: CreateXpTransactionInput
 ) {
   const { user, applied } = await applyXpDelta(tx, userId, amount);
 
@@ -86,6 +88,7 @@ async function executeXpTransactionTx(
       amount: applied,
       type,
       reason,
+      pastSeason,
     },
   });
 
@@ -368,6 +371,8 @@ interface SheetAward {
   userId: string;
   sheetId: string;
   sheetTitle: string;
+  /** Whether the sheet is one of the camp's. */
+  camp: boolean;
   isChallenge?: boolean;
 }
 
@@ -383,6 +388,22 @@ export interface SheetTaskProgressInput extends SheetAward {
 }
 
 const SHEET_SOLVE_TYPES: XpEventType[] = ["SHEET_REGULAR", "SHEET_CHALLENGE"];
+
+/** A sheet moved into the camp or out of it takes the XP it already paid along. */
+export async function moveSheetXpTx(tx: Prisma.TransactionClient, sheetId: string, camp: boolean) {
+  await tx.xpTransaction.updateMany({
+    where: { type: { in: [...SHEET_SOLVE_TYPES, "SHEET_COMPLETION"] }, reason: { contains: `[sheet:${sheetId}` } },
+    data: { pastSeason: !camp },
+  });
+}
+
+/** The same for a material. */
+export async function moveMaterialXpTx(tx: Prisma.TransactionClient, materialId: string, camp: boolean) {
+  await tx.xpTransaction.updateMany({
+    where: { type: "LEARNING_MATERIAL", reason: { contains: `[${materialId}]` } },
+    data: { pastSeason: !camp },
+  });
+}
 
 /** Challenge tasks pay 20 XP instead of 10 — marked by title, both in AR and EN. */
 export function isChallengeTask(title: string): boolean {
@@ -439,6 +460,7 @@ export async function awardFinishedSheetsTx(
     select: {
       id: true,
       title: true,
+      camp: true,
       tasks: {
         select: {
           platform: true,
@@ -455,7 +477,7 @@ export async function awardFinishedSheetsTx(
   const solved = new Set(solves.map((row) => row.problemId));
 
   let xpPaid = 0;
-  for (const { id, title, tasks } of sheets) {
+  for (const { id, title, camp, tasks } of sheets) {
     const done = tasks.flatMap((task) => {
       if (task.platform !== "CODEFORCES") return [task.progress.length > 0];
       // A Codeforces link nobody can read is neither synced nor ticked, so it holds nothing back.
@@ -469,6 +491,7 @@ export async function awardFinishedSheetsTx(
       amount: XP_CONFIG.SHEET_COMPLETION,
       type: "SHEET_COMPLETION",
       reason: `Sheet Completion Bonus: 100% finished "${title}" (${done.length}/${done.length}) (+${XP_CONFIG.SHEET_COMPLETION} XP) [sheet:${id}]`,
+      pastSeason: !camp,
     });
     xpPaid += transaction.amount;
   }
@@ -477,7 +500,7 @@ export async function awardFinishedSheetsTx(
 
 export async function awardSheetProblemSolveTx(
   tx: Prisma.TransactionClient,
-  { userId, sheetId, sheetTitle, problemId, problemName, isChallenge = false }: SheetProblemSolveInput
+  { userId, sheetId, sheetTitle, camp, problemId, problemName, isChallenge = false }: SheetProblemSolveInput
 ): Promise<number> {
   const { amount, type } = sheetXpFor(isChallenge);
   // Bracketed key: a bare `sheet:${sheetId}` prefix would also match other sheets.
@@ -489,6 +512,7 @@ export async function awardSheetProblemSolveTx(
     amount,
     type,
     reason: `Solved Sheet Problem: [${problemId}] ${problemName} in "${sheetTitle}" (+${amount} XP) ${problemKey}`,
+    pastSeason: !camp,
   });
   return transaction.amount;
 }
@@ -501,7 +525,7 @@ export async function awardSheetProblemSolveTx(
  */
 export async function markSheetTaskTx(
   tx: Prisma.TransactionClient,
-  { userId, sheetId, sheetTitle, taskId, taskTitle, isChallenge = false, isCompleted }: SheetTaskProgressInput
+  { userId, sheetId, sheetTitle, camp, taskId, taskTitle, isChallenge = false, isCompleted }: SheetTaskProgressInput
 ): Promise<number> {
   // First, so that two presses at once take turns here and the second finds the XP paid.
   const tick = { isCompleted, completedAt: isCompleted ? new Date() : null };
@@ -523,6 +547,7 @@ export async function markSheetTaskTx(
     amount: delta,
     type,
     reason: `${delta > 0 ? "Solved Sheet Task" : "Reversed Sheet Task"}: "${taskTitle}" in "${sheetTitle}" (${delta > 0 ? "+" : ""}${delta} XP) ${taskKey}`,
+    pastSeason: !camp,
   });
   return transaction.amount;
 }
@@ -587,6 +612,7 @@ export async function processLearningHubCheckIn({
   level,
   week,
   topic,
+  camp,
   xpReward = XP_CONFIG.LEARNING_HUB_CHECKIN,
   idempotencyKey = "",
 }: {
@@ -594,6 +620,8 @@ export async function processLearningHubCheckIn({
   level: number;
   week: number;
   topic: string;
+  /** Whether the material is one of the camp's. */
+  camp: boolean;
   xpReward?: number;
   idempotencyKey?: string;
 }) {
@@ -609,6 +637,7 @@ export async function processLearningHubCheckIn({
       reason: `Learning Hub: Level ${level} Week ${week} (${topic}) Check-in Verified (+${xpReward} XP)${
         idempotencyKey ? ` [${idempotencyKey}]` : ""
       }`,
+      pastSeason: !camp,
     });
   });
 }

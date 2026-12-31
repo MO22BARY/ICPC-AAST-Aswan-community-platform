@@ -9,6 +9,8 @@ export interface LearningTopic {
   /** Cohort label stored on the row, e.g. "Intermediate (Level 1)". */
   group: string;
   level: number;
+  /** One of the camp's, or from before it. */
+  camp: boolean;
   week: number;
   topic: string;
   description: string;
@@ -19,15 +21,16 @@ export interface LearningTopic {
 const FIELD_LABELS: Record<string, string> = {
   group: "Group label",
   week: "Week",
+  camp: "Season",
   topic: "Title",
   description: "Description",
   slidesUrl: "Slides link",
   recordUrl: "Recording link",
 };
 
-/** The Learning Hub's topics: a trainee gets his own level, staff every level. */
-export function useLearningMaterials() {
-  const { data, failed, refetch } = useApi<{ materials: LearningTopic[] }>("/api/materials");
+/** The Learning Hub's topics: the member's own, or every one of them for the staff who run it. */
+export function useLearningMaterials(whose: "mine" | "all") {
+  const { data, failed, refetch } = useApi<{ materials: LearningTopic[] }>(whose === "mine" ? "/api/materials?mine" : "/api/materials");
 
   /** The list is read again after a write, so a refused save never leaves a phantom topic. */
   const send = async (url: string, init: RequestInit): Promise<void> => {

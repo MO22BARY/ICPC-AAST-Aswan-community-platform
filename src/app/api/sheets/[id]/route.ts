@@ -6,12 +6,14 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { canManage } from "@/lib/roles";
 import { buildProblemIdFromAnyUrl } from "@/lib/codeforces";
+import { refreshStandings } from "@/lib/standings-cache";
 import { badProblemLink, updateSheetSchema } from "@/lib/validations/sheet";
+import { moveSheetXpTx } from "@/lib/xp-engine";
 
 /** The same problem behind two shapes of its link is still one problem. */
 const problemKey = (url: string) => buildProblemIdFromAnyUrl(url) ?? url;
 
-// PATCH /api/sheets/[id] - Admin and Scientific. The title, level, description and problems.
+// PATCH /api/sheets/[id] - Admin and Scientific. The title, level, season, description and problems.
 export async function PATCH(request: NextRequest, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const session = await getServerSession(authOptions);
@@ -22,7 +24,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
 
   const parsed = updateSheetSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
-  const { title, description, level, addTasks, removeTaskIds } = parsed.data;
+  const { title, description, level, camp, addTasks, removeTaskIds } = parsed.data;
   const badLink = badProblemLink(addTasks);
   if (badLink) return NextResponse.json({ error: badLink }, { status: 400 });
 
@@ -30,6 +32,7 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     const existing = await prisma.sheet.findUnique({
       where: { id: params.id },
       select: {
+        camp: true,
         tasks: {
           select: {
             id: true,
@@ -65,22 +68,25 @@ export async function PATCH(request: NextRequest, props: { params: Promise<{ id:
     }
 
     const next = Math.max(-1, ...existing.tasks.map((t) => t.order)) + 1;
-    const [, sheet] = await prisma.$transaction([
+    const sheet = await prisma.$transaction(async (tx) => {
       // Asked again here: a coach may have ticked it a moment ago.
-      prisma.task.deleteMany({
+      await tx.task.deleteMany({
         where: { sheetId: params.id, id: { in: removeTaskIds }, progress: { none: { isCompleted: true } } },
-      }),
-      prisma.sheet.update({
+      });
+      if (camp !== existing.camp) await moveSheetXpTx(tx, params.id, camp);
+      return tx.sheet.update({
         where: { id: params.id },
         data: {
           title,
           level,
+          camp,
           description: description?.trim() || null,
           tasks: { create: addTasks.map((task, i) => ({ ...task, order: next + i })) },
         },
         include: { tasks: { orderBy: { order: "asc" } } },
-      }),
-    ]);
+      });
+    });
+    if (camp !== existing.camp) refreshStandings();
 
     revalidatePath("/", "layout");
     revalidatePath("/trainee/roadmap");

@@ -52,6 +52,8 @@ export interface AdminDashboardTabsProps {
   squadOptions: SquadRecord[];
   trainees: TraineeMasterRecord[];
   sheets?: SheetRecord[];
+  /** The camp's first day, or null in a community that runs none. */
+  campStartsOn: string | null;
   /** Every account and its community title — the tab only the founder sees. */
   communityRoles?: CommunityRoleRecord[];
   canManageRoles?: boolean;
@@ -125,6 +127,7 @@ export function AdminDashboardTabs({
   squadOptions,
   trainees,
   sheets = [],
+  campStartsOn,
   communityRoles = [],
   canManageRoles = false,
 }: AdminDashboardTabsProps) {
@@ -254,8 +257,8 @@ export function AdminDashboardTabs({
       <div className="min-w-0 space-y-5">
         {tab === "announcements" && <AdminAnnouncementsManager accounts={users} />}
         {tab === "attention" && <AdminAttentionManager />}
-        {tab === "sheets" && <AdminCodeforcesSheetsManager initialSheets={sheets} />}
-        {tab === "learning" && <AdminLearningHubManager />}
+        {tab === "sheets" && <AdminCodeforcesSheetsManager initialSheets={sheets} campStartsOn={campStartsOn} />}
+        {tab === "learning" && <AdminLearningHubManager campStartsOn={campStartsOn} />}
         {tab === "puzzle" && <AdminDailyPuzzleManager />}
         {tab === "groups" && <AdminGroupsManager initialSquads={squadOptions} allUsers={users} />}
         {tab === "camp" && <AdminCampManager />}
