@@ -1,10 +1,10 @@
 // src/components/dashboard/AchievementShowcase.tsx
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Check, Copy, Download, Lock, Palette, Sparkles } from "lucide-react";
 import { type AchievementBadge } from "@/lib/achievements";
-import { AchievementMedallion } from "@/components/dashboard/AchievementMedallion";
+import { AchievementMedallion, medalPicture } from "@/components/dashboard/AchievementMedallion";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { COMMUNITY } from "@/config/community";
@@ -117,11 +117,19 @@ export function AchievementShowcase({
   /** What went wrong with the last copy or download, in place of the finish's name. */
   const [problem, setProblem] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  /** The sticker under the pointer or the keyboard focus: that one turns in the light. */
+  const [lit, setLit] = useState<string | null>(null);
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
 
-  const medallionContainerRef = useRef<HTMLDivElement>(null);
   const finish = CARD_FINISHES[finishIdx];
   const fullCatalog = catalog && catalog.length > 0 ? catalog : earnedBadges;
+
+  const lights = (id: string) => ({
+    onPointerEnter: () => setLit(id),
+    onPointerLeave: () => setLit(null),
+    onFocus: () => setLit(id),
+    onBlur: () => setLit(null),
+  });
 
   const openCard = (badge: AchievementBadge) => {
     setProblem(null);
@@ -141,23 +149,13 @@ export function AchievementShowcase({
   };
 
   const handleDownloadPng = async () => {
-    if (!selectedBadge || !medallionContainerRef.current || exporting) return;
+    if (!selectedBadge || exporting) return;
     setExporting(true);
     setProblem(null);
     try {
-      const svgEl = medallionContainerRef.current.querySelector("svg");
-      if (!svgEl) return;
-
-      const svgXml = new XMLSerializer().serializeToString(svgEl);
-      const svgBlob = new Blob([svgXml], { type: "image/svg+xml;charset=utf-8" });
-      const svgUrl = URL.createObjectURL(svgBlob);
-
       const img = new Image();
-      await new Promise<void>((resolve, reject) => {
-        img.onload = () => resolve();
-        img.onerror = () => reject(new Error("Failed to rasterize badge SVG"));
-        img.src = svgUrl;
-      });
+      img.src = medalPicture(selectedBadge.shape, "large");
+      await img.decode();
 
       const W = 720;
       const H = 980;
@@ -201,10 +199,9 @@ export function AchievementShowcase({
         ctx.stroke();
       }
 
-      // Draw sculpted SVG medallion
+      // The medal
       const badgeSize = 420;
       ctx.drawImage(img, (W - badgeSize) / 2, 95, badgeSize, badgeSize);
-      URL.revokeObjectURL(svgUrl);
 
       // Badge label & handle
       ctx.fillStyle = finish.canvasTextPrimary;
@@ -277,10 +274,11 @@ export function AchievementShowcase({
             key={badge.id}
             type="button"
             onClick={() => openCard(badge)}
+            {...lights(badge.id)}
             title={`${badge.label} — Click to inspect collectible card`}
             className="group relative flex items-center justify-center rounded-full p-0.5 transition-transform duration-200 hover:-translate-y-1 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer"
           >
-            <AchievementMedallion badge={badge} size={46} />
+            <AchievementMedallion badge={badge} size={46} playing={lit === badge.id} />
           </button>
         ))}
 
@@ -320,6 +318,7 @@ export function AchievementShowcase({
                 key={badge.id}
                 type="button"
                 disabled={!badge.earned}
+                {...lights(badge.id)}
                 onClick={() => {
                   if (!badge.earned) return;
                   setDrawerOpen(false);
@@ -333,7 +332,7 @@ export function AchievementShowcase({
                 )}
               >
                 <div className="relative shrink-0">
-                  <AchievementMedallion badge={badge} size={58} locked={!badge.earned} />
+                  <AchievementMedallion badge={badge} size={58} locked={!badge.earned} playing={badge.earned && lit === badge.id} />
                   {!badge.earned && (
                     <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                       <Lock className="h-2.5 w-2.5" />
@@ -427,11 +426,8 @@ export function AchievementShowcase({
                 />
 
                 {/* Medallion */}
-                <div
-                  ref={medallionContainerRef}
-                  className="relative flex items-center justify-center py-4"
-                >
-                  <AchievementMedallion badge={selectedBadge} size={172} />
+                <div className="relative flex items-center justify-center py-2">
+                  <AchievementMedallion badge={selectedBadge} size={196} playing />
                 </div>
 
                 {/* Card identity */}

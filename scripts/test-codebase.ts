@@ -90,7 +90,7 @@ import {
 import { rankTextClass } from "../src/lib/codeforces-data";
 import { codeforcesUrlFromDescription, describeSheet, noteFromDescription, parseContestLink } from "../src/lib/sheet-link";
 import { taskProblemIndex } from "../src/lib/syncSubmissions";
-import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
+import { computeAchievementBadges, computeAchievementCatalog, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
   championsFormat,
@@ -2274,6 +2274,21 @@ async function runLogicSuites() {
       "Achievements",
       "Awards Duel Victor (1+ win) and Arena Gladiator (5+ wins) from real duel victories"
     );
+
+    const missingMedals = computeAchievementCatalog({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+    }).flatMap((b) =>
+      ["small", "large", "loop"]
+        .map((file) => `public/images/stickers/${b.shape}-${file}.webp`)
+        .filter((file) => !existsSync(join(process.cwd(), file)))
+    );
+    assert(missingMedals.length === 0, "Achievements", `Every sticker has its three pictures ${missingMedals.join(" ")}`.trim());
   }
 
   // Suite 9b: Standings
