@@ -2979,6 +2979,20 @@ async function runDatabaseSuites() {
         "Daily puzzle",
         `Every option sent at once pays once, and in full only when the right one was first (got ${pay}, missed ${missed})`
       );
+
+      const hall = await Promise.all(Array.from({ length: 40 }, (_, i) => member(`pzl_hall${i}`)));
+      const inOneSecond = await Promise.allSettled(hall.map((id) => answerDailyPuzzle(id, puzzle, "O(n)")));
+      const saved = inOneSecond.filter((r) => r.status === "fulfilled" && r.value.outcome === "solved").length;
+      const hallPay = await prisma.xpTransaction.aggregate({
+        where: { userId: { in: hall } },
+        _count: true,
+        _sum: { amount: true },
+      });
+      assert(
+        saved === 40 && hallPay._count === 40 && hallPay._sum.amount === 800,
+        "Daily puzzle",
+        `A hall of 40 answering in the same second is all saved and paid once (got ${saved} saved, ${hallPay._count} paid)`
+      );
     } finally {
       await prisma.dailyPuzzle.delete({ where: { id: puzzle.id } });
     }

@@ -106,21 +106,15 @@ export async function executeXpTransaction(input: CreateXpTransactionInput) {
   return await prisma.$transaction((tx) => executeXpTransactionTx(tx, input));
 }
 
-const SERIALIZABLE_ATTEMPTS = 5;
-
 /**
- * Two clicks, or both players of a duel, can award at the same instant and Postgres
- * then refuses one of them. That one runs again: by then it sees the other's row.
+ * Runs one award of this member at a time: a second click waits, then sees the first one's row.
+ * The lock is the member's own, so a whole hall answering in the same second never collides.
  */
-async function serializable<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await prisma.$transaction(work, { isolationLevel: "Serializable" });
-    } catch (error) {
-      if (attempt === SERIALIZABLE_ATTEMPTS || !isRetryableChunkFailure(error)) throw error;
-      await sleep(30 * attempt + Math.random() * 30);
-    }
-  }
+function oneAwardAtATime<T>(userId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`xp:${userId}`}))`;
+    return work(tx);
+  });
 }
 
 /**
@@ -546,8 +540,8 @@ export type PuzzleAnswer =
 
 /**
  * One answer to the daily puzzle. A solve pays once; a wrong answer before it halves the pay.
- * The answer and what it changes are one serializable transaction, so sending every option at
- * the same moment is worth no more than guessing them one after the other.
+ * A member's answers are taken one at a time, so sending every option at the same moment is
+ * worth no more than guessing them one after the other.
  */
 export async function answerDailyPuzzle(
   userId: string,
@@ -557,7 +551,7 @@ export async function answerDailyPuzzle(
   const isCorrect = option.trim() === puzzle.correctAnswer.trim();
   const mine = { puzzleId_userId: { puzzleId: puzzle.id, userId } };
 
-  return serializable<PuzzleAnswer>(async (tx) => {
+  return oneAwardAtATime<PuzzleAnswer>(userId, async (tx) => {
     const key = `${puzzle.id} @ ${puzzle.date}`;
     const paid = await findExistingAward(tx, userId, key, "DAILY_PUZZLE");
     if (!isCorrect) {
@@ -603,7 +597,7 @@ export async function processLearningHubCheckIn({
   xpReward?: number;
   idempotencyKey?: string;
 }) {
-  return serializable(async (tx) => {
+  return oneAwardAtATime(userId, async (tx) => {
     const alreadyAwarded = await findExistingAward(tx, userId, idempotencyKey, "LEARNING_MATERIAL");
     if (alreadyAwarded) {
       return { alreadyAwarded: true, transaction: alreadyAwarded };
@@ -621,10 +615,10 @@ export async function processLearningHubCheckIn({
 
 /**
  * Handle Verification Bonus (+20 XP, strictly once per account, ever).
- * Runs inside a Serializable transaction so concurrent confirms cannot double-pay.
+ * Awards of a member run one at a time, so concurrent confirms cannot double-pay.
  */
 export async function awardHandleVerifiedOnce(userId: string, handle: string) {
-  return serializable(async (tx) => {
+  return oneAwardAtATime(userId, async (tx) => {
     const existing = await tx.xpTransaction.findFirst({
       where: { userId, type: "HANDLE_VERIFIED", amount: { gt: 0 } },
       select: { id: true },
@@ -647,7 +641,7 @@ export async function awardHandleVerifiedOnce(userId: string, handle: string) {
  * - Winner receives +15 XP (`DUEL_WIN`), non-winner receives +5 XP (`DUEL_PARTICIPATION`).
  * - Strictly capped at `XP_CONFIG.DUEL_MAX_REWARDED_PER_DAY` (2) rewarded duels per Cairo lab day.
  * - Anti-farming cooldown: cannot earn duel XP twice against the same opponent on the same Cairo lab day.
- * - Idempotent per `(userId, duelId)` inside a Serializable transaction.
+ * - Idempotent per `(userId, duelId)`: awards of a member run one at a time.
  */
 export async function awardDuelXp({
   userId,
@@ -670,7 +664,7 @@ export async function awardDuelXp({
   const duelTag = `[duel:${duelId}]`;
   const oppTag = `[opp:${opponentId}]`;
 
-  return serializable(async (tx) => {
+  return oneAwardAtATime(userId, async (tx) => {
     const existing = await tx.xpTransaction.findFirst({
       where: {
         userId,
