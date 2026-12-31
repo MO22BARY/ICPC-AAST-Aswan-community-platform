@@ -210,3 +210,12 @@ export function getTimeUntilLabMidnight(baseDate: Date = new Date()): {
     formatted: `${pad(hours)}h ${pad(minutes)}m ${pad(seconds)}s`,
   };
 }
+
+/** "2 days", "5 h 12 min", "8 min": close enough for a wait that is read in passing. */
+export function waitLabel(ms: number): string {
+  const minutes = Math.ceil(ms / MINUTE_MS);
+  const days = Math.floor(minutes / 1440);
+  if (days > 0) return `${days} ${days === 1 ? "day" : "days"}`;
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
+}

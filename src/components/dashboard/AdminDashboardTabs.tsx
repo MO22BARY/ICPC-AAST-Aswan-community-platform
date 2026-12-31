@@ -9,6 +9,7 @@ import { AdminTrainingRoomsManager } from "@/components/dashboard/AdminTrainingR
 import { AdminGroupsManager } from "@/components/dashboard/AdminGroupsManager";
 import { AdminCodeforcesSheetsManager } from "@/components/dashboard/AdminCodeforcesSheetsManager";
 import { AdminDailyPuzzleManager } from "@/components/dashboard/AdminDailyPuzzleManager";
+import { AdminCampManager } from "@/components/camp/AdminCampManager";
 import { AdminProgressManager } from "@/components/dashboard/AdminProgressManager";
 import { AdminXpAdjustManager } from "@/components/dashboard/AdminXpAdjustManager";
 import { AdminSeasonSettingsManager } from "@/components/dashboard/AdminSeasonSettingsManager";
@@ -81,6 +82,7 @@ const TABS: TabDescriptor[] = [
   { key: "sheets", category: "training", tool: "sheets" },
   { key: "learning", category: "training", tool: "learning" },
   { key: "puzzle", category: "training", tool: "puzzle" },
+  { key: "camp", category: "operations", tool: "camp" },
   { key: "groups", category: "operations", tool: "groups" },
   { key: "progress", category: "operations", tool: "progress" },
   { key: "rooms", category: "operations", tool: "rooms" },
@@ -256,6 +258,7 @@ export function AdminDashboardTabs({
         {tab === "learning" && <AdminLearningHubManager />}
         {tab === "puzzle" && <AdminDailyPuzzleManager />}
         {tab === "groups" && <AdminGroupsManager initialSquads={squadOptions} allUsers={users} />}
+        {tab === "camp" && <AdminCampManager />}
         {tab === "progress" && <AdminProgressManager squads={squadOptions} />}
         {tab === "rooms" && (
           <AdminTrainingRoomsManager squads={squadOptions} trainees={trainees} />

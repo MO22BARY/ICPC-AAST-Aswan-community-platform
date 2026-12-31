@@ -6,17 +6,9 @@ import { BellRing, ChevronRight, MapPin } from "lucide-react";
 import type { AttentionRow } from "@/components/codeforces/CodeforcesSidebar";
 import { useMobilePanels } from "@/components/layout/mobile-panels";
 import type { TrainingRoomRecord } from "@/lib/rooms-store";
+import { waitLabel } from "@/lib/server-time";
 
 const MINUTE_MS = 60_000;
-
-/** "2 days", "5 h 12 min", "8 min": close enough for a line that is read in passing. */
-function wait(ms: number): string {
-  const minutes = Math.ceil(ms / MINUTE_MS);
-  const days = Math.floor(minutes / 1440);
-  if (days > 0) return `${days} ${days === 1 ? "day" : "days"}`;
-  const hours = Math.floor(minutes / 60);
-  return hours > 0 ? `${hours} h ${minutes % 60} min` : `${minutes} min`;
-}
 
 /**
  * On a phone the sidebar waits behind the three dots. The two things people come for, the next
@@ -52,7 +44,7 @@ export function NextUpLine({
           <span className="flex items-center gap-2">
             <BellRing className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" aria-hidden="true" />
             <bdi className="min-w-0 truncate font-bold text-gray-900 dark:text-gray-100">{next.title}</bdi>
-            <span className="shrink-0 whitespace-nowrap">in {wait(Date.parse(next.startsAt) - now)}</span>
+            <span className="shrink-0 whitespace-nowrap">in {waitLabel(Date.parse(next.startsAt) - now)}</span>
           </span>
         )}
         {room && (

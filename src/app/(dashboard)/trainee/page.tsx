@@ -5,6 +5,7 @@ import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { TraineeDashboardClient } from "@/components/dashboard/TraineeDashboardClient";
 import { TraineeProfile } from "@/components/dashboard/TraineeProfile";
+import { CampStatus } from "@/components/camp/CampStatus";
 import { SetupSteps } from "@/components/dashboard/SetupSteps";
 import { getTraineeDashboardData } from "@/lib/services/userService";
 import { roleLabel, STAFF_TOOLS, isStaff, isTrainee, toolsFor } from "@/lib/roles";
@@ -87,6 +88,8 @@ export default async function TraineeDashboardPage() {
         badges={badges}
         badgeCatalog={badgeCatalog}
       />
+
+      {trainsHere ? <CampStatus className="mb-0" full /> : null}
 
       {trainsHere ? (
         <SetupSteps

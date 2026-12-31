@@ -1,0 +1,511 @@
+/// Medals. Ten collectible medals, one after the other, each turning once round a small circle.
+/// `--set matte=1` paints the silhouette alone, for cutting them out.
+namespace bloodshot.medals
+
+priv const LOOP_FRAMES: u64 = 36
+priv const FRAME_NS: u64 = 50_000_000
+priv const COUNT: u64 = 10
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+priv fn rgb(r: u8, g: u8, b: u8) -> bloodshot.V3 { bloodshot.V3.srgb(r, g, b) }
+
+// ---- Outlines, counter-clockwise, about one unit in radius ----
+
+priv fn circle(r: f32, n: u64) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    for i in 0..n {
+        let a = i.to_f32() / n.to_f32() * std.f32.TAU
+        out.push(bloodshot.pt2(r * std.f32.cos(a), r * std.f32.sin(a)))
+    }
+    out
+}
+
+/// A seal with soft points around its edge.
+priv fn scallop(r: f32, points: f32, deep: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    for i in 0..360 {
+        let a = i.to_f32() / 360.0 * std.f32.TAU
+        let q = r * (1.0 + deep * std.f32.cos(points * a))
+        out.push(bloodshot.pt2(q * std.f32.cos(a), q * std.f32.sin(a)))
+    }
+    out
+}
+
+/// A convex polygon whose corners are arcs. `cut` is how far each arc starts from its corner.
+priv fn rounded(corners: [bloodshot.Point2], cut: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    let n = corners.len()
+    for i in 0..n {
+        let b = corners[i]
+        let a = corners[(i + n - 1) % n]
+        let c = corners[(i + 1) % n]
+        let la = std.f32.hypot(a.x - b.x, a.y - b.y)
+        let lc = std.f32.hypot(c.x - b.x, c.y - b.y)
+        let p = bloodshot.pt2(b.x + (a.x - b.x) / la * cut, b.y + (a.y - b.y) / la * cut)
+        let q = bloodshot.pt2(b.x + (c.x - b.x) / lc * cut, b.y + (c.y - b.y) / lc * cut)
+        for k in 0..13 {
+            let t = k.to_f32() / 12.0
+            let s = 1.0 - t
+            out.push(bloodshot.pt2(s*s*p.x + 2.0*s*t*b.x + t*t*q.x, s*s*p.y + 2.0*s*t*b.y + t*t*q.y))
+        }
+    }
+    out
+}
+
+priv fn ngon(r: f32, n: u64, turn: f32, cut: f32) -> Vec<bloodshot.Point2> {
+    let c: Vec<bloodshot.Point2> = []
+    for i in 0..n {
+        let a = turn + i.to_f32() / n.to_f32() * std.f32.TAU
+        c.push(bloodshot.pt2(r * std.f32.cos(a), r * std.f32.sin(a)))
+    }
+    rounded(c.view_of(), cut)
+}
+
+/// Cubic curves in the 160 by 160 drawing the flat stickers used: start, then six numbers each.
+priv fn curves(raw: [f32]) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    let x = raw[0]
+    let y = raw[1]
+    let i = 2u64
+    while i + 5 < raw.len() {
+        for k in 0..14 {
+            let t = k.to_f32() / 14.0
+            let s = 1.0 - t
+            let px = s*s*s*x + 3.0*s*s*t*raw[i] + 3.0*s*t*t*raw[i + 2] + t*t*t*raw[i + 4]
+            let py = s*s*s*y + 3.0*s*s*t*raw[i + 1] + 3.0*s*t*t*raw[i + 3] + t*t*t*raw[i + 5]
+            out.push(bloodshot.pt2((px - 80.0) / 70.0, (80.0 - py) / 70.0))
+        }
+        x = raw[i + 4]
+        y = raw[i + 5]
+        i += 6
+    }
+    out
+}
+
+priv fn moved(pts: [bloodshot.Point2], x: f32, y: f32, k: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    for p in pts { out.push(bloodshot.pt2(p.x * k + x, p.y * k + y)) }
+    out
+}
+
+/// The same outline, smaller about (0, cy). About the middle of its inscribed circle, the rim it leaves is even.
+priv fn shrink(pts: [bloodshot.Point2], cy: f32, k: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    for p in pts { out.push(bloodshot.pt2(p.x * k, cy + (p.y - cy) * k)) }
+    out
+}
+
+/// A tick or a line with width, mitred at the joint.
+priv fn stroke3(a: bloodshot.Point2, b: bloodshot.Point2, c: bloodshot.Point2, w: f32) -> Vec<bloodshot.Point2> {
+    let l1 = std.f32.hypot(b.x - a.x, b.y - a.y)
+    let l2 = std.f32.hypot(c.x - b.x, c.y - b.y)
+    let n1 = bloodshot.pt2(-(b.y - a.y) / l1, (b.x - a.x) / l1)
+    let n2 = bloodshot.pt2(-(c.y - b.y) / l2, (c.x - b.x) / l2)
+    let mx = n1.x + n2.x
+    let my = n1.y + n2.y
+    let k = 2.0 * w / (mx * mx + my * my)
+    [
+        bloodshot.pt2(a.x - n1.x * w, a.y - n1.y * w), bloodshot.pt2(b.x - mx * k, b.y - my * k)
+        bloodshot.pt2(c.x - n2.x * w, c.y - n2.y * w), bloodshot.pt2(c.x + n2.x * w, c.y + n2.y * w)
+        bloodshot.pt2(b.x + mx * k, b.y + my * k), bloodshot.pt2(a.x + n1.x * w, a.y + n1.y * w)
+    ]
+}
+
+/// One side of a jigsaw piece, with a knob that goes out (+1) or in (-1).
+priv fn knob_side(mut out: Vec<bloodshot.Point2>, a: bloodshot.Point2, b: bloodshot.Point2, way: f32) {
+    let l = std.f32.hypot(b.x - a.x, b.y - a.y)
+    let tx = (b.x - a.x) / l
+    let ty = (b.y - a.y) / l
+    let nx = ty * way
+    let ny = -tx * way
+    out.push(a)
+    let r = l * 0.185
+    let up = l * 0.15
+    let mid = l * 0.5
+    let open = 0.93f32
+    for i in 0..23 {
+        let t = i.to_f32() / 22.0
+        let ang = -std.f32.PI * 0.5 - (std.f32.PI - open) + t * 2.0 * (std.f32.PI - open)
+        // The arc runs round the far side of the knob, from the left neck to the right one.
+        let along = mid + r * std.f32.sin(-std.f32.PI + open + t * 2.0 * (std.f32.PI - open))
+        let out_by = up + r * std.f32.cos(-std.f32.PI + open + t * 2.0 * (std.f32.PI - open))
+        let _ = ang
+        out.push(bloodshot.pt2(a.x + tx * along + nx * out_by, a.y + ty * along + ny * out_by))
+    }
+}
+
+priv fn jigsaw(h: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    let p = [bloodshot.pt2(-h, -h), bloodshot.pt2(h, -h), bloodshot.pt2(h, h), bloodshot.pt2(-h, h)]
+    knob_side(mut out, p[0], p[1], -1.0)
+    knob_side(mut out, p[1], p[2], 1.0)
+    knob_side(mut out, p[2], p[3], 1.0)
+    knob_side(mut out, p[3], p[0], -1.0)
+    out
+}
+
+// ---- Parts ----
+
+@derive(Copy)
+priv enum Finish { Gold, Steel, Iron, White, Ink, Ivory, Tint(bloodshot.V3), Glaze(bloodshot.V3), Gem(bloodshot.V3) }
+
+priv fn metal(albedo: bloodshot.V3, roughness: f32) -> bloodshot.Material3D {
+    bloodshot.Material3D { albedo, metallic: 1.0, roughness }
+}
+
+priv fn surface(f: Finish) -> bloodshot.Material3D {
+    match f {
+        .Gold => metal(v(1.0, 0.62, 0.19), 0.2)
+        .Steel => metal(v(0.82, 0.85, 0.9), 0.17)
+        .Iron => metal(v(0.11, 0.145, 0.25), 0.3)
+        .White => bloodshot.Material3D { albedo: v(0.86, 0.88, 0.9), roughness: 0.4, clearcoat: 1.0, coat_roughness: 0.06 }
+        .Ivory => bloodshot.Material3D { albedo: v(0.88, 0.84, 0.76), roughness: 0.45, clearcoat: 0.6, coat_roughness: 0.12 }
+        .Ink => bloodshot.Material3D { albedo: v(0.006, 0.008, 0.014), roughness: 0.3, clearcoat: 1.0, coat_roughness: 0.04 }
+        // Clear enamel over an engraved metal ground.
+        .Tint(c) => bloodshot.Material3D { albedo: c, metallic: 1.0, roughness: 0.3, clearcoat: 1.0, coat_roughness: 0.05 }
+        .Glaze(c) => bloodshot.Material3D { albedo: c, roughness: 0.35, clearcoat: 1.0, coat_roughness: 0.05 }
+        .Gem(c) => bloodshot.Material3D { albedo: c, metallic: 0.75, roughness: 0.12, clearcoat: 1.0, coat_roughness: 0.03 }
+    }
+}
+
+@derive(Copy)
+priv struct Part { mesh: bloodshot.MeshId, pose: bloodshot.Transform3D, finish: Finish }
+
+priv struct Bench { bank: bloodshot.Geometry3D, medals: Vec<Vec<Part>>, now: Vec<Part> }
+
+priv fn put(mut b: Bench, move m: bloodshot.Mesh3D, pose: bloodshot.Transform3D, finish: Finish) {
+    let id = b.bank.add(move m)
+    b.now.push(Part { mesh: id, pose, finish })
+}
+
+/// A flat shape raised `depth` from height `z`, with a rounded edge.
+priv fn raise(mut b: Bench, pts: [bloodshot.Point2], z: f32, depth: f32, bevel: f32, finish: Finish) {
+    let m = bloodshot.Mesh3D.extrude_polygon(pts, [], bloodshot.ExtrudeOptions { depth, bevel, bevel_segments: 5u32, centered: false })
+    put(mut b, move m, bloodshot.Transform3D.at(v(0.0, 0.0, z)), finish)
+}
+
+priv fn frame(mut b: Bench, outer: [bloodshot.Point2], inner: Vec<bloodshot.Point2>, z: f32, depth: f32, bevel: f32, finish: Finish) {
+    let m = bloodshot.Mesh3D.extrude_polygon(outer, [inner.clone()], bloodshot.ExtrudeOptions { depth, bevel, bevel_segments: 6u32, centered: false })
+    put(mut b, move m, bloodshot.Transform3D.at(v(0.0, 0.0, z)), finish)
+}
+
+priv fn bead(mut b: Bench, x: f32, y: f32, z: f32, r: f32, finish: Finish) {
+    put(mut b, bloodshot.Mesh3D.sphere(r, 2), bloodshot.Transform3D.at(v(x, y, z)), finish)
+}
+
+/// The engraved ground under the enamel: rays from the middle, each a shallow ridge.
+priv fn sunburst(mut b: Bench, edge: [bloodshot.Point2], rays: u64, cy: f32, z: f32, finish: Finish) {
+    let m = bloodshot.Mesh3D {}
+    let n = edge.len()
+    let total = 0.0f32
+    for i in 0..n {
+        let q = edge[(i + 1) % n]
+        total += std.f32.hypot(q.x - edge[i].x, q.y - edge[i].y)
+    }
+    let pts: Vec<bloodshot.V3> = []
+    let step = total / (rays * 2).to_f32()
+    let walked = 0.0f32
+    let next = 0.0f32
+    for i in 0..n {
+        let a = edge[i]
+        let q = edge[(i + 1) % n]
+        let l = std.f32.hypot(q.x - a.x, q.y - a.y)
+        while next < walked + l && pts.len() < rays * 2 {
+            let t = (next - walked) / l
+            let up = if pts.len() % 2 == 0 { 0.021f32 } else { -0.021f32 }
+            pts.push(v(a.x + (q.x - a.x) * t, a.y + (q.y - a.y) * t, z + up))
+            next += step
+        }
+        walked += l
+    }
+    let hub = v(0.0, cy, z)
+    let k = pts.len()
+    for i in 0..k {
+        let p = pts[i]
+        let q = pts[(i + 1) % k]
+        let nrm = p.sub(hub).cross(q.sub(hub)).unit()
+        m.vertex(hub, nrm, 0.0, 0.0)
+        m.vertex(p, nrm, 1.0, 0.0)
+        m.vertex(q, nrm, 1.0, 1.0)
+        m.triangle(i * 3, i * 3 + 1, i * 3 + 2)
+    }
+    put(mut b, move m, bloodshot.Transform3D {}, finish)
+}
+
+/// Body, raised rim and engraved enamel: what every medal stands on.
+priv fn blank(mut b: Bench, edge: Vec<bloodshot.Point2>, inner: Vec<bloodshot.Point2>, cy: f32, rays: u64, rim: Finish, ground: Finish) {
+    raise(mut b, edge.view_of(), -0.16, 0.18, 0.045, rim)
+    frame(mut b, edge.view_of(), inner.clone(), 0.0, 0.13, 0.042, rim)
+    sunburst(mut b, shrink(inner.view_of(), cy, 1.02).view_of(), rays, cy, 0.05, ground)
+    let line_out = shrink(inner.view_of(), cy, 0.945)
+    let line_in = shrink(inner.view_of(), cy, 0.92)
+    frame(mut b, line_out.view_of(), line_in, 0.04, 0.05, 0.008, rim)
+}
+
+priv fn seal_medal(mut b: Bench) {
+    let done: Vec<Part> = []
+    std.mem.swap(mut b.now, mut done)
+    b.medals.push(move done)
+}
+
+priv fn turned(pts: [bloodshot.Point2], c: f32, s: f32, k: f32) -> Vec<bloodshot.Point2> {
+    let out: Vec<bloodshot.Point2> = []
+    for p in pts { out.push(bloodshot.pt2((p.x * c - p.y * s) * k, (p.x * s + p.y * c) * k)) }
+    out
+}
+
+/// Point up, along its own +Y, then turned by `a` about the middle.
+priv fn sword(mut b: Bench, a: f32, z: f32, k: f32) {
+    let c = std.f32.cos(a)
+    let s = std.f32.sin(a)
+    let blade = turned([bloodshot.pt2(-0.075, -0.3), bloodshot.pt2(0.075, -0.3), bloodshot.pt2(0.068, 0.52), bloodshot.pt2(0.0, 0.7), bloodshot.pt2(-0.068, 0.52)], c, s, k)
+    raise(mut b, blade.view_of(), z, 0.1, 0.046, .Steel)
+    let guard = turned(moved(bloodshot.rounded_rect_pts(0.4, 0.085, 0.04, 6).view_of(), 0.0, -0.32, 1.0).view_of(), c, s, k)
+    raise(mut b, guard.view_of(), z - 0.01, 0.13, 0.035, .Gold)
+    let grip = turned(moved(bloodshot.rounded_rect_pts(0.085, 0.22, 0.03, 5).view_of(), 0.0, -0.45, 1.0).view_of(), c, s, k)
+    raise(mut b, grip.view_of(), z, 0.1, 0.03, .Ink)
+    bead(mut b, 0.58 * s * k, -0.58 * c * k, z + 0.05, 0.065 * k, .Gold)
+}
+
+priv fn crown(mut b: Bench, x: f32, y: f32, k: f32, z: f32, gem: bloodshot.V3) {
+    let p = [
+        bloodshot.pt2(-0.42, -0.26), bloodshot.pt2(0.42, -0.26), bloodshot.pt2(0.52, 0.2), bloodshot.pt2(0.25, 0.0)
+        bloodshot.pt2(0.0, 0.36), bloodshot.pt2(-0.25, 0.0), bloodshot.pt2(-0.52, 0.2)
+    ]
+    raise(mut b, moved(p, x, y, k).view_of(), z, 0.13 * k + 0.03, 0.034 * k, .Gold)
+    let band = bloodshot.rounded_rect_pts(0.94, 0.13, 0.05, 6)
+    raise(mut b, moved(band.view_of(), x, y - 0.3 * k, k).view_of(), z, 0.19 * k + 0.03, 0.03 * k, .Gold)
+    let zt = z + 0.09 * k
+    bead(mut b, x - 0.52 * k, y + 0.24 * k, zt, 0.075 * k, .Gold)
+    bead(mut b, x, y + 0.41 * k, zt, 0.085 * k, .Gold)
+    bead(mut b, x + 0.52 * k, y + 0.24 * k, zt, 0.075 * k, .Gold)
+    let flat = bloodshot.Transform3D.at(v(x, y - 0.04 * k, z + 0.15 * k + 0.02)).scaled(1.0, 1.25, 0.5)
+    put(mut b, bloodshot.Mesh3D.sphere(0.1 * k, 3), flat, .Gem(gem))
+}
+
+priv fn star(mut b: Bench, x: f32, y: f32, r: f32, z: f32, finish: Finish) {
+    let p: Vec<bloodshot.Point2> = []
+    for i in 0..10 {
+        let a = std.f32.PI * 0.5 + i.to_f32() * std.f32.PI / 5.0
+        let q = if i % 2 == 0 { r } else { r * 0.45 }
+        p.push(bloodshot.pt2(x + q * std.f32.cos(a), y + q * std.f32.sin(a)))
+    }
+    raise(mut b, p.view_of(), z, 0.06, 0.016, finish)
+}
+
+priv fn podium(mut b: Bench) {
+    blank(mut b, circle(1.0, 180), circle(0.83, 180), 0.0, 60, .Gold, .Tint(v(0.95, 0.4, 0.045)))
+    for i in 0..56 {
+        let a = i.to_f32() / 56.0 * std.f32.TAU
+        bead(mut b, 0.915 * std.f32.cos(a), 0.915 * std.f32.sin(a), 0.13, 0.026, .Gold)
+    }
+    crown(mut b, 0.0, 0.1, 0.92, 0.07, v(0.7, 0.012, 0.03))
+    star(mut b, -0.27, -0.46, 0.1, 0.07, .Steel)
+    star(mut b, 0.0, -0.52, 0.13, 0.07, .Steel)
+    star(mut b, 0.27, -0.46, 0.1, 0.07, .Steel)
+    seal_medal(mut b)
+}
+
+priv fn gladiator(mut b: Bench) {
+    blank(mut b, scallop(0.985, 14.0, 0.035), circle(0.8, 180), 0.0, 56, .Gold, .Tint(v(0.02, 0.07, 0.26)))
+    sword(mut b, 0.8, 0.07, 0.88)
+    sword(mut b, -0.8, 0.14, 0.88)
+    crown(mut b, 0.0, 0.47, 0.42, 0.08, v(0.7, 0.012, 0.03))
+    star(mut b, 0.0, -0.52, 0.14, 0.07, .Gold)
+    seal_medal(mut b)
+}
+
+priv fn victor(mut b: Bench) {
+    blank(mut b, circle(1.0, 180), circle(0.85, 180), 0.0, 56, .Steel, .Tint(v(0.55, 0.008, 0.035)))
+    sword(mut b, 0.785, 0.07, 1.0)
+    sword(mut b, -0.785, 0.14, 1.0)
+    seal_medal(mut b)
+}
+
+priv fn streak(mut b: Bench) {
+    let c = [bloodshot.pt2(-1.0, -0.76), bloodshot.pt2(1.0, -0.76), bloodshot.pt2(0.0, 0.98)]
+    let edge = rounded(c, 0.42)
+    blank(mut b, edge.clone(), shrink(edge.view_of(), -0.181, 0.8), -0.181, 48, .Gold, .Tint(v(0.95, 0.13, 0.012)))
+    let outer = [80.0f32, 34.0, 88.0, 56.0, 104.0, 64.0, 104.0, 86.0, 104.0, 102.0, 93.0, 113.0, 80.0, 113.0, 67.0, 113.0, 56.0, 102.0, 56.0, 86.0, 56.0, 74.0, 65.0, 69.0, 68.0, 58.0, 71.0, 66.0, 75.0, 68.0, 77.0, 64.0, 80.0, 58.0, 76.0, 46.0, 80.0, 34.0]
+    let f = curves(outer)
+    f.reverse()
+    let flame = shrink(f.view_of(), -0.36, 0.9)
+    raise(mut b, flame.view_of(), 0.06, 0.13, 0.045, .Gold)
+    let core = [81.0f32, 68.0, 85.0, 79.0, 94.0, 83.0, 94.0, 93.0, 94.0, 102.0, 88.0, 107.0, 80.0, 107.0, 72.0, 107.0, 66.0, 102.0, 66.0, 93.0, 66.0, 86.0, 71.0, 84.0, 74.0, 79.0, 77.0, 82.0, 80.0, 78.0, 81.0, 68.0]
+    let g = curves(core)
+    g.reverse()
+    let heart = shrink(g.view_of(), -0.36, 0.9)
+    raise(mut b, heart.view_of(), 0.15, 0.09, 0.03, .Glaze(v(1.0, 0.5, 0.03)))
+    seal_medal(mut b)
+}
+
+priv fn first_ac(mut b: Bench) {
+    let edge = ngon(1.02, 6, std.f32.PI / 6.0, 0.13)
+    blank(mut b, edge.clone(), shrink(edge.view_of(), 0.0, 0.855), 0.0, 54, .Steel, .Tint(v(0.008, 0.38, 0.3)))
+    let bolt = [bloodshot.pt2(0.13, 0.66), bloodshot.pt2(-0.4, -0.1), bloodshot.pt2(-0.04, -0.1), bloodshot.pt2(-0.15, -0.66), bloodshot.pt2(0.4, 0.14), bloodshot.pt2(0.05, 0.14)]
+    raise(mut b, bolt, 0.06, 0.16, 0.05, .Gold)
+    seal_medal(mut b)
+}
+
+priv fn crusher(mut b: Bench) {
+    let edge = ngon(1.03, 8, std.f32.PI / 8.0, 0.1)
+    blank(mut b, edge.clone(), shrink(edge.view_of(), 0.0, 0.865), 0.0, 56, .Steel, .Tint(v(0.2, 0.045, 0.62)))
+    let sheet = [bloodshot.pt2(-0.4, -0.52), bloodshot.pt2(0.36, -0.52), bloodshot.pt2(0.36, 0.34), bloodshot.pt2(0.16, 0.54), bloodshot.pt2(-0.4, 0.54)]
+    raise(mut b, sheet, 0.06, 0.08, 0.022, .Ivory)
+    let fold = [bloodshot.pt2(0.16, 0.34), bloodshot.pt2(0.36, 0.34), bloodshot.pt2(0.16, 0.54)]
+    raise(mut b, fold, 0.13, 0.04, 0.012, .Gold)
+    for i in 0..4 {
+        let w = if i == 0 { 0.32f32 } else { 0.5f32 }
+        let line = moved(bloodshot.rounded_rect_pts(w, 0.055, 0.027, 5).view_of(), -0.3 + w * 0.5, 0.33 - i.to_f32() * 0.19, 1.0)
+        raise(mut b, line.view_of(), 0.12, 0.045, 0.014, .Tint(v(0.2, 0.045, 0.62)))
+    }
+    let tick = stroke3(bloodshot.pt2(-0.12, -0.2), bloodshot.pt2(0.1, -0.44), bloodshot.pt2(0.58, 0.14), 0.085)
+    raise(mut b, tick.view_of(), 0.15, 0.15, 0.05, .Gold)
+    seal_medal(mut b)
+}
+
+priv fn iron(mut b: Bench) {
+    let raw = [80.0f32, 10.0, 98.0, 24.0, 118.0, 30.0, 140.0, 31.0, 141.0, 48.0, 141.0, 62.0, 140.0, 78.0, 137.0, 114.0, 110.0, 138.0, 80.0, 151.0, 50.0, 138.0, 23.0, 114.0, 20.0, 78.0, 19.0, 62.0, 19.0, 48.0, 20.0, 31.0, 42.0, 30.0, 62.0, 24.0, 80.0, 10.0]
+    let edge = curves(raw)
+    edge.reverse()
+    blank(mut b, edge.clone(), shrink(edge.view_of(), 0.03, 0.835), 0.03, 54, .Steel, .Tint(v(0.05, 0.06, 0.55)))
+    for q in [(-0.735f32, 0.57f32), (0.735, 0.57), (0.0, 0.87), (-0.755, 0.0), (0.755, 0.0), (0.0, -0.9)] {
+        bead(mut b, q.0 * 1.02, q.1, 0.125, 0.036, .Iron)
+    }
+    let tick = stroke3(bloodshot.pt2(-0.42, 0.08), bloodshot.pt2(-0.1, -0.27), bloodshot.pt2(0.45, 0.4), 0.115)
+    raise(mut b, tick.view_of(), 0.06, 0.17, 0.055, .Steel)
+    seal_medal(mut b)
+}
+
+priv fn puzzle(mut b: Bench) {
+    let edge = ngon(1.08, 4, 0.0, 0.16)
+    blank(mut b, edge.clone(), shrink(edge.view_of(), 0.0, 0.84), 0.0, 48, .Steel, .Tint(v(0.012, 0.26, 0.72)))
+    let piece = moved(jigsaw(0.3).view_of(), -0.05, -0.05, 1.0)
+    raise(mut b, piece.view_of(), 0.06, 0.16, 0.045, .White)
+    seal_medal(mut b)
+}
+
+priv fn owl(mut b: Bench) {
+    blank(mut b, circle(1.0, 180), circle(0.86, 180), 0.0, 60, .Steel, .Tint(v(0.012, 0.02, 0.075)))
+    let head = [80.0f32, 52.0, 92.0, 52.0, 102.0, 44.0, 116.0, 38.0, 115.0, 50.0, 117.0, 58.0, 118.0, 74.0, 119.0, 102.0, 102.0, 120.0, 80.0, 126.0, 58.0, 120.0, 41.0, 102.0, 42.0, 74.0, 43.0, 58.0, 45.0, 50.0, 44.0, 38.0, 58.0, 44.0, 68.0, 52.0, 80.0, 52.0]
+    let h = curves(head)
+    h.reverse()
+    raise(mut b, h.view_of(), 0.06, 0.1, 0.04, .Iron)
+    for x in [-0.245f32, 0.245] {
+        let ring = moved(circle(0.235, 72).view_of(), x, 0.06, 1.0)
+        let hole = moved(circle(0.155, 72).view_of(), x, 0.06, 1.0)
+        frame(mut b, ring.view_of(), hole, 0.13, 0.11, 0.034, .Gold)
+        let ball = bloodshot.Transform3D.at(v(x, 0.06, 0.14)).scaled(1.0, 1.0, 0.5)
+        put(mut b, bloodshot.Mesh3D.sphere(0.16, 3), ball, .Glaze(v(0.95, 0.52, 0.03)))
+        let pupil = bloodshot.Transform3D.at(v(x, 0.06, 0.2)).scaled(1.0, 1.0, 0.45)
+        put(mut b, bloodshot.Mesh3D.sphere(0.095, 3), pupil, .Ink)
+    }
+    let beak = [bloodshot.pt2(-0.08, -0.13), bloodshot.pt2(0.0, -0.32), bloodshot.pt2(0.08, -0.13), bloodshot.pt2(0.0, -0.06)]
+    raise(mut b, beak, 0.14, 0.12, 0.035, .Gold)
+    star(mut b, 0.0, 0.62, 0.1, 0.07, .Gold)
+    star(mut b, -0.24, 0.55, 0.055, 0.07, .Gold)
+    star(mut b, 0.24, 0.55, 0.055, 0.07, .Gold)
+    seal_medal(mut b)
+}
+
+priv fn verified(mut b: Bench) {
+    blank(mut b, circle(1.0, 180), circle(0.84, 180), 0.0, 60, .Steel, .White)
+    let bars = [(-0.34f32, 0.5f32, v(0.95, 0.5, 0.02)), (0.0, 0.86, v(0.012, 0.2, 0.7)), (0.34, 0.66, v(0.7, 0.012, 0.03))]
+    for q in bars {
+        let bar = moved(bloodshot.rounded_rect_pts(0.24, q.1, 0.07, 6).view_of(), q.0, -0.42 + q.1 * 0.5, 1.0)
+        raise(mut b, bar.view_of(), 0.06, 0.17, 0.05, .Tint(q.2))
+    }
+    let disc = moved(circle(0.27, 90).view_of(), 0.55, -0.5, 1.0)
+    raise(mut b, disc.view_of(), 0.1, 0.2, 0.05, .Tint(v(0.01, 0.42, 0.14)))
+    let tick = stroke3(bloodshot.pt2(0.43, -0.5), bloodshot.pt2(0.52, -0.6), bloodshot.pt2(0.68, -0.41), 0.035)
+    raise(mut b, tick.view_of(), 0.29, 0.05, 0.018, .White)
+    seal_medal(mut b)
+}
+
+// ---- The film ----
+
+pub struct Case { priv medals: Vec<Vec<Part>>, priv card: bloodshot.MeshId, priv matte: bool, priv spp: u32 }
+
+priv fn light(card: bloodshot.MeshId, mut s: bloodshot.Scene3D) {
+    let aim = v(0.0, 0.0, 0.0)
+    let panels = [
+        // A broad key from the upper left, a hard strip on the right, and what a flat face looks back at.
+        bloodshot.AimedSilk { position: v(-3.6, 4.4, 4.6), target: aim, width: 4.2, height: 3.4, flux: v(290.0, 276.0, 250.0) }
+        bloodshot.AimedSilk { position: v(4.8, 0.8, 2.6), target: aim, width: 0.9, height: 5.0, flux: v(95.0, 105.0, 125.0) }
+        bloodshot.AimedSilk { position: v(1.6, 2.4, 9.5), target: aim, width: 3.0, height: 4.2, flux: v(34.0, 35.0, 37.0) }
+        bloodshot.AimedSilk { position: v(-1.5, -4.6, 4.2), target: aim, width: 5.0, height: 1.6, flux: v(45.0, 36.0, 28.0) }
+    ]
+    for p in panels { s.aimed_silk(card, p) }
+}
+
+impl bloodshot.Painter for Case {
+    fn draw(r: Case, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("case", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            let frame = (sample.t_ns + FRAME_NS / 2) / FRAME_NS
+            let which = std.num.min(frame / LOOP_FRAMES, COUNT - 1)
+            let u = (frame % LOOP_FRAMES).to_f32() / LOOP_FRAMES.to_f32() * std.f32.TAU
+            let lens = bloodshot.Camera3D.photograph(bloodshot.v3(0.0, 0.0, 9.0), bloodshot.v3(0.0, 0.0, 0.0), 9.0, 0.24, 0.94, 900.0)
+            let sky = if r.matte { 0.0f32 } else { 0.35f32 }
+            stage.scene3d.begin(lens, bloodshot.Trace3D {
+                spp: r.spp, bounces: 5u32, denoise_passes: if r.matte { 0u32 } else { 2u32 }
+                hdri: bloodshot.Environment3D { studio: !r.matte, strength: sky }, exposure: 1.0
+            })
+            let pose = bloodshot.Transform3D {}.yaw(0.42 * std.f32.sin(u)).pitch(-0.17 * std.f32.cos(u))
+            for part in r.medals[which] {
+                let skin = if r.matte { bloodshot.Material3D { emission: bloodshot.v3(6.0, 6.0, 6.0) } } else { surface(part.finish) }
+                stage.scene3d.instance(part.mesh, pose.compose(part.pose), skin)
+            }
+            if !r.matte { light(r.card, mut stage.scene3d) }
+        }
+    }
+}
+
+priv fn film(matte: bool, spp: u32) -> bloodshot.Scene<Case> fails { bloodshot.Error } {
+    let b = Bench { bank: bloodshot.Geometry3D {}, medals: [], now: [] }
+    podium(mut b)
+    gladiator(mut b)
+    victor(mut b)
+    streak(mut b)
+    first_ac(mut b)
+    crusher(mut b)
+    iron(mut b)
+    puzzle(mut b)
+    owl(mut b)
+    verified(mut b)
+    let card = b.bank.add(bloodshot.Mesh3D.panel())
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Medals")
+    seq.seek(COUNT * LOOP_FRAMES * FRAME_NS)
+    bloodshot.Scene<Case> {
+        title: "Medals", duration_ns: COUNT * LOOP_FRAMES * FRAME_NS
+        rig: Case { medals: move b.medals, card, matte, spp }, geometry: move b.bank
+        spec: bloodshot.CanvasSpec {
+            width_px: bloodshot.EvenPx(512u32), height_px: bloodshot.EvenPx(512u32), fps: bloodshot.Fps(20u32)
+            scale: bloodshot.BackingScale.OneX, shutter_samples: bloodshot.SubSamples(1u8), shutter_deg: bloodshot.ShutterDeg(0u16)
+        }
+        tl: seq.compile_timeline()?, audio: []
+    }
+}
+
+@derive(Copy)
+priv struct Settings { matte: bool, spp: u32 }
+
+priv fn controls(mut p: bloodshot.FilmParams) -> Settings fails { bloodshot.Error } {
+    let matte = p.float(bloodshot.FloatParam { name: "matte", domain: .Look, initial: 0.0, min: 0.0, max: 1.0, help: "1 paints the silhouette alone" })?
+    let spp = p.float(bloodshot.FloatParam { name: "spp", domain: .Look, initial: 48.0, min: 1.0, max: 1024.0, help: "Paths per pixel" })?
+    Settings { matte: matte > 0.5, spp: spp.to_u32() }
+}
+
+priv fn bind_controls(mut p: bloodshot.FilmParams) -> Result<Settings, bloodshot.Error> {
+    try { .Ok(controls(mut p)?) } catch { e => .Err(e) }
+}
+
+priv fn build_film(s: Settings) -> Result<bloodshot.Scene<Case>, bloodshot.Error> {
+    try { .Ok(film(s.matte, s.spp)?) } catch { e => .Err(e) }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        bloodshot.run_parametric_cli(std.os.args(), bind_controls, build_film)
+    }
+}

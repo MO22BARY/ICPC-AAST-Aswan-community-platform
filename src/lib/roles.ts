@@ -4,6 +4,7 @@
 // so no Prisma runtime value is pulled in.
 
 import type { Prisma } from "@prisma/client";
+import { COMMUNITY } from "@/config/community";
 import { FOUNDER_USERNAME, isFounder } from "@/lib/founder";
 
 /** Every role the platform knows, so a route guard never re-lists them by hand. */
@@ -29,7 +30,8 @@ export type StaffTool =
   | "staff"
   | "accounts"
   | "attention"
-  | "progress";
+  | "progress"
+  | "camp";
 
 interface StaffToolInfo {
   /** The words the settings page and the dashboard cards both show for this tool. */
@@ -55,6 +57,8 @@ export const STAFF_TOOLS: Record<StaffTool, StaffToolInfo> = {
   attention: { label: "Pay attention", href: "/admin?tab=attention", roles: ["ADMIN", "SCIENTIFIC"] },
   // Read only: whoever trains, teaches or runs the lab follows the same trainees.
   progress: { label: "Progress", href: "/admin?tab=progress", roles: STAFF_ROLES },
+  // Accepting somebody puts them in a group, so whoever runs the groups reviews the requests.
+  camp: { label: COMMUNITY.season.name, href: "/admin?tab=camp", roles: ["ADMIN", "OPERATION"] },
 };
 
 /**

@@ -12,6 +12,7 @@ import { CodeforcesSidebar, type AttentionRow } from "./CodeforcesSidebar";
 import { NextUpLine } from "./NextUpLine";
 import { CodeforcesMainStream } from "./CodeforcesMainStream";
 import { WinterCampBanner } from "./WinterCampBanner";
+import { CampStatus } from "@/components/camp/CampStatus";
 import { CfPage } from "@/components/layout/cf-page";
 import { CfTwoColumn } from "@/components/layout/cf-two-column";
 
@@ -103,6 +104,7 @@ export function CodeforcesApp() {
       <CfTwoColumn
         main={
           <>
+            {activeTab === "HOME" && <CampStatus />}
             {activeTab === "HOME" && (
               <NextUpLine
                 attention={attention}

@@ -67,6 +67,8 @@ site is ours.
 3. Staff make the training groups and put the members in them. Write `Level 1` or `Level 2` in a
    group's name: that is what decides which sheets its members see.
 4. Staff add the first sheet and take the first attendance.
+5. For a camp, an Admin or Operation account opens registration in Community Settings and shares the
+   link shown there. Accepting a request puts the member in the camp group of that level.
 
 ## What is still the same in every copy
 

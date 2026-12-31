@@ -13,12 +13,16 @@ export interface ToastProps {
   onDismiss: () => void;
   /** Text only: a new element each render would restart the clock and never leave. */
   children: string;
+  /** One thing to do about it, such as taking it back. */
+  action?: { label: string; onClick: () => void };
 }
 
 /** An error has something to read and act on, so it stays long enough to look up. */
 const VISIBLE_MS: Record<ToastVariant, number> = { success: 2000, info: 2000, error: 6000 };
 /** A long message needs the time to read it. */
 const READING_MS_PER_LETTER = 50;
+/** A way back has to stay long enough to be reached. */
+const ACTION_MS = 7000;
 
 const LOOK = {
   success: { Icon: CheckCircle2, tone: "text-emerald-600 dark:text-emerald-400" },
@@ -30,7 +34,7 @@ const LOOK = {
  * The outcome of something the viewer just did. It floats, so it is seen wherever the
  * page is scrolled, and it leaves by itself; pointing at it holds it in place.
  */
-export function Toast({ variant, onDismiss, children }: ToastProps) {
+export function Toast({ variant, onDismiss, children, action }: ToastProps) {
   const [mounted, setMounted] = useState(false);
   const [held, setHeld] = useState(false);
   const dismiss = useRef(onDismiss);
@@ -38,13 +42,18 @@ export function Toast({ variant, onDismiss, children }: ToastProps) {
 
   useEffect(() => setMounted(true), []);
 
+  const hasAction = action !== undefined;
   // A new message starts the clock again even when the previous one is still up.
   useEffect(() => {
     if (held) return;
-    const visible = Math.max(VISIBLE_MS[variant], children.length * READING_MS_PER_LETTER);
+    const visible = Math.max(
+      VISIBLE_MS[variant],
+      children.length * READING_MS_PER_LETTER,
+      hasAction ? ACTION_MS : 0
+    );
     const timer = setTimeout(() => dismiss.current(), visible);
     return () => clearTimeout(timer);
-  }, [variant, children, held]);
+  }, [variant, children, held, hasAction]);
 
   if (!mounted) return null;
   const { Icon, tone } = LOOK[variant];
@@ -62,6 +71,15 @@ export function Toast({ variant, onDismiss, children }: ToastProps) {
       <div className="min-w-0 flex-1 break-words text-[13px] font-medium leading-snug text-gray-800 dark:text-gray-100">
         {children}
       </div>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="-my-0.5 shrink-0 rounded px-1.5 py-0.5 text-[13px] font-bold text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+        >
+          {action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={onDismiss}

@@ -5,7 +5,6 @@
 // on Cairo civil time — never fabricated.
 
 import { cairoDateString, labClockParts } from "@/lib/server-time";
-import { COMMUNITY } from "@/config/community";
 
 export interface SolveStreakSummary {
   /** Consecutive Cairo lab days ending today or yesterday. */
@@ -64,8 +63,6 @@ export interface AchievementBadge {
    * no record holds it: a place on the scoreboard is what is true now, not an event.
    */
   earnedOn: string | null;
-  ringText: string;
-  centerLabel?: string;
   tone: BadgeTone;
   icon: BadgeIconKey;
   shape: BadgeShape;
@@ -174,7 +171,7 @@ function firstStreakDay(solves: { solvedAt: Date }[], target: number): string | 
 }
 
 /**
- * Build the complete 8-badge collectible catalog (both earned and locked with real progress).
+ * Build the complete collectible catalog (both earned and locked with real progress).
  */
 export function computeAchievementCatalog(input: AchievementInput): AchievementBadge[] {
   const solvesAsc = [...input.solves].sort(
@@ -200,8 +197,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       : "Reach Top 3 on the community XP scoreboard.",
     milestone: isTop3 ? `Rank #${input.communityRank}` : "Top 3 Required",
     earnedOn: null,
-    ringText: `${COMMUNITY.name.toUpperCase()} • COMMUNITY TOP THREE •`,
-    centerLabel: isTop3 ? `#${input.communityRank}` : "TOP 3",
     tone: "gold",
     icon: "trophy",
     shape: "royal-coin",
@@ -224,8 +219,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       ? `${input.streak.longestStreak}-Day Best`
       : `${input.streak.longestStreak} / 3 Days`,
     earnedOn: streakEarned ? firstStreakDay(solvesAsc, streakTier) : null,
-    ringText: "CONSISTENCY • DAILY SOLVE STREAK •",
-    centerLabel: `${Math.max(input.streak.longestStreak, 3)}D`,
     tone: "amber",
     icon: "flame",
     shape: "triangle-pin",
@@ -265,8 +258,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
         : "Solve your first assigned curriculum problem on Codeforces.",
     milestone: solveCount >= 1 ? `${solveCount} Solves` : "0 / 1 Solve",
     earnedOn: solveMilestoneDate,
-    ringText: "CODEFORCES JUDGE • ACCEPTED VERDICT •",
-    centerLabel: solveCount >= 100 ? "100+" : solveCount >= 25 ? `${solveCount}` : "AC",
     tone: solveCount >= 25 ? "teal" : "emerald",
     icon: solveCount >= 100 ? "award" : solveCount >= 25 ? "target" : "zap",
     shape: "hex-crest",
@@ -296,8 +287,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       sheetEarned && ts?.firstSheetCompletedAt
         ? cairoDateString(ts.firstSheetCompletedAt)
         : null,
-    ringText: "100% COMPLETION • SHEET CRUSHER •",
-    centerLabel: sheetEarned ? `${input.completedSheets}×` : "100%",
     tone: "violet",
     icon: "award",
     shape: "octagon-seal",
@@ -322,8 +311,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       attendanceEarned && ts?.fourthAttendanceAt
         ? cairoDateString(ts.fourthAttendanceAt)
         : null,
-    ringText: `${COMMUNITY.shortName.toUpperCase()} LAB • IRON ATTENDANCE •`,
-    centerLabel: `${input.attendedSessions}`,
     tone: "indigo",
     icon: "shield",
     shape: "shield-crest",
@@ -350,8 +337,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       puzzleEarned && ts?.firstPuzzleSolvedAt
         ? cairoDateString(ts.firstPuzzleSolvedAt)
         : null,
-    ringText: "DAILY CHALLENGE • LOGIC & INSIGHT •",
-    centerLabel: `${input.puzzlesSolved || 1}`,
     tone: "sky",
     icon: "sparkles",
     shape: "diamond-prism",
@@ -373,8 +358,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
       : "Solve a problem between 00:00 and 04:59 Cairo time.",
     milestone: firstNightSolve ? "00:00–05:00 Cairo" : "Locked",
     earnedOn: firstNightSolve ? cairoDateString(firstNightSolve.solvedAt) : null,
-    ringText: "AFTER MIDNIGHT • CAIRO LAB CLOCK •",
-    centerLabel: "AM",
     tone: "slate",
     icon: "moon",
     shape: "night-coin",
@@ -391,8 +374,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
     milestone: input.isHandleVerified ? "Verified" : "Unlinked",
     earnedOn:
       input.isHandleVerified && ts?.handleVerifiedAt ? cairoDateString(ts.handleVerifiedAt) : null,
-    ringText: `${COMMUNITY.name.toUpperCase()} • ALL YOU NEED IS CODING •`,
-    centerLabel: "CF",
     tone: "sky",
     icon: "check",
     shape: "pioneer-coin",
@@ -410,8 +391,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
         : "Win your first 1v1 Codeforces duel in the Arena.",
     milestone: duelWins >= 1 ? `${duelWins}W` : "0/1 win",
     earnedOn: duelWins >= 1 && ts?.firstDuelWinAt ? cairoDateString(ts.firstDuelWinAt) : null,
-    ringText: "1V1 ARENA VICTOR • CODEFORCES DUELS •",
-    centerLabel: duelWins >= 1 ? `${duelWins}W` : "1W",
     tone: "rose",
     icon: "swords",
     shape: "duel-crest",
@@ -429,8 +408,6 @@ export function computeAchievementCatalog(input: AchievementInput): AchievementB
         : "Win 5 live 1v1 Codeforces duels to earn the Gladiator crest.",
     milestone: duelWins >= 5 ? `${duelWins}W` : `${duelWins}/5 wins`,
     earnedOn: duelWins >= 5 && ts?.fifthDuelWinAt ? cairoDateString(ts.fifthDuelWinAt) : null,
-    ringText: "ARENA GLADIATOR • 5+ DUEL VICTORIES •",
-    centerLabel: duelWins >= 5 ? `${duelWins}W` : "5W",
     tone: "gold",
     icon: "swords",
     shape: "duel-champion",

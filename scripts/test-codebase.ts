@@ -90,7 +90,7 @@ import {
 import { rankTextClass } from "../src/lib/codeforces-data";
 import { codeforcesUrlFromDescription, describeSheet, noteFromDescription, parseContestLink } from "../src/lib/sheet-link";
 import { taskProblemIndex } from "../src/lib/syncSubmissions";
-import { computeAchievementBadges, computeSolveStreak } from "../src/lib/achievements";
+import { computeAchievementBadges, computeAchievementCatalog, computeSolveStreak } from "../src/lib/achievements";
 import {
   bracketOptions,
   championsFormat,
@@ -120,6 +120,26 @@ import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
 import { newAccountSchema } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
 import { xpHistoryRow } from "../src/lib/xp-history";
+import {
+  campRequestSchema,
+  campSettingsSchema,
+  checkLevel2,
+  isCampOpen,
+  NEW_CAMP_SETTINGS,
+  parseCampSettings,
+  whatsappNumber,
+  type CampSettings,
+} from "../src/lib/camp";
+import {
+  acceptCampRequests,
+  CampError,
+  listCampRequests,
+  readCamp,
+  rejectCampRequest,
+  reopenCampRequest,
+  sendCampRequest,
+  withdrawCampRequest,
+} from "../src/lib/camp-store";
 import { joinSync, parseLastSync } from "../src/lib/last-sync";
 import { MAX_DAYS_AHEAD, scheduleDays } from "../src/lib/puzzle-schedule";
 import tailwindConfig from "../tailwind.config";
@@ -1379,8 +1399,9 @@ async function runLogicSuites() {
         "accounts",
         "attention",
         "progress",
+        "camp",
       ],
-      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts", "progress"],
+      OPERATION: ["rooms", "groups", "xp", "attendance", "accounts", "progress", "camp"],
       TRAINING: ["learning", "puzzle", "progress"],
       SCIENTIFIC: ["sheets", "attention", "progress"],
       TRAINEE: [],
@@ -2274,6 +2295,21 @@ async function runLogicSuites() {
       "Achievements",
       "Awards Duel Victor (1+ win) and Arena Gladiator (5+ wins) from real duel victories"
     );
+
+    const missingMedals = computeAchievementCatalog({
+      solves: [],
+      streak: emptyStreak,
+      isHandleVerified: false,
+      attendedSessions: 0,
+      completedSheets: 0,
+      puzzlesSolved: 0,
+      communityRank: null,
+    }).flatMap((b) =>
+      ["small", "large", "loop"]
+        .map((file) => `public/images/stickers/${b.shape}-${file}.webp`)
+        .filter((file) => !existsSync(join(process.cwd(), file)))
+    );
+    assert(missingMedals.length === 0, "Achievements", `Every sticker has its three pictures ${missingMedals.join(" ")}`.trim());
   }
 
   // Suite 9b: Standings
@@ -2460,6 +2496,67 @@ async function runLogicSuites() {
         nextDuelRankTier(null) === null,
       "Duel Rank",
       "Names the next tier, and none at the top or before the first duel"
+    );
+  }
+
+  // Camp registration: when it is open, what a request says, and who may ask for Level 2
+  console.log("\nSuite: Camp registration");
+  {
+    const settings: CampSettings = { ...NEW_CAMP_SETTINGS, open: true, closesOn: "2027-01-14" };
+    assert(
+      isCampOpen(settings, new Date("2027-01-14T21:59:00Z")) && !isCampOpen(settings, new Date("2027-01-14T22:00:00Z")),
+      "Camp",
+      "Registration closes at the Cairo midnight that ends the last day"
+    );
+    assert(
+      !isCampOpen(null) && !isCampOpen({ ...settings, open: false }, new Date("2027-01-01T00:00:00Z")),
+      "Camp",
+      "Registration that was never opened, or was switched off, is closed"
+    );
+    assert(
+      !campSettingsSchema.safeParse({ ...settings, closesOn: null }).success &&
+        !campSettingsSchema.safeParse({ ...settings, chats: { level1: "https://evil.example/whatsapp.com", level2: "" } }).success &&
+        !campSettingsSchema.safeParse({ ...settings, chats: { level1: "javascript:alert(1)//whatsapp.com", level2: "" } }).success &&
+        campSettingsSchema.safeParse({ ...settings, chats: { level1: "https://chat.whatsapp.com/abc", level2: "" } }).success,
+      "Camp",
+      "Opening needs a last day, and a chat link leads to WhatsApp only"
+    );
+    assert(parseCampSettings("{broken") === null && parseCampSettings(null) === null, "Camp", "Unreadable settings mean closed");
+
+    const typed = ["01012345678", "+20 101 234 5678", "0020-1012345678", "201012345678", "٠١٠١٢٣٤٥٦٧٨"];
+    assert(
+      typed.every((number) => whatsappNumber(number) === "+201012345678"),
+      "Camp",
+      "One Egyptian number has one form, however it is typed"
+    );
+    assert(
+      ["0101234567", "+2010123456", "01912345678", "12345", "call me", ""].every((n) => whatsappNumber(n) === null) &&
+        whatsappNumber("+966 50 123 4567") === "+966501234567",
+      "Camp",
+      "A number with a digit missing is refused, a foreign one is kept"
+    );
+
+    const request = { name: "Omar Ali Hassan", university: "AASTMT Aswan", studyYear: "Year 1", whatsapp: "01012345678", level: 1 };
+    assert(
+      campRequestSchema.safeParse(request).success &&
+        campRequestSchema.safeParse({ ...request, name: "عمر علي حسن" }).success &&
+        !campRequestSchema.safeParse({ ...request, name: "Omar Ali" }).success &&
+        !campRequestSchema.safeParse({ ...request, level: 0 }).success &&
+        !campRequestSchema.safeParse({ ...request, studyYear: "Year 9" }).success,
+      "Camp",
+      "A request carries three names, a known year and Level 1 or 2"
+    );
+
+    const rules = settings.level2;
+    const solved = (one: number, two: number) => ({ 1: one, 2: two });
+    assert(
+      checkLevel2(1, solved(39, 0), rules).met === false &&
+        checkLevel2(1, solved(40, 0), rules).met === true &&
+        checkLevel2(2, solved(90, 4), rules).met === false &&
+        checkLevel2(2, solved(0, 5), rules).met === true &&
+        checkLevel2(null, solved(0, 0), rules).met === null,
+      "Camp",
+      "Level 2 asks 40 problems of a Level 1 trainee, 5 of a Level 2 one, and a coach about anybody new"
     );
   }
 }
@@ -2979,8 +3076,156 @@ async function runDatabaseSuites() {
         "Daily puzzle",
         `Every option sent at once pays once, and in full only when the right one was first (got ${pay}, missed ${missed})`
       );
+
+      const hall = await Promise.all(Array.from({ length: 40 }, (_, i) => member(`pzl_hall${i}`)));
+      const inOneSecond = await Promise.allSettled(hall.map((id) => answerDailyPuzzle(id, puzzle, "O(n)")));
+      const saved = inOneSecond.filter((r) => r.status === "fulfilled" && r.value.outcome === "solved").length;
+      const hallPay = await prisma.xpTransaction.aggregate({
+        where: { userId: { in: hall } },
+        _count: true,
+        _sum: { amount: true },
+      });
+      assert(
+        saved === 40 && hallPay._count === 40 && hallPay._sum.amount === 800,
+        "Daily puzzle",
+        `A hall of 40 answering in the same second is all saved and paid once (got ${saved} saved, ${hallPay._count} paid)`
+      );
     } finally {
       await prisma.dailyPuzzle.delete({ where: { id: puzzle.id } });
+    }
+  }
+
+  // Camp registration against the real tables: one request each, one answer each, and the move
+  console.log("\nSuite: Camp requests in the database");
+  {
+    const stamp = Date.now();
+    const camps = await prisma.squad.findMany({ where: { campLevel: { not: null } }, select: { id: true } });
+    const home = await prisma.squad.create({ data: { name: `Lvl 1 camp test ${stamp}` } });
+    const make = async (key: string, squadId: string | null, isVerified = true) => {
+      const user = await prisma.user.create({
+        data: {
+          username: `camp_${key}_${stamp}`,
+          name: `Camp ${key}`,
+          email: `camp_${key}_${stamp}@icpc-aast.com`,
+          passwordHash: testHash,
+          role: Role.TRAINEE,
+          isVerified,
+          cfHandle: `camp_${key}_${stamp}`,
+          squadId,
+        },
+      });
+      createdUserIds.push(user.id);
+      return user.id;
+    };
+    const settings: CampSettings = {
+      open: true,
+      closesOn: "2099-01-01",
+      chats: { level1: "https://chat.whatsapp.com/one", level2: "https://chat.whatsapp.com/two" },
+      level2: { fromLevel1: 2, fromLevel2: 1 },
+    };
+    const details = { name: "Camp Test Member", university: "AASTMT", studyYear: "Year 1", whatsapp: "+201012345678" };
+    const calendar = { settings, startsOn: "2099-01-05" };
+    const mine = async (userId: string) => (await readCamp(userId, calendar)).me!;
+    const refused = (work: Promise<unknown>) => work.then(() => false, (err) => err instanceof CampError);
+    const requestOf = (userId: string) => prisma.campRegistration.findUniqueOrThrow({ where: { userId } });
+    const squadOf = async (userId: string) =>
+      (await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { squad: true } })).squad;
+
+    try {
+      const [member, fresh, unverified] = await Promise.all([
+        make("member", home.id),
+        make("fresh", null),
+        make("unverified", null, false),
+      ]);
+      const admin = await make("admin", null);
+
+      assert(
+        await refused(sendCampRequest(unverified, { ...details, level: 1 }, settings)),
+        "Camp",
+        "Nobody registers before their handle is verified"
+      );
+      assert(
+        await refused(sendCampRequest(member, { ...details, level: 1 }, { ...settings, open: false })),
+        "Camp",
+        "Nobody registers while registration is closed"
+      );
+      assert(
+        await refused(sendCampRequest(member, { ...details, level: 2 }, settings)),
+        "Camp",
+        "A Level 1 trainee who solved too little cannot ask for Level 2"
+      );
+
+      const race = await Promise.allSettled(
+        [1, 1, 1, 1].map((level) => sendCampRequest(member, { ...details, level }, settings))
+      );
+      const sent = await prisma.campRegistration.count({ where: { userId: member } });
+      assert(
+        sent === 1 && race.every((r) => r.status === "fulfilled" || r.reason instanceof CampError),
+        "Camp",
+        `Pressing send four times leaves one request (got ${sent})`
+      );
+      const waiting = await mine(member);
+      assert(
+        waiting.state === "pending" && waiting.group === null && waiting.name === "Camp Test Member",
+        "Camp",
+        "A waiting member sees no group and no WhatsApp link, and the full name is saved"
+      );
+
+      await sendCampRequest(fresh, { ...details, level: 2 }, settings);
+      const row = (await listCampRequests(settings)).find((r) => r.name === "Camp Test Member" && r.level === 2);
+      assert(row?.level2?.met === null, "Camp", "Somebody new may ask for Level 2, and the coach is told it is up to them");
+
+      const first = await requestOf(member);
+      await rejectCampRequest(first.id, "The number is wrong", admin);
+      assert(
+        (await mine(member)).rejectReason === "The number is wrong" &&
+          (await refused(rejectCampRequest(first.id, "again", admin))),
+        "Camp",
+        "A rejected member reads why, and a request is answered once"
+      );
+      await sendCampRequest(member, { ...details, level: 1 }, settings);
+      assert((await mine(member)).state === "pending", "Camp", "A rejected member can ask again");
+
+      const both = [first.id, (await requestOf(fresh)).id];
+      const [oneReviewer, another] = await Promise.allSettled([
+        acceptCampRequests(both, 1, admin),
+        acceptCampRequests(both, 1, admin),
+      ]);
+      const won = [oneReviewer, another].reduce((sum, r) => sum + (r.status === "fulfilled" ? r.value : 0), 0);
+      const accepted = await requestOf(member);
+      assert(
+        won === 2 && accepted.previousSquadId === home.id && accepted.previousLevel === 1,
+        "Camp",
+        `Two reviewers at once accept each member once, and the old group is remembered (got ${won})`
+      );
+      const inside = await mine(member);
+      assert(
+        inside.state === "accepted" &&
+          inside.group?.level === 1 &&
+          inside.group.chatUrl === settings.chats.level1 &&
+          deriveSquadLevel(inside.group.name) === 1,
+        "Camp",
+        "Accepting moves the member at once and shows the chat of that level only"
+      );
+      assert(
+        (await refused(sendCampRequest(member, { ...details, level: 1 }, settings))) &&
+          (await refused(withdrawCampRequest(member))),
+        "Camp",
+        "An accepted member can neither send nor withdraw a request"
+      );
+
+      await reopenCampRequest(first.id);
+      assert(
+        (await squadOf(member))?.id === home.id && (await mine(member)).state === "pending",
+        "Camp",
+        "Taking the answer back returns the member to the old group"
+      );
+      await withdrawCampRequest(member);
+      assert((await mine(member)).state === "none", "Camp", "A waiting request can be withdrawn");
+    } finally {
+      await prisma.squad.deleteMany({
+        where: { OR: [{ id: home.id }, { campLevel: { not: null }, id: { notIn: camps.map((c) => c.id) } }] },
+      });
     }
   }
 }
