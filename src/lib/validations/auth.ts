@@ -8,7 +8,10 @@ const username = z
   .max(30, "Username must be 30 characters or fewer.")
   .regex(/^[A-Za-z0-9_]+$/, "Use only letters, numbers, and underscores.");
 
-const password = z.string().min(8, "Password must be at least 8 characters.");
+/** Half an emoji, from a text cut in the middle of one, breaks the hashing instead of failing it. */
+export const passwordText = z.string().regex(/^\P{Surrogate}*$/u, "This password holds a character that cannot be read.");
+
+const password = passwordText.min(8, "Password must be at least 8 characters.");
 
 /** The name coaches read on attendance and group lists. */
 export const fullNameField = z

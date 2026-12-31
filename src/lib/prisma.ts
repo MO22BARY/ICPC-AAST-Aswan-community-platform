@@ -57,6 +57,28 @@ function errorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+/** The mark Unicode gives for "there was a character here that cannot be kept". */
+const UNREADABLE = "\uFFFD";
+
+/** A hand-written query. Prisma keeps its class to itself, so an empty one shows what it is. */
+const isSql = (value: unknown): value is Prisma.Sql => value instanceof Prisma.empty.constructor;
+
+/**
+ * Postgres refuses any text that holds a NUL character, and Prisma refuses half an emoji, so one
+ * hidden character in a form, a link or a sign-in used to answer 500. Each is swapped for a
+ * visible mark on its way to the database: a search finds nobody, and a saved text can be fixed
+ * by its writer. Dates, buffers and the like pass through as they are.
+ */
+export function storable<T>(value: T): T {
+  if (typeof value === "string") return value.toWellFormed().replaceAll("\0", UNREADABLE) as T;
+  if (Array.isArray(value)) return value.map(storable) as T;
+  if (isSql(value)) return Prisma.sql(value.strings, ...value.values.map(storable)) as T;
+  if (value === null || typeof value !== "object") return value;
+  const shape = Object.getPrototypeOf(value);
+  if (shape !== Object.prototype && shape !== null) return value;
+  return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, storable(inner)])) as T;
+}
+
 function createClient(): PrismaClient {
   const client = new PrismaClient({
     datasourceUrl: connectionUrl(process.env.DATABASE_URL!),
@@ -67,11 +89,12 @@ function createClient(): PrismaClient {
   return client.$extends({
     query: {
       async $allOperations({ operation, args, query }) {
+        const sent = storable(args);
         let hungUp = 0;
         let notAnswering = 0;
         for (;;) {
           try {
-            return await query(args);
+            return await query(sent);
           } catch (err) {
             if (!READS.has(operation)) throw err;
             const code = errorCode(err);

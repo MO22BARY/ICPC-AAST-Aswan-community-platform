@@ -13,7 +13,7 @@ import bcrypt from "bcryptjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Platform, Prisma, Role, SubmissionVerdict, type XpType } from "@prisma/client";
-import { prisma } from "../src/lib/prisma";
+import { prisma, storable } from "../src/lib/prisma";
 import {
   parseCfProblemUrl,
   buildProblemId,
@@ -118,7 +118,7 @@ import { communityRank } from "../src/lib/profile-fields";
 import { placesByXp } from "../src/lib/standings";
 import { duelEnding, eligibleProblems, pickDuelProblems } from "../src/lib/duels";
 import { openSessionOfDay, readAttendanceDay } from "../src/lib/attendance-day";
-import { newAccountSchema } from "../src/lib/validations/auth";
+import { newAccountSchema, passwordText } from "../src/lib/validations/auth";
 import { groupProgress } from "../src/lib/group-progress";
 import { boardXp } from "../src/lib/season";
 import { loadTrainingScope, scopeOf } from "../src/lib/training-scope";
@@ -3144,6 +3144,34 @@ async function runDatabaseSuites() {
       );
     } finally {
       await prisma.dailyPuzzle.delete({ where: { id: puzzle.id } });
+    }
+  }
+
+  // One hidden character used to answer 500 wherever a text reached the database.
+  console.log("\nSuite: Hidden characters");
+  {
+    assert(
+      passwordText.safeParse("كلمة سر 🎉\nline").success && !passwordText.safeParse("secret-\ud83c").success,
+      "Hidden characters",
+      "A password may hold any whole character, and half an emoji is refused before it is hashed"
+    );
+    const when = new Date();
+    const kept = storable({ name: "Omar 🎉 عمر", at: when, no: undefined, list: [1, null, Prisma.DbNull] });
+    assert(
+      kept.name === "Omar 🎉 عمر" && kept.at === when && "no" in kept && kept.list[2] === Prisma.DbNull,
+      "Hidden characters",
+      "Ordinary text, whole emoji, dates and Prisma's own values reach the database unchanged"
+    );
+    for (const [what, hidden] of [["A NUL", "x\0y"], ["Half an emoji", "x\ud83cy"]] as const) {
+      const found = await prisma.user.findUnique({ where: { id: hidden } });
+      const raw = await prisma.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id IN (${Prisma.join([hidden])})`;
+      const group = await prisma.$transaction((tx) => tx.squad.create({ data: { name: `${hidden} ${Date.now()}` } }));
+      await prisma.squad.delete({ where: { id: group.id } });
+      assert(
+        found === null && raw.length === 0 && group.name.startsWith("x\ufffdy "),
+        "Hidden characters",
+        `${what} finds nobody in a search and is saved as a visible mark, never an error`
+      );
     }
   }
 
